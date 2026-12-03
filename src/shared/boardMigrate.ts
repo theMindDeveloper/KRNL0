@@ -2,7 +2,7 @@
 // app (main, sys CLI) and the web app (Decision 51) open every board the same way.
 // Moved from src/main/persistence/board.ts, which re-exports them.
 
-import { CLASSIC_HIDDEN, CLASSIC_SLOTS, resetClassicGeometry } from './stationLayouts';
+import { CLASSIC_HIDDEN, CLASSIC_SLOTS, RESET_CALENDAR_ZOOM, resetClassicGeometry } from './stationLayouts';
 import { normalizeCanvases, DEFAULT_CANVAS_ID, DEFAULT_CANVAS_NAME } from './canvas';
 // Decision 63: tasks placed only by a chain get that time as their own (once).
 import { migrateChainTimes } from '../renderer/store/chainTimes';
@@ -101,7 +101,8 @@ export function seedBoard(): PartialBoard {
         kind: 'calendar',
         position: { x: -280, y: 0 },
         isMother: true,
-        state: { selectedDate: null, anchorDate: todayLocalYMD() },
+        // split-layout F9 — a new board's Calendar opens zoomed in.
+        state: { selectedDate: null, anchorDate: todayLocalYMD(), zoom: RESET_CALENDAR_ZOOM },
         // ADR 0008 § 4.2
         config: {
           view: 'week',

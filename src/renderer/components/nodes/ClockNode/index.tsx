@@ -1,6 +1,8 @@
 import { WindowName } from '../WindowName';
-import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
+import { checkCalendarDragLanded, registerCalendarSurface, type CalendarSurface } from '../CalendarNode/calendarDrag';
+import { dropOnTime } from '../../../store/dropOnTime';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { createPortal } from 'react-dom';
 import type { NodeProps } from '../types';
@@ -351,6 +353,36 @@ export function ClockNode({
   // used to redraw the whole window on every step, at low priority, so it
   // fell behind and jumped.
   const carriedId = useSyncExternalStore(subscribeCalendarGhost, carriedIdNow, carriedIdNow);
+
+  // #315 — the dial takes drops too: a plan (Todo row, card, Calendar block) or
+  // an event let go on the face lands at the time under the pointer, on the
+  // day and half shown. The same drag engine as the Calendar (its ghost is
+  // drawn here by ClockCarriedArc), the same commands (dropOnTime).
+  const dialRef = useRef<HTMLDivElement | null>(null);
+  const dialGeom = useRef<{ cx: number; cy: number; r: number } | null>(null);
+  const readDialGeom = (): { cx: number; cy: number; r: number } | null => {
+    const svg = dialRef.current?.querySelector('svg');
+    if (!svg) return null;
+    const b = svg.getBoundingClientRect();
+    return { cx: b.left + b.width / 2, cy: b.top + b.height / 2, r: Math.min(b.width, b.height) / 2 };
+  };
+  const dialSurface = useMemo<CalendarSurface>(() => ({
+    get el() { return dialRef.current; },
+    slotAt: (x, y) => {
+      const g = dialGeom.current ?? readDialGeom();
+      if (!g || Math.hypot(x - g.cx, y - g.cy) > g.r) return null;
+      const a = Math.atan2(y - g.cy, x - g.cx);
+      const h12 = ((((a + Math.PI / 2) / (Math.PI * 2)) * 12) % 12 + 12) % 12;
+      return { day: selectedDateRef.current, min: Math.max(0, Math.min(1439, (viewWindowRef.current * 12 + h12) * 60)) };
+    },
+    gran: () => DIAL_STEP_MIN,
+    commit: (item, result) => ('day' in result && 'startMin' in result ? dropOnTime(item, result.day, result.startMin, result.endMin) : null),
+    measure: () => { dialGeom.current = readDialGeom(); },
+    release: () => { dialGeom.current = null; },
+  }), []); // reads the shown day and half through refs
+  useEffect(() => registerCalendarSurface(dialSurface), [dialSurface]);
+  // The board has what was let go: the held ghost is handed over before this frame is drawn.
+  useLayoutEffect(() => { checkCalendarDragLanded(); }, [board0]);
   const tasks: TaskEntry[] = planned;
 
   // Issue #166 — tracked REALITY segments for the selected day, clipped to the
@@ -561,6 +593,7 @@ export function ClockNode({
             Sizes shrunk ~10% from the prior 92%/460/244 so labels above
             and below stay visible on smaller screens. */}
         <div
+          ref={dialRef}
           data-testid="clock-dial"
           style={{
             position: 'relative',

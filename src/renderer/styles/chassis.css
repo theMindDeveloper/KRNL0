@@ -3939,3 +3939,44 @@ body { counter-reset: krnl-mother; }
   border-bottom: 1px solid var(--frame-edge) !important;
   background: repeating-linear-gradient(90deg, transparent 0 15px, var(--acid-faint) 15px 16px) !important;
 }
+
+/* Decision 70 — My layout: where a carried window would land (split-layout F2–F4).
+   The common docking practice: no zones drawn, a see-through box of exactly
+   the area it will take, with a short label. Never a left accent bar. */
+.krnl-split-preview {
+  position: fixed;
+  z-index: 9000;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--acid) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--acid-ink, var(--acid));
+  align-items: center;
+  justify-content: center;
+  transition: left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out;
+}
+.krnl-split-preview__label {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--acid);
+  color: var(--ink-on-bright, #0a0908);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) { .krnl-split-preview { transition: none; } }
+
+/* split-layout F13 — the grip is reached with Tab: a visible ring, and it stays lit while a keyboard move runs. */
+.station-drag-handle:focus-visible,
+.station-drag-handle[aria-pressed='true'] {
+  opacity: 1;
+  width: 44px;
+  color: var(--acid, #c9f158);
+  border-color: var(--acid, #c9f158);
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}

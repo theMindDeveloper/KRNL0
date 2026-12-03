@@ -7,7 +7,7 @@
 
 import { minorOf } from './appState';
 
-export type WhatsNewArt = 'mini' | 'menubar' | 'feedback' | 'streak' | 'sessions' | 'guide' | 'board' | 'boards' | 'windows' | 'cards' | 'sync' | 'phone' | 'update' | 'calendar' | 'events' | 'move' | 'calendars' | 'bothways' | 'phonetoday' | 'dragadd' | 'names' | 'accent';
+export type WhatsNewArt = 'mini' | 'menubar' | 'feedback' | 'streak' | 'sessions' | 'guide' | 'board' | 'boards' | 'windows' | 'cards' | 'sync' | 'phone' | 'update' | 'calendar' | 'events' | 'move' | 'calendars' | 'bothways' | 'phonetoday' | 'dragadd' | 'names' | 'accent' | 'layout' | 'clockdrop' | 'calmcanvas';
 /** What "Show me" does for a highlight. */
 export type WhatsNewAction = 'pomo' | 'feedback' | 'settings' | 'tour' | 'none';
 
@@ -40,6 +40,51 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: readonly WhatsNewRelease[] = [
+  {
+    // Designed on the canvas "KRNL0 0.18 · What's new" (approved by the owner, 2026-12-03).
+    minor: '0.18',
+    date: 'Dec 2026',
+    summary: 'Arrange My layout any way, drop plans on the Clock, a calmer canvas',
+    items: [
+      {
+        label: 'Your layout, any way',
+        kicker: 'New · My layout',
+        caption: 'Drag a window to an edge, or swap two.',
+        title: 'Your layout,\nany way.',
+        body: 'Drag a window by its grip onto another: near its edge it sits beside it, in its middle the two swap, at the edge of the screen it runs the full height. A see-through box shows where it lands. You now start with your Calendar from top to bottom and the Clock, Timer and Todos beside it.',
+        art: 'layout',
+        action: 'none',
+      },
+      {
+        label: 'Drop plans on the Clock',
+        kicker: 'New · Clock',
+        caption: 'Plans and events land on the dial.',
+        title: 'Drop plans\non the Clock.',
+        body: 'Drag a plan from your Todos, a card, or an event onto the Clock, and it lands at the time under your pointer, the same as on the Calendar.',
+        art: 'clockdrop',
+        action: 'none',
+      },
+      {
+        label: 'A calmer canvas',
+        kicker: 'Better · Canvas',
+        caption: 'Lines show what belongs together.',
+        title: 'A calmer\ncanvas.',
+        body: 'Connections are now simple lines: they show how things belong together and never move or schedule anything. Frames are clean outlines. Adding a task keeps your view where it is, and panning with the middle button never scrolls the Calendar.',
+        art: 'calmcanvas',
+        action: 'none',
+      },
+    ],
+    more: [
+      'My layout: move a window with the keyboard too. Tab to its grip, Enter, then Tab and the arrow keys.',
+      'A window you hide comes back where it was, at the same size.',
+      'A new board, and Reset, open the Calendar zoomed in on your day.',
+      'A board opened in the browser, or on a new computer, starts on the new layout.',
+      'The Away card fits the Timer window again, buttons and all.',
+      'The AI orb takes on your accent colour.',
+      'Add next task no longer gives the new card a time.',
+      'Commands: krnl window move puts a window beside another; krnl window list shows your layout.',
+    ],
+  },
   {
     // Designed on the canvas "KRNL0 0.17 · What's new" (approved by the owner, 2026-11-25).
     minor: '0.17',

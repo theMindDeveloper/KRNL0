@@ -69,6 +69,8 @@ export const BoardSchema = z.object({
           grid: StationRowsSchema.optional(),
           planner: StationRowsSchema.optional(),
           rev: z.number().optional(),
+          // Decision 70 — My layout's split tree; checked by isValidLayout when read (an invalid one gives the default).
+          split: z.unknown().optional(),
         })
         .optional(),
     })

@@ -3,6 +3,7 @@ export type SysCommand =
   | { kind: 'window'; sub: 'list'; json: boolean }
   | { kind: 'window'; sub: 'show' | 'hide'; name: string | undefined }
   | { kind: 'window'; sub: 'swap'; a: string | undefined; b: string | undefined }
+  | { kind: 'window'; sub: 'move'; name: string | undefined; side: string | undefined; target: string | undefined }
   | { kind: 'window'; sub: 'size'; name: string | undefined; width: number | undefined; height: number | undefined }
   | { kind: 'pomoLabel'; text: string | undefined; tag: string | undefined }
   | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined }
@@ -340,6 +341,8 @@ export class SysParser {
       if (sub === 'list' || sub === undefined) return { kind: 'window', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'show' || sub === 'hide') return { kind: 'window', sub, name: rest[0] };
       if (sub === 'swap') return { kind: 'window', sub: 'swap', a: rest[0], b: rest[1] };
+      // Decision 70 — beside another window, or along the screen's edge.
+      if (sub === 'move') return { kind: 'window', sub: 'move', name: rest[0], side: rest[1]?.toLowerCase(), target: rest[2]?.toLowerCase() };
       if (sub === 'size') {
         const n = (v: string | undefined) => (v === undefined || v.trim() === '' ? undefined : Number(v));
         return { kind: 'window', sub: 'size', name: rest[0], width: n(rest[1]), height: n(rest[2]) };

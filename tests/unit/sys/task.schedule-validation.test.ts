@@ -1,7 +1,6 @@
-/** `task schedule --at` validation and the task.next loop guard. */
+/** `task schedule --at` validation. (Connections may loop since #173: they are only drawn.) */
 import { describe, it, expect } from 'vitest';
 import { normalizeScheduleAt } from '../../../src/sys/commands/task';
-import { wouldCreateChainCycle } from '../../../src/renderer/store/chainWalker';
 
 describe('normalizeScheduleAt', () => {
   it('keeps local minute-precision input as-is', () => {
@@ -21,29 +20,5 @@ describe('normalizeScheduleAt', () => {
 
   it.each(['tomorrow 3pm', '2026-11-02', '2026-02-30T09:00', '2026-11-02T25:00', ''])('rejects %j', (v) => {
     expect(normalizeScheduleAt(v)).toBeNull();
-  });
-});
-
-describe('wouldCreateChainCycle', () => {
-  const e = (a: string, b: string, event = 'task.next') => ({ from: { nodeId: a, event }, to: { nodeId: b } });
-
-  it('detects closing a direct loop', () => {
-    expect(wouldCreateChainCycle([e('a', 'b')], 'b', 'a')).toBe(true);
-  });
-
-  it('detects closing a longer loop', () => {
-    expect(wouldCreateChainCycle([e('a', 'b'), e('b', 'c')], 'c', 'a')).toBe(true);
-  });
-
-  it('allows forks and joins that do not loop', () => {
-    expect(wouldCreateChainCycle([e('a', 'b'), e('a', 'c')], 'b', 'c')).toBe(false);
-  });
-
-  it('ignores non-chain edges', () => {
-    expect(wouldCreateChainCycle([e('a', 'b', 'link')], 'b', 'a')).toBe(false);
-  });
-
-  it('treats a self-link as a loop', () => {
-    expect(wouldCreateChainCycle([], 'a', 'a')).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import type { SplitLayout } from '../splitLayout';
 import type { Node } from './node';
 import type { Edge } from './edge';
 import type { CanvasMeta } from '../canvas';
@@ -74,6 +75,8 @@ export interface StationGeometry {
   planner?: StationGridGeometry;
   /** Decision 59 — bumped by a reset, so the panels lay out afresh. */
   rev?: number;
+  /** Decision 70 — My layout as a split tree (shared/splitLayout.ts); absent = carried over from the rows above. */
+  split?: SplitLayout;
 }
 
 // Structural mixin for mother-node config objects.

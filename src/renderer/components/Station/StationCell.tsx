@@ -22,6 +22,7 @@ import { useBoardStore } from '../../store/boardStore';
 import { NODE_REGISTRY } from '../nodes/registry';
 import { MotherFrameStationContext, MOTHER_TOTAL } from '../nodes/MotherFrame';
 import { beginHold } from '../nodes/MotherFrame/motherDrag';
+import { beginKeyboardMove } from './keyboardMove';
 import { makeCommandHandler } from '../Canvas/commandDispatch';
 import { resolveStationSlot, SLOT_INDEX } from './SlotResolver';
 import type { StationSlot } from '../../../shared/types';
@@ -78,9 +79,14 @@ function DragHandle({ nodeId }: { nodeId: string }) {
   return (
     <div
       role="button"
-      aria-label="Drag to swap with another panel"
+      tabIndex={0}
+      aria-label="Move this window: drag it, or press Enter and use Tab and the arrow keys"
       className="station-drag-handle"
       onPointerDown={(e) => beginHold(e, nodeId)}
+      onKeyDown={(e) => {
+        // Decision 70, F13 — the same moves with the keyboard.
+        if ((e.key === 'Enter' || e.key === ' ') && beginKeyboardMove(e.currentTarget)) { e.preventDefault(); e.stopPropagation(); }
+      }}
     >
       <svg
         aria-hidden

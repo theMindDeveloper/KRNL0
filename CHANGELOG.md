@@ -5,6 +5,27 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] — 2026-12-03
+
+### Added
+- My layout is a split you arrange any way: drag a window by its grip beside another, onto its middle to swap the two, or to the edge of the screen for the full height or width; a see-through box shows where it lands (Decision 70, split-layout F1–F12, #317).
+- Move a window with the keyboard: Tab to its grip, Enter, then Tab picks a window and the arrow keys its side (F13).
+- A new default layout: the Calendar from top to bottom, the Clock, Timer and Todos beside it; a new board and Reset open the Calendar zoomed in.
+- Drop plans, cards, events and habits on the Clock: they land at the time under the pointer.
+- `krnl window move <window> <side> <window|screen>`; `krnl window list` prints the layout.
+
+### Changed
+- Connections on the canvas are lines only: they no longer order or schedule tasks.
+- Frames are an outline, without the glassy fill.
+
+### Fixed
+- Adding a task (Add next task, the Todo) no longer moves the view to it, and Add next task gives it no time.
+- Panning with the middle button over the Calendar no longer scrolls the Calendar.
+- The AI orb follows the accent colour, not only its highlight.
+- The Timer's Away card is no longer cut off at the bottom.
+- A hidden window comes back where it was, at its old size.
+- A board opened on the website or a new computer starts on the default layout.
+
 ## [0.17.2] — 2026-11-25
 
 ### Added
