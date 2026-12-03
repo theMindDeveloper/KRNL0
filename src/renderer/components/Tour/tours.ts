@@ -92,6 +92,10 @@ export interface Tour {
   /** What it shows that a new board doesn't have yet: added as examples
    *  when missing, removed when the tour ends (tourExamples.ts). */
   examples?: ExampleKind[];
+  /** Its lines wait for the owner's check before the voice is recorded: the
+   *  tour runs with text only until then (no clip plays). Remove the flag
+   *  when the clips are in voice/. */
+  voicePending?: true;
 }
 
 /** The tours listed in a mode (menus); `krnl tour start` can still run any. */
@@ -543,6 +547,7 @@ export const TOURS: readonly Tour[] = [
   // inside the open Settings never closes it.
   {
     id: 'services',
+    voicePending: true,
     title: 'Connected services',
     summary: 'Let another app or an e-ink screen show your day, read-only',
     steps: [
