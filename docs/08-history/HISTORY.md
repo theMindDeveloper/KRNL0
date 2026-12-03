@@ -3875,7 +3875,7 @@ Typecheck clean; all tests pass.
 ## [2026-12-03] — Fix batch: camera, Away card, drops on the Clock, orb colour, connections only drawn, frames as outlines, middle-click pan
 
 **Type:** Bug Fix
-**PRs / Commits:** branch `fix/canvas-clock-timer-batch` (not merged yet)
+**PRs / Commits:** branch `fix/canvas-clock-timer-batch`, PR #318 (merged)
 **Issues:** #313, #314, #315, #316, #173 (owner decision: connections are visual only)
 **Files changed:** `src/renderer/components/Canvas/` (commandDispatch, CanvasFlow, rfAdapters), `src/renderer/components/nodes/PomoNode/index.tsx`, `src/renderer/store/dropOnTime.ts`, `src/renderer/components/nodes/ClockNode/index.tsx`, `src/renderer/components/Orb/index.tsx`, `src/renderer/components/nodes/FrameNode/index.tsx`, `src/renderer/store/chainWalker.ts`, `src/sys/commands/` (edge, task), `src/renderer/styles/` (tokens, reactflow-theme), tests
 **Summary:** Adding a task no longer moves the camera to the new card (#313). While the Timer's Away card asks, the today strip and the time links step aside so its buttons fit (#314). The Clock face takes drops like the Calendar: a plan, card or event let go on the dial lands at that time on the day and half shown (#315). The AI orb follows the accent colour everywhere (#316). Connections are only drawn (#173): every connection is the same quiet line (no task-flow glow or marching dashes), a connection that loops back is allowed (canvas, `edge add`, `task chain`), and Add next task no longer gives the new card a time. Frames are a plain outline (no glassy fill, shadow or sheen). A middle-button press on the canvas no longer starts the browser's own auto-scroll, so panning over the Calendar no longer scrolls its hours too. Typecheck and all 3,210 tests green.
@@ -3883,7 +3883,7 @@ Typecheck clean; all tests pass.
 ## [2026-12-03] — My layout as a split tree: arrange windows any way; a new default with the Calendar top to bottom
 
 **Type:** Feature
-**PRs / Commits:** branch `feat/split-layout` (not merged yet)
+**PRs / Commits:** branch `feat/split-layout`, PR #319 (merged)
 **Issues:** #317
 **Files changed:** `src/shared/splitLayout.ts` (new: the tree model), `src/shared/stationLayouts.ts` (default, carry-over, Reset zoom), `src/shared/types/board.ts`, `src/shared/schemas/board.schema.ts`, `src/shared/boardMigrate.ts`, `src/renderer/store/splitLayout.ts` (new), `src/renderer/components/Station/` (SplitStationLayout new, dropZones new, StationLayout, StationToolbar; RowsStationLayout removed), `src/renderer/components/nodes/MotherFrame/motherDrag.ts`, `src/renderer/components/ui/LayoutMenu.tsx`, `src/renderer/styles/chassis.css`, `src/sys/` (parser, SysFacade, commands/window, commands/info), `src/shared/cli/commandRegistry.ts`, `src/renderer/components/Tour/tours.ts`, tests, `docs/06-requirements/split-layout.md` (new), `docs/06-requirements/station-layouts.md`, `docs/03-architecture/decisions.md` (Decision 70)
 **Summary:** Owner (2026-12-03): "make sure the user can do the layout however he wants", and a new default where the Calendar runs from the very top to the bottom (draft A of three on the layout canvas). My layout is now a tree of rows and columns, nested as deep as needed (`layoutGeometry.station.split`, per device). Dragging a window by its grip onto another: near its edge it goes beside it (taking half its place), in its middle the two swap, at the screen's own edge it becomes a full-height column or full-width row; a see-through preview shows exactly where it lands (the common docking practice, owner: "use the standard"). Every divider resizes, with the soft snap; a hidden window comes back where it was. New boards, devices without a layout and Reset get the new default (Clock, Timer, Todos stacked left at 31 %, the Calendar right at 69 %), and new boards and Reset zoom the Calendar to 56 px an hour. Older two-row layouts are carried over unchanged as a tree. CLI: `krnl window move <window> <side> <other|screen>`, `krnl window list` prints the tree, `window swap|show|hide` use the model. A window can also be moved with the keyboard (Tab to its grip, Enter, Tab and the arrow keys, Enter), with the same preview and a spoken label. No new tour (owner); the layout tour drops its Reset step, which described the old default. The website's "canvas in the corner" first layout is gone: a board with no layout of its own always opens on the default.
@@ -3891,7 +3891,7 @@ Typecheck clean; all tests pass.
 ## [2026-12-03] — 0.18 release notes (What's new)
 
 **Type:** Docs
-**PRs/Commits:** `docs/notes-v0.18.0`
+**PRs/Commits:** `docs/notes-v0.18.0`, PR #320 (merged)
 **Files changed:** `src/shared/whatsnew.ts`, `src/renderer/components/Launch/WhatsNewDialog.tsx`, `src/renderer/assets/launch/plate-layout.webp`, `plate-clockdrop.webp`, `plate-calmcanvas.webp`, `docs/releases/v0.18.0.md`, `CHANGELOG.md`
 
 **Summary:**
@@ -3903,7 +3903,7 @@ Typecheck clean; What's new tests pass.
 ## [2026-12-03] — Release v0.18.0
 
 **Type:** Release
-**PRs/Commits:** release PR on `chore/release-v0.18.0`
+**PRs/Commits:** release PR #321 on `chore/release-v0.18.0` (merged)
 **Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
 
 **Summary:**
@@ -3911,3 +3911,18 @@ Typecheck clean; What's new tests pass.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-03] — v0.18.0 published
+
+**Type:** Release (published)
+**PRs/Commits:** tag `v0.18.0` (fix batch #318, My layout #319, notes #320, release #321); server krnl0-server #34 (v0.2.11); website krnl0-website #19
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- KRNL0 0.18.0 published on the owner's yes: My layout as a split you arrange any way (also with the keyboard), the new default layout with the Calendar zoomed in, drops on the Clock, connections as lines only, frames as outlines, and the fix batch. The draft had the Windows installer, its blockmap, `latest.yml` (0.18.0), the web app with a matching checksum, and the Apple silicon `.dmg` from the owner's Mac.
+- What's new: three designed slides (Your layout, any way · Drop plans on the Clock · A calmer canvas), approved on the canvas; pictures rendered from it at 2x.
+- Server 0.2.11 (website KRNL0 0.18.0): draft checked (11 files, `release.json` web 0.18.0, pinned image), published on the owner's yes; its Published run passed. The follow PR's own CI run never started a job; CI on main after the merge passed.
+- krnl0.com: fallback version 0.18.0 and the three 0.18 highlights in What's new (krnl0-website #19).
+- Not in this release: the Views API (uncommitted, needs its own server release). Left: the Microsoft Store package for 0.18.0 (owner submits).
