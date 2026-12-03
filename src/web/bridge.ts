@@ -12,6 +12,8 @@ import type { Json } from '../shared/sync/types';
 import type { SyncEngine } from '../shared/sync/engine';
 import type { SyncDevice, SyncInfo } from '../shared/sync/port';
 import { readServerUpdate, type ServerUpdateResult } from '../shared/sync/serverUpdate';
+import { addedKeyFrom, serviceKeysFrom, type AddServiceKeyResult, type RemoveServiceKeyResult, type ServiceKeysState } from '../shared/sync/serviceKeys';
+import { isViewName } from '../shared/views/build';
 import { newAssetId, type BoardMeta, type WebHost } from './sync/host';
 import type { WebTransport } from './sync/transport';
 import type { WebSyncStore } from './sync/store';
@@ -371,6 +373,34 @@ export function createWebBridge(d: WebBridgeDeps): KrnlBridge & { notifyStatus: 
     },
     syncServerUpdate: async (password: string, code?: string): Promise<ServerUpdateResult> => serverWrite('POST', '/api/v1/server/update', { password, ...(code ? { code } : {}) }),
     syncServerAuto: async (on: boolean, password: string, code?: string): Promise<ServerUpdateResult> => serverWrite('PUT', '/api/v1/server/update/auto', { on, password, ...(code ? { code } : {}) }),
+    // Views API keys (Decision 69): this browser's session, same origin.
+    serviceKeys: async (): Promise<ServiceKeysState> => {
+      const origin = window.location.origin;
+      try {
+        const r = await d.transport.serverCall('GET', '/api/v1/service-keys');
+        return serviceKeysFrom(origin, r.status, r.body);
+      } catch (e) {
+        return { kind: 'unreachable', origin, message: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    serviceKeyAdd: async (name: string, views: string[], boards: string[]): Promise<AddServiceKeyResult> => {
+      try {
+        const r = await d.transport.serverCall('POST', '/api/v1/service-keys', { name: name.slice(0, 60), views: views.filter(isViewName), boards: boards.slice(0, 50) });
+        return addedKeyFrom(window.location.origin, r.status, r.body);
+      } catch (e) {
+        return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    serviceKeyRemove: async (id: string): Promise<RemoveServiceKeyResult> => {
+      try {
+        const r = await d.transport.serverCall('DELETE', `/api/v1/service-keys/${encodeURIComponent(id)}`);
+        if (r.status === 200) return { ok: true, message: null };
+        const err = r.body.error as { message?: unknown } | undefined;
+        return { ok: false, message: typeof err?.message === 'string' ? err.message : `The server answered ${r.status}.` };
+      } catch (e) {
+        return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      }
+    },
     syncDevices: async (): Promise<SyncDevice[]> => {
       try {
         const r = await fetch('/api/v1/devices', { credentials: 'same-origin', cache: 'no-store' });

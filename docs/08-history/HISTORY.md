@@ -3869,3 +3869,12 @@ Typecheck clean; all tests pass.
 - Server 0.2.10 (website KRNL0 0.17.2): verified with `updater verify` (signed, 9 files match), published on the owner's yes.
 - krnl0.com: fallback version 0.17.2 and "Hold, then drag" in What's new (krnl0-website #13, merged).
 - Not yet tried on a real iPad or phone: the owner checks after updating the server. Left: the Microsoft Store package for 0.17.2 (owner submits).
+
+---
+
+## [2026-12-03] — Views API (app side): views module, Connected services, `krnl view` / `krnl service-key`
+
+**Type:** Feature
+**PRs / Commits:** branch `TMD/terminal-dashboard-integration-16cce0` (not merged yet); server side on krnl0-server `feat/read-api`
+**Files changed:** `src/shared/views/` (day, build, schema, board, time, engine), `vite.views.config.ts`, `package.json` (`build:web`), `src/shared/sync/serviceKeys.ts`, `src/shared/sync/port.ts`, `src/main/sync/` (service, index), `src/main/preload.ts`, `src/web/` (bridge, sync/transport), `src/renderer/env.d.ts`, `src/sys/commands/views.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/TopBar/` (ServicesSection, SettingsModal), `src/renderer/components/ui/SettingsIcons.tsx`, `src/renderer/styles/launch.css`, `src/renderer/components/Tour/tours.ts`, tests (`tests/unit/shared/views.test.ts`, `tests/unit/sys/views.cli.test.ts`, tours), `docs/03-architecture/decisions.md` (Decision 69), `docs/06-requirements/views-api.md`
+**Summary:** Decision 69: KRNL0 gives out views; other services show them. The views module reads a board with the app's own rules and builds `today`, `week` and `timer` (version 1: ISO moments plus display labels, `nextChangeAt`, lists capped at 100 with counts); it ships in the web bundle as `engine/views.mjs` (48.7 kB) for the server. Settings › Connected services (the picked A + B design): keys on the left, exactly what the selected key reads on the right, a new key beside a live preview, shown once, with a "first read" check that turns green. `krnl view <today|week|timer>` and `krnl service-key list|add|remove`. A guided tour (`services`); its voice clips are still to be recorded after the owner checks the lines. The earlier e-ink screen work (`src/shared/screens/`, `vite.screens.config.ts`, `scripts/screen-fonts.mjs`, `trmnl-screens*.md`) was never committed and is not part of this.

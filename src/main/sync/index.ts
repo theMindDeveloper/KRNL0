@@ -4,6 +4,7 @@
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
 import { SyncService, type SecretBox } from './service';
 import type { SyncPort } from '../../shared/sync/port';
+import { isViewName } from '../../shared/views/build';
 
 let service: SyncService | null = null;
 
@@ -55,6 +56,13 @@ export function initSync(deps: {
   // server-updates F1–F6: the server's update state, one click, night updates.
   ipcMain.handle('sync:server', async (_e, check: unknown) => s.serverUpdate(check === true));
   ipcMain.handle('sync:server-update', async (_e, password: unknown, code: unknown) => s.startServerUpdate(String(password ?? ''), typeof code === 'string' && code ? code : undefined));
+  ipcMain.handle('sync:service-keys', async () => s.serviceKeys());
+  ipcMain.handle('sync:service-key-add', async (_e, name: unknown, views: unknown, boards: unknown) => s.addServiceKey(
+    String(name ?? '').slice(0, 60),
+    (Array.isArray(views) ? views : []).filter(isViewName),
+    (Array.isArray(boards) ? boards : []).filter((b): b is string => typeof b === 'string').slice(0, 50),
+  ));
+  ipcMain.handle('sync:service-key-remove', async (_e, id: unknown) => s.removeServiceKey(String(id ?? '')));
   ipcMain.handle('sync:server-auto', async (_e, on: unknown, password: unknown, code: unknown) => s.setServerAuto(on === true, String(password ?? ''), typeof code === 'string' && code ? code : undefined));
 
   s.start();

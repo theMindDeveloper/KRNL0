@@ -210,6 +210,8 @@ const CARD = '[data-testid="task-node-root"]';
 // Decision 51 — the saved badge (it also tells how sync is doing) and its sheet.
 const SAVED = '[data-testid="topbar-live-badge"]';
 const SYNC_SHEET = '[data-testid="sync-status"]';
+const SERVICES = '[data-testid="settings-tab-services"]';
+const SERVICE_NEW = '[data-testid="services-new"]';
 // The names of the examples a tour adds (store/tourExamples.ts), so a step can ring that card.
 const EXAMPLE_MISSED_TEXT = 'Example: Read chapter 2';
 const EXAMPLE_PLAN_TEXT = 'Example: Read chapter 3';
@@ -535,6 +537,21 @@ export const TOURS: readonly Tour[] = [
       // server-updates F11: where server updates show up.
       { say: "When your server has a new version, a small dot appears on this badge. Its menu updates the server in one click, with your password: a backup first, and back by itself if anything fails. Settings, Updates, shows your server too.", target: SAVED, badge: 'SERVER UPDATES', text: 'When your server has a **new version**, a small dot appears on this badge. Its menu updates it in **one click**, with your password: a backup first, and back by itself if anything fails. **Settings › Updates** shows your server too.' },
       { say: "On your phone, open your server's address and log in. Today, the timer, your calendar, habits and the canvas, laid out for the phone. The terminal and the AI stay in this app.", target: SAVED, badge: 'ON YOUR PHONE', text: 'On your phone, open your server\'s address and **log in**: Today, the timer, calendar, habits and the canvas, laid out for the phone. The **terminal and AI** stay in this app.' },
+    ],
+  },
+  // Decision 69 — Connected services: other apps and screens read views of the board.
+  // Settings stays open through the last steps: a press on something already
+  // inside the open Settings never closes it.
+  {
+    id: 'services',
+    title: 'Connected services',
+    summary: 'Let another app or an e-ink screen show your day, read-only',
+    steps: [
+      { say: "Settings, Connected services, lets other apps and screens show your day: an e-ink screen in the hall, Home Assistant, or a friend's own screen backend. They can only read, never change anything.", press: GEAR, target: SERVICES, badge: 'CONNECTED SERVICES', text: '**Settings › Connected services** lets other apps and screens show your day: an **e-ink screen** in the hall, **Home Assistant**, a friend’s own screen backend. They can **only read**, never change anything.' },
+      { say: "Each app or screen gets its own key. Pick one, and you see exactly what it reads. If it says off, your server needs one command first: copy it, run it on the server, and restart it.", press: GEAR, target: '[data-testid="settings-services"], [data-testid="services-off"]', badge: 'YOUR KEYS', text: 'Each app or screen gets its own **key**. Pick one and you see **exactly what it reads**. If it says **OFF**, your server needs one command first: copy it, run it there, restart.' },
+      { say: "Press New key.", press: GEAR, target: SERVICE_NEW, badge: 'PRESS', text: 'Press **New key**.', waitFor: { click: SERVICE_NEW }, hint: 'Waiting for New key…' },
+      { say: "Name it after the screen, and tick what it may read: today, the week, or only the timer. On the right is exactly what it will see, built from your board.", press: SERVICE_NEW, target: '[data-testid="services-new-form"]', badge: 'NAME · WHAT · PREVIEW', text: 'Name it after the screen and tick what it may read: **Today**, **Week** or only the **Timer**. On the right is **exactly what it will see**, built from your board.' },
+      { say: "Make the key shows it once, with the address. Paste both into Terminus or your own backend. When it reads for the first time, this page turns green. Delete a key any time, and it stops at once.", press: SERVICE_NEW, target: '[data-testid="services-make"]', badge: 'SHOWN ONCE', text: '**Make the key** shows it **once**, with the address: paste both into Terminus or your own backend. When it reads for the first time, the page turns **green**. Delete a key any time and it stops at once.' },
     ],
   },
   {

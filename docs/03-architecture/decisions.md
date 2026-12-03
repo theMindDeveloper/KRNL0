@@ -3066,3 +3066,21 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** A touch drag now takes a short hold; a quick swipe always scrolls. The window-level non-passive listener makes touch scrolling wait for one cheap check. Desktop touch screens follow the same rule.
 
+
+---
+
+## Decision 69 — KRNL0 gives out views; other services show them (no screen code in KRNL0) (2026-12-03)
+
+**Status:** Accepted (owner, 2026-12-03). Requirements: [views-api.md](../06-requirements/views-api.md); server side: krnl0-server Decision S14 and `docs/requirements/views-api.md`.
+
+**Context.** The owner wants KRNL0 on TRMNL e-ink screens. A friend runs his own screen backend that also shows weather and stocks, and does not want KRNL0 as his screens' only backend. The first plan made the KRNL0 server the screens' backend and drew the pictures with app code (never committed). The owner and the friend chose **separation of concerns**: KRNL0 is a planner, not a screen dashboard; people without a screen should get no screen code and no screen updates.
+
+**Decision.**
+1. **KRNL0 offers data, not screens.** The KRNL0 server gets a read-only **Views API**: ready-to-show views (`today`, `week`, `timer`) for a scoped, read-only service key, with ETags, `nextChangeAt` and WebSocket notices. The screen's own backend — Terminus, TRMNL's service, a friend's backend — fetches a view, draws it with its own template and talks to its devices. KRNL0 has no device protocol, no rasteriser and no screen settings.
+2. **The views are built by the app's own code.** A pure module `src/shared/views/` reads a board with the app's own rules (`selectSchedule`, `routineSpansOn`, `countOn`, `habitStreak`, the pomodoro state) and returns the views. It is built into the web bundle as `engine/views.mjs` (`VIEWS_API = 1`), which the server loads; so a board schema change and its views change ship together, and the server writes no board logic of its own (server Decision S1, amended by S14). The app can show the same views itself (`krnl view today`).
+3. **Keys are managed in KRNL0.** A "Connected services" section in Settings (design drafts first) creates, lists and deletes service keys, and `krnl service-key …` does the same from the CLI (rule 8).
+4. **Templates come later, outside KRNL0.** Starter templates for Terminus and TRMNL's service live in their own repository after the API exists (one per platform: they use different template variables and no shared import format).
+
+**Not chosen.** The KRNL0 server as the screens' backend (screen code for everyone; cannot sit beside weather and stocks); a separate KRNL0 screens add-on (a second program, key, address and release train, rebuilding what Terminus already does); pictures from the API (the drawing code would return to KRNL0); raw board documents for services (every service would parse the board schema).
+
+**Consequences.** The first plan's screen work (`src/shared/screens/`, `vite.screens.config.ts`, `scripts/screen-fonts.mjs`, `trmnl-screens*.md`, the `build:web` change) was never committed and is not part of this change; its board reading (`data.ts`) becomes the start of `src/shared/views/`. `build:web` gains only the views module: no fonts, no drawing code.

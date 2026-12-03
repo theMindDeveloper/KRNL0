@@ -29,6 +29,7 @@ import * as updateCmd from './commands/update';
 import type { UpdaterPort } from '../shared/update';
 import type { SyncPort } from '../shared/sync/port';
 import * as syncCmd from './commands/sync';
+import * as viewsCmd from './commands/views';
 import { textAdd, textSet, textResize, textLook } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
 import { canvasList, canvasAdd, canvasSwitch, canvasRename, canvasDelete } from './commands/canvas';
@@ -385,6 +386,20 @@ export class SysFacade {
     }
 
     // ── Sync with the owner's server (Decision 51) ──────────────────────────
+    if (command.kind === 'view') {
+      return viewsCmd.viewShow({ boardPath: this.deps.boardPath }, command.view, command.board, command.json);
+    }
+
+    if (command.kind === 'service-key') {
+      const sync = this.deps.sync;
+      if (!sync) return { ok: false, message: 'Service keys are made in the KRNL0 app — run this in its terminal.', data: { exitCode: 2 } };
+      switch (command.sub) {
+        case 'list': return viewsCmd.serviceKeyList(sync, command.json);
+        case 'add': return viewsCmd.serviceKeyAdd(sync, command.name, command.views, command.board);
+        case 'remove': return viewsCmd.serviceKeyRemove(sync, command.id);
+      }
+    }
+
     if (command.kind === 'sync') {
       const sync = this.deps.sync;
       if (!sync) return { ok: false, message: 'Sync runs in the KRNL0 app — run this in its terminal.', data: { exitCode: 2 } };

@@ -116,6 +116,10 @@ interface KrnlBridge {
   syncServer?: (check?: boolean) => Promise<unknown>
   syncServerUpdate?: (password: string, code?: string) => Promise<unknown>
   syncServerAuto?: (on: boolean, password: string, code?: string) => Promise<unknown>
+  /** Views API keys on the server (Decision 69). */
+  serviceKeys?: () => Promise<unknown>
+  serviceKeyAdd?: (name: string, views: string[], boards: string[]) => Promise<unknown>
+  serviceKeyRemove?: (id: string) => Promise<unknown>
   onSyncStatus?: (callback: (info: unknown) => void) => () => void
 }
 

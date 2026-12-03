@@ -11,6 +11,8 @@ import { SyncEngine } from '../../shared/sync/engine';
 import { PROTOCOL, type SyncStatus } from '../../shared/sync/types';
 import type { SyncDevice, SyncInfo, SyncPort } from '../../shared/sync/port';
 import { readServerUpdate, type ServerUpdate, type ServerUpdateResult } from '../../shared/sync/serverUpdate';
+import { addedKeyFrom, serviceKeysFrom, type AddServiceKeyResult, type RemoveServiceKeyResult, type ServiceKeysState } from '../../shared/sync/serviceKeys';
+import type { ViewName } from '../../shared/views/build';
 import { DesktopHost } from './host';
 import { onAssetStored, onFileWritten, onTimelogAppended } from './observers';
 import { FileSyncStore } from './store';
@@ -238,6 +240,45 @@ export class SyncService implements SyncPort {
 
   setServerAuto(on: boolean, password: string, code?: string): Promise<ServerUpdateResult> {
     return this.serverWrite('PUT', '/api/v1/server/update/auto', { on, password, ...(code ? { code } : {}) });
+  }
+
+  /** Views API keys (Decision 69): asked with this computer's device token. */
+  async serviceKeys(): Promise<ServiceKeysState> {
+    const cfg = this.config;
+    if (!cfg) return { kind: 'not-connected' };
+    try {
+      const token = this.deps.secrets.open(cfg.sealedToken);
+      const r = await request(cfg.origin, 'GET', '/api/v1/service-keys', { caPem: cfg.caPem, token });
+      return serviceKeysFrom(cfg.origin, r.status, json(r.body));
+    } catch (e) {
+      return { kind: 'unreachable', origin: cfg.origin, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  async addServiceKey(name: string, views: ViewName[], boards: string[]): Promise<AddServiceKeyResult> {
+    const cfg = this.config;
+    if (!cfg) return { ok: false, message: 'Connect your server first.' };
+    try {
+      const token = this.deps.secrets.open(cfg.sealedToken);
+      const r = await request(cfg.origin, 'POST', '/api/v1/service-keys', { caPem: cfg.caPem, token, json: { name, views, boards } });
+      return addedKeyFrom(cfg.origin, r.status, json(r.body));
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  async removeServiceKey(id: string): Promise<RemoveServiceKeyResult> {
+    const cfg = this.config;
+    if (!cfg) return { ok: false, message: 'Connect your server first.' };
+    try {
+      const token = this.deps.secrets.open(cfg.sealedToken);
+      const r = await request(cfg.origin, 'DELETE', `/api/v1/service-keys/${encodeURIComponent(id)}`, { caPem: cfg.caPem, token });
+      if (r.status === 200) return { ok: true, message: null };
+      const err = json(r.body).error as { message?: unknown } | undefined;
+      return { ok: false, message: typeof err?.message === 'string' ? err.message : `The server answered ${r.status}.` };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   async devices(): Promise<SyncDevice[]> {
