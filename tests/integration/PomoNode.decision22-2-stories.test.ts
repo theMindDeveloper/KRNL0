@@ -763,15 +763,10 @@ describe('Story 6 — Animated task-flow edges (Decision 22.2 Fix 6)', () => {
     };
   }
 
-  it('T6.1: toRfEdge for a todo.task → todo.task connection returns type="task-flow" with animated=false (Wave C+ — CSS keyframe replaces RF default to avoid period mismatch stutter)', () => {
+  it('T6.1: a todo.task → todo.task connection is the same plain line as any other (#173: connections are only drawn)', () => {
     const rfEdge = toRfEdge(makeEdge('e1'), 'todo.task', 'todo.task');
-    // Wave C+ stutter fix: RF's built-in `.animated` class runs a 10-unit
-    // dashdraw sweep that mismatches our 22-unit strokeDasharray, causing a
-    // visible snap every 0.5s. We now set `animated: false` and run a
-    // period-matched `krnl-task-flow-dash` keyframe in reactflow-theme.css
-    // directly on the task-flow edge path instead.
     expect(rfEdge.animated).toBe(false);
-    expect(rfEdge.type).toBe('task-flow');
+    expect(rfEdge.type).toBe('default');
   });
 
   it('T6.2: toRfEdge for a pomo → todo.task connection returns animated=false, type="default"', () => {

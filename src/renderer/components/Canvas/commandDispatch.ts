@@ -31,23 +31,8 @@ import { emit, saveBoard } from '../../store/eventLog';
 import { commandCanSound, momentFromChange, soundSnapshot } from '../../sfx/soundMoments';
 import { uiSounds } from '../../sfx/uiSounds';
 
-/** Dispatch `krnl:ensure-visible` so CanvasFlow can pan the camera if the
- *  spawned rect sits outside the current viewport. No-op outside a browser
- *  (test environments) and in station mode (CanvasFlow's listener gates). */
-/** Where a node added with `clear` ended up (it may have moved off a window or card). */
-function placedAt(id: string, fallback: { x: number; y: number }): { x: number; y: number } {
-  const p = useBoardStore.getState().board?.nodes.find((n) => n.id === id)?.position ?? fallback;
-  return { x: p.x, y: p.y };
-}
-
-function notifySpawnVisible(rect: { x: number; y: number; width: number; height: number }) {
-  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
-  window.dispatchEvent(new CustomEvent('krnl:ensure-visible', { detail: rect }));
-}
-
-// Standard task card footprint — kept in sync with INITIAL_DIMS_BY_KIND in
-// rfAdapters.tsx so the camera-ensure rect matches what RF will measure.
-const TASK_RECT = { width: 220, height: 120 } as const;
+// Adding a task never moves the camera (#313): the new card takes a free spot
+// and the view stays where the user is working.
 import type { Node } from '@shared/types/node';
 import type { Board } from '@shared/types';
 import { selectSchedule } from '../../store/scheduleSelector';
@@ -1060,7 +1045,6 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       const updated = useBoardStore.getState().board;
       if (updated) void saveBoard(updated);
       emit('task.created', `subtask ${shortId(childNodeId)} added under ${shortId(nodeId)}`, { refId: childNodeId });
-      notifySpawnVisible({ ...placedAt(childNode.id, childNode.position), ...TASK_RECT });
       return;
     }
 
@@ -1153,17 +1137,14 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
         enabled: true,
       };
 
-      // Decision 63: the connection is only drawn, so the new task gets its
-      // own time where this one ends (when this one is on the Calendar).
-      const srcEnd = selectSchedule(freshBoard).placements.get(nodeId)?.endISO ?? '';
+      // #173: Add next task only adds the card and draws the line; it gets no
+      // time from the task before it (connections mean nothing).
       const { addNode, addEdge } = useBoardStore.getState();
       addNode(newNode, { clear: true });
       addEdge(edge);
-      if (/T\d{2}:\d{2}/.test(srcEnd)) makeCommandHandler(newNodeId)('task.setSchedule', { scheduledFor: srcEnd.slice(0, 16) });
       const updated = useBoardStore.getState().board;
       if (updated) void saveBoard(updated);
       emit('task.created', `next task ${shortId(newNodeId)} after ${shortId(nodeId)}`, { refId: newNodeId });
-      notifySpawnVisible({ ...placedAt(newNode.id, newNode.position), ...TASK_RECT });
       return;
     }
 
@@ -1544,7 +1525,6 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       const finalBoard = useBoardStore.getState().board;
       if (finalBoard) void saveBoard(finalBoard);
       emit('task.created', `task ${shortId(taskNodeId)} added via todo`, { refId: taskNodeId });
-      notifySpawnVisible({ ...placedAt(taskNodeId, position), ...TASK_RECT });
       return;
     }
 

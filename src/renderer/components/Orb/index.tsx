@@ -601,6 +601,9 @@ export function Orb() {
   const isSpeaking = orbState === 'speaking' || guideSpeaking;
   const isRunning = orbState === 'running';
 
+  /** The accent, darker: the orb's shaded side. */
+  const ORB_DEEP = 'color-mix(in srgb, var(--acid) 60%, #000000)';
+
   const glowFilter = isHot
     ? 'drop-shadow(0 0 28px color-mix(in srgb, var(--acid) 95%, transparent))'
     : isPurple
@@ -1007,11 +1010,13 @@ export function Orb() {
       >
         <svg viewBox="0 0 80 80" width="64" height="64">
           <defs>
+            {/* #316 — the whole orb follows the accent (only its middle did, so a
+                pink accent drew a pink-and-green orb). Running keeps its violet. */}
             <radialGradient id="orbGrad" cx="35%" cy="35%" r="70%">
-              <stop offset="0%"   stopColor="#f0ffb8" stopOpacity="1" />
+              <stop offset="0%"   style={{ stopColor: isRunning ? '#ece6ff' : 'color-mix(in srgb, var(--acid) 30%, #ffffff)' }} stopOpacity="1" />
               <stop offset="35%"  style={{ stopColor: isRunning ? '#b4a0ff' : 'var(--acid)' }} stopOpacity="0.95" />
-              <stop offset="70%"  stopColor={isRunning ? '#6b4ea8' : '#7fa830'} stopOpacity="0.9" />
-              <stop offset="100%" stopColor="#1a2f00" stopOpacity="1" />
+              <stop offset="70%"  style={{ stopColor: isRunning ? '#6b4ea8' : ORB_DEEP }} stopOpacity="0.9" />
+              <stop offset="100%" style={{ stopColor: isRunning ? '#1a1030' : 'color-mix(in srgb, var(--acid) 16%, #000000)' }} stopOpacity="1" />
             </radialGradient>
             <radialGradient id="orbHi" cx="32%" cy="28%" r="22%">
               <stop offset="0%"   stopColor="#ffffff" stopOpacity="0.95" />
@@ -1039,7 +1044,7 @@ export function Orb() {
             <ellipse cx="40" cy="36" rx="22" ry="7"
               style={{ fill: isRunning ? '#b4a0ff' : 'var(--acid)' }} opacity="0.35" />
             <ellipse cx="40" cy="44" rx="18" ry="5"
-              fill={isRunning ? '#6b4ea8' : '#7fa830'} opacity="0.4" />
+              style={{ fill: isRunning ? '#6b4ea8' : ORB_DEEP }} opacity="0.4" />
           </g>
           <ellipse cx="32" cy="30" rx="9" ry="6" fill="url(#orbHi)" />
           <circle cx="29" cy="27" r="2" fill="#ffffff" opacity="0.9" />

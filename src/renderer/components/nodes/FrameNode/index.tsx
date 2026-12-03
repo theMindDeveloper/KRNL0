@@ -1,5 +1,5 @@
 /**
- * FrameNode — glassy 3D-ish container that softly groups nodes whose center
+ * FrameNode — an outlined container that softly groups nodes whose center
  * lands inside its bounds. The frame is a regular RF child node (non-mother)
  * with L/R link handles, NodeResizer (corners + edges), and a label strip.
  *
@@ -9,11 +9,8 @@
  *   - dragging a non-frame node and releasing it computes which frame (if any)
  *     contains its center and rewrites `state.childIds` accordingly.
  *
- * Visual: linear-gradient body for the glassy back, a left-edge highlight
- * stripe for the side reflection, an inner highlight border, and a subtle
- * outer ambient shadow. backdrop-filter blur is intentionally omitted — the
- * canvas-wide pan cost of a single full-frame backdrop filter is too high.
- * The illusion is created with gradients only, which composite cheaply.
+ * Visual (owner, 2026-12-03): just a 1 px outline in var(--frame-edge), no
+ * fill, shadow or highlight (it was a glassy box).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -147,22 +144,6 @@ export function FrameNode({
           <path d="M13 5L5 13M13 9L9 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       </NodeResizeControl>
-
-      {/* Faint left-edge sheen — barely visible, just enough to suggest glass. */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          top: 10,
-          bottom: 10,
-          left: 0,
-          width: 3,
-          borderRadius: '12px 0 0 12px',
-          background:
-            'linear-gradient(90deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0) 100%)',
-          pointerEvents: 'none',
-        }}
-      />
 
       {/* Label strip — top-left tag. Click to edit. */}
       <div

@@ -144,21 +144,15 @@ export function toRfEdge(
   srcKind: string,
   tgtKind: string
 ): RFEdge {
-  const isTaskFlow =
-    (srcKind === 'todo.task' && (tgtKind === 'todo.task' || tgtKind === 'habit.lane')) ||
-    (srcKind === 'habit.lane' && tgtKind === 'todo.task');
+  // #173 (owner, 2026-12-03): connections are only drawn, so every one is the
+  // same plain line, whatever kinds it joins (no "task flow" look).
+  void srcKind;
+  void tgtKind;
   return {
     id: edge.id,
     source: edge.from.nodeId,
     target: edge.to.nodeId,
-    type: isTaskFlow ? 'task-flow' : 'default',
-    // animated:false on task-flow edges so RF does NOT attach its `.animated`
-    // class. RF's default `dashdraw` keyframe sweeps stroke-dashoffset 10 → 0
-    // over 0.5s, which is a 10-unit sweep on our 22-unit `strokeDasharray`
-    // ('14 8'). Mismatched period → visible snap every 0.5s = the stutter
-    // bug. Instead, our period-matched `krnl-task-flow-dash` keyframe in
-    // reactflow-theme.css runs on the task-flow edge path directly (1.6s,
-    // 22 → 0) so the dash march loops seamlessly without RF's interference.
+    type: 'default',
     animated: false,
     data: { edge },
   };
