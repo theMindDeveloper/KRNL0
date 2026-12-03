@@ -3926,3 +3926,15 @@ Typecheck clean; all tests pass.
 - Server 0.2.11 (website KRNL0 0.18.0): draft checked (11 files, `release.json` web 0.18.0, pinned image), published on the owner's yes; its Published run passed. The follow PR's own CI run never started a job; CI on main after the merge passed.
 - krnl0.com: fallback version 0.18.0 and the three 0.18 highlights in What's new (krnl0-website #19).
 - Not in this release: the Views API (uncommitted, needs its own server release). Left: the Microsoft Store package for 0.18.0 (owner submits).
+
+---
+
+## [2026-12-04] — Frames are an outline in every style
+
+**Type:** Bug Fix
+**PRs/Commits:** `fix/frame-outline-every-style`
+**Files changed:** `src/renderer/themes/manifests.ts`, `tests/unit/renderer/frameOutline.test.ts`
+
+**Summary:**
+- 0.18.0 made frames an outline in the base tokens only. Pro (light and dark) and the five other styles set their own `--frame-bg` and `--frame-shadow`, so the glassy fill and the shadow came back. Every style now has `--frame-bg: transparent` and `--frame-shadow: none`; Pro's edge is stronger (dark 0.30, light 0.40) so the outline reads.
+- A test checks every style and mode, and the base tokens, so a style can't bring the glass back.
