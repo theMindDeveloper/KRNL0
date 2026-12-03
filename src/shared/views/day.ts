@@ -171,7 +171,12 @@ function readTimer(nodes: readonly Node[], nowMs: number, now: Wall, tz: string)
     return { ...base, status: endsAt !== null && nowMs >= endsAt ? 'over' : 'focus', endsAt, leftMin: null };
   }
   if (st.status === 'paused') return { ...base, status: 'paused', endsAt: null, leftMin: Math.max(0, Math.round(sessionMin - workSec / 60)) };
-  if (st.status === 'break' && startedAt !== null) return { ...base, status: 'break', endsAt: startedAt + breakMin * 60_000, leftMin: null };
+  if (st.status === 'break' && startedAt !== null) {
+    // A break whose time is up is over: the timer waits for the next session
+    // (the board keeps 'break' until the app opens again).
+    const endsAt = startedAt + breakMin * 60_000;
+    if (nowMs < endsAt) return { ...base, status: 'break', endsAt, leftMin: null };
+  }
   return { ...base, status: 'idle', endsAt: null, leftMin: null, startedAt: null };
 }
 

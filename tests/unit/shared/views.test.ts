@@ -77,6 +77,14 @@ describe('today (F1, F2)', () => {
     expect(after.nextChangeAt).toBe('2026-12-04T00:00:00+01:00');
   });
 
+  it('a break whose time is up is over: idle, not a break that ended hours ago', () => {
+    const b = board({ pomo: { status: 'break', startedAt: '2026-12-03T08:00:00.000Z', durationMin: 25, breakMin: 5, label: 'Write report', sessionsCompleted: 1, activeTaskId: null, history: [], pausedAt: null, sessionWorkSec: 0, pausedElapsedMs: 0 } });
+    const during = buildView('today', b, opts(Date.UTC(2026, 11, 3, 8, 2))) as TodayView;
+    expect(during.timer).toMatchObject({ status: 'break', endsLabel: '09:05' });
+    const later = buildView('today', b, opts(Date.UTC(2026, 11, 3, 20, 0))) as TodayView;
+    expect(later.timer).toMatchObject({ status: 'idle', endsAt: null });
+  });
+
   it('a routine event becomes an agenda item with labels and moments', () => {
     const b = board({
       habits: [{ id: 'r1', name: 'Team call', kind: 'routine', place: 'Zoom', createdAt: '2026-11-01T00:00:00.000Z', log: [], archived: false, color: 'acid', schedule: { kind: 'daily', timeOfDay: '10:00', durationMin: 30 } }],
