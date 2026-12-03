@@ -41,7 +41,6 @@ import {
 import type { AnyNode as SharedAnyNode, AnyEdge } from '../../shared/dispatch/types';
 import { TASK_STEP_X, TASK_STEP_Y, MOTHER_OFFSET_Y } from '../layout';
 import { placeClear } from '../../shared/spawnPlace';
-import { wouldCreateChainCycle } from '../../renderer/store/chainWalker';
 import { unscheduleOne } from '../../renderer/store/chainSchedule';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
@@ -679,9 +678,6 @@ export async function taskChain(ctx: TaskCtx, refs: string[]): Promise<SysResult
         e.to.command === 'task.activate',
     );
     if (exists) continue;
-    if (wouldCreateChainCycle(board.edges, fromId, toId)) {
-      return { ok: false, message: `task chain: linking ${fromId.slice(0, 8)} → ${toId.slice(0, 8)} would create a loop.` };
-    }
     board.edges = [
       ...board.edges,
       {

@@ -6,8 +6,7 @@
  *     (NOT source.id — same chain level, not a subtask).
  *   - Creates exactly ONE task.next edge from source to the new task.
  *   - Appends a TodoItem on the parent TodoNode (bidirectional invariant).
- *   - selectScheduledTasksForRange places the new task AFTER source when
- *     source is anchored.
+ *   - The new task gets no time from the source (#173).
  *   - Layer matches source.layer (not source.layer + 1).
  *   - Position is offset to the right of source (horizontal flow).
  */
@@ -196,7 +195,7 @@ describe('task.addNext — creates a sibling-level sequential successor', () => 
     expect(newTask.position.y).toBe(420);
   });
 
-  it('selectScheduledTasksForRange places the new task AFTER source when source is anchored', () => {
+  it('the new task gets no time from the source (#173: connections are only drawn)', () => {
     useBoardStore
       .getState()
       .setBoard(makeBoardWithSource({ scheduledFor: '2026-05-20T10:00' }));
@@ -204,26 +203,10 @@ describe('task.addNext — creates a sibling-level sequential successor', () => 
     handler('task.addNext', { text: 'after', durationMin: 30 });
 
     const board = useBoardStore.getState().board!;
-    const inRange = selectScheduledTasksForRange(
-      board,
-      '2026-05-20T00:00',
-      '2026-05-21T00:00',
-    );
-    expect(inRange).toHaveLength(2);
-    const source = inRange.find((p) => p.taskId === 'task-source')!;
-    const newTask = board.nodes.find(
-      (n) => n.kind === 'todo.task' && n.id !== 'task-source',
-    )!;
-    const next = inRange.find((p) => p.taskId === newTask.id)!;
-
-    // Source: anchored at 10:00, 25min focus (1 session, no breaks) → ends 10:25.
-    expect(source.startISO).toBe('2026-05-20T10:00');
-    expect(source.endISO).toBe('2026-05-20T10:25');
-    // Next: starts exactly when source ends.
-    // #180: Todo creates EVENTS only — no break expansion. Next (event 30min)
-    // runs 10:25–10:55 exactly.
-    expect(next.startISO).toBe('2026-05-20T10:25');
-    expect(next.endISO).toBe('2026-05-20T10:55');
+    const inRange = selectScheduledTasksForRange(board, '2026-05-20T00:00', '2026-05-21T00:00');
+    expect(inRange.map((p) => p.taskId)).toEqual(['task-source']);
+    const newTask = board.nodes.find((n) => n.kind === 'todo.task' && n.id !== 'task-source')!;
+    expect((newTask.state as TaskState).scheduledFor).toBeUndefined();
   });
 
   it('no-op when text is empty / whitespace', () => {

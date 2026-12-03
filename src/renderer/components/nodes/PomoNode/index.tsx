@@ -729,8 +729,9 @@ export function PomoNode({
             />
           )}
 
-          {/* Today as one line over the day strip, in both modes (hidden in a short window). */}
-          {(observe || oneFace) && compact < 2 && !askRec && (
+          {/* Today as one line over the day strip, in both modes (hidden in a short window,
+              and while the Away card asks: its buttons need the room, #314). */}
+          {(observe || oneFace) && compact < 2 && !askRec && !away && (
             <div style={{ marginTop: inStation ? 4 : 12 }}>
               <ObserveDash part="today" state={state} liveMs={observedMs} library={tagLibrary} nowMs={Date.now()} plain={easy} />
             </div>
@@ -892,7 +893,7 @@ export function PomoNode({
             </div>
           )}
           {/* #207 — fix recorded time where it happens: stop at the real time, or add forgotten time. */}
-          {compact < 1 && <PomoTimeLinks state={state} />}
+          {compact < 1 && !away && <PomoTimeLinks state={state} />}
           </div>
 
         </div>

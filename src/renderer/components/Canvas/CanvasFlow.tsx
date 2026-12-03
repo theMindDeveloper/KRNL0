@@ -39,7 +39,6 @@ import '@xyflow/react/dist/style.css';
 import { useBoardStore } from '../../store/boardStore';
 import { isEasyBoard } from '../../store/uiMode';
 import { saveBoard, emit } from '../../store/eventLog';
-import { wouldCreateChainCycle } from '../../store/chainWalker';
 import { useViewportPersistence } from '../../store/useViewportPersistence';
 import { NODE_TYPES } from '../nodes/registry';
 import { toRfNode, toRfEdge, type KrnlRFNode, type RFNodeData } from './rfAdapters';
@@ -135,76 +134,6 @@ const BoldSetContext = createContext<ReadonlySet<string>>(EMPTY_BOLD_SET);
 
 // ── Edge components ───────────────────────────────────────────────────────────
 
-function TaskFlowEdge({
-  id,
-  source,
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  sourcePosition,
-  targetPosition,
-}: EdgeProps) {
-  // Bold when this edge's source is in the active bold set. The set is computed
-  // in CanvasFlowInner and covers direct children of the hovered mother node
-  // (todo.task → todo mother, habit.lane → habit mother). Context read is
-  // O(1); no additional store subscription per edge component.
-  const boldSet = useContext(BoldSetContext);
-  const bold = boldSet.has(source);
-
-  const [edgePath] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  });
-  // Styling mirrors frontendref/LifeOS Whiteboard.html .connections path.task-edge
-  // (cyan, 3px, rounded caps, cyan drop-shadow glow) PLUS an opacity gradient
-  // along source→target so the trail reads as "energy flowing into the task":
-  // dim at the source side, full glow at the target side.
-  //
-  // gradientUnits=userSpaceOnUse means the gradient axis is anchored to the
-  // actual (sourceX,sourceY)→(targetX,targetY) coordinates rather than the
-  // path's bounding box — so the fade direction is correct for any edge
-  // orientation (horizontal, vertical, diagonal, curved).
-  //
-  // The seamless dash march comes from .react-flow__edge-task-flow.animated CSS
-  // in reactflow-theme.css — period-matched to dasharray "14 8" so no hitch.
-  const gradId = `krnl-task-flow-grad-${id}`;
-  return (
-    <>
-      <defs>
-        <linearGradient
-          id={gradId}
-          gradientUnits="userSpaceOnUse"
-          x1={sourceX}
-          y1={sourceY}
-          x2={targetX}
-          y2={targetY}
-        >
-          <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.35" />
-          <stop offset="45%" stopColor="var(--cyan-glow)" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="var(--cyan-glow)" stopOpacity="1" />
-
-        </linearGradient>
-      </defs>
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        style={{
-          stroke: `url(#${gradId})`,
-          strokeWidth: bold ? 4 : 3,
-          strokeDasharray: '14 8',
-          strokeLinecap: 'round',
-          opacity: 1,
-        }}
-      />
-    </>
-  );
-}
-
 function DefaultEdge({
   id,
   source,
@@ -214,9 +143,10 @@ function DefaultEdge({
   targetY,
   sourcePosition,
   targetPosition,
-  data,
 }: EdgeProps) {
-  // Bold when this edge's source is in the active bold set (same as TaskFlowEdge).
+  // #173 (owner, 2026-12-03): a connection is only a drawing. Every one looks
+  // the same quiet line, whatever it joins; no flow, glow or "active" colour
+  // that would suggest it does something. Bold while its source is hovered.
   const boldSet = useContext(BoldSetContext);
   const bold = boldSet.has(source);
 
@@ -228,23 +158,21 @@ function DefaultEdge({
     targetY,
     targetPosition,
   });
-  const active = (data as { edge?: { enabled?: boolean } } | undefined)?.edge?.enabled === true;
   return (
     <BaseEdge
       id={id}
       path={edgePath}
       style={{
-        stroke: active ? 'var(--acid)' : 'var(--ink-3)',
-        strokeWidth: bold ? (active ? 2.5 : 2) : (active ? 1.5 : 1),
-        strokeDasharray: active ? undefined : '4 4',
-        opacity: bold ? 1 : (active ? 1 : 0.6),
+        stroke: 'var(--ink-3)',
+        strokeWidth: bold ? 2 : 1.5,
+        strokeLinecap: 'round',
+        opacity: bold ? 1 : 0.7,
       }}
     />
   );
 }
 
 const EDGE_TYPES = {
-  'task-flow': TaskFlowEdge,
   default: DefaultEdge,
 };
 
@@ -562,20 +490,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // focus the camera on a particular thing (search jump, chain head, etc.).
   const ensureVisible = useCameraEnsureVisible(canvasContainerRef);
 
-  // krnl:ensure-visible — commandDispatch fires this after spawning a task
-  // (todo.add, task.addSubtask, task.addNext) so the camera pans if the
-  // newly-created node is offscreen. Station mode: no-op (mothers/tasks are
-  // already framed by the panel layout; yanking the embedded canvas would
-  // disorient).
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onEnsureVisible = (e: Event) => {
-      const detail = (e as CustomEvent<{ x: number; y: number; width: number; height: number }>).detail;
-      if (!detail) return;
-      if (isStationShown(useBoardStore.getState().board?.layoutMode)) return;
-      ensureVisible(detail);
-    };
-    window.addEventListener('krnl:ensure-visible', onEnsureVisible);
     // "Show" on an event (and anything drawn inside a canvas window): the
     // camera goes to the thing itself, not to the window's middle (a large
     // Calendar's middle left the event off screen).
@@ -590,7 +506,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     };
     window.addEventListener(REVEAL_ELEMENT_EVENT, onReveal);
     return () => {
-      window.removeEventListener('krnl:ensure-visible', onEnsureVisible);
       window.removeEventListener(REVEAL_ELEMENT_EVENT, onReveal);
     };
   }, [ensureVisible, screenToFlowPosition]);
@@ -651,6 +566,19 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
+  }, []);
+
+  // The middle button pans the canvas, also over a window that scrolls (the
+  // Calendar's hours, a list). The browser's own middle-click auto-scroll
+  // started there too, so moving up and down scrolled that window while the
+  // canvas panned. Its default is stopped here; the pan (d3-zoom) still gets
+  // the press, since nothing stops it from spreading.
+  useEffect(() => {
+    const el = canvasContainerRef.current;
+    if (!el) return;
+    const onMiddleDown = (e: MouseEvent): void => { if (e.button === 1) e.preventDefault(); };
+    el.addEventListener('mousedown', onMiddleDown, { capture: true });
+    return () => el.removeEventListener('mousedown', onMiddleDown, { capture: true });
   }, []);
 
   // Mouse-wheel = zoom (canvas-app convention). The trackpad-first config
@@ -1439,12 +1367,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         e.from.event === event,
     );
     if (duplicate) return;
-    // A task.next loop leaves the chain with no start task, which makes every
-    // task in it disappear from Calendar and Clock — refuse to close one.
-    if (event === 'task.next' && wouldCreateChainCycle(existingEdges, conn.source, conn.target)) {
-      emit('sys.error', 'link refused: it would make the task chain loop back on itself', { severity: 'warn' });
-      return;
-    }
+    // #173: a connection is only a drawing, so a line that loops back is allowed
+    // (nothing is placed by connections since Decision 63).
 
     const targetCommand = tgtIsHabitLane ? 'habit.markDone' : 'task.activate';
     const edge: KrnlEdge = isTaskFlow

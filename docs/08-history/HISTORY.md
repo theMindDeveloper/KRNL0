@@ -3869,3 +3869,13 @@ Typecheck clean; all tests pass.
 - Server 0.2.10 (website KRNL0 0.17.2): verified with `updater verify` (signed, 9 files match), published on the owner's yes.
 - krnl0.com: fallback version 0.17.2 and "Hold, then drag" in What's new (krnl0-website #13, merged).
 - Not yet tried on a real iPad or phone: the owner checks after updating the server. Left: the Microsoft Store package for 0.17.2 (owner submits).
+
+---
+
+## [2026-12-03] — Fix batch: camera, Away card, drops on the Clock, orb colour, connections only drawn, frames as outlines, middle-click pan
+
+**Type:** Bug Fix
+**PRs / Commits:** branch `fix/canvas-clock-timer-batch` (not merged yet)
+**Issues:** #313, #314, #315, #316, #173 (owner decision: connections are visual only)
+**Files changed:** `src/renderer/components/Canvas/` (commandDispatch, CanvasFlow, rfAdapters), `src/renderer/components/nodes/PomoNode/index.tsx`, `src/renderer/store/dropOnTime.ts`, `src/renderer/components/nodes/ClockNode/index.tsx`, `src/renderer/components/Orb/index.tsx`, `src/renderer/components/nodes/FrameNode/index.tsx`, `src/renderer/store/chainWalker.ts`, `src/sys/commands/` (edge, task), `src/renderer/styles/` (tokens, reactflow-theme), tests
+**Summary:** Adding a task no longer moves the camera to the new card (#313). While the Timer's Away card asks, the today strip and the time links step aside so its buttons fit (#314). The Clock face takes drops like the Calendar: a plan, card or event let go on the dial lands at that time on the day and half shown (#315). The AI orb follows the accent colour everywhere (#316). Connections are only drawn (#173): every connection is the same quiet line (no task-flow glow or marching dashes), a connection that loops back is allowed (canvas, `edge add`, `task chain`), and Add next task no longer gives the new card a time. Frames are a plain outline (no glassy fill, shadow or sheen). A middle-button press on the canvas no longer starts the browser's own auto-scroll, so panning over the Calendar no longer scrolls its hours too. Typecheck and all 3,210 tests green.
