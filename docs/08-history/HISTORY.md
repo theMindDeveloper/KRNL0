@@ -3887,3 +3887,15 @@ Typecheck clean; all tests pass.
 **Issues:** #317
 **Files changed:** `src/shared/splitLayout.ts` (new: the tree model), `src/shared/stationLayouts.ts` (default, carry-over, Reset zoom), `src/shared/types/board.ts`, `src/shared/schemas/board.schema.ts`, `src/shared/boardMigrate.ts`, `src/renderer/store/splitLayout.ts` (new), `src/renderer/components/Station/` (SplitStationLayout new, dropZones new, StationLayout, StationToolbar; RowsStationLayout removed), `src/renderer/components/nodes/MotherFrame/motherDrag.ts`, `src/renderer/components/ui/LayoutMenu.tsx`, `src/renderer/styles/chassis.css`, `src/sys/` (parser, SysFacade, commands/window, commands/info), `src/shared/cli/commandRegistry.ts`, `src/renderer/components/Tour/tours.ts`, tests, `docs/06-requirements/split-layout.md` (new), `docs/06-requirements/station-layouts.md`, `docs/03-architecture/decisions.md` (Decision 70)
 **Summary:** Owner (2026-12-03): "make sure the user can do the layout however he wants", and a new default where the Calendar runs from the very top to the bottom (draft A of three on the layout canvas). My layout is now a tree of rows and columns, nested as deep as needed (`layoutGeometry.station.split`, per device). Dragging a window by its grip onto another: near its edge it goes beside it (taking half its place), in its middle the two swap, at the screen's own edge it becomes a full-height column or full-width row; a see-through preview shows exactly where it lands (the common docking practice, owner: "use the standard"). Every divider resizes, with the soft snap; a hidden window comes back where it was. New boards, devices without a layout and Reset get the new default (Clock, Timer, Todos stacked left at 31 %, the Calendar right at 69 %), and new boards and Reset zoom the Calendar to 56 px an hour. Older two-row layouts are carried over unchanged as a tree. CLI: `krnl window move <window> <side> <other|screen>`, `krnl window list` prints the tree, `window swap|show|hide` use the model. A window can also be moved with the keyboard (Tab to its grip, Enter, Tab and the arrow keys, Enter), with the same preview and a spoken label. No new tour (owner); the layout tour drops its Reset step, which described the old default. The website's "canvas in the corner" first layout is gone: a board with no layout of its own always opens on the default.
+
+## [2026-12-03] — 0.18 release notes (What's new)
+
+**Type:** Docs
+**PRs/Commits:** `docs/notes-v0.18.0`
+**Files changed:** `src/shared/whatsnew.ts`, `src/renderer/components/Launch/WhatsNewDialog.tsx`, `src/renderer/assets/launch/plate-layout.webp`, `plate-clockdrop.webp`, `plate-calmcanvas.webp`, `docs/releases/v0.18.0.md`, `CHANGELOG.md`
+
+**Summary:**
+- The 0.18 What's new, as approved on the canvas "KRNL0 0.18 · What's new": Your layout, any way · Drop plans on the Clock · A calmer canvas, with the more list.
+- Release notes `docs/releases/v0.18.0.md` and the CHANGELOG `[0.18.0] — unreleased` section, ready for `npm run release -- prepare minor`.
+
+Typecheck clean; What's new tests pass.
