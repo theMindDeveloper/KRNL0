@@ -14,6 +14,10 @@
 
 import { useBoardStore } from '../../../store/boardStore';
 import { saveBoard } from '../../../store/eventLog';
+import { changeSplit } from '../../../store/splitLayout';
+import { dropAt, type Drop, type Rect } from '../../Station/dropZones';
+import { previewEl, showPreview } from '../../Station/dropPreview';
+import { isWindow, moveBeside, moveToEdge, swapWindows, type LayoutWindow } from '../../../../shared/splitLayout';
 
 /** Kept for code that still recognises the old native drag payload. */
 export const MOTHER_DRAG_MIME = 'application/x-krnl0-mother';
@@ -171,7 +175,14 @@ function land(frames: HTMLElement[], ghosts: HTMLElement[]): void {
   }
 }
 
-function swapInStore(a: string, b: string): void {
+function swapInStore(a: string, b: string, inSplit = false): void {
+  // Decision 70 — in My layout the split tree swaps the two windows' places and sizes.
+  if (inSplit) {
+    const nodes = useBoardStore.getState().board?.nodes ?? [];
+    const ka = nodes.find((n) => n.id === a)?.kind;
+    const kb = nodes.find((n) => n.id === b)?.kind;
+    if (isWindow(ka) && isWindow(kb)) { changeSplit((l) => swapWindows(l, ka, kb)); return; }
+  }
   useBoardStore.getState().swapMotherSlots(a, b);
   const board = useBoardStore.getState().board;
   if (board) void saveBoard(board);
@@ -204,6 +215,11 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
   let lastX = startX; let lastY = startY;
   let raf = 0;
   let prevCursor = '';
+  // Decision 70 — in My layout: the window rectangles (measured once, at pick-up),
+  // the drop under the pointer, and its see-through preview.
+  let split: { area: Rect; windows: Array<{ window: LayoutWindow; rect: Rect }>; carried: LayoutWindow } | null = null;
+  let drop: Drop | null = null;
+  let preview: HTMLElement | null = null;
 
   const frameLoop = (): void => {
     if (!ghost) return;
@@ -238,9 +254,26 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
     prevCursor = document.body.style.cursor;
     document.body.style.cursor = 'grabbing';
     raf = requestAnimationFrame(frameLoop);
+    const areaEl = source.closest<HTMLElement>('[data-split-area]');
+    const carried = source.closest<HTMLElement>('[data-split-window]')?.dataset.splitWindow;
+    if (areaEl && isWindow(carried)) {
+      const windows: Array<{ window: LayoutWindow; rect: Rect }> = [];
+      areaEl.querySelectorAll<HTMLElement>('[data-split-window]').forEach((el) => {
+        const w = el.dataset.splitWindow;
+        if (isWindow(w)) windows.push({ window: w, rect: boxOf(el) });
+      });
+      split = { area: boxOf(areaEl), windows, carried };
+      preview = previewEl();
+      document.body.appendChild(preview);
+    }
   };
 
   const hitTest = (): void => {
+    if (split) {
+      drop = dropAt(split.area, split.windows, split.carried, px, py);
+      showPreview(preview, drop);
+      return;
+    }
     const under = document.elementFromPoint(px, py);
     const frame = under?.closest<HTMLElement>('.mother-frame[data-tour]') ?? null;
     if (frame && frame !== source) markDropTarget(frame);
@@ -255,6 +288,29 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
     cancelAnimationFrame(raf);
     if (picked) document.body.style.cursor = prevCursor;
     holding = false;
+    preview?.remove();
+    preview = null;
+  }
+
+  /** My layout: let go on a drop (beside, along the edge, swap), or nowhere (back). */
+  function releaseSplit(d: Drop | null): void {
+    if (!d || !split) { release(null); return; }
+    const carried = split.carried;
+    if (d.kind === 'swap') {
+      const target = useBoardStore.getState().board?.nodes.find((n) => n.isMother && n.kind === d.target);
+      if (target) { release(target.id); return; } // the swap flight, as before
+      // The canvas is no node: just change places.
+      cleanup();
+      endMotherDrag();
+      changeSplit((l) => swapWindows(l, carried, d.target));
+      if (source && ghost) land([source], [ghost]);
+      return;
+    }
+    cleanup();
+    endMotherDrag();
+    changeSplit((l) => (d.kind === 'edge' ? moveToEdge(l, carried, d.side) : moveBeside(l, carried, d.target, d.side)));
+    // The window is drawn in its new place; the picture fades away over it.
+    if (source && ghost) land([source], [ghost]);
   }
 
   function release(targetId: string | null): void {
@@ -285,7 +341,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
     const still = reducedMotion() || typeof held.animate !== 'function';
     const other = targetId ? frameOf(targetId) : null;
     if (!targetId || !other || still) {
-      if (targetId) swapInStore(nodeId, targetId);
+      if (targetId) swapInStore(nodeId, targetId, split !== null);
       // Back to its own slot (or, without motion, just gone).
       const back = still || targetId ? null : fly(held, heldLocal, layer.local(from0), tilt);
       let returned = false;
@@ -303,7 +359,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
     const otherGhost = ghostOf(other, otherFrom, 9000, layer.position);
     layer.host.insertBefore(otherGhost, held); // under the held one
     const flights = [fly(held, heldLocal, toA, tilt, true), fly(otherGhost, otherFrom, toB, '', true)];
-    swapInStore(nodeId, targetId);
+    swapInStore(nodeId, targetId, split !== null);
 
     // The real windows, already at their new size, fade in under the
     // pictures during the flight — no moment where a window is the wrong shape.
@@ -334,6 +390,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
   }
   function onUp(): void {
     if (!picked) { cleanup(); return; }
+    if (split) { releaseSplit(drop); return; }
     release(currentTarget?.dataset.tour ?? null);
   }
   function onCancel(): void { release(null); }

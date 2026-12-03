@@ -3066,3 +3066,23 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** A touch drag now takes a short hold; a quick swipe always scrolls. The window-level non-passive listener makes touch scrolling wait for one cheap check. Desktop touch screens follow the same rule.
 
+
+---
+
+## Decision 70 — My layout is a split tree: drag onto an edge to split, onto the middle to swap (2026-12-03)
+
+**Status:** Accepted (owner, 2026-12-03). Requirements: [split-layout.md](../06-requirements/split-layout.md). Issue #317. Supersedes the slot system of ADR 0008 § 4.2 and the two-row My layout of Decisions 54, 58–60 (Free canvas unchanged). Decision 69 is the Views API (another branch).
+
+**Context.** The owner wants "the user to do the layout however he wants", and a new default where the Calendar runs from the very top to the bottom with Clock, Timer and Todos stacked beside it (draft A of three, picked on the layout drafts canvas; drafts B and C must be possible too). My layout today has fixed places (`stationSlot`: top-left … bottom-strip) in two rows of `react-resizable-panels` groups; windows can only swap places. None of the three drafts fits two rows.
+
+**Decision.**
+1. **A tree.** `layoutGeometry.station.tree` is `Split = { dir: 'row' | 'column'; parts: Array<{ share: number; item: Split | { window: StationWindow } }> }`. Rows are side by side, columns stacked; shares add up to 1. The leaves are the Station's windows (`pomo`, `todo`, `habit`, `calendar`, `clock`, `analytics`, `term`, `canvas`). Hidden windows are not in the tree; `station.hiddenAt` remembers each one's last neighbour and side, so showing it puts it back (F7).
+2. **Pure model in `src/shared/splitLayout.ts`.** `defaultTree()`, `split(tree, window, target, side)`, `edge(tree, window, side)`, `swap`, `remove` (with close-up: a split left with one part is replaced by it; shares renormalised), `resize(tree, path, shares)`, `show/hide`, `fromRows(oldGeometry)` (migration), `isValid` and `print`. Every function returns a valid tree (NF3). The app and `krnl window …` both use it.
+3. **Drawing.** A recursive `SplitView` renders a split as one `react-resizable-panels` `Group` (horizontal for a row, vertical for a column) with a `Panel` per part, nested as deep as the tree; the existing soft snap and minimum sizes apply per group. Each leaf is today's `StationCell` (window, handle, frame), looked up by kind, not by slot.
+4. **Dragging.** The existing pick-up (`beginHold`, the handle) is kept. While a window is carried, the drop target under the pointer is found from rectangles measured once per drag (as the Calendar drag does, Decision 63): the window under the pointer and its zone (within a quarter of its size from an edge, at least 44 px; else the middle), or the Station's own edge band. Zones are not drawn: a see-through preview of exactly the area the window will take is (owner: "use the standard" — VS Code editor groups, browser tab docking; drafts D1–D3 on the layout canvas). It is drawn by the pointer handler on one overlay element: no React state per move (NF4). On release one model call changes the tree and one save writes it.
+5. **Default and first layout.** `withResetLayout` and `migrateFreshDeviceLayout` (Decision 68) write `defaultTree()`: `row[ column[clock .37, pomo .27, todo .36] .31, calendar .69 ]`, with Habits, Analytics, Terminal and Canvas hidden, and set the Calendar mother's `zoom` to 2 (F9). `stationSlot` and `stationHidden` are no longer read; a board saved before keeps them (ignored) and gets its tree from `fromRows` on open (F10).
+6. **Per device.** The tree lives in `layoutGeometry`, a per-device key (never synced, `shared/sync/shape.ts`).
+
+**Not chosen.** (1) More fixed presets (drafts A, B, C as three more slot layouts): exactly what the owner did not want ("however he wants"), and Decision 60 retired presets for that reason. (2) A free grid (windows at x/y/w/h on a 12-column grid): overlaps and gaps need rules of their own, and resizing one window would not resize its neighbour. (3) A docking library (rc-dock, golden-layout, FlexLayout): tabs, floating panels and their own look and drag we would have to fight; `react-resizable-panels` is already in the app and nests.
+
+**Consequences.** `SlotResolver`, the classic and the rows Station components and `stationSlot` go once the tree draws everything; `krnl window swap|show|hide|size` move onto the model; `krnl window move` and the tree print are new. The layout tour gains the edge drop. Free canvas, the phone shell and the window frames are unchanged.

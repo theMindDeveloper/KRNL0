@@ -1,5 +1,7 @@
 # Layouts (My layout, Free canvas)
 
+*Decision 70 (2026-12-03): My layout is now a split tree you arrange any way (side by side, stacked, nested), with a new default: Clock, Timer and Todos stacked on the left and the Calendar from top to bottom. See [split-layout.md](split-layout.md). The two-row places below (F2–F4, F8–F12) are carried over into the tree when an older board opens; the menu, Free canvas, F5–F7 and F10 still hold.*
+
 *Decision 60 (2026-11-21): the owner kept two layouts, **My layout** (with Reset) and **Free canvas**. The ready-made Calendar & Clock (`grid`) and Wide Calendar (`planner`) described below were retired; a board saved on one opens as My layout. F2, F3, F4 and F8 below describe the retired presets.*
 
 *ADR: [Decision 54](../03-architecture/decisions.md). The owner asked (2026-11-21) for one dropdown that lists the layouts instead of the Station / Free switch, with the arrangement from their screenshot (Timer, Todos and Clock on top, a full-width Calendar below) as one of them.*

@@ -499,12 +499,13 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'window',
-    summary: 'Show, hide and arrange the main windows (Station layout)',
+    summary: 'Show, hide and arrange the main windows in My layout (side by side, stacked, nested)',
     subcommands: [
-      { name: 'list', usage: 'window list [--json]', summary: 'Each main window and whether it is shown' },
-      { name: 'show', usage: 'window show <todo|timer|habits|calendar|clock|terminal|analytics>', summary: 'Show a window (the toolbar eye button)' },
+      { name: 'list', usage: 'window list [--json]', summary: 'The layout as a tree (row 31/69 [ column … ]) and each window, shown or hidden' },
+      { name: 'show', usage: 'window show <todo|timer|habits|calendar|clock|terminal|analytics|canvas>', summary: 'Show a window where it was before it was hidden' },
       { name: 'hide', usage: 'window hide <name>', summary: 'Hide a window' },
-      { name: 'swap', usage: 'window swap <a> <b>', summary: 'Swap the places of two windows' },
+      { name: 'swap', usage: 'window swap <a> <b>', summary: 'Swap the places and sizes of two windows' },
+      { name: 'move', usage: 'window move <window> <left|right|top|bottom> <other|screen>', summary: 'Put a window beside another (taking half its place), or along the edge of the screen (full height or width)' },
       { name: 'size', usage: 'window size <name> [size]', summary: 'Show a window\'s size on the Free canvas, or resize the calendar (it keeps its shape, 540 to 1400 px; this device only)' },
     ],
   },
