@@ -3948,3 +3948,15 @@ Typecheck clean; all tests pass.
 **Files changed:** `src/shared/views/` (day, build, schema, board, time, engine), `vite.views.config.ts`, `package.json` (`build:web`), `src/shared/sync/serviceKeys.ts`, `src/shared/sync/port.ts`, `src/main/sync/` (service, index), `src/main/preload.ts`, `src/web/` (bridge, sync/transport), `src/renderer/env.d.ts`, `src/sys/commands/views.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/TopBar/` (ServicesSection, SettingsModal), `src/renderer/components/ui/SettingsIcons.tsx`, `src/renderer/styles/launch.css`, `src/renderer/components/Tour/tours.ts`, tests (`tests/unit/shared/views.test.ts`, `tests/unit/sys/views.cli.test.ts`, tours), `docs/03-architecture/decisions.md` (Decision 69), `docs/06-requirements/views-api.md`
 **Summary:** Decision 69: KRNL0 gives out views; other services show them. The views module reads a board with the app's own rules and builds `today`, `week` and `timer` (version 1: ISO moments plus display labels, `nextChangeAt`, lists capped at 100 with counts); it ships in the web bundle as `engine/views.mjs` (48.7 kB) for the server. Settings › Connected services (the picked A + B design): keys on the left, exactly what the selected key reads on the right, a new key beside a live preview, shown once, with a "first read" check that turns green. `krnl view <today|week|timer>` and `krnl service-key list|add|remove`. A guided tour (`services`); its voice clips are still to be recorded after the owner checks the lines. The earlier e-ink screen work (`src/shared/screens/`, `vite.screens.config.ts`, `scripts/screen-fonts.mjs`, `trmnl-screens*.md`) was never committed and is not part of this.
 - Tested end to end (2026-12-04): a local KRNL0 server with the real `engine/views.mjs` and a real board; key made, `today`, `week` and `timer` answered and passed the schema, `If-None-Match` answered 304, a wrong key 401. Found and fixed: a break whose time was up still showed as a break (it is now idle); test added.
+
+---
+
+## [2026-12-04] — 0.19 release notes (What's new)
+
+**Type:** Docs
+**PRs/Commits:** `docs/notes-v0.19.0`
+**Files changed:** `src/shared/whatsnew.ts`, `src/renderer/components/Launch/WhatsNewDialog.tsx`, `src/renderer/assets/launch/plate-eink.webp`, `plate-services.webp`, `docs/releases/v0.19.0.md`, `CHANGELOG.md`
+
+**Summary:**
+- What's new for 0.19: "Your day on an e-ink screen" (the krnl0-trmnl template drawn on a screen) and "One key per app" (Connected services), with the frame fix and the break fix in the more list. Pictures in the 0.18 style, rendered at 2x.
+- Release notes `docs/releases/v0.19.0.md` and the CHANGELOG `[0.19.0]` section.

@@ -5,6 +5,18 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0] — unreleased
+
+### Added
+- Views API (Decision 69): your KRNL0 server gives out read-only views of your day (`today`, `week`, `timer`) for e-ink screens and other apps; the views are built by KRNL0's own rules and shipped in the web bundle as `engine/views.mjs`. Needs KRNL0 server 0.3.0 with `krnl0 config set viewsApi on`.
+- Settings › Connected services: make, list and delete read-only service keys (shown when the app syncs with a KRNL0 server), with a tour.
+- `krnl view <today|week|timer>` prints what a screen reads; `krnl service-key list|add|remove`.
+- Templates for TRMNL e-ink screens (Terminus and TRMNL's service) in the new repository krnl0-trmnl.
+
+### Fixed
+- Frames are an outline in every frame style: Pro and the other styles brought the glassy fill and shadow back.
+- A break whose time is up no longer shows as a break in the views.
+
 ## [0.18.0] — 2026-12-03
 
 ### Added
