@@ -7,7 +7,7 @@
 
 import { minorOf } from './appState';
 
-export type WhatsNewArt = 'mini' | 'menubar' | 'feedback' | 'streak' | 'sessions' | 'guide' | 'board' | 'boards' | 'windows' | 'cards' | 'sync' | 'phone' | 'update' | 'calendar' | 'events' | 'move' | 'calendars' | 'bothways' | 'phonetoday' | 'dragadd' | 'names' | 'accent' | 'layout' | 'clockdrop' | 'calmcanvas';
+export type WhatsNewArt = 'mini' | 'menubar' | 'feedback' | 'streak' | 'sessions' | 'guide' | 'board' | 'boards' | 'windows' | 'cards' | 'sync' | 'phone' | 'update' | 'calendar' | 'events' | 'move' | 'calendars' | 'bothways' | 'phonetoday' | 'dragadd' | 'names' | 'accent' | 'layout' | 'clockdrop' | 'calmcanvas' | 'eink' | 'services';
 /** What "Show me" does for a highlight. */
 export type WhatsNewAction = 'pomo' | 'feedback' | 'settings' | 'tour' | 'none';
 
@@ -40,6 +40,38 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: readonly WhatsNewRelease[] = [
+  {
+    // 0.19: the Views API (Decision 69) with the frame fix; pictures in the 0.18 style.
+    minor: '0.19',
+    date: 'Dec 2026',
+    summary: 'Your day on an e-ink screen, keys for other apps, frames as outlines everywhere',
+    items: [
+      {
+        label: 'Your day on an e-ink screen',
+        kicker: 'New · KRNL0 server',
+        caption: 'Today, on the screen in your hall.',
+        title: 'Your day on\nan e-ink screen.',
+        body: 'Your KRNL0 server can now show your day to an e-ink screen like TRMNL: what you are focusing on or what comes next, the calendar, your to-dos and habits. The screen only reads; it never changes your board. The ready-made template and its setup are at github.com/theMindDeveloper/krnl0-trmnl.',
+        art: 'eink',
+        action: 'none',
+      },
+      {
+        label: 'One key per app',
+        kicker: 'New · Settings › Connected services',
+        caption: 'Make a key, see what it reads, delete it any time.',
+        title: 'One key\nper app.',
+        body: 'Settings › Connected services gives each screen or app its own read-only key: Home Assistant, a script, or a friend\'s own screen backend. You choose what it may read, see when it last read it, and a deleted key stops working at once. It shows when KRNL0 syncs with your server.',
+        art: 'services',
+        action: 'tour',
+        tour: 'services',
+      },
+    ],
+    more: [
+      'Frames on the canvas are just an outline in every style, Pro included.',
+      'A finished break no longer shows as a break on other screens.',
+      'Commands: krnl view today shows exactly what a screen reads; krnl service-key list, add and remove.',
+    ],
+  },
   {
     // Designed on the canvas "KRNL0 0.18 · What's new" (approved by the owner, 2026-12-03).
     minor: '0.18',
