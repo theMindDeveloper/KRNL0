@@ -33,6 +33,9 @@ import artPhoneToday from '../../assets/launch/plate-phonetoday.webp';
 import artDragAdd from '../../assets/launch/plate-dragadd.webp';
 import artNames from '../../assets/launch/plate-names.webp';
 import artAccent from '../../assets/launch/plate-accent.webp';
+import artLayout from '../../assets/launch/plate-layout.webp';
+import artClockDrop from '../../assets/launch/plate-clockdrop.webp';
+import artCalmCanvas from '../../assets/launch/plate-calmcanvas.webp';
 import { startTour } from '../Tour/TourHost';
 import { tourById } from '../Tour/tours';
 import { IS_WEB } from '../../platform';
@@ -44,6 +47,7 @@ const ART: Record<WhatsNewArt, string> = {
   calendar: artCalendar, events: artEvents, move: artMove,
   calendars: artCalendars, bothways: artBothways, phonetoday: artPhoneToday,
   dragadd: artDragAdd, names: artNames, accent: artAccent,
+  layout: artLayout, clockdrop: artClockDrop, calmcanvas: artCalmCanvas,
 };
 
 function runAction(item: WhatsNewItem): void {
