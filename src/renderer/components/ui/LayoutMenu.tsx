@@ -14,7 +14,7 @@ import { isModalOpen } from '../../utils/keyboardTargets';
 import { LineGlyph } from './LineGlyph';
 import { Z } from './layers';
 import { cardBox } from './addCard';
-import { CLASSIC_HIDDEN, CLASSIC_SLOTS, LAYOUT_OPTIONS, freshLayout, layoutChoiceOf, presetOf, resetClassicGeometry, type LayoutChoice, type LayoutOption } from '../../../shared/stationLayouts';
+import { CLASSIC_HIDDEN, CLASSIC_SLOTS, RESET_CALENDAR_ZOOM, LAYOUT_OPTIONS, freshLayout, layoutChoiceOf, presetOf, resetClassicGeometry, type LayoutChoice, type LayoutOption } from '../../../shared/stationLayouts';
 import type { MotherNodeConfig } from '../../../shared/types';
 
 const READ = 'var(--font-read)';
@@ -48,10 +48,12 @@ export function applyLayoutChoice(choice: LayoutChoice): void {
   if (board.layoutMode !== 'station') useBoardStore.getState().setLayoutMode('station');
 }
 
-/** Decisions 59–60 — Reset: Timer, Clock and Todos over a full-width Calendar; the other windows hidden, first sizes. */
+/** Decision 70 — Reset: the default split (Clock, Timer, Todos stacked left; the Calendar top to bottom), the Calendar zoomed in. */
 export function resetMyLayout(): void {
   const { board, setLayoutGeometry, updateNode } = useBoardStore.getState();
   if (!board) return;
+  const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
+  if (cal) updateNode(cal.id, { state: { ...((cal.state ?? {}) as Record<string, unknown>), zoom: RESET_CALENDAR_ZOOM } });
   for (const n of board.nodes) {
     const slot = n.isMother ? CLASSIC_SLOTS[n.kind] : undefined;
     if (!slot) continue;

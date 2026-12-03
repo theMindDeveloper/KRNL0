@@ -18,14 +18,14 @@ vi.mock('../../../src/renderer/components/Station/EmbeddedCanvasCell', () => ({
   EmbeddedCanvasCell: () => React.createElement('div', { 'data-testid': 'canvas-cell' }),
 }));
 vi.mock('../../../src/renderer/components/Station/StationCell', () => ({
-  StationCell: ({ slot }: { slot: string }) => React.createElement('div', { 'data-testid': `cell-${slot}` }),
+  StationCell: ({ kind }: { kind: string }) => React.createElement('div', { 'data-testid': `cell-${kind}` }),
 }));
 
 // jsdom has no layout, so the real library would split panels evenly; this
 // stand-in renders the `defaultSize` StationLayout hands each Panel.
 vi.mock('react-resizable-panels', () => ({
   Group: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-group': true }, children),
-  Panel: ({ id, defaultSize, children }: { id: string; defaultSize?: number; children?: React.ReactNode }) =>
+  Panel: ({ id, defaultSize, children }: { id: string; defaultSize?: number | string; children?: React.ReactNode }) =>
     React.createElement('div', { 'data-panel': true, id, 'data-default-size': String(defaultSize) }, children),
   Separator: () => React.createElement('div', { 'data-separator': true }),
 }));
@@ -81,57 +81,59 @@ describe('restoredSizesAround — the canvas absorbs, the others keep their widt
   });
 });
 
-// ── StationLayout: the Panel's defaultSize follows the remembered width ─────
+// ── Decision 70: the split tree — sizes come back as saved; drawing saves nothing (#199) ─────
 
-function board(termHidden: boolean, geometry: StationGeometry): Board {
+const TREE: StationGeometry['split'] = {
+  tree: { dir: 'row', parts: [
+    { share: 0.31, item: { dir: 'column', parts: [{ share: 0.37, item: { window: 'clock' } }, { share: 0.27, item: { window: 'pomo' } }, { share: 0.36, item: { window: 'todo' } }] } },
+    { share: 0.69, item: { window: 'calendar' } },
+  ] },
+  hidden: { term: { near: 'calendar', side: 'bottom', share: 0.2 } },
+};
+
+function splitBoard(): Board {
   return {
-    version: 1, schemaVersion: 2, savedAt: '2026-11-05T00:00:00.000Z', layoutMode: 'station',
+    version: 1, schemaVersion: 2, savedAt: '2026-12-03T00:00:00.000Z', layoutMode: 'station',
     viewport: { x: 0, y: 0, zoom: 1 }, edges: [],
-    layoutGeometry: { station: geometry },
-    nodes: [
-      { id: 'mother-pomo', kind: 'pomo', position: { x: 0, y: 0 }, isMother: true, state: {}, config: { stationSlot: 'top-left' } },
-      { id: 'mother-clock', kind: 'clock', position: { x: 0, y: 0 }, isMother: true, state: {}, config: { stationSlot: 'top-right-lower' } },
-      { id: 'mother-term', kind: 'term', position: { x: 0, y: 0 }, isMother: true, state: {}, config: { stationSlot: 'bottom-strip', stationHidden: termHidden } },
-      { id: 'mother-analytics', kind: 'analytics', position: { x: 0, y: 0 }, isMother: true, state: {}, config: { stationSlot: 'bottom-right-pre', stationHidden: true } },
-    ],
-  } as Board;
+    layoutGeometry: { station: { rowFraction: 0.45, columnFractions: [], rightColumnSplit: 0.6, split: TREE } },
+    nodes: ['pomo', 'todo', 'calendar', 'clock', 'term'].map((k) => ({ id: `mother-${k}`, kind: k, position: { x: 0, y: 0 }, isMother: true, state: {}, config: {} })),
+  } as unknown as Board;
 }
 
-/** The `defaultSize` StationLayout gave the panel. */
-function panelSize(id: string): number {
-  const el = document.querySelector<HTMLElement>(`[data-panel][id="${id}"]`);
-  return el ? Number(el.dataset['defaultSize']) : NaN;
+/** The `defaultSize` (percent) the layout gave the panel holding `shape`. */
+function sizeOf(shape: string): number {
+  const el = document.querySelector<HTMLElement>(`[data-panel][id="split-${shape}"]`);
+  return el ? parseFloat(el.dataset['defaultSize'] ?? '') : NaN;
 }
 
-const geometry = (bottomFractions: Record<string, number>): StationGeometry => ({
-  rowFraction: 0.4, columnFractions: [0.25, 0.25, 0.25, 0.25], rightColumnSplit: 0.55, bottomFractions,
-});
+describe('StationLayout — the split tree', () => {
+  beforeEach(() => { useBoardStore.setState({ board: splitBoard() }); });
 
-beforeEach(() => {
-  // The user had dragged the terminal to 20 %, then hid it (canvas filled in).
-  useBoardStore.setState({ board: board(true, geometry({ [CANVAS]: 0.75, [TERM]: 0.2, [CLOCK]: 0.25 })) });
-});
-afterEach(() => { cleanup(); useBoardStore.setState({ board: null }); });
-
-describe('StationLayout — show the terminal again', () => {
-  it('shows it at the remembered 20 %, the clock stays at 25 %', async () => {
+  it('draws every shown window at its saved share', async () => {
     const { StationLayout } = await import('../../../src/renderer/components/Station/StationLayout');
     render(React.createElement(StationLayout));
-    expect(document.querySelector(`[id="${TERM}"]`)).toBeNull();
-
-    act(() => { useBoardStore.getState().updateNode('mother-term', { config: { stationSlot: 'bottom-strip', stationHidden: false } }); });
-    expect(panelSize(TERM)).toBeCloseTo(20);
-    expect(panelSize(CANVAS)).toBeCloseTo(55);
-    expect(panelSize(CLOCK)).toBeCloseTo(25);
+    expect(sizeOf('calendar')).toBeCloseTo(69);
+    expect(sizeOf('column(clock,pomo,todo)')).toBeCloseTo(31);
+    expect(sizeOf('clock')).toBeCloseTo(37);
+    expect(document.querySelector('[data-testid="cell-term"]')).toBeNull();
   });
 
-  it('after a reload with the terminal shown it keeps the saved width, and rendering saves nothing', async () => {
-    useBoardStore.setState({ board: board(false, geometry({ [CANVAS]: 0.55, [TERM]: 0.2, [CLOCK]: 0.25 })) });
-    const before = useBoardStore.getState().board!.layoutGeometry;
+  it('drawing and drawing again saves nothing (no feedback loop, #199)', async () => {
+    const spy = vi.spyOn(useBoardStore.getState(), 'setLayoutGeometry');
+    const { StationLayout } = await import('../../../src/renderer/components/Station/StationLayout');
+    const view = render(React.createElement(StationLayout));
+    view.rerender(React.createElement(StationLayout));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('the terminal shown again comes back under the Calendar at its remembered 20 %', async () => {
+    const { changeSplit } = await import('../../../src/renderer/store/splitLayout');
+    const { showWindow } = await import('../../../src/shared/splitLayout');
     const { StationLayout } = await import('../../../src/renderer/components/Station/StationLayout');
     render(React.createElement(StationLayout));
-    expect(panelSize(TERM)).toBeCloseTo(20);
-    expect(panelSize(CANVAS)).toBeCloseTo(55);
-    expect(useBoardStore.getState().board!.layoutGeometry).toBe(before);
+    await act(async () => { changeSplit((l) => showWindow(l, 'term')); });
+    expect(sizeOf('term')).toBeCloseTo(20);
+    expect(sizeOf('calendar')).toBeCloseTo(80);
+    expect(document.querySelector('[data-testid="cell-term"]')).not.toBeNull();
   });
 });

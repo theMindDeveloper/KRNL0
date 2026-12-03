@@ -4,8 +4,9 @@
 // text. Each one writes the board the way the window does it.
 
 import { RESIZABLE_MOTHERS, motherSizeOf, resizeMotherIn } from '../../shared/motherLayout';
-import { layoutLabel, presetOf, presetRows, presetWindows, swapInRows, withPreset, withPresetWindow } from '../../shared/stationLayouts';
+import { splitLayoutOf, withPreset } from '../../shared/stationLayouts';
 import type { StationGeometry } from '../../shared/types/board';
+import { contains, hideWindow, isWindow, moveBeside, moveToEdge, parseWindow, printTree, showWindow, swapWindows, windowName, type LayoutWindow, type Side, type SplitLayout } from '../../shared/splitLayout';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import type { Board } from '../../shared/types';
@@ -52,57 +53,93 @@ function motherOf(board: RawBoard, name: string | undefined): AnyNode | string {
   return m ?? `No ${name} window on the board`;
 }
 
-/** Shown in Station unless hidden; the terminal starts hidden; Easy has no terminal. */
-function isShown(board: RawBoard, n: AnyNode): boolean {
-  if (board['uiMode'] === 'easy' && n.kind === 'term') return false;
-  // Decision 59 — a ready-made layout shows its own set of windows.
-  const ready = readyMadeOf(board);
-  if (ready) return presetWindows(ready.preset, ready.geo?.[ready.preset]).has(n.kind);
-  const hidden = n.config?.['stationHidden'];
-  if (hidden !== undefined) return hidden !== true;
-  return n.kind !== 'term';
+// ── My layout's split tree (Decision 70), the same model as the app ──────────
+
+function geoOf(board: RawBoard): StationGeometry | undefined {
+  return (board['layoutGeometry'] as { station?: StationGeometry } | undefined)?.station;
 }
 
-const label = (kind: string): string => Object.entries(WINDOW_KINDS).find(([, k]) => k === kind)?.[0] ?? kind;
+/** The board's split layout (carried over from the old rows when it has none yet). */
+function splitOfBoard(board: RawBoard): SplitLayout {
+  const places = board.nodes.filter((n) => n.isMother === true).map((n) => ({
+    kind: n.kind,
+    slot: n.config?.['stationSlot'] as string | undefined,
+    hidden: (n.config?.['stationHidden'] as boolean | undefined) ?? n.kind === 'term',
+  }));
+  return splitLayoutOf(geoOf(board), places);
+}
 
-/** `krnl window list [--json]` */
+/** Saves the layout, keeping each mother's stationHidden and the canvasHidden flag in step. */
+function saveSplitTo(ctx: WindowCtx, board: RawBoard, next: SplitLayout): void {
+  for (const n of board.nodes) {
+    if (n.isMother !== true || !isWindow(n.kind)) continue;
+    n.config = { ...(n.config ?? {}), stationHidden: !contains(next.tree, n.kind) };
+  }
+  board['layoutGeometry'] = {
+    ...(board['layoutGeometry'] as object | undefined),
+    station: { ...withPreset(geoOf(board), 'classic'), canvasHidden: !contains(next.tree, 'canvas'), split: next },
+  };
+  save(ctx, board);
+}
+
+/** A window from a person's word (canvas included), or a message saying which words work. */
+function windowOf(name: string | undefined): LayoutWindow | string {
+  return parseWindow(name) ?? `"${name ?? ''}" is not a window (${WINDOW_NAMES}, canvas)`;
+}
+
+const label = (kind: string): string => (isWindow(kind) ? windowName(kind) : kind);
+const SIDES: readonly Side[] = ['left', 'right', 'top', 'bottom'];
+
+/** `krnl window list [--json]` — every window, shown or hidden, and the layout as a tree (F12). */
 export function windowList(ctx: WindowCtx, json = false): SysResult {
   const board = load(ctx);
   if (!board) return { ok: false, message: 'No board found' };
+  const split = splitOfBoard(board);
   const rows = board.nodes.filter((n) => n.isMother === true && Object.values(WINDOW_KINDS).includes(n.kind))
-    .map((n) => ({ window: label(n.kind), kind: n.kind, id: n.id, shown: isShown(board, n), slot: (n.config?.['stationSlot'] as number | undefined) ?? null }));
-  if (json) return { ok: true, message: JSON.stringify(rows), data: rows };
-  return { ok: true, message: rows.map((r) => `${r.window.padEnd(10)} ${r.shown ? 'shown' : 'hidden'}`).join('\n'), data: rows };
+    .map((n) => ({ window: label(n.kind), kind: n.kind, id: n.id, shown: isWindow(n.kind) && contains(split.tree, n.kind) && !(board['uiMode'] === 'easy' && n.kind === 'term') }));
+  rows.push({ window: 'canvas', kind: 'canvas', id: 'canvas', shown: contains(split.tree, 'canvas') });
+  const layout = printTree(split.tree);
+  if (json) return { ok: true, message: JSON.stringify({ layout, tree: split.tree, windows: rows }), data: { layout, tree: split.tree, windows: rows } };
+  return { ok: true, message: [`layout: ${layout}`, ...rows.map((r) => `${r.window.padEnd(10)} ${r.shown ? 'shown' : 'hidden'}`)].join('\n'), data: { layout, windows: rows } };
 }
 
-/** The ready-made layout in use (Station with Calendar & Clock or Wide Calendar), if any. */
-function readyMadeOf(board: RawBoard): { preset: 'grid' | 'planner'; geo: StationGeometry | undefined } | null {
-  if (board['layoutMode'] !== 'station') return null;
-  const geo = (board['layoutGeometry'] as { station?: StationGeometry } | undefined)?.station;
-  const preset = presetOf(geo);
-  return preset === 'classic' ? null : { preset, geo };
-}
-
-/** `krnl window show|hide <name>` — the Station toolbar's eye buttons. */
+/** `krnl window show|hide <name>` — the Station toolbar's buttons (F7). */
 export function windowSetShown(ctx: WindowCtx, name: string | undefined, show: boolean): SysResult {
   const board = load(ctx);
   if (!board) return { ok: false, message: 'No board found' };
-  const m = motherOf(board, name);
-  if (typeof m === 'string') return { ok: false, message: m };
-  if (show && m.kind === 'term' && board['uiMode'] === 'easy') {
+  const w = windowOf(name);
+  if (!isWindow(w)) return { ok: false, message: w };
+  if (w !== 'canvas' && !board.nodes.some((n) => n.kind === w && n.isMother === true)) return { ok: false, message: `No ${name} window on the board` };
+  if (show && w === 'term' && board['uiMode'] === 'easy') {
     return { ok: false, message: 'Easy mode has no terminal; switch to Advanced first (krnl settings mode advanced)' };
   }
-  // Decision 59 — in a ready-made layout the window joins or leaves that layout only.
-  const ready = readyMadeOf(board);
-  if (ready) {
-    board['layoutGeometry'] = { ...(board['layoutGeometry'] as object | undefined), station: withPresetWindow(ready.geo, ready.preset, m.kind, show) };
-    save(ctx, board);
-    return { ok: true, message: `${label(m.kind)} ${show ? 'shown' : 'hidden'} in ${layoutLabel(ready.preset)}`, data: { id: m.id, shown: show } };
+  const split = splitOfBoard(board);
+  saveSplitTo(ctx, board, show ? showWindow(split, w) : hideWindow(split, w));
+  const note = board['layoutMode'] === 'station' ? '' : ' (applies in My layout; the canvas always shows every window)';
+  return { ok: true, message: `${label(w)} ${show ? 'shown' : 'hidden'}${note}`, data: { window: w, shown: show } };
+}
+
+/** `krnl window move <window> <left|right|top|bottom> <other|screen>` — beside another window, or along the screen's edge (F2, F4, F12). */
+export function windowMove(ctx: WindowCtx, name: string | undefined, side: string | undefined, target: string | undefined): SysResult {
+  const usage = 'Usage: krnl window move <window> <left|right|top|bottom> <other window|screen>   e.g. krnl window move habits bottom todos';
+  const board = load(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  const w = windowOf(name);
+  if (!isWindow(w)) return { ok: false, message: `${w}\n${usage}` };
+  if (!side || !(SIDES as readonly string[]).includes(side)) return { ok: false, message: usage };
+  const split = splitOfBoard(board);
+  if (target === 'screen' || target === 'edge') {
+    const next = moveToEdge(split, w, side as Side);
+    saveSplitTo(ctx, board, next);
+    return { ok: true, message: `${label(w)} along the ${side} edge — layout: ${printTree(next.tree)}`, data: { layout: printTree(next.tree) } };
   }
-  m.config = { ...(m.config ?? {}), stationHidden: !show };
-  save(ctx, board);
-  const note = board['layoutMode'] === 'station' ? '' : ' (applies in Station layout; the canvas always shows every window)';
-  return { ok: true, message: `${label(m.kind)} ${show ? 'shown' : 'hidden'}${note}`, data: { id: m.id, shown: show } };
+  const t = windowOf(target);
+  if (!isWindow(t)) return { ok: false, message: `${t}\n${usage}` };
+  if (t === w) return { ok: false, message: 'Pick another window to move it beside' };
+  if (!contains(split.tree, t)) return { ok: false, message: `${label(t)} is hidden; show it first (krnl window show ${label(t)}) or move beside a shown window` };
+  const next = moveBeside(split, w, t, side as Side);
+  saveSplitTo(ctx, board, next);
+  return { ok: true, message: `${label(w)} ${side === 'top' ? 'above' : side === 'bottom' ? 'below' : `on the ${side} of`} the ${label(t)} — layout: ${printTree(next.tree)}`, data: { layout: printTree(next.tree) } };
 }
 
 /** `krnl window size <name> [width height]` — a window's size on the Free canvas (Decision 60: the Calendar). */
@@ -122,34 +159,27 @@ export function windowSize(ctx: WindowCtx, name: string | undefined, width: numb
   return { ok: true, message: `${label(m.kind)}: ${now.width} × ${now.height} on the Free canvas (it keeps its shape; 540 is the smallest; this device only)`, data: now };
 }
 
-/** `krnl window swap <a> <b>` — swap two windows' places (dragging one onto another). */
+/** `krnl window swap <a> <b>` — the two windows trade places and sizes (F3), as dragging one onto the other's middle. */
 export function windowSwap(ctx: WindowCtx, a: string | undefined, b: string | undefined): SysResult {
   const board = load(ctx);
   if (!board) return { ok: false, message: 'No board found' };
-  const ma = motherOf(board, a);
-  if (typeof ma === 'string') return { ok: false, message: ma };
-  const mb = motherOf(board, b);
-  if (typeof mb === 'string') return { ok: false, message: mb };
-  if (ma.id === mb.id) return { ok: false, message: 'Pick two different windows' };
-  // Decision 58 — in Grid and Planner the two windows trade places in that layout's order.
-  const geo = (board['layoutGeometry'] as { station?: StationGeometry } | undefined)?.station;
-  const preset = presetOf(geo);
-  if (board['layoutMode'] === 'station' && preset !== 'classic') {
-    const order = swapInRows(presetRows(preset, geo?.[preset]?.order), ma.kind, mb.kind);
-    board['layoutGeometry'] = { ...(board['layoutGeometry'] as object | undefined), station: { ...withPreset(geo, preset), [preset]: { ...geo?.[preset], order } } };
-    save(ctx, board);
-    return { ok: true, message: `${label(ma.kind)} and ${label(mb.kind)} swapped places (${layoutLabel(preset)})` };
+  const wa = windowOf(a);
+  if (!isWindow(wa)) return { ok: false, message: wa };
+  const wb = windowOf(b);
+  if (!isWindow(wb)) return { ok: false, message: wb };
+  if (wa === wb) return { ok: false, message: 'Pick two different windows' };
+  // On the Free canvas the two windows trade places too.
+  const ma = board.nodes.find((n) => n.kind === wa && n.isMother === true);
+  const mb = board.nodes.find((n) => n.kind === wb && n.isMother === true);
+  if (ma && mb) {
+    const posA = ma.position ?? { x: 0, y: 0 };
+    ma.position = mb.position ?? { x: 0, y: 0 };
+    mb.position = posA;
   }
-  const posA = ma.position ?? { x: 0, y: 0 };
-  const posB = mb.position ?? { x: 0, y: 0 };
-  const slotA = ma.config?.['stationSlot'];
-  const slotB = mb.config?.['stationSlot'];
-  ma.position = posB;
-  mb.position = posA;
-  ma.config = { ...(ma.config ?? {}), stationSlot: slotB };
-  mb.config = { ...(mb.config ?? {}), stationSlot: slotA };
-  save(ctx, board);
-  return { ok: true, message: `${label(ma.kind)} and ${label(mb.kind)} swapped places` };
+  const split = splitOfBoard(board);
+  const next = swapWindows(split, wa, wb);
+  saveSplitTo(ctx, board, next);
+  return { ok: true, message: `${label(wa)} and ${label(wb)} swapped places — layout: ${printTree(next.tree)}` };
 }
 
 /** `krnl pomo label "<what you are doing>" [--tag <id>]` — the timer's free-text label (Observe). */

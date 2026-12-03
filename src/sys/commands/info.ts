@@ -9,7 +9,7 @@ import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import type { BoardShape } from '../../shared/dispatch/types';
 import type { StationGeometry } from '../../shared/types/board';
-import { CLASSIC_HIDDEN, CLASSIC_SLOTS, LAYOUT_OPTIONS, STATION_PRESETS, freshLayout, isStationPreset, layoutChoiceOf, layoutLabel, parseLayoutChoice, presetOf, resetClassicGeometry, withPreset, type LayoutChoice } from '../../shared/stationLayouts';
+import { CLASSIC_HIDDEN, CLASSIC_SLOTS, LAYOUT_OPTIONS, STATION_PRESETS, withResetCalendarZoom, freshLayout, isStationPreset, layoutChoiceOf, layoutLabel, parseLayoutChoice, presetOf, resetClassicGeometry, withPreset, type LayoutChoice } from '../../shared/stationLayouts';
 
 export interface InfoCtx {
   boardPath: string;
@@ -209,7 +209,7 @@ export function settingsLayout(
     const next: Record<string, unknown> = { ...raw, savedAt: new Date().toISOString(), layoutMode: 'station' };
     if (preset === 'classic') {
       next['layoutGeometry'] = { ...raw.layoutGeometry, station: resetClassicGeometry(station) };
-      next['nodes'] = ((raw['nodes'] as Array<Record<string, unknown>> | undefined) ?? []).map((n) => {
+      next['nodes'] = withResetCalendarZoom((raw['nodes'] as Array<Record<string, unknown>> | undefined) ?? []).map((n) => {
         const slot = n['isMother'] === true ? CLASSIC_SLOTS[String(n['kind'])] : undefined;
         if (!slot) return n;
         const cfg = (n['config'] as Record<string, unknown> | undefined) ?? {};

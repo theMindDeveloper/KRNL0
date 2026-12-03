@@ -9,18 +9,18 @@
  *   - Inactive state = panel hidden (omitted from the layout; neighbours
  *     stretch to fill the freed space)
  *
- * Mother visibility writes config.stationHidden on the node.
- * Canvas visibility writes layoutGeometry.station.canvasHidden.
+ * Decision 70 — a toggle hides a window from My layout's split tree (its
+ * neighbours fill the space, and it remembers where it was) or shows it there
+ * again (split-layout F7). The tree keeps config.stationHidden and
+ * layoutGeometry.station.canvasHidden in step for older readers.
  */
 
 import { useBoardStore } from '../../store/boardStore';
 import { IS_WEB } from '../../platform';
 import type { NodeKind, Node } from '../../../shared/types/node';
-import type { MotherNodeConfig, StationGeometry } from '../../../shared/types';
-import { SLOT_DEFAULTS } from './SlotResolver';
-import { isStationHidden } from './stationVisibility';
 import { useEasyMode } from '../../store/uiMode';
-import { presetKinds, presetOf, presetWindows, withPresetWindow } from '../../../shared/stationLayouts';
+import { changeSplit, useSplit } from '../../store/splitLayout';
+import { contains, hideWindow, isWindow, showWindow } from '../../../shared/splitLayout';
 
 interface MotherEntry {
   kind: NodeKind;
@@ -168,56 +168,23 @@ function ToolbarBtn({
  */
 export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline' } = {}) {
   const board = useBoardStore((s) => s.board);
-  const updateNode = useBoardStore((s) => s.updateNode);
-  const setLayoutGeometry = useBoardStore((s) => s.setLayoutGeometry);
   // Easy mode names the Pomo for what it does there: it records (research C6).
   const easy = useEasyMode();
+  const split = useSplit();
 
   if (!board) return null;
 
-  const stationGeo = board.layoutGeometry?.station;
-  const canvasHidden = stationGeo?.canvasHidden ?? false;
-
   const mothers = board.nodes.filter((n) => n.isMother);
   const motherByKind = new Map<string, Node>(mothers.map((m) => [m.kind, m]));
-
-  const preset = presetOf(stationGeo);
   const inStation = board.layoutMode === 'station';
-  // Decision 59 — in a ready-made layout the toggles change its own windows.
-  const readyMade = inStation && preset !== 'classic' ? preset : null;
-  const readyWindows = readyMade ? presetWindows(readyMade, stationGeo?.[readyMade]) : null;
-  const toggleMother = (kind: NodeKind) => {
-    const m = motherByKind.get(kind);
-    if (!m) return;
-    if (readyMade && readyWindows) {
-      setLayoutGeometry({ station: withPresetWindow(stationGeo, readyMade, kind, !readyWindows.has(kind)) });
-      return;
-    }
-    const cfg = (m.config ?? {}) as MotherNodeConfig & Record<string, unknown>;
-    // Read the effective visibility (factors in the terminal default-hidden
-    // rule) so the toggle flips from what the user actually sees, not from
-    // the raw undefined/false value of the field.
-    const currentlyHidden = isStationHidden(m);
-    updateNode(m.id, { config: { ...cfg, stationHidden: !currentlyHidden } });
-  };
 
-  const canvasShown = readyWindows ? readyWindows.has('canvas') : !canvasHidden;
-  const kinds = inStation ? presetKinds(preset) : null;
-
-  const toggleCanvas = () => {
-    if (readyMade && readyWindows) {
-      setLayoutGeometry({ station: withPresetWindow(stationGeo, readyMade, 'canvas', !readyWindows.has('canvas')) });
-      return;
-    }
-    const next: StationGeometry = {
-      ...stationGeo,
-      rowFraction: stationGeo?.rowFraction ?? SLOT_DEFAULTS.rowPercent / 100,
-      columnFractions: stationGeo?.columnFractions ?? [],
-      rightColumnSplit: stationGeo?.rightColumnSplit ?? SLOT_DEFAULTS.bottom.canvas / 100,
-      canvasHidden: !canvasHidden,
-    };
-    setLayoutGeometry({ station: next });
+  /** Shown in My layout (the split tree is the one truth, Decision 70). */
+  const shown = (kind: string): boolean => isWindow(kind) && contains(split.tree, kind);
+  const toggle = (kind: string) => {
+    if (!isWindow(kind)) return;
+    changeSplit((l) => (contains(l.tree, kind) ? hideWindow(l, kind) : showWindow(l, kind)));
   };
+  const canvasShown = shown('canvas');
 
   return (
     <div
@@ -252,15 +219,15 @@ export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline'
           panels
         </span>
       )}
-      {MOTHER_ORDER.filter((m) => !((easy || IS_WEB) && m.kind === 'term') && (kinds === null || kinds.has(m.kind))).map((m) => {
+      {MOTHER_ORDER.filter((m) => !((easy || IS_WEB) && m.kind === 'term')).map((m) => {
         const node = motherByKind.get(m.kind);
-        const active = !!node && (readyWindows ? readyWindows.has(m.kind) : !isStationHidden(node));
+        const active = !!node && shown(m.kind);
         return (
           <ToolbarBtn
             key={m.kind}
             active={active}
             label={m.label}
-            onClick={() => toggleMother(m.kind)}
+            onClick={() => toggle(m.kind)}
           >
             <Glyph kind={m.kind} active={active} />
           </ToolbarBtn>
@@ -270,7 +237,7 @@ export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline'
       {inStation && <ToolbarBtn
         active={canvasShown}
         label="Canvas"
-        onClick={toggleCanvas}
+        onClick={() => toggle('canvas')}
       >
         <Glyph kind="canvas" active={canvasShown} />
       </ToolbarBtn>}

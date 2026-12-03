@@ -21,6 +21,7 @@
 // Shared by the renderer and the `krnl` CLI so both speak the same names.
 
 import type { StationGeometry, StationPreset } from './types/board';
+import { defaultLayout, fromRows, isValidLayout, isWindow, type LayoutWindow, type OldRows, type SplitLayout } from './splitLayout';
 
 export type LayoutChoice = StationPreset | 'free';
 
@@ -167,8 +168,64 @@ export const CLASSIC_HIDDEN: ReadonlySet<string> = new Set(['habit', 'term', 'an
 export function resetClassicGeometry(geo: StationGeometry | undefined): StationGeometry {
   const { bottomFractions: _b, ...rest } = geo ?? ({} as Partial<StationGeometry>);
   void _b;
-  return { ...rest, rowFraction: 0.45, columnFractions: [], rightColumnSplit: 0.6, canvasHidden: true, preset: 'classic', rev: (geo?.rev ?? 0) + 1 };
+  // Decision 70 — the arrangement itself is the split tree's default (draft A).
+  return { ...rest, rowFraction: 0.45, columnFractions: [], rightColumnSplit: 0.6, canvasHidden: true, preset: 'classic', split: defaultLayout(), rev: (geo?.rev ?? 0) + 1 };
 }
+
+/** The Calendar's zoom on a new board and after Reset (split-layout F9): 56 px an hour, about twelve hours on a laptop. */
+export const RESET_CALENDAR_ZOOM = 2;
+
+/** The nodes with the Calendar window at the Reset zoom (its other state kept). */
+export function withResetCalendarZoom<N extends { kind?: unknown; isMother?: unknown; state?: unknown }>(nodes: readonly N[]): N[] {
+  return nodes.map((n) => (n.kind === 'calendar' && n.isMother === true && typeof n.state === 'object' && n.state !== null
+    ? { ...n, state: { ...(n.state as Record<string, unknown>), zoom: RESET_CALENDAR_ZOOM } }
+    : n));
+}
+
+// The old two-row places (ADR 0008 § 4.2), read only to carry a layout over (F10).
+const OLD_TOP: readonly string[] = ['top-left', 'top-center', 'top-right-pre', 'top-right-upper'];
+const OLD_BOTTOM: ReadonlyArray<{ slot: string | 'canvas'; panel: string; fallback: number }> = [
+  { slot: 'canvas', panel: 'station-bottom-canvas', fallback: 0.6 },
+  { slot: 'bottom-strip', panel: 'station-bottom-terminal', fallback: 0.15 },
+  { slot: 'bottom-right-pre', panel: 'station-bottom-analytics', fallback: 0.25 },
+  { slot: 'top-right-lower', panel: 'station-bottom-clock', fallback: 0.25 },
+];
+
+/** The mother windows' old places and visibility, as the board's nodes keep them. */
+export interface OldPlace { kind: string; slot?: string | undefined; hidden?: boolean | undefined }
+
+/**
+ * Decision 70 — My layout as a split tree: the saved one when it is valid,
+ * else the two-row layout it replaces, carried over (F10), else the default.
+ */
+export function splitLayoutOf(geo: StationGeometry | undefined, places: readonly OldPlace[]): SplitLayout {
+  if (geo?.split && isValidLayout(geo.split)) return geo.split;
+  const bySlot = new Map<string, OldPlace>();
+  for (const p of places) if (p.slot && isWindow(p.kind)) bySlot.set(p.slot, p);
+  if (bySlot.size === 0) return defaultLayout();
+  const hidden: LayoutWindow[] = [];
+  const top: OldRows['top'] = [];
+  OLD_TOP.forEach((slot, i) => {
+    const p = bySlot.get(slot);
+    if (!p) return;
+    if (p.hidden) { hidden.push(p.kind as LayoutWindow); return; }
+    top.push({ window: p.kind as LayoutWindow, share: geo?.columnFractions?.length === OLD_TOP.length ? geo.columnFractions[i] ?? 0.25 : 0.25 });
+  });
+  const bottom: OldRows['bottom'] = [];
+  for (const b of OLD_BOTTOM) {
+    const share = geo?.bottomFractions?.[b.panel] ?? b.fallback;
+    if (b.slot === 'canvas') {
+      if (geo?.canvasHidden) hidden.push('canvas'); else bottom.push({ window: 'canvas', share });
+      continue;
+    }
+    const p = bySlot.get(b.slot);
+    if (!p) continue;
+    if (p.hidden) hidden.push(p.kind as LayoutWindow); else bottom.push({ window: p.kind as LayoutWindow, share });
+  }
+  const carried = fromRows({ top, bottom, rowFraction: geo?.rowFraction ?? 0.45, hidden });
+  return carried.tree ? carried : defaultLayout();
+}
+
 
 /** The Station geometry with `preset` set, keeping every other saved field (NF1). */
 export function withPreset(geo: StationGeometry | undefined, preset: StationPreset): StationGeometry {

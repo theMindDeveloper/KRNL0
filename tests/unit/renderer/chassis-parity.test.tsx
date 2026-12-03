@@ -76,7 +76,7 @@ describe('ChassisLayer split — canvas vs station (ADR 0008 § 2.6)', () => {
     const fs = await import('node:fs/promises');
     const path = await import('node:path');
     const src = await fs.readFile(
-      path.resolve(process.cwd(), 'src/renderer/components/Station/StationLayout.tsx'),
+      path.resolve(process.cwd(), 'src/renderer/components/Station/SplitStationLayout.tsx'),
       'utf8',
     );
     expect(src).toMatch(/className=\{`dock-chassis dock-\$\{dockStyle\}`\}/);
