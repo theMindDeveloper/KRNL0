@@ -5,7 +5,7 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.19.0] — unreleased
+## [0.19.0] — 2026-12-03
 
 ### Added
 - Views API (Decision 69): your KRNL0 server gives out read-only views of your day (`today`, `week`, `timer`) for e-ink screens and other apps; the views are built by KRNL0's own rules and shipped in the web bundle as `engine/views.mjs`. Needs KRNL0 server 0.3.0 with `krnl0 config set viewsApi on`.

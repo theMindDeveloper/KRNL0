@@ -3960,3 +3960,15 @@ Typecheck clean; all tests pass.
 **Summary:**
 - What's new for 0.19: "Your day on an e-ink screen" (the krnl0-trmnl template drawn on a screen) and "One key per app" (Connected services), with the frame fix and the break fix in the more list. Pictures in the 0.18 style, rendered at 2x.
 - Release notes `docs/releases/v0.19.0.md` and the CHANGELOG `[0.19.0]` section.
+
+## [2026-12-03] — Release v0.19.0
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.19.0`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.18.0 → 0.19.0`. Notes: `docs/releases/v0.19.0.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.
