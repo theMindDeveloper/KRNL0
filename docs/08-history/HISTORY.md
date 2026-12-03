@@ -3899,3 +3899,15 @@ Typecheck clean; all tests pass.
 - Release notes `docs/releases/v0.18.0.md` and the CHANGELOG `[0.18.0] — unreleased` section, ready for `npm run release -- prepare minor`.
 
 Typecheck clean; What's new tests pass.
+
+## [2026-12-03] — Release v0.18.0
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.18.0`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.17.2 → 0.18.0`. Notes: `docs/releases/v0.18.0.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.

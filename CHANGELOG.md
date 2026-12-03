@@ -5,7 +5,7 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.18.0] — unreleased
+## [0.18.0] — 2026-12-03
 
 ### Added
 - My layout is a split you arrange any way: drag a window by its grip beside another, onto its middle to swap the two, or to the edge of the screen for the full height or width; a see-through box shows where it lands (Decision 70, split-layout F1–F12, #317).
