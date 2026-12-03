@@ -170,6 +170,9 @@ contextBridge.exposeInMainWorld('krnl', {
   syncServer: (check?: boolean): Promise<unknown> => ipcRenderer.invoke('sync:server', check === true),
   syncServerUpdate: (password: string, code?: string): Promise<unknown> => ipcRenderer.invoke('sync:server-update', password, code),
   syncServerAuto: (on: boolean, password: string, code?: string): Promise<unknown> => ipcRenderer.invoke('sync:server-auto', on, password, code),
+  serviceKeys: (): Promise<unknown> => ipcRenderer.invoke('sync:service-keys'),
+  serviceKeyAdd: (name: string, views: string[], boards: string[]): Promise<unknown> => ipcRenderer.invoke('sync:service-key-add', name, views, boards),
+  serviceKeyRemove: (id: string): Promise<unknown> => ipcRenderer.invoke('sync:service-key-remove', id),
   onSyncStatus: (callback: (info: unknown) => void) => {
     const listener = (_event: unknown, info: unknown) => callback(info)
     ipcRenderer.on('sync:status', listener)

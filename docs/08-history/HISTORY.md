@@ -3938,3 +3938,13 @@ Typecheck clean; all tests pass.
 **Summary:**
 - 0.18.0 made frames an outline in the base tokens only. Pro (light and dark) and the five other styles set their own `--frame-bg` and `--frame-shadow`, so the glassy fill and the shadow came back. Every style now has `--frame-bg: transparent` and `--frame-shadow: none`; Pro's edge is stronger (dark 0.30, light 0.40) so the outline reads.
 - A test checks every style and mode, and the base tokens, so a style can't bring the glass back.
+
+---
+
+## [2026-12-03] — Views API (app side): views module, Connected services, `krnl view` / `krnl service-key`
+
+**Type:** Feature
+**PRs / Commits:** branch `feat/views-api`; server side krnl0-server `feat/read-api`; templates in the new repository `krnl0-trmnl`
+**Files changed:** `src/shared/views/` (day, build, schema, board, time, engine), `vite.views.config.ts`, `package.json` (`build:web`), `src/shared/sync/serviceKeys.ts`, `src/shared/sync/port.ts`, `src/main/sync/` (service, index), `src/main/preload.ts`, `src/web/` (bridge, sync/transport), `src/renderer/env.d.ts`, `src/sys/commands/views.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/TopBar/` (ServicesSection, SettingsModal), `src/renderer/components/ui/SettingsIcons.tsx`, `src/renderer/styles/launch.css`, `src/renderer/components/Tour/tours.ts`, tests (`tests/unit/shared/views.test.ts`, `tests/unit/sys/views.cli.test.ts`, tours), `docs/03-architecture/decisions.md` (Decision 69), `docs/06-requirements/views-api.md`
+**Summary:** Decision 69: KRNL0 gives out views; other services show them. The views module reads a board with the app's own rules and builds `today`, `week` and `timer` (version 1: ISO moments plus display labels, `nextChangeAt`, lists capped at 100 with counts); it ships in the web bundle as `engine/views.mjs` (48.7 kB) for the server. Settings › Connected services (the picked A + B design): keys on the left, exactly what the selected key reads on the right, a new key beside a live preview, shown once, with a "first read" check that turns green. `krnl view <today|week|timer>` and `krnl service-key list|add|remove`. A guided tour (`services`); its voice clips are still to be recorded after the owner checks the lines. The earlier e-ink screen work (`src/shared/screens/`, `vite.screens.config.ts`, `scripts/screen-fonts.mjs`, `trmnl-screens*.md`) was never committed and is not part of this.
+- Tested end to end (2026-12-04): a local KRNL0 server with the real `engine/views.mjs` and a real board; key made, `today`, `week` and `timer` answered and passed the schema, `If-None-Match` answered 304, a wrong key 401. Found and fixed: a break whose time was up still showed as a break (it is now idle); test added.

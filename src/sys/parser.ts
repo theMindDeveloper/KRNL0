@@ -109,6 +109,11 @@ export type SysCommand =
   | { kind: 'sync'; sub: 'pair'; password: string | undefined; code: string | undefined }
   | { kind: 'sync'; sub: 'disconnect' | 'retry' }
   | { kind: 'sync'; sub: 'server'; json: boolean }
+  // Decision 69 — the Views API
+  | { kind: 'view'; view: string | undefined; board: string | undefined; json: boolean }
+  | { kind: 'service-key'; sub: 'list'; json: boolean }
+  | { kind: 'service-key'; sub: 'add'; name: string | undefined; views: string | undefined; board: string | undefined }
+  | { kind: 'service-key'; sub: 'remove'; id: string | undefined }
   | { kind: 'mini'; sub: 'status'; json: boolean }
   | { kind: 'mini'; sub: 'show' | 'hide' | 'on' | 'off' }
   | { kind: 'mini'; sub: 'look'; look: string | undefined }
@@ -434,6 +439,26 @@ export class SysParser {
       if (sub === 'disconnect' || sub === 'retry') return { kind: 'sync', sub };
       if (sub === 'server') return { kind: 'sync', sub: 'server', json: hasFlag(rest, 'json') };
       return { kind: 'invalid', message: `Unknown subcommand: sync ${sub}. Try: sync status | connect <address> | pair --password-stdin | disconnect | retry | server` };
+    }
+
+    // Decision 69 — what other services read (the server's Views API).
+    if (cmd === 'view' || cmd === 'views') {
+      return { kind: 'view', view: sub !== undefined && !sub.startsWith('--') ? sub : undefined, board: flag([sub ?? '', ...rest], 'board'), json: hasFlag([sub ?? '', ...rest], 'json') };
+    }
+    if (cmd === 'service-key' || cmd === 'service-keys') {
+      if (sub === undefined || sub.startsWith('--') || sub === 'list') return { kind: 'service-key', sub: 'list', json: hasFlag([sub ?? '', ...rest], 'json') };
+      if (sub === 'add') {
+        const words: string[] = [];
+        for (let i = 0; i < rest.length; i++) {
+          const a = rest[i] ?? '';
+          if (a === '--views' || a === '--board') { i++; continue; }
+          if (!a.startsWith('--')) words.push(a);
+        }
+        const name = words.join(' ').replace(/^["']|["']$/g, '').trim();
+        return { kind: 'service-key', sub: 'add', name: name || undefined, views: flag(rest, 'views'), board: flag(rest, 'board') };
+      }
+      if (sub === 'remove' || sub === 'delete') return { kind: 'service-key', sub: 'remove', id: rest.find((a) => !a.startsWith('--')) };
+      return { kind: 'invalid', message: `Unknown subcommand: service-key ${sub}. Try: service-key list | add <name> [--views today,week,timer] [--board <name>] | remove <id>` };
     }
 
     // Decision 37 — the floating pocket timer. Bare `mini` (or `mini --json`) = status.

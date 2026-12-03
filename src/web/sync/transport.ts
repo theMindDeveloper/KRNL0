@@ -100,7 +100,7 @@ export class WebTransport implements SyncTransport {
    * Server update routes (server-updates F1–F6). Unlike sync calls, a 401 here is a
    * wrong password, not an ended session, so statuses come back as they are.
    */
-  async serverCall(method: 'GET' | 'POST' | 'PUT', path: string, json?: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+  async serverCall(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, json?: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
     const headers: Record<string, string> = { ...(this.opts.headers ?? {}) };
     if (method !== 'GET') { headers['X-KRNL0-CSRF'] = this.csrf; headers['Content-Type'] = 'application/json'; }
     const res = await this.f(this.origin + path, { method, headers, body: json === undefined ? null : JSON.stringify(json), credentials: 'same-origin', cache: 'no-store' });

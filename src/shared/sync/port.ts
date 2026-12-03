@@ -2,6 +2,8 @@
 
 import type { SyncStatus } from './types';
 import type { ServerUpdate, ServerUpdateResult } from './serverUpdate';
+import type { AddServiceKeyResult, RemoveServiceKeyResult, ServiceKeysState } from './serviceKeys';
+import type { ViewName } from '../views/build';
 
 export interface SyncInfo extends SyncStatus {
   configured: boolean;
@@ -32,4 +34,8 @@ export interface SyncPort {
   startServerUpdate(password: string, code?: string): Promise<ServerUpdateResult>;
   /** Update by itself at night (F6). */
   setServerAuto(on: boolean, password: string, code?: string): Promise<ServerUpdateResult>;
+  /** Views API keys on the server (Decision 69). */
+  serviceKeys(): Promise<ServiceKeysState>;
+  addServiceKey(name: string, views: ViewName[], boards: string[]): Promise<AddServiceKeyResult>;
+  removeServiceKey(id: string): Promise<RemoveServiceKeyResult>;
 }

@@ -379,6 +379,24 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     ],
   },
   {
+    group: 'view',
+    summary: 'What other apps and screens read from your server (Views API), built from the board on this computer',
+    subcommands: [
+      { name: 'today', usage: 'view today [--board <name>] [--json]', summary: 'Today: plans, events, timer, habits — exactly what a key for "today" reads' },
+      { name: 'week', usage: 'view week [--board <name>] [--json]', summary: 'The seven days from Monday with their plans and events' },
+      { name: 'timer', usage: 'view timer [--board <name>] [--json]', summary: 'Only the focus timer' },
+    ],
+  },
+  {
+    group: 'service-key',
+    summary: 'Read-only keys for other apps and screens (same as Settings › Connected services)',
+    subcommands: [
+      { name: 'list', usage: 'service-key list [--json]', summary: 'The keys, what each may read, when each was last used (default)' },
+      { name: 'add', usage: 'service-key add <name> [--views today,week,timer] [--board <name>]', summary: 'Make a key; it is shown once, with the address to paste' },
+      { name: 'remove', usage: 'service-key remove <id>', summary: 'Delete a key: the app using it stops getting data at once' },
+    ],
+  },
+  {
     group: 'mini',
     summary: 'The floating timer: the Timer over other apps while KRNL0 is minimised',
     subcommands: [
