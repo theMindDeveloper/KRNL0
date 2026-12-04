@@ -3972,3 +3972,18 @@ Typecheck clean; all tests pass.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-04] — v0.19.0 published
+
+**Type:** Release (published)
+**PRs/Commits:** tag `v0.19.0` (frame fix #323, Views API #324, notes #325, release #326); server krnl0-server #35 (Views API) and #36 (v0.3.0); website krnl0-website #20; new repository theMindDeveloper/krnl0-trmnl
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- KRNL0 0.19.0 published: the Views API's app side (views module in the web bundle, Settings › Connected services, `krnl view`, `krnl service-key`) and frames as an outline in every style. Draft had the Windows installer, blockmap, `latest.yml` (0.19.0), the web app with `engine/views.mjs` and a matching checksum, and the Apple silicon `.dmg` from the owner's Mac.
+- Server 0.3.0 (the follow PR made a minor release, website KRNL0 0.19.0): `updater verify` signed and 9 files match; the bundle has `dist/views/` and `web/engine/views.mjs`; published, `:latest` moved.
+- Tested before the release: a local server with the real views module and the owner's board answered `today`, `week` and `timer`, 304 on an unchanged view, 401 on a wrong key; a finished break showing as a break was fixed.
+- krnl0-trmnl: five TRMNL screens (Today, Day clock, Calendar, Week, Overview) in four greys and a stripe for a 2-bit panel, a TRMNL-service copy of each, and `scripts/terminus-setup.mjs`, which installs them on a Terminus through its API.
+- The Connected services tour runs text-only until the owner checks its lines and the voice is recorded. Left: the owner's screen (server update, `viewsApi on`, a key, the setup script) and the Microsoft Store package.
