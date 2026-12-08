@@ -80,7 +80,7 @@ export const RELEASES: readonly WhatsNewRelease[] = [
       'Point at the red now line to start a new plan or event exactly at now.',
       'In My layout the canvas has a grip like every window: drag it to change places.',
       'The minimap shows your windows again.',
-      'Settings › Clock: a ticking or a smoothly sweeping second hand.',
+      'The Clock has new hands, and Settings › Clock lets the second hand tick or sweep.',
       'No blur anywhere: panels are solid and stay sharp.',
       'Accent colour: click your colour to pick any colour from a full picker.',
       'Connected services is a plain list: one row per key, no preview.',

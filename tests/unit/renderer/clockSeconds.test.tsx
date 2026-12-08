@@ -79,3 +79,15 @@ describe('krnl settings clock-seconds', () => {
     expect(stored()).toBeUndefined();
   });
 });
+
+describe('Clock hands, owner pick B (rounded)', () => {
+  it('the default hand is a rounded bar on a thin neck; hour short and broad, minute long and slim; thin red seconds', () => {
+    const src = readFileSync('src/renderer/components/nodes/ClockNode/index.tsx', 'utf8');
+    expect(src).toContain('data-hand="rounded"');
+    expect(src).toMatch(/len=\{clockSkin\.hand === 'line' \? 46 : 38\} width=\{clockSkin\.hand === 'line' \? 4\.6/);
+    expect(src).toMatch(/len=\{clockSkin\.hand === 'line' \? 74 : 56\} width=\{clockSkin\.hand === 'line' \? 2\.9/);
+    const sec = readFileSync('src/renderer/components/nodes/ClockNode/SecondHand.tsx', 'utf8');
+    expect(sec).toMatch(/y2=\{cy - 78\} stroke="var\(--rust\)" strokeWidth=\{0\.9\} strokeLinecap="round"/);
+    expect(sec).not.toMatch(/<circle/);
+  });
+});

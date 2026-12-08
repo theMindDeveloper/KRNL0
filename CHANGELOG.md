@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mouse wheel zooms smoothly: each notch glides to its zoom around the pointer, starting in the next frame (canvas-smoothness F13).
 - In My layout the canvas has the same grip as every window, so it can change places.
 - Settings › Clock › Second hand: Tick (once a second) or Sweep (smooth); `krnl settings clock-seconds tick|sweep`.
+- The Clock has new hands: rounded bars, the hour short and broad, the minute long and slim, and a thin red seconds hand.
 
 ### Changed
 - Accent colour: a full app-styled colour picker opens on the colour; too-dark colours are lightened just enough.

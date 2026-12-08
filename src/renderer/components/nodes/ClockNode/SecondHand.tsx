@@ -49,8 +49,8 @@ export function TickingSecondHand({ cx, cy, testId }: { cx: number; cy: number; 
   return (
     <g ref={ref} data-testid={testId ?? 'clock-second-hand'} pointerEvents="none">
       {/* Drawn pointing at 12; the rotation does the rest. */}
-      <line x1={cx} y1={cy + 14} x2={cx} y2={cy - 62} stroke="var(--rust)" strokeWidth={1} strokeLinecap="round" opacity={0.9} />
-      <circle cx={cx} cy={cy - 60} r={2} fill="var(--rust)" />
+      {/* Thin and round-ended, from a short tail to the minute ticks (owner pick B). */}
+      <line x1={cx} y1={cy + 14} x2={cx} y2={cy - 78} stroke="var(--rust)" strokeWidth={0.9} strokeLinecap="round" />
     </g>
   );
 }

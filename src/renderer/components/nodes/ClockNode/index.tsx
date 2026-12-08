@@ -101,11 +101,21 @@ const NUMERALS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 /**
  * Hour/minute hand, drawn pointing along +x (the parent <g> rotates it).
- * 'line' is the original Classic hand; 'sword' and 'block' are frame-style
- * variants (ADR 0009 F6). Same length and pivot in every style.
+ * 'line' (most styles): a rounded bar on a thin neck near the centre, like a
+ * phone clock (owner pick "B · Rounded", 2026-12-08, KRNL0 Clock redesign
+ * drafts); 'sword' and 'block' are frame-style variants (ADR 0009 F6).
  */
+const HAND_NECK = 11;
 function Hand({ kind, back, len, width }: { kind: 'line' | 'sword' | 'block'; back: number; len: number; width: number }) {
   const color = 'var(--k-clock-hand, var(--ink))';
+  if (kind === 'line') {
+    return (
+      <g data-hand="rounded">
+        <line x1={CX} y1={CY} x2={CX + HAND_NECK} y2={CY} stroke={color} strokeWidth={1.5} />
+        <line x1={CX + HAND_NECK} y1={CY} x2={CX + len} y2={CY} stroke={color} strokeWidth={width} strokeLinecap="round" />
+      </g>
+    );
+  }
   if (kind === 'sword') {
     const w = width * 1.4;
     return <path d={`M ${CX - back} ${CY} L ${CX} ${CY - w} L ${CX + len} ${CY} L ${CX} ${CY + w} Z`} fill={color} />;
@@ -1117,22 +1127,25 @@ export function ClockNode({
               {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}
             </text>
 
-            {/* Hour hand */}
+            {/* Hour hand: short and broad, stops before the numerals. */}
             <g transform={`rotate(${hourAng - 90} ${CX} ${CY})`}>
-              <Hand kind={clockSkin.hand} back={8} len={38} width={3.2} />
+              <Hand kind={clockSkin.hand} back={8} len={clockSkin.hand === 'line' ? 46 : 38} width={clockSkin.hand === 'line' ? 4.6 : 3.2} />
             </g>
 
-            {/* Minute hand */}
+            {/* Minute hand: long and slim, reaches the minute ticks. */}
             <g transform={`rotate(${minAng - 90} ${CX} ${CY})`}>
-              <Hand kind={clockSkin.hand} back={10} len={56} width={2} />
+              <Hand kind={clockSkin.hand} back={10} len={clockSkin.hand === 'line' ? 74 : 56} width={clockSkin.hand === 'line' ? 2.9 : 2} />
             </g>
 
-            {/* Second hand: ticks once a second (canvas-smoothness F8). */}
+            {/* Hub under the seconds hand, as on a watch. */}
+            <circle cx={CX} cy={CY} r={3.2} fill="var(--k-clock-hand, var(--ink))" />
+
+            {/* Second hand: ticks once a second, or sweeps (Settings › Clock). */}
             <TickingSecondHand cx={CX} cy={CY} />
 
-            {/* Hub */}
-            <circle cx={CX} cy={CY} r={5} fill="var(--k-clock-hand, var(--ink))" />
-            <circle cx={CX} cy={CY} r={1.6} fill="var(--acid)" />
+            {/* Its own small red hub on top. */}
+            <circle cx={CX} cy={CY} r={1.9} fill="var(--rust)" />
+            <circle cx={CX} cy={CY} r={0.75} fill="var(--k-clock-face, var(--node-bg))" />
             </g>
           </svg>
 
