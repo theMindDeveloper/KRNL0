@@ -52,6 +52,10 @@ frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 �
   animation): a layer there pulls every window above it onto layers too
   ("overlaps other composited content"), which slows every pan and zoom frame.
 - **F9** — The minimap redraws its picture only when the windows change or the
+  *Settings › Clock › Second hand* (owner, 2026-12-08): **Tick** (the default,
+  as above) or **Sweep**, which moves the hand every frame, still set on the
+  element (no CSS animation, no layer of its own); `krnl settings
+  clock-seconds [tick|sweep]` (board field `clockSeconds`).
   camera has rested for 200 ms; while the camera moves only its "you are here"
   box moves, by `transform`. React Flow's `<MiniMap>` fitted its picture to the
   camera, so every pan frame laid out and painted every window's rectangle.
@@ -108,6 +112,10 @@ Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 m
   the same day: the owner saw windows blurred ("remove this blur"); sharp text
   wins over zoom frame rate. The Free dock's helm wheel lost its permanent
   hint for the same reason.
+  No blur effect anywhere in the app either (owner, 2026-12-08: "remove the
+  blur effect"): no `blur()` filter and no blurred backdrop; panels are solid
+  and scrims only dim (the command bar, the Orb's panels, the radial chooser,
+  the phone bar, the Vapor timer's glow). `tests/unit/renderer/noBlur.test.ts`.
 
 ## Non-Functional Requirements
 

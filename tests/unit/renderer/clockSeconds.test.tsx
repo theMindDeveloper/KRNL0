@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+// Owner, 2026-12-08: Settings › Clock › Second hand — Tick (once a second, the
+// default) or Sweep (smooth). `krnl settings clock-seconds [tick|sweep]`.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import { act, render } from '@testing-library/react';
+import { secondHandAngle, TickingSecondHand } from '../../../src/renderer/components/nodes/ClockNode/SecondHand';
+import { useBoardStore } from '../../../src/renderer/store/boardStore';
+import { SysFacade } from '../../../src/sys/SysFacade';
+import { seedBoard } from '../../../src/main/persistence/board';
+import type { Board } from '../../../src/shared/types';
+
+vi.mock('electron', () => ({
+  app: { getName: vi.fn(() => 'krnl0-test'), getAppPath: vi.fn(() => tmpdir()), on: vi.fn() },
+  BrowserWindow: { getAllWindows: vi.fn(() => []) },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
+}));
+
+describe('the second hand angle', () => {
+  it('ticks on whole seconds, sweeps with the milliseconds', () => {
+    const d = new Date('2026-12-08T10:00:15.500');
+    expect(secondHandAngle(d, false)).toBe(90);
+    expect(secondHandAngle(d, true)).toBe(93);
+  });
+});
+
+describe('Sweep moves the hand every frame', () => {
+  let frames: Array<() => void> = [];
+  beforeEach(() => {
+    frames = [];
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T10:00:15.000'));
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => { frames.push(cb); return frames.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); useBoardStore.setState({ board: null }); });
+
+  it('with sweep on, each frame sets the angle with the milliseconds', () => {
+    useBoardStore.setState({ board: { ...(seedBoard() as unknown as Board), clockSeconds: 'sweep' } });
+    const { container } = render(<svg><TickingSecondHand cx={120} cy={120} /></svg>);
+    const g = container.querySelector('[data-testid=clock-second-hand]')!;
+    expect(g.getAttribute('transform')).toBe('rotate(90 120 120)');
+    vi.setSystemTime(new Date('2026-12-08T10:00:15.250'));
+    act(() => { const f = frames; frames = []; for (const cb of f) cb(); });
+    expect(g.getAttribute('transform')).toBe('rotate(91.5 120 120)');
+  });
+
+  it('by default it ticks: no frame loop, one move a second', () => {
+    useBoardStore.setState({ board: seedBoard() as unknown as Board });
+    const { container } = render(<svg><TickingSecondHand cx={120} cy={120} /></svg>);
+    const g = container.querySelector('[data-testid=clock-second-hand]')!;
+    expect(frames).toHaveLength(0);
+    vi.advanceTimersByTime(1005);
+    expect(g.getAttribute('transform')).toBe('rotate(96 120 120)');
+  });
+});
+
+describe('krnl settings clock-seconds', () => {
+  let dir = '';
+  let boardPath = '';
+  let f: SysFacade;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'krnl0-clocksec-'));
+    boardPath = join(dir, 'board.json');
+    writeFileSync(boardPath, JSON.stringify(seedBoard()), 'utf-8');
+    f = new SysFacade({ boardPath, hasOpenRenderer: () => false, onBoardChanged: () => {} });
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const stored = () => JSON.parse(readFileSync(boardPath, 'utf-8')).clockSeconds;
+
+  it('shows tick, sets sweep, refuses nonsense, goes back to tick', async () => {
+    expect((await f.run(['settings', 'clock-seconds'])).message).toBe('clock seconds: tick');
+    expect((await f.run(['settings', 'clock-seconds', 'sweep'])).ok).toBe(true);
+    expect(stored()).toBe('sweep');
+    expect((await f.run(['settings', 'clock-seconds', 'smooth'])).ok).toBe(false);
+    expect((await f.run(['settings', 'clock-seconds', 'tick'])).ok).toBe(true);
+    expect(stored()).toBeUndefined();
+  });
+});

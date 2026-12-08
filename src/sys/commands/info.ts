@@ -154,6 +154,24 @@ export function settingsGrid(
   return { ok: true, message: `grid: ${v}${v === 'off' ? '' : v === 'cards' ? ' (plan, habit and event cards settle on the grid)' : ' (everything you move settles on the grid)'}`, data: { grid: v } };
 }
 
+/** `krnl settings clock-seconds [tick|sweep]` — the Clock's second hand (owner, 2026-12-08). */
+export function settingsClockSeconds(
+  ctx: { boardPath: string; onBoardChanged?: () => void },
+  value: string | undefined,
+): SysResult {
+  const raw = loadBoardFrom(ctx.boardPath) as (Record<string, unknown> & { clockSeconds?: unknown }) | null;
+  if (!raw) return { ok: false, message: 'No board found' };
+  const current = raw.clockSeconds === 'sweep' ? 'sweep' : 'tick';
+  if (value === undefined) return { ok: true, message: `clock seconds: ${current}`, data: { clockSeconds: current } };
+  const v = value.toLowerCase();
+  if (v !== 'tick' && v !== 'sweep') return { ok: false, message: `settings clock-seconds: expected tick or sweep, got "${value}"` };
+  const { clockSeconds: _old, ...rest } = raw;
+  void _old;
+  saveBoardTo(ctx.boardPath, { ...rest, ...(v === 'sweep' ? { clockSeconds: 'sweep' } : {}), savedAt: new Date().toISOString() });
+  ctx.onBoardChanged?.();
+  return { ok: true, message: `clock seconds: ${v}${v === 'sweep' ? ' (the second hand moves smoothly)' : ' (the second hand ticks once a second)'}`, data: { clockSeconds: v } };
+}
+
 /**
  * `krnl settings station-layout [classic|grid|planner]` (Decision 54) — which
  * arrangement the Station uses, without leaving Free if you are there. Each

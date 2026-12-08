@@ -699,10 +699,7 @@ export function Orb() {
             ...(captionAlignRight ? { right: 0 } : { left: 0 }),
             [captionAboveOrb ? 'bottom' : 'top']: 76,
             width: CAPTION_W,
-            background: isRunning
-              ? 'rgba(14,13,11,0.96)'
-              : 'rgba(14,13,11,0.94)',
-            backdropFilter: 'blur(14px)',
+            background: 'rgb(14,13,11)', // no blur anywhere (owner, 2026-12-08)
             border: `1px solid ${isRunning ? 'rgba(107,78,168,0.4)' : 'color-mix(in srgb, var(--acid) 22%, transparent)'}`,
             borderRadius: 10,
             padding: '8px 12px',
@@ -733,8 +730,7 @@ export function Orb() {
             ...(panelBelow ? { top: 80 } : { bottom: 80 }),
             width: PANEL_W,
             maxHeight: PANEL_H,
-            background: 'rgba(14, 13, 11, 0.94)',
-            backdropFilter: 'blur(18px) saturate(140%)',
+            background: 'rgb(14, 13, 11)',
             border: '1px solid color-mix(in srgb, var(--acid) 22%, transparent)',
             borderRadius: 14,
             display: 'flex',

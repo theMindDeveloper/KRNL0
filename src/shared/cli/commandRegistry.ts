@@ -307,6 +307,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     subcommands: [
       { name: 'show', usage: 'settings show [--json]', summary: 'theme + viewport + boardPath + version' },
       { name: 'mode', usage: 'settings mode', summary: 'Show the UI mode (always advanced: Easy mode is retired)' },
+      { name: 'clock-seconds', usage: 'settings clock-seconds [tick|sweep]', summary: 'Show or set how the Clock second hand moves: tick (once a second) or sweep (smoothly)' },
       { name: 'grid', usage: 'settings grid [off|cards|all]', summary: 'Show or set Align to grid: cards only, or everything (things you move settle on an invisible grid, never on top of each other)' },
       { name: 'layout', usage: 'settings layout [classic|free|reset]', summary: 'Show or pick the layout, as in the layout menu of the top bar: classic = My layout (yours to arrange, kept as you leave it), free = Free canvas. reset puts My layout back as it came (every window in its first place and size). "mine", "station" and "canvas" work too; Ctrl+Shift+L flips Station and Free' },
       { name: 'station-layout', usage: 'settings station-layout [classic]', summary: 'Show which arrangement the Station uses (My layout, classic; the Grid and Planner presets were retired)' },

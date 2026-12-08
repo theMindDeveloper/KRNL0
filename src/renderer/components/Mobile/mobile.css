@@ -190,8 +190,7 @@
   flex-shrink: 0;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
   padding: 6px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--paper-2) 88%, transparent);
-  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background: var(--paper-2); /* solid, no blur (owner, 2026-12-08) */
   border-top: 1px solid color-mix(in srgb, var(--paper-3) 70%, transparent);
 }
 .m-nav__item {

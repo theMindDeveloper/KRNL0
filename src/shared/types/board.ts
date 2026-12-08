@@ -148,6 +148,8 @@ export interface Board {
   // 'cards' = plan, habit and event cards; 'all' = also notes, shapes,
   // images and frames.
   alignGrid?: 'cards' | 'all';
+  // The Clock's second hand (owner, 2026-12-08): 'sweep' moves smoothly; absent = ticks once a second.
+  clockSeconds?: 'tick' | 'sweep';
   // ADR 0008 § 2.1 / § 4.1: layout mode, required (migration sets to 'canvas' for legacy)
   layoutMode: LayoutMode;
   // ADR 0008 § 4.1: station geometry; absent until user resizes panels

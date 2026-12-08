@@ -157,6 +157,8 @@ function Card({ title, icon, children }: { title?: string; icon?: SettingsIconNa
 function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
   const alignGrid = useBoardStore((s) => gridScopeOf(s.board?.alignGrid));
   const setAlignGrid = useBoardStore((s) => s.setAlignGrid);
+  const clockSeconds = useBoardStore((s) => (s.board?.clockSeconds === 'sweep' ? 'sweep' : 'tick'));
+  const setClockSeconds = useBoardStore((s) => s.setClockSeconds);
   const [dockStyle, setDockStyle] = useDockStyle();
   return (
     <>
@@ -206,6 +208,21 @@ function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void
             ))}
           </div>
         )}
+      </Card>
+      {/* Owner, 2026-12-08 — the Clock's second hand: a tick each second, or a smooth sweep. */}
+      <Card title="Clock" icon="clock">
+        <div className="st-row__title" style={{ marginBottom: 8 }}>Second hand</div>
+        <div role="radiogroup" aria-label="Second hand" className="st-choices">
+          {([
+            ['tick', 'Tick', 'Jumps once a second'],
+            ['sweep', 'Sweep', 'Moves smoothly'],
+          ] as const).map(([v, label, hint]) => (
+            <button key={v} type="button" role="radio" aria-checked={clockSeconds === v} data-testid={`settings-clock-seconds-${v}`} onClick={() => setClockSeconds(v)} className="st-choice st-choice--text">
+              <span className="st-choice__label">{label}</span>
+              <span className="st-choice__hint">{hint}</span>
+            </button>
+          ))}
+        </div>
       </Card>
     </>
   );

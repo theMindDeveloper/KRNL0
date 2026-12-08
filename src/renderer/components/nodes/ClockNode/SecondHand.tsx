@@ -8,22 +8,44 @@
 // Chromium promote ~20 more canvas elements to layers ("overlaps other
 // composited content"), which slowed every pan and zoom frame. One repaint a
 // second costs neither.
+//
+// Settings › Clock › Second hand (owner, 2026-12-08): "Sweep" moves it every
+// frame instead, still set straight on the element (never a CSS animation or a
+// GPU layer of its own, which would make it soft after a zoom). It repaints the
+// Clock each frame, so it is the owner's choice, not the default.
 
 import { useEffect, useRef } from 'react';
+import { useBoardStore } from '../../../store/boardStore';
+
+/** Degrees of the second hand at time `d`: whole seconds (tick) or with the milliseconds (sweep). */
+export function secondHandAngle(d: Date, sweep: boolean): number {
+  return (d.getSeconds() + (sweep ? d.getMilliseconds() / 1000 : 0)) * 6;
+}
 
 export function TickingSecondHand({ cx, cy, testId }: { cx: number; cy: number; testId?: string }): JSX.Element {
   const ref = useRef<SVGGElement>(null);
+  const sweep = useBoardStore((s) => s.board?.clockSeconds === 'sweep');
   useEffect(() => {
+    const place = (d: Date): void => {
+      ref.current?.setAttribute('transform', `rotate(${+secondHandAngle(d, sweep).toFixed(2)} ${cx} ${cy})`);
+    };
+    if (sweep) {
+      // Every frame the browser draws (none while the window is hidden).
+      let raf = 0;
+      const frame = (): void => { place(new Date()); raf = requestAnimationFrame(frame); };
+      frame();
+      return () => cancelAnimationFrame(raf);
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const set = (): void => {
       const d = new Date();
-      ref.current?.setAttribute('transform', `rotate(${d.getSeconds() * 6} ${cx} ${cy})`);
+      place(d);
       // The next whole second (a few ms late, so the hand never lands early).
       timer = setTimeout(set, 1005 - d.getMilliseconds());
     };
     set();
     return () => { if (timer) clearTimeout(timer); };
-  }, [cx, cy]);
+  }, [cx, cy, sweep]);
   return (
     <g ref={ref} data-testid={testId ?? 'clock-second-hand'} pointerEvents="none">
       {/* Drawn pointing at 12; the rotation does the rest. */}

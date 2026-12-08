@@ -139,6 +139,7 @@ export type SysCommand =
   | { kind: 'settings'; sub: 'layout'; layout: string | undefined }
   | { kind: 'settings'; sub: 'station-layout'; preset: string | undefined }
   | { kind: 'settings'; sub: 'grid'; value: string | undefined }
+  | { kind: 'settings'; sub: 'clock-seconds'; value: string | undefined }
   | { kind: 'text'; sub: 'add'; text: string | undefined; at: { x: number; y: number } | undefined; near: string | undefined; look: { kind: string; color?: string } | undefined }
   | { kind: 'text'; sub: 'set'; id: string | undefined; text: string | undefined }
   | { kind: 'text'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
@@ -540,6 +541,7 @@ export class SysParser {
       if (sub === 'layout') return { kind: 'settings', sub: 'layout', layout: rest[0] };
       if (sub === 'station-layout') return { kind: 'settings', sub: 'station-layout', preset: rest[0] };
       if (sub === 'grid') return { kind: 'settings', sub: 'grid', value: rest[0] };
+      if (sub === 'clock-seconds') return { kind: 'settings', sub: 'clock-seconds', value: rest[0] };
     }
 
     if (cmd === 'pomo') {

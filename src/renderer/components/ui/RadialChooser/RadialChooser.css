@@ -17,13 +17,12 @@
   pointer-events: all;
   border-radius: 50%;
   overflow: hidden;
+  /* Solid, no blur (owner, 2026-12-08: no blur effect anywhere). */
   background: radial-gradient(
     circle at 50% 35%,
-    rgba(255, 255, 255, 0.18),
-    rgba(255, 255, 255, 0.04) 70%
+    color-mix(in srgb, var(--paper-3) 100%, white 6%),
+    var(--paper-2) 70%
   );
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
   /* Soft floating shadow + faint inner edge highlight */
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.28),

@@ -324,6 +324,12 @@ export class SysFacade {
         ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}),
       }, command.value);
     }
+    if (command.kind === 'settings' && command.sub === 'clock-seconds') {
+      return infoCmd.settingsClockSeconds({
+        boardPath: this.deps.boardPath,
+        ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}),
+      }, command.value);
+    }
     if (command.kind === 'settings' && command.sub === 'station-layout') {
       return infoCmd.settingsStationLayout({
         boardPath: this.deps.boardPath,

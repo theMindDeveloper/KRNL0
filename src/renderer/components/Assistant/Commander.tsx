@@ -67,8 +67,8 @@ export function Commander({ onClose, onLaunch }: CommanderProps) {
         position: 'fixed',
         inset: 0,
         zIndex: Z.commander,
+        // Owner, 2026-12-08: no blur anywhere; the board behind is only dimmed.
         background: 'rgba(0, 0, 0, 0.35)',
-        backdropFilter: 'blur(2px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -84,8 +84,7 @@ export function Commander({ onClose, onLaunch }: CommanderProps) {
         style={{
           width: 460,
           maxWidth: '90vw',
-          background: 'rgba(14, 13, 11, 0.94)',
-          backdropFilter: 'blur(18px) saturate(140%)',
+          background: 'rgb(14, 13, 11)',
           border: '1px solid color-mix(in srgb, var(--acid) 22%, transparent)',
           borderRadius: 16,
           overflow: 'hidden',

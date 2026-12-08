@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Adding on the Calendar or Clock: pointing near the red now line starts the new plan or event exactly at now.
 - The mouse wheel zooms smoothly: each notch glides to its zoom around the pointer, starting in the next frame (canvas-smoothness F13).
 - In My layout the canvas has the same grip as every window, so it can change places.
+- Settings › Clock › Second hand: Tick (once a second) or Sweep (smooth); `krnl settings clock-seconds tick|sweep`.
 
 ### Changed
 - Accent colour: a full app-styled colour picker opens on the colour; too-dark colours are lightened just enough.
@@ -26,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The minimap shows your windows again, and no longer grows and snaps back while you move.
 - The dot grid no longer jumps for a frame while you zoom.
 - Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
+- No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.
 - The Timer face fits short windows on the Free canvas (the digits were clipped).
 - The saved badge says "not saved" when a save fails.
 - The first-day tour no longer starts after a damaged board was recovered.
