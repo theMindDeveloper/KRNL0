@@ -8,7 +8,7 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import React from 'react';
 import { ACCENT_DEFAULT, accentProblem, accentTokens, loadAccent, parseAccent, saveAccent } from '../../../src/renderer/themes/accent';
 import { applyFrameTheme, resetAppliedTokens } from '../../../src/renderer/themes/applyFrameTheme';
-import { AccentPicker } from '../../../src/renderer/components/TopBar/AccentPicker';
+import { AccentPicker, hexToHsv, hsvToHex, readableAccent } from '../../../src/renderer/components/TopBar/AccentPicker';
 import { SysParser } from '../../../src/sys/parser';
 
 beforeEach(() => { localStorage.clear(); resetAppliedTokens(); document.documentElement.removeAttribute('style'); });
@@ -74,8 +74,11 @@ describe('saving and applying', () => {
 });
 
 describe('Settings → Appearance', () => {
-  it('a swatch sets it, any colour can be typed, and Reset goes back to KRNL0 green', () => {
+  it('a click on the colour opens the picker; a swatch sets it, any colour can be typed, and Reset goes back to KRNL0 green', () => {
     render(<AccentPicker />);
+    expect(screen.queryByTestId('settings-accent-picker')).toBeNull();
+    act(() => { fireEvent.click(screen.getByTestId('settings-accent-open')); });
+    expect(screen.getByTestId('settings-accent-picker')).toBeTruthy();
     expect(screen.getByTestId('settings-accent-reset')).toHaveProperty('disabled', true);
     act(() => { fireEvent.click(screen.getByTestId('settings-accent-violet')); });
     expect(loadAccent()).toBe('#b48cff');
@@ -84,10 +87,13 @@ describe('Settings → Appearance', () => {
     fireEvent.change(hex, { target: { value: '#ff9f5a' } });
     act(() => { fireEvent.keyDown(hex, { key: 'Enter' }); });
     expect(loadAccent()).toBe('#ff9f5a');
-    fireEvent.change(hex, { target: { value: '#111111' } });
+    // A colour too dark for dark text is lightened just enough, and the picker says so.
+    fireEvent.change(hex, { target: { value: '#3a1020' } });
     act(() => { fireEvent.keyDown(hex, { key: 'Enter' }); });
-    expect(screen.getByTestId('settings-accent-error').textContent).toMatch(/Too dark/);
-    expect(loadAccent()).toBe('#ff9f5a');
+    expect(screen.getByTestId('settings-accent-moved')).toBeTruthy();
+    const saved = loadAccent()!;
+    expect(saved).not.toBe('#3a1020');
+    expect(accentProblem(saved)).toBeNull();
     act(() => { fireEvent.click(screen.getByTestId('settings-accent-reset')); });
     expect(loadAccent()).toBeNull();
   });
@@ -96,5 +102,15 @@ describe('Settings → Appearance', () => {
     expect(SysParser.parse(['theme', 'accent', 'reset'])).toEqual({ kind: 'theme', sub: 'accent', value: 'reset' });
     // A shell drops "#6aa8ff" (a comment), so the hex without "#" must work.
     expect(parseAccent('6aa8ff')).toBe('#6aa8ff');
+  });
+});
+
+describe('accent picker colour maths', () => {
+  it('hex and HSV round-trip, and readableAccent only ever lightens', () => {
+    for (const h of ['#c9f158', '#6aa8ff', '#ff7ab6', '#ffffff', '#000000', '#808080']) expect(hsvToHex(hexToHsv(h))).toBe(h);
+    expect(readableAccent('#c9f158')).toEqual({ hex: '#c9f158', moved: false });
+    const r = readableAccent('#101020');
+    expect(r.moved).toBe(true);
+    expect(accentProblem(r.hex)).toBeNull();
   });
 });

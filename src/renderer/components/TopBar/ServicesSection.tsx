@@ -1,16 +1,18 @@
 // Settings › Connected services (Decision 69, views-api.md F5). Read-only keys
 // that let other apps and screens (Terminus, a friend's own screen backend,
-// Home Assistant) read views of the board from the owner's KRNL0 server. The
-// picked design is A + B: the keys on the left, on the right exactly what the
-// selected key reads; a new key is made beside a live preview, shown once,
-// and the page turns green when the other app reads for the first time.
+// Home Assistant) read views of the board from the owner's KRNL0 server.
+//
+// Owner, 2026-12-08: the two-pane page with a live preview was cluttered and
+// clipped ("I hate the visualization ... remove it"). Now plain Settings rows
+// (draft A on the canvas "KRNL0 0.20 UI drafts"): the address, then one row
+// per key with what it reads and when it was last used, a new key made in a
+// row under the list, and the key shown once in a box to copy (draft B).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBoardStore } from '../../store/boardStore';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppSelect } from '../ui/AppSelect';
 import { HoldButton } from '../ui/HoldButton';
 import { SettingsIcon } from '../ui/SettingsIcons';
-import { buildView, type TimerView, type TodayView, type ViewName, type WeekView } from '../../../shared/views/build';
+import type { ViewName } from '../../../shared/views/build';
 import { readServiceKeysState, viewAddress, type AddServiceKeyResult, type ServiceBoard, type ServiceKeyInfo, type ServiceKeysState } from '../../../shared/sync/serviceKeys';
 
 const VIEW_CHOICES: ReadonlyArray<{ id: ViewName; title: string; hint: string }> = [
@@ -20,17 +22,13 @@ const VIEW_CHOICES: ReadonlyArray<{ id: ViewName; title: string; hint: string }>
 ];
 const viewTitle = (v: ViewName): string => VIEW_CHOICES.find((c) => c.id === v)?.title ?? v;
 
-const localZone = (): string => {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
-};
-
 const ago = (ms: number | null): string => {
-  if (ms === null) return 'never used';
+  if (ms === null) return 'not used yet';
   const m = Math.round((Date.now() - ms) / 60_000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
+  if (m < 1) return 'used just now';
+  if (m < 60) return `used ${m} min ago`;
   const h = Math.round(m / 60);
-  return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+  return h < 48 ? `used ${h} h ago` : `used ${Math.round(h / 24)} days ago`;
 };
 
 async function loadState(): Promise<ServiceKeysState> {
@@ -58,8 +56,7 @@ const boardOf = (key: { boards: string[] }, boards: ServiceBoard[]): ServiceBoar
 
 export function ServicesSection() {
   const [state, setState] = useState<ServiceKeysState | null>(null);
-  const [mode, setMode] = useState<'list' | 'new' | 'ready'>('list');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [made, setMade] = useState<Extract<AddServiceKeyResult, { ok: true }> | null>(null);
   const [copied, copy] = useCopy();
 
@@ -79,78 +76,67 @@ export function ServicesSection() {
   }
 
   const keys = state.keys;
-  const current = keys.find((k) => k.id === selected) ?? keys[0] ?? null;
-
-  if (mode === 'new') {
-    return (
-      <NewKey
-        boards={state.boards}
-        onCancel={() => setMode('list')}
-        onMade={(r) => { setMade(r); setMode('ready'); setSelected(r.info.id); void refresh(); }}
-      />
-    );
-  }
-  if (mode === 'ready' && made) {
-    const live = keys.find((k) => k.id === made.info.id) ?? made.info;
-    return <KeyReady made={made} live={live} copied={copied} copy={copy} refresh={refresh} onDone={() => { setMade(null); setMode('list'); }} />;
-  }
+  const live = made ? keys.find((k) => k.id === made.info.id) ?? made.info : null;
 
   return (
     <div className="cs" data-testid="settings-services">
-      <div className="cs-bar">
-        <span className="cs-on"><SettingsIcon name="check" size={12} />ON</span>
-        <span className="cs-bar__addr">{state.origin}</span>
-        <button type="button" className="cs-btn cs-btn--s" onClick={() => copy('address', state.origin)}>
-          <SettingsIcon name="copy" size={13} />{copied === 'address' ? 'Copied' : 'Copy address'}
-        </button>
-      </div>
-      <div className="cs-split">
-        <div className="cs-keys" role="list" aria-label="Keys">
-          <span className="cs-label">Keys · {keys.length}</span>
-          {keys.map((k) => (
-            <button
-              key={k.id}
-              type="button"
-              role="listitem"
-              className="cs-key"
-              aria-current={current?.id === k.id ? 'true' : undefined}
-              onClick={() => setSelected(k.id)}
-              data-testid={`services-key-${k.id}`}
-            >
-              <span className="cs-key__name"><SettingsIcon name="key" size={13} />{k.name}</span>
-              <span className="cs-chips">{k.views.map((v) => <span key={v} className="cs-chip">{viewTitle(v)}</span>)}</span>
-              <span className="cs-hint">{boardOf(k, state.boards)?.name ?? 'Board'} · {ago(k.lastUsedAt)}</span>
-            </button>
-          ))}
-          <button type="button" className="cs-btn cs-btn--p" onClick={() => setMode('new')} data-testid="services-new">
-            <SettingsIcon name="plus" size={14} />New key
+      <section className="cs-rows">
+        <div className="cs-rowx">
+          <div className="cs-rowx__text">
+            <div className="st-row__title">Address</div>
+            <div className="cs-rowx__value" data-testid="services-address">{state.origin}</div>
+          </div>
+          <button type="button" className="cs-btn cs-btn--s" onClick={() => copy('address', state.origin)}>
+            <SettingsIcon name="copy" size={13} />{copied === 'address' ? 'Copied' : 'Copy'}
           </button>
         </div>
-        <div className="cs-side">
-          {current ? (
-            <>
-              <Preview views={current.views} board={boardOf(current, state.boards)} label={`What ${current.name} sees`} />
-              <div className="cs-row">
-                <span className="cs-hint" style={{ flex: 1 }}>Only this. Never notes, links, files or other boards.</span>
-                <HoldButton
-                  label="Hold to delete key"
-                  holdingLabel="Keep holding…"
-                  accent="var(--rust)"
-                  testId="services-delete"
-                  onConfirm={() => {
-                    void window.krnl?.serviceKeyRemove?.(current.id).then(() => { setSelected(null); void refresh(); });
-                  }}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="cs-empty">
-              <SettingsIcon name="screen" size={22} />
-              <p className="st-text">Make a key for each app or screen that should show your day: Terminus on an e-ink screen, a friend's own backend, Home Assistant. It can only read, and you can delete it any time.</p>
-            </div>
-          )}
-        </div>
+      </section>
+
+      {made && live && <KeyReady made={made} live={live} copied={copied} copy={copy} refresh={refresh} onDone={() => setMade(null)} />}
+
+      <div className="cs-listhead">
+        <span className="cs-head">KEYS · {keys.length}</span>
+        {!adding && (
+          <button type="button" className="cs-btn cs-btn--s" onClick={() => { setAdding(true); setMade(null); }} data-testid="services-new">
+            <SettingsIcon name="plus" size={13} />New key
+          </button>
+        )}
       </div>
+
+      <section className="cs-rows" role="list" aria-label="Keys">
+        {keys.length === 0 && !adding && (
+          <div className="cs-rowx"><p className="st-text" style={{ flex: 1 }}>Make a key for each app or screen that should show your day: Terminus on an e-ink screen, a friend's own backend, Home Assistant. It can only read, and you can delete it any time.</p></div>
+        )}
+        {keys.map((k) => (
+          <KeyRow key={k.id} k={k} board={boardOf(k, state.boards)} onDeleted={() => { if (made?.info.id === k.id) setMade(null); void refresh(); }} />
+        ))}
+        {adding && (
+          <NewKey
+            boards={state.boards}
+            onCancel={() => setAdding(false)}
+            onMade={(r) => { setMade(r); setAdding(false); void refresh(); }}
+          />
+        )}
+      </section>
+      <p className="cs-hint">A key reads only what you tick. Never notes, links, files or other boards.</p>
+    </div>
+  );
+}
+
+function KeyRow({ k, board, onDeleted }: { k: ServiceKeyInfo; board: ServiceBoard | null; onDeleted: () => void }) {
+  return (
+    <div className="cs-rowx" role="listitem" data-testid={`services-key-${k.id}`}>
+      <div className="cs-rowx__text">
+        <div className="st-row__title">{k.name}</div>
+        <div className="st-row__hint">Reads {k.views.map(viewTitle).join(', ')} · {board?.name ?? 'Board'} · {ago(k.lastUsedAt)}</div>
+      </div>
+      <HoldButton
+        label="Hold to delete"
+        holdingLabel="Keep holding…"
+        accent="var(--rust)"
+        testId="services-delete"
+        onConfirm={() => { void window.krnl?.serviceKeyRemove?.(k.id).then(onDeleted); }}
+      />
     </div>
   );
 }
@@ -216,52 +202,43 @@ function NewKey({ boards, onCancel, onMade }: {
   };
 
   return (
-    <div className="cs" data-testid="services-new-form">
-      <div className="cs-split">
-        <div className="cs-form">
-          <h3 className="st-card__title">NEW KEY</h3>
-          <label className="cs-col">
-            <span className="cs-label">Name</span>
-            <input
-              className="cs-input"
-              value={name}
-              maxLength={60}
-              placeholder="Hall screen"
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void make(); }}
-              data-testid="services-name"
-            />
-          </label>
-          <div className="cs-col" role="group" aria-label="What it can read">
-            <span className="cs-label">What it can read</span>
-            {VIEW_CHOICES.map((c) => {
-              const on = views.includes(c.id);
-              return (
-                <button key={c.id} type="button" role="checkbox" aria-checked={on} className="cs-choice" onClick={() => toggle(c.id)} data-testid={`services-view-${c.id}`}>
-                  <span className="cs-box" aria-hidden>{on && <SettingsIcon name="check" size={12} />}</span>
-                  <span className="cs-col" style={{ gap: 2 }}>
-                    <span className="cs-choice__title">{c.title}</span>
-                    <span className="cs-hint">{c.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {boards.length > 1 && (
-            <div className="cs-col">
-              <span className="cs-label">Board</span>
-              <AppSelect value={board?.id ?? ''} options={boards.map((b) => ({ value: b.id, label: b.name }))} onChange={setBoardId} ariaLabel="Board" testId="services-board" style={{ width: '100%' }} />
-            </div>
-          )}
+    <div className="cs-new" data-testid="services-new-form">
+      <span className="cs-head">NEW KEY</span>
+      <div className="cs-new__line">
+        <input
+          className="cs-input"
+          value={name}
+          maxLength={60}
+          placeholder="Name, e.g. Hall screen"
+          aria-label="Name"
+          autoFocus
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void make(); if (e.key === 'Escape') { e.preventDefault(); onCancel(); } }}
+          data-own-escape
+          data-testid="services-name"
+        />
+        <div className="cs-pills" role="group" aria-label="What it can read">
+          {VIEW_CHOICES.map((c) => {
+            const on = views.includes(c.id);
+            return (
+              <button key={c.id} type="button" role="checkbox" aria-checked={on} title={c.hint} className="cs-pill" onClick={() => toggle(c.id)} data-testid={`services-view-${c.id}`}>
+                {on && <SettingsIcon name="check" size={11} />}{c.title}
+              </button>
+            );
+          })}
         </div>
-        <Preview views={views} board={board} label="It will see exactly this" />
       </div>
+      {boards.length > 1 && (
+        <div className="cs-new__line">
+          <span className="cs-label">Board</span>
+          <AppSelect value={board?.id ?? ''} options={boards.map((b) => ({ value: b.id, label: b.name }))} onChange={setBoardId} ariaLabel="Board" testId="services-board" style={{ minWidth: 180 }} />
+        </div>
+      )}
       {error && <p className="cs-error" role="alert">{error}</p>}
-      <div className="cs-row" style={{ justifyContent: 'flex-end' }}>
+      <div className="cs-new__actions">
         <button type="button" className="cs-btn cs-btn--s" onClick={onCancel}>Cancel</button>
         <button type="button" className="cs-btn cs-btn--p" disabled={!can} onClick={() => void make()} data-testid="services-make">
-          <SettingsIcon name="key" size={14} />{busy ? 'Making…' : 'Make the key'}
+          {busy ? 'Making…' : 'Make the key'}
         </button>
       </div>
     </div>
@@ -288,146 +265,22 @@ function KeyReady({ made, live, copied, copy, refresh, onDone }: {
   }, [used, refresh]);
 
   return (
-    <div className="cs" data-testid="services-ready">
-      <section className="st-card cs-ready">
-        <div className="cs-row">
-          <span className="cs-tick" aria-hidden><SettingsIcon name="check" size={14} /></span>
-          <h3 className="st-card__title" style={{ flex: 1 }}>{made.info.name.toUpperCase()} IS READY</h3>
-          <span className="cs-hint">shown only this once</span>
-        </div>
-        <div className="cs-col">
-          <span className="cs-label">Key</span>
-          <div className="cs-row">
-            <div className="cs-field" style={{ flex: 1 }}><span className="cs-field__text cs-strong" data-testid="services-key-value">{made.key}</span></div>
-            <button type="button" className="cs-btn cs-btn--s" onClick={() => copy('key', made.key)}><SettingsIcon name="copy" size={14} />{copied === 'key' ? 'Copied' : 'Copy'}</button>
-          </div>
-        </div>
-        <div className="cs-col">
-          <span className="cs-label">Address for {viewTitle(first)}</span>
-          <div className="cs-row">
-            <div className="cs-field" style={{ flex: 1 }}><span className="cs-field__text">{address}</span></div>
-            <button type="button" className="cs-btn cs-btn--s" onClick={() => copy('url', address)}><SettingsIcon name="copy" size={14} />{copied === 'url' ? 'Copied' : 'Copy'}</button>
-          </div>
-        </div>
-        <p className="cs-hint" style={{ color: 'var(--ink-2)', margin: 0 }}>In Terminus: add an Extension that polls this address, with the header authorization: Bearer and the key.</p>
-      </section>
-      <section className="st-card" aria-live="polite">
-        <div className="cs-row">
-          <span className={used ? 'cs-dot cs-dot--on' : 'cs-dot'} aria-hidden />
-          <span className="cs-strong" style={{ flex: 1 }} data-testid="services-first-read">{used ? `First read ${ago(live.lastUsedAt)}: it works.` : 'Waiting for the first read…'}</span>
-          {!used && <span className="cs-hint">updates by itself</span>}
-        </div>
-      </section>
-      <div className="cs-row" style={{ justifyContent: 'flex-end' }}>
-        <button type="button" className="cs-btn cs-btn--p" onClick={onDone} data-testid="services-done">Done</button>
+    <section className="cs-ready" data-testid="services-ready" aria-live="polite">
+      <div className="st-row__title">The key for “{made.info.name}” is ready</div>
+      <p className="st-text">Copy it now and paste it into the other app. It is shown only this once.</p>
+      <div className="cs-new__line">
+        <div className="cs-field" style={{ flex: 1 }}><span className="cs-field__text cs-strong" data-testid="services-key-value">{made.key}</span></div>
+        <button type="button" className="cs-btn cs-btn--p" onClick={() => copy('key', made.key)}><SettingsIcon name="copy" size={13} />{copied === 'key' ? 'Copied' : 'Copy key'}</button>
       </div>
-    </div>
-  );
-}
-
-/** Exactly what a key reads, built here from the open board with the same code as the server. */
-function Preview({ views, board, label }: { views: readonly ViewName[]; board: ServiceBoard | null; label: string }) {
-  const local = useBoardStore((s) => s.board);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void window.krnl?.boardsList?.().then((l) => { if (live && l) setActiveId(l.activeId); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  const isOpen = !!board && (activeId === null || activeId === board.id);
-  const built = useMemo(() => {
-    if (!local || !isOpen || !board) return null;
-    const opts = { nowMs: Date.now(), timeZone: localZone(), board: { id: board.id, name: board.name } };
-    try {
-      return {
-        today: views.includes('today') ? (buildView('today', local, opts) as TodayView) : null,
-        week: views.includes('week') ? (buildView('week', local, opts) as WeekView) : null,
-        timer: views.includes('timer') ? (buildView('timer', local, opts) as TimerView) : null,
-      };
-    } catch { return null; }
-  }, [local, isOpen, board, views]);
-
-  return (
-    <div className="cs-preview">
-      <span className="cs-label cs-row" style={{ gap: 6 }}><SettingsIcon name="screen" size={14} />{label}</span>
-      <div className="cs-paper" data-testid="services-preview">
-        {views.length === 0 && <p className="cs-hint">Choose at least one thing it can read.</p>}
-        {views.length > 0 && !board && <p className="cs-hint">Your server has no boards yet. Sync this app with it first.</p>}
-        {views.length > 0 && board && !isOpen && <p className="cs-hint">Open the board “{board.name}” to see its preview here.</p>}
-        {built && (
-          <>
-            <div className="cs-row" style={{ alignItems: 'baseline' }}>
-              <span className="cs-date">{(built.today ?? built.week ?? built.timer)?.date.label}</span>
-              <span className="cs-hint" style={{ marginLeft: 'auto' }}>{board?.name}</span>
-            </div>
-            {built.today && <TodayPreview v={built.today} />}
-            {built.week && <WeekPreview v={built.week} />}
-            {(built.timer ?? built.today) && <TimerPreview t={(built.timer ?? built.today)!.timer} />}
-          </>
-        )}
+      <div className="cs-new__line">
+        <div className="cs-field" style={{ flex: 1 }}><span className="cs-field__text">{address}</span></div>
+        <button type="button" className="cs-btn cs-btn--s" onClick={() => copy('url', address)}><SettingsIcon name="copy" size={13} />{copied === 'url' ? 'Copied' : 'Copy address'}</button>
       </div>
-    </div>
-  );
-}
-
-function TodayPreview({ v }: { v: TodayView }) {
-  return (
-    <>
-      <div className="cs-col" style={{ gap: 5 }}>
-        <span className="cs-head">PLANS</span>
-        {v.plans.length === 0 && <span className="cs-hint">Nothing planned</span>}
-        {v.plans.map((p) => (
-          <div key={p.id} className="cs-line">
-            <span className={p.flag === 'overdue' ? 'cs-when cs-when--late' : 'cs-when'}>{p.time ?? (p.flag === 'overdue' ? 'late' : p.flag === 'due' ? 'due' : '–')}</span>
-            <span>{p.text}</span>
-          </div>
-        ))}
+      <div className="cs-new__actions">
+        <span className={used ? 'cs-dot cs-dot--on' : 'cs-dot'} aria-hidden />
+        <span className="cs-hint" style={{ flex: 1 }} data-testid="services-first-read">{used ? `Read for the first time ${ago(live.lastUsedAt).replace('used ', '')}: it works.` : 'Waiting for the other app to read it…'}</span>
+        <button type="button" className="cs-btn cs-btn--s" onClick={onDone} data-testid="services-done">Done</button>
       </div>
-      {v.agenda.length > 0 && (
-        <div className="cs-col" style={{ gap: 5 }}>
-          <span className="cs-head">EVENTS</span>
-          {v.agenda.map((a) => (
-            <div key={a.id} className="cs-line"><span className="cs-when">{a.startLabel}</span><span>{a.title}{a.place ? ` · ${a.place}` : ''}</span></div>
-          ))}
-        </div>
-      )}
-      {v.habits.length > 0 && (
-        <div className="cs-col" style={{ gap: 5 }}>
-          <span className="cs-head">HABITS</span>
-          <div className="cs-chips">
-            {v.habits.map((h) => <span key={h.id} className="cs-chip">{h.done && <SettingsIcon name="check" size={11} />}{h.name}{h.countLabel ? ` ${h.countLabel.split(' ')[0]}` : ''}</span>)}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function WeekPreview({ v }: { v: WeekView }) {
-  return (
-    <div className="cs-col" style={{ gap: 5 }}>
-      <span className="cs-head">THIS WEEK</span>
-      {v.days.map((d) => (
-        <div key={d.ymd} className="cs-line">
-          <span className={d.today ? 'cs-when cs-strong' : 'cs-when'}>{d.label.slice(0, 3)}</span>
-          <span>{d.items.length ? d.items.map((i) => `${i.time ? `${i.time} ` : ''}${i.title}`).join(', ') : '–'}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function TimerPreview({ t }: { t: TodayView['timer'] }) {
-  const words = t.status === 'idle' ? 'Timer not running'
-    : t.status === 'focus' ? `Focus${t.label ? ` · ${t.label}` : ''}`
-    : t.status === 'paused' ? `Paused${t.label ? ` · ${t.label}` : ''}`
-    : t.status === 'break' ? 'Break'
-    : 'Session over';
-  const sub = t.endsLabel ? `ends ${t.endsLabel} · ${t.sessionsToday} sessions today` : `${t.sessionsToday} sessions today`;
-  return (
-    <div className="cs-timer">
-      <span style={{ color: 'var(--rust)', display: 'grid' }}><SettingsIcon name="timer" size={16} /></span>
-      <span className="cs-col" style={{ gap: 2 }}><span className="cs-strong">{words}</span><span className="cs-hint">{sub}</span></span>
-    </div>
+    </section>
   );
 }
