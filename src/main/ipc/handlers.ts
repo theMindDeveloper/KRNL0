@@ -470,9 +470,10 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const env: Record<string, string> = Object.fromEntries(
       Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
     );
-    const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
+    // The PATH variable as this process spells it ("Path" from Explorer, "PATH" from a shell): two spellings in one environment and the wrong one wins on Windows.
+    const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? (process.platform === 'win32' ? 'Path' : 'PATH');
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
-    if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${process.env[pathKey] ?? process.env['PATH'] ?? ''}`;
+    if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${env[pathKey] ?? ''}`;
     if (rpcServer) {
       env['KRNL0_RPC_SOCKET'] = rpcServer.socketPath;
       env['KRNL0_RPC_TOKEN'] = rpcServer.token;
@@ -593,8 +594,9 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     // Build child environment: inherit process.env, then prepend KRNL0_CLI_DIR
     // to PATH so the krnl binary is reachable (T7), and inject RPC credentials.
     const isWin32 = process.platform === 'win32';
-    const pathKey = isWin32 ? 'Path' : 'PATH';
-    const existingPath = (process.env[pathKey] ?? process.env['PATH'] ?? '');
+    // The PATH variable as this process spells it ("Path" from Explorer, "PATH" when started from a shell).
+    const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? (isWin32 ? 'Path' : 'PATH');
+    const existingPath = process.env[pathKey] ?? '';
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
     const newPath = cliDir ? `${cliDir}${isWin32 ? ';' : ':'}${existingPath}` : existingPath;
     const childEnv: Record<string, string> = Object.fromEntries(
