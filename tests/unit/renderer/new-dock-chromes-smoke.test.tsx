@@ -12,6 +12,10 @@ import { render } from '@testing-library/react';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import type { Board } from '../../../src/shared/types';
 
+// The canvas portal (StableViewportPortal) draws inline here, like React Flow's stubbed ViewportPortal.
+vi.mock('../../../src/renderer/components/Canvas/StableViewportPortal', () => ({
+  StableViewportPortal: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'viewport-portal' }, children),
+}));
 vi.mock('@xyflow/react', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('@xyflow/react');
   return {

@@ -62,6 +62,23 @@ frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 �
   slot badge) is not registered, and a tracker writes a style only when the
   value changes.
 
+Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 ms of main-thread work a frame, a zoom 17–21 ms a frame, a window drag ~2 ms of script per pointer move.
+
+- **F11** — Dragging a window re-renders the canvas at most once per frame: the moves a
+  mouse reports while dragging (up to 1000 a second) are gathered and applied
+  once per animation frame, the latest place per window; a drop, select or
+  resize applies at once after them. Nothing searches the page on a drag step:
+  the canvas portal (`StableViewportPortal`) finds its target once instead of
+  running `querySelector` in a store selector on every store change, and the
+  card carried toward a Calendar is looked up once per drag.
+- **F12** — A zoom step changes as little as possible: the dot grid is drawn at
+  one zoom and scaled by the GPU until the zoom is 12% away or rests for
+  150 ms; resize handles are mounted only while the corner is near, the card
+  selected, or a resize runs (React Flow re-scales every mounted handle on each
+  zoom step, and an idle one was a GPU layer of its own). A `will-change:
+  transform` hint during zoom was measured and did not stop the redraw in this
+  Chromium, so it is not used.
+
 ## Non-Functional Requirements
 
 - **NF1** — No change of layout or position at rest beyond sub-pixel rounding

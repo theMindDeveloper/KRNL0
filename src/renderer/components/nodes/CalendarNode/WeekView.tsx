@@ -7,7 +7,7 @@
 import { pickerOpen } from '../../ui/Popover';
 import { passRightClick, useOneOverlay } from '../../ui/oneOverlay';
 import { KindIcon, KIND_LABEL } from '../../ui/kindIcons';
-import { beginCalendarDrag, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target } from './calendarDrag';
+import { beginCalendarDrag, nowReachMin, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target } from './calendarDrag';
 import { sharedLanes, type KindSpan } from './routineLanes';
 import { CalendarGhostLayer, calendarGhost, ghostTimes, setCalendarGhost } from './DropGhost';
 import { doneLabel, markDoneAsPlanned, plannedEndMs, todoRowOf, wontDoTask } from '../../../store/planActions';
@@ -1056,10 +1056,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       ...edgesOf(addDays(dayYMD, -1), '').map((m) => m - 1440),
     ];
     const er = edgeRangeAt(rowHeight * scale);
+    // Pointing at the red now line starts (or ends) exactly on it, at any zoom; it wins over a block's edge.
+    const nowReach = nowReachMin((rowHeight * scale) / 60);
     const toNow = (raw: number, onGrid: number, alt = false): number => {
+      if (Math.abs(raw - nowRel) <= nowReach) return nowRel;
       let best = onGrid;
       let bd = Infinity;
-      if (Math.abs(raw - nowRel) <= SNAP_NOW_MIN) { best = nowRel; bd = Math.abs(raw - nowRel); }
       if (!alt) for (const x of edges) { const dd = Math.abs(raw - x); if (dd <= er && dd < bd) { best = x; bd = dd; } }
       return best;
     };

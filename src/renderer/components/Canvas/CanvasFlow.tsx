@@ -1606,7 +1606,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     });
   }, []);
 
-  const onNodesChange = useCallback(
+  const applyNodeChangesNow = useCallback(
     (allChanges: NodeChange<KrnlRFNode>[]) => {
       // Decision 63 (performance) — a card carried over a Calendar is in the
       // box, unseen: the canvas does not redraw it on every move (it is drawn
@@ -1736,6 +1736,37 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // commitDragEnd is stable (declared just below via useCallback)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [updateNode, triggerBump]
+  );
+
+  // canvas-smoothness F11 (owner, 2026-12-08: dragging windows was laggy) — a
+  // mouse can report up to 1000 moves a second, and each one re-rendered the
+  // whole canvas (up to four renders per frame on a 240 Hz screen). Moves
+  // while dragging are gathered and applied once per frame, the latest place
+  // per window; anything else (the drop, a select, a resize) applies at once,
+  // after the gathered moves, so the order is kept.
+  const pendingMoves = useRef<Map<string, NodeChange<KrnlRFNode>> | null>(null);
+  const movesFrame = useRef<number | null>(null);
+  const flushMoves = useCallback(() => {
+    if (movesFrame.current !== null) { cancelAnimationFrame(movesFrame.current); movesFrame.current = null; }
+    const moves = pendingMoves.current;
+    pendingMoves.current = null;
+    if (moves && moves.size > 0) applyNodeChangesNow([...moves.values()]);
+  }, [applyNodeChangesNow]);
+  useEffect(() => () => { if (movesFrame.current !== null) cancelAnimationFrame(movesFrame.current); }, []);
+  const onNodesChange = useCallback(
+    (allChanges: NodeChange<KrnlRFNode>[]) => {
+      const dragMoves = allChanges.length > 0 && allChanges.every((c) => c.type === 'position' && c.dragging === true);
+      if (dragMoves) {
+        const moves = pendingMoves.current ?? new Map<string, NodeChange<KrnlRFNode>>();
+        for (const c of allChanges) if (c.type === 'position') moves.set(c.id, c);
+        pendingMoves.current = moves;
+        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushMoves(); });
+        return;
+      }
+      flushMoves();
+      applyNodeChangesNow(allChanges);
+    },
+    [applyNodeChangesNow, flushMoves],
   );
 
   // ── commitDragEnd ─────────────────────────────────────────────────────────

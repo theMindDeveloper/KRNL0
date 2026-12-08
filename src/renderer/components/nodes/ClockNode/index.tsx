@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { nowReachMin } from '../CalendarNode/calendarDrag';
 import { TickingSecondHand } from './SecondHand';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
@@ -636,7 +637,12 @@ export function ClockNode({
                 // An end within a few minutes of the time now lands exactly on it (owner, 2026-11-24).
                 // The minute already begun (floor): an end snapped to now is never in the future, so it logs.
                 const nowMin = Math.floor((Date.now() - ymdStartMs(day0)) / 60_000);
-                const toNow = (raw: number, onGrid: number): number => (Math.abs(raw - nowMin) <= DIAL_SNAP_NOW_MIN ? nowMin : onGrid);
+                // Pointing at the red now hand starts (or ends) exactly on it (owner, 2026-12-08): its reach is
+                // SNAP_NOW_PX on screen where the drag started (12 h around the dial = 720 min).
+                const r0 = svg.getBoundingClientRect();
+                const radiusPx = Math.hypot(x0 - (r0.left + r0.width / 2), y0 - (r0.top + r0.height / 2));
+                const reach = nowReachMin((2 * Math.PI * radiusPx) / 720, DIAL_SNAP_NOW_MIN);
+                const toNow = (raw: number, onGrid: number): number => (Math.abs(raw - nowMin) <= reach ? nowMin : onGrid);
                 const raw0 = (viewWindow * 12 + prev) * 60;
                 const m0 = toNow(raw0, Math.round(raw0 / S) * S);
                 // A drag that starts in the past stops at the now line: it is always logged time (owner, 2026-11-25).
