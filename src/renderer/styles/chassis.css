@@ -3955,7 +3955,12 @@ body { counter-reset: krnl-mother; }
   box-shadow: inset 0 0 0 2px var(--acid-ink, var(--acid));
   align-items: center;
   justify-content: center;
-  transition: left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out;
+  left: 0;
+  top: 0;
+  /* Slid by transform on its own layer: moving it never lays out or repaints
+     the page (owner, 2026-12-08: drag stutter). The size changes at once. */
+  transition: transform 90ms ease-out;
+  will-change: transform;
 }
 .krnl-split-preview__label {
   padding: 5px 10px;

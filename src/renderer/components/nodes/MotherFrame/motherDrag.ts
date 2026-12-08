@@ -2,7 +2,7 @@
 // canvas mothers share this).
 //
 // Press the grip and move: the window lifts off its slot and you hold it —
-// it follows the pointer and tilts in 3D with the way you move it, while its
+// it follows the pointer (a little smaller), while its
 // slot stays behind as an empty outline (no cast shadow: tried, dropped). The window under the pointer lights
 // up with "Swap here". Let go on it and the held window flies into that slot
 // while the other one flies over into the slot you emptied. Let go anywhere
@@ -26,7 +26,11 @@ const PICKUP_PX = 4;          // movement before a press becomes a pick-up
 const HOLD_MAX_W = 520;       // a held window is at most this wide on screen
 const FLY_MS = 260;          // the drop: quick, eases out (no wind-up)
 const FADE_MS = 110;
-const PERSPECTIVE = 900;
+// The held window only moves and scales (owner, 2026-12-08: "lag or stutter
+// when you point it at other windows"). Any rotation changed on every frame,
+// a 3D tilt or a 2D lean, made Chromium re-decide every GPU layer of the page
+// each frame (measured in a 5 s drag: 4.1-4.4 s of layer work with it,
+// 0.8 s without); a move and a scale are done by the GPU alone.
 
 interface Box { left: number; top: number; width: number; height: number }
 
@@ -146,8 +150,8 @@ function fly(ghost: HTMLElement, from: Box, to: Box, startTilt = '', crossfade =
   }
   return ghost.animate(
     [
-      { transform: `perspective(${PERSPECTIVE}px) translate(0px, 0px) ${startTilt || 'rotateX(0deg) rotateY(0deg)'} scale(1)` },
-      { transform: `perspective(${PERSPECTIVE}px) translate(${dx}px, ${dy}px) rotateX(0deg) rotateY(0deg) scale(${k})` },
+      { transform: `translate(0px, 0px) ${startTilt} scale(1)` },
+      { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
     ],
     { duration: FLY_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' },
   );
@@ -221,8 +225,6 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
   let origin: Box | null = null;
   let gx = 0; let gy = 0;           // grab point inside the window
   let s = 1; let sTarget = 1;       // hold scale
-  let rx = 0; let ry = 0;           // tilt
-  let lastX = startX; let lastY = startY;
   let raf = 0;
   let prevCursor = '';
   // Decision 70 — in My layout: the window rectangles (measured once, at pick-up),
@@ -233,17 +235,11 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
 
   const frameLoop = (): void => {
     if (!ghost) return;
-    const vx = px - lastX;
-    const vy = py - lastY;
-    lastX = px; lastY = py;
-    // Tilt toward the movement, ease back when still.
-    rx += (clamp(-vy * 1.4, -22, 22) - rx) * 0.18;
-    ry += (clamp(vx * 1.4, -22, 22) - ry) * 0.18;
     s += (sTarget - s) * 0.22;
     const dx = px - startX;
     const dy = py - startY;
     ghost.style.transform =
-      `translate3d(${dx}px, ${dy}px, 0) perspective(${PERSPECTIVE}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`;
+      `translate(${dx}px, ${dy}px) scale(${s})`;
     raf = requestAnimationFrame(frameLoop);
   };
 
@@ -257,7 +253,7 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
     gy = startY - origin.top;
     sTarget = Math.min(1.03, Math.max(0.35, HOLD_MAX_W / origin.width));
     ghost = ghostOf(source, origin, 9001, 'fixed');
-    ghost.style.transformOrigin = `${gx}px ${gy}px`; // tilts and shrinks around your hand
+    ghost.style.transformOrigin = `${gx}px ${gy}px`; // shrinks around your hand
     document.body.appendChild(ghost);
     source.dataset.motherDragging = 'true';
     document.body.dataset.motherDrag = 'true';
@@ -329,7 +325,7 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
     const held = ghost;
     const src = source;
     const from0 = origin;
-    const tilt = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    const tilt = '';
     // Where the held window is, without its tilt (the tilt is carried into the
     // flight), so nothing jumps when you let go.
     const dx = px - startX;

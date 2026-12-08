@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { act, render } from '@testing-library/react';
-import { secondHandAngle, TickingSecondHand } from '../../../src/renderer/components/nodes/ClockNode/SecondHand';
+import { secondHandAngle, SweepSecondHand, TickingSecondHand } from '../../../src/renderer/components/nodes/ClockNode/SecondHand';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import { SysFacade } from '../../../src/sys/SysFacade';
 import { seedBoard } from '../../../src/main/persistence/board';
@@ -26,7 +26,7 @@ describe('the second hand angle', () => {
   });
 });
 
-describe('Sweep moves the hand every frame', () => {
+describe('Sweep turns the hand on the GPU, not every frame', () => {
   let frames: Array<() => void> = [];
   beforeEach(() => {
     frames = [];
@@ -37,14 +37,20 @@ describe('Sweep moves the hand every frame', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); useBoardStore.setState({ board: null }); });
 
-  it('with sweep on, each frame sets the angle with the milliseconds', () => {
+  it('with sweep on, the dial draws no hand and runs no frame loop; the overlay is turned by a CSS animation started at this second', () => {
+    useBoardStore.setState({ board: { ...(seedBoard() as unknown as Board), clockSeconds: 'sweep' } });
+    const { container } = render(<div><svg><TickingSecondHand cx={120} cy={120} overlay /></svg><SweepSecondHand viewBox="0 0 240 240" cx={120} cy={120} /></div>);
+    expect(container.querySelector('[data-testid=clock-second-hand]')).toBeNull();
+    expect(frames).toHaveLength(0);
+    const sweep = container.querySelector<SVGSVGElement>('[data-testid=clock-second-sweep]')!;
+    expect(sweep.getAttribute('class')).toBe('clock-sweep');
+    expect(parseFloat(sweep.style.animationDelay)).toBe(-15);
+  });
+
+  it('a dial without an overlay (the week view) keeps ticking even in Sweep', () => {
     useBoardStore.setState({ board: { ...(seedBoard() as unknown as Board), clockSeconds: 'sweep' } });
     const { container } = render(<svg><TickingSecondHand cx={120} cy={120} /></svg>);
-    const g = container.querySelector('[data-testid=clock-second-hand]')!;
-    expect(g.getAttribute('transform')).toBe('rotate(90 120 120)');
-    vi.setSystemTime(new Date('2026-12-08T10:00:15.250'));
-    act(() => { const f = frames; frames = []; for (const cb of f) cb(); });
-    expect(g.getAttribute('transform')).toBe('rotate(91.5 120 120)');
+    expect(container.querySelector('[data-testid=clock-second-hand]')!.getAttribute('transform')).toBe('rotate(90 120 120)');
   });
 
   it('by default it ticks: no frame loop, one move a second', () => {
@@ -88,6 +94,7 @@ describe('Clock hands, owner pick B (rounded)', () => {
     expect(src).toMatch(/len=\{clockSkin\.hand === 'line' \? 74 : 56\} width=\{clockSkin\.hand === 'line' \? 2\.9/);
     const sec = readFileSync('src/renderer/components/nodes/ClockNode/SecondHand.tsx', 'utf8');
     expect(sec).toMatch(/y2=\{cy - 78\} stroke="var\(--rust\)" strokeWidth=\{0\.9\} strokeLinecap="round"/);
-    expect(sec).not.toMatch(/<circle/);
+    // The ticking hand has no dot near its tip (the Sweep overlay draws only the small red hub).
+    expect(sec).not.toMatch(/cy={cy - 6d}/);
   });
 });

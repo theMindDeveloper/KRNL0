@@ -46,6 +46,7 @@ Default (draft A)               Draft B                         Draft C
 | NF4 | **Smooth.** Dragging a divider or a window moves no React state per pointer move (the drop zones and the preview are drawn by the pointer handler, as the Calendar drag is); the tree is saved once, when the gesture ends. |
 | NF5 | **Free and Station.** Free canvas is unchanged; switching between the two keeps each one as it was. |
 | NF6 | Drop zones and previews use the design system (acid outline, a faint wash), never a left accent bar; touch targets are the zones themselves (a quarter of the window, at least 44 px). |
+| NF7 | **No stutter while carrying** (owner, 2026-12-08: "it has always this lag or stutter when you point it at other windows"). Every frame of a carry stays on the GPU: the held window only moves and scales (no rotation: a tilt or lean changed each frame made Chromium re-decide every layer of the page, 4.1–4.4 s of layer work in a 5 s drag); the drop preview is slid with `transform` on its own layer (it animated left/top/width/height: layout every frame) and its label is written only when it changes; no `:has()` sits on `<body>` (the phone layout sets `body.krnl-phone` instead), because a text change re-checked it against the whole page. Measured with Sweep on, before → after: drag layer work 2.0–2.3 s → 0.9–1.3 s, styles 1.4–1.9 s → 0.18–0.22 s, worst frame 104–145 ms → 38–71 ms (`dragSmoothness.test.ts`). |
 
 ## Use Cases
 

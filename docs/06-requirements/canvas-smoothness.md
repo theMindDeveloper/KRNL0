@@ -55,7 +55,7 @@ frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 �
   *Settings › Clock › Second hand* (owner, 2026-12-08): **Tick** (the default,
   as above) or **Sweep**, which moves the hand every frame, still set on the
   element (no CSS animation, no layer of its own); `krnl settings
-  clock-seconds [tick|sweep]` (board field `clockSeconds`).
+  clock-seconds [tick|sweep]` (board field `clockSeconds`). Sweep is a small SVG laid over the dial and turned by a CSS animation (one turn a minute, started at the current second), so the GPU runs it with no work per frame; it is drawn again once the zoom rests (never soft) and after the window was hidden. The dial itself then draws no seconds hand. (A first Sweep rewrote the dial every frame: ~2 ms of layer work on every frame of the page, which made window drags stutter.) Reduced motion, and the Week view's small dials, tick.
   camera has rested for 200 ms; while the camera moves only its "you are here"
   box moves, by `transform`. React Flow's `<MiniMap>` fitted its picture to the
   camera, so every pan frame laid out and painted every window's rectangle.

@@ -27,10 +27,15 @@ export function showPreview(el: HTMLElement | null, d: Drop | null): string {
   if (!el) return '';
   if (!d) { el.style.display = 'none'; return ''; }
   const r = d.preview;
-  Object.assign(el.style, { display: 'flex', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  // Moved with transform (the GPU slides it); the size changes at once.
+  // Animating left/top/width/height laid the page out on every frame of a
+  // drag (owner, 2026-12-08: windows stuttered while carried).
+  Object.assign(el.style, { display: 'flex', transform: `translate(${r.left}px, ${r.top}px)`, width: `${r.width}px`, height: `${r.height}px` });
   const text = dropLabel(d, windowName);
   const label = el.firstElementChild as HTMLElement | null;
-  if (label) label.textContent = text;
-  el.dataset.drop = d.kind === 'edge' ? `edge-${d.side}` : d.kind === 'swap' ? `swap-${d.target}` : `${d.side}-${d.target}`;
+  // Only when it changes: a text change re-checks the page's :has() rules.
+  if (label && label.textContent !== text) label.textContent = text;
+  const drop = d.kind === 'edge' ? `edge-${d.side}` : d.kind === 'swap' ? `swap-${d.target}` : `${d.side}-${d.target}`;
+  if (el.dataset.drop !== drop) el.dataset.drop = drop;
   return text;
 }

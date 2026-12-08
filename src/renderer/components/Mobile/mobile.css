@@ -227,7 +227,7 @@
 .m-focus__head .m-cap { flex: 1 1 auto; text-align: center; }
 
 /* The morning line and other notices sit above the tab bar, never on it. */
-body:has(.m-shell--phone) .dm-morning { bottom: calc(84px + env(safe-area-inset-bottom)); }
+body.krnl-phone .dm-morning { bottom: calc(84px + env(safe-area-inset-bottom)); }
 
 @media (prefers-reduced-transparency: reduce) {
   .m-tabbar { background: var(--paper-2); backdrop-filter: none; -webkit-backdrop-filter: none; }

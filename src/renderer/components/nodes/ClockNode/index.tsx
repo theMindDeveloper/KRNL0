@@ -1,6 +1,6 @@
 import { WindowName } from '../WindowName';
 import { nowReachMin } from '../CalendarNode/calendarDrag';
-import { TickingSecondHand } from './SecondHand';
+import { SweepSecondHand, TickingSecondHand } from './SecondHand';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
 import { checkCalendarDragLanded, registerCalendarSurface, type CalendarSurface } from '../CalendarNode/calendarDrag';
@@ -1141,13 +1141,15 @@ export function ClockNode({
             <circle cx={CX} cy={CY} r={3.2} fill="var(--k-clock-hand, var(--ink))" />
 
             {/* Second hand: ticks once a second, or sweeps (Settings › Clock). */}
-            <TickingSecondHand cx={CX} cy={CY} />
+            <TickingSecondHand cx={CX} cy={CY} overlay />
 
             {/* Its own small red hub on top. */}
             <circle cx={CX} cy={CY} r={1.9} fill="var(--rust)" />
             <circle cx={CX} cy={CY} r={0.75} fill="var(--k-clock-face, var(--node-bg))" />
             </g>
           </svg>
+          {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}
+          <SweepSecondHand viewBox={dialViewBox} cx={CX} cy={CY} />
 
           {/* HH:MM digital readout moved into the SVG (above) so it
               paints behind the hour/minute/second hands. */}
