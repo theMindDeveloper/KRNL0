@@ -75,5 +75,21 @@ export function taskColorSlot(taskId: string): number {
 
 /** CSS colour of a task. */
 export function toneVarForTask(taskId: string): string {
+  // A colour the user picked for this task wins everywhere (Calendar, Clock, Todo).
+  const own = overrides.get(taskId);
+  if (own) return `var(--${own})`;
   return `var(--task-${taskColorSlot(taskId) + 1})`;
+}
+
+export { BLOCK_COLORS, isBlockColor } from '../../shared/blockColors';
+
+
+let overrides: ReadonlyMap<string, string> = new Map();
+/** Set by store/taskColors.ts: the tasks that have a colour of their own. */
+export function setTaskColorOverrides(map: ReadonlyMap<string, string>): void {
+  overrides = map;
+}
+/** The colour a task was given by hand, or null (automatic). */
+export function taskColorOverride(taskId: string): string | null {
+  return overrides.get(taskId) ?? null;
 }

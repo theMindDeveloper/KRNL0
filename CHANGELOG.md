@@ -11,12 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Data safety (Decision 71, #328): saves are flushed to disk before they replace the board; a damaged board is recovered from its newest good copy (kept per board, last good + 14 daily) instead of a fresh board; sync never treats an unreadable board or board list as deleted, merges a recovered board with the server instead of overwriting it, and sends an empty board only with an explicit intent. Server side in KRNL0 server 0.4.0 (Decision S15): refuses a silent wipe and keeps 50 versions per board.
 - Settings › Backups: every copy of the open board (made by you, daily, last good, before an update) and the server's last versions; Back up now; hold to load (the board as it is now is kept first); a tour.
 - `krnl backup list|now|restore`; `krnl sync history|restore`.
+- Block colour: right-click a plan or event on the Calendar or Clock › Colour, ten app colours (and Auto for plans); `krnl task color <ref> <colour|auto>`.
+- Adding on the Calendar or Clock: pointing near the red now line starts the new plan or event exactly at now.
 
 ### Changed
 - Accent colour: a full app-styled colour picker opens on the colour; too-dark colours are lightened just enough.
 - Settings › Connected services: plain rows, no preview; the section icon matches the others.
 - The day recap, week recap, morning card and milestone card are redesigned in the window frame.
-- Canvas smoothness (canvas-smoothness F8–F10): no endless animation inside SVGs (the Clock's second hand ticks once a second), an own minimap that does not redraw while the camera moves, and the shared frame loop runs only on demand.
+- Canvas smoothness (canvas-smoothness F8–F12): no endless animation inside SVGs (the Clock's second hand ticks once a second), an own minimap that does not redraw while the camera moves, the shared frame loop runs only on demand, a window drag re-renders at most once a frame, and a zoom step redraws less (grid scaled between redraws, resize handles mounted only when needed).
 
 ### Fixed
 - The Timer face fits short windows on the Free canvas (the digits were clipped).

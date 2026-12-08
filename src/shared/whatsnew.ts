@@ -76,6 +76,8 @@ export const RELEASES: readonly WhatsNewRelease[] = [
       },
     ],
     more: [
+      'Right-click a plan or event on the Calendar or Clock to give it one of ten colours.',
+      'Point at the red now line to start a new plan or event exactly at now.',
       'Accent colour: click your colour to pick any colour from a full picker.',
       'Connected services is a plain list: one row per key, no preview.',
       'The day and week recaps, the good-morning card and the milestone card are redesigned.',

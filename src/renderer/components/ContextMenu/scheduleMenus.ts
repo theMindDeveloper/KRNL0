@@ -20,7 +20,9 @@ import {
   toggleTaskDone,
   startFocusOnTask,
   focusNode,
+  setTaskColor,
 } from '../../store/scheduleActions';
+import { BLOCK_COLORS, taskColorOverride } from '../../utils/taskColor';
 
 export interface MenuSegment {
   id: string;
@@ -124,10 +126,16 @@ export function taskMenuItems(
   items.push(
     { label: task.done ? 'Mark not done' : 'Mark done', onSelect: () => { void toggleTaskDone(task.id); } },
     { label: 'Show on canvas', onSelect: () => focusNode(task.id) },
+    // Owner, 2026-12-08: the task's own colour on every block; Auto = its automatic one.
+    {
+      label: 'Colour', divider: true, testId: 'menu-task-colour', onSelect: () => {},
+      swatches: { options: BLOCK_COLORS, value: taskColorOverride(task.id), auto: true, onPick: (c) => { void setTaskColor(task.id, c); } },
+    },
     {
       // A chain successor is placed by its anchor: unscheduling it takes the chain off.
       label: 'Unschedule',
       danger: true,
+      divider: true,
       onSelect: () => { void unscheduleTask(task.id); },
     },
   );

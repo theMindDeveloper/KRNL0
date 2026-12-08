@@ -5,6 +5,7 @@
 // HabitSwapModal. NowLine is rendered as an overlay.
 
 import { pickerOpen } from '../../ui/Popover';
+import { BLOCK_COLORS } from '../../../utils/taskColor';
 import { passRightClick, useOneOverlay } from '../../ui/oneOverlay';
 import { KindIcon, KIND_LABEL } from '../../ui/kindIcons';
 import { beginCalendarDrag, nowReachMin, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target } from './calendarDrag';
@@ -1410,11 +1411,17 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const s1 = 'fullEnd' in occ ? occ.fullEnd : occ.endMin;
     const dayHint = new Date(`${occ.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
     const days = daysOf(h);
+    // Owner, 2026-12-08: the event's colour, from the same palette as plans.
+    const colourRow: ContextMenuItem = {
+      label: 'Colour', divider: true, testId: 'menu-event-colour', onSelect: () => {},
+      swatches: { options: BLOCK_COLORS, value: h.color ?? null, onPick: (c) => { if (c) void habitMotherCommand('habit.setColor', { id: h.id, color: c }); } },
+    };
     if (isOneTimeEvent(h)) {
       return [
         { header: true, label: `${h.name} · ${hmOf(s0)}–${hmOf(s1)}${s1 > 1440 ? ' (next day)' : ''} · ${new Date(`${occ.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`, onSelect: () => {} },
         { label: 'Edit event…', icon: <MenuIcon name="rename" />, onSelect: () => editEventCard(h, occ.date, x, y, hmOf(s0)) },
         ...(easy && h.remindMin === undefined ? [] : [{ label: 'Remind me…', icon: <MenuIcon name="reminder" />, hint: h.remindMin === undefined ? 'Off' : h.remindMin === 0 ? 'at start' : `${h.remindMin} min`, onSelect: () => setEventRemind({ id: h.id, x, y, value: h.remindMin ?? null }) }]),
+        colourRow,
         { label: 'Delete event', icon: <MenuIcon name="delete" />, danger: true, divider: true, onSelect: () => { void deleteRoutine(h.id); } },
       ];
     }
@@ -1440,6 +1447,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         ];
         return more.length > 0 ? [{ label: 'More', icon: <MenuIcon name="more" />, children: more, onSelect: () => {} }] : [];
       })(),
+      colourRow,
       { label: 'End after this day', icon: <MenuIcon name="end" />, hint: 'keeps past', divider: true, onSelect: () => { void habitMotherCommand('routine.end', { id: h.id, date: occ.date }); } },
       { label: 'Delete event', icon: <MenuIcon name="delete" />, danger: true, onSelect: () => { void deleteRoutine(h.id); } },
     ];

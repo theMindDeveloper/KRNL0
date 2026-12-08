@@ -2,6 +2,7 @@
 // Operates on todo.task nodes linked to the todo mother node.
 
 import { randomUUID } from 'crypto';
+import { BLOCK_COLORS, isBlockColor } from '../../shared/blockColors';
 import { normalizeScheduleAt } from '../../shared/scheduleAt';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
@@ -776,6 +777,22 @@ export async function taskRemind(ctx: TaskCtx, ref: string | undefined, value: s
   saveBoard(ctx, board);
   const text = typeof st['text'] === 'string' ? st['text'] : ref;
   return { ok: true, message: off ? `"${text}": no reminder` : `"${text}": reminder ${n === 0 ? 'at the start' : `${n} min before`} (while it is on the Calendar)`, data: { id: taskNode.id, remindMin: off ? null : n } };
+}
+
+/** `krnl task color <ref> <colour|auto>` — the task's own colour on every block (owner, 2026-12-08). */
+export async function taskColor(ctx: TaskCtx, ref: string | undefined, value: string | undefined): Promise<SysResult> {
+  const names = BLOCK_COLORS.map((c) => c.id).join(', ');
+  if (!ref || value === undefined) return { ok: false, message: `task color requires <ref> <colour|auto>. Colours: ${names}` };
+  const auto = value === 'auto' || value === 'none' || value === 'off';
+  if (!auto && !isBlockColor(value)) return { ok: false, message: `task color: "${value}" is not a colour. Colours: ${names}, or auto` };
+  const board = loadBoard(ctx);
+  const taskNode = findTaskNode(board, ref);
+  if (!taskNode) return { ok: false, message: noTaskMessage(ref) };
+  const st = taskNode.state as Record<string, unknown>;
+  if (auto) delete st['color']; else st['color'] = value;
+  saveBoard(ctx, board);
+  const text = typeof st['text'] === 'string' ? st['text'] : ref;
+  return { ok: true, message: auto ? `"${text}": automatic colour` : `"${text}": ${value}`, data: { id: taskNode.id, color: auto ? null : value } };
 }
 
 export async function taskUnschedule(

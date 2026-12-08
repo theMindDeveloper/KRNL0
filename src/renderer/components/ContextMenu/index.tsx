@@ -31,6 +31,58 @@ export interface ContextMenuItem {
   /** A row the menu wants you to find (Decision 64: Add your calendars): an acid-tinted pill. */
   accent?: boolean;
   testId?: string;
+  /** A row of colour dots in place of a button (owner, 2026-12-08: colour a
+   *  block from its right-click menu). The label is the row's caption. */
+  swatches?: MenuSwatches;
+}
+
+export interface MenuSwatches {
+  options: ReadonlyArray<{ id: string; label: string }>;
+  /** The chosen colour id, or null when automatic / none. */
+  value: string | null;
+  /** Offer "Auto" (back to the automatic colour); null is passed to onPick. */
+  auto?: boolean;
+  onPick: (id: string | null) => void;
+}
+
+function SwatchRow({ item, onDone }: { item: ContextMenuItem; onDone: () => void }) {
+  const sw = item.swatches!;
+  const pick = (id: string | null): void => { sw.onPick(id); onDone(); };
+  return (
+    <div role="group" aria-label={item.label} data-testid={item.testId} style={{ padding: '6px 12px 8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 7 }}>
+        <span style={{ fontSize: 11, color: 'var(--ink-3)', letterSpacing: '0.04em' }}>{item.label}</span>
+        {sw.auto && (
+          <button
+            type="button"
+            data-testid="swatch-auto"
+            aria-pressed={sw.value === null}
+            onClick={() => pick(null)}
+            className="cm-swatch-auto"
+            style={{ fontFamily: 'inherit', fontSize: 10.5, padding: '2px 8px', borderRadius: 999, border: 'none', cursor: 'pointer', background: sw.value === null ? 'var(--ink)' : 'var(--paper-2)', color: sw.value === null ? 'var(--paper)' : 'var(--ink-2)' }}
+          >Auto</button>
+        )}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 20px)', gap: 8, justifyContent: 'space-between' }}>
+        {sw.options.map((o) => {
+          const on = o.id === sw.value;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              title={o.label}
+              aria-label={o.label}
+              aria-pressed={on}
+              data-testid={`swatch-${o.id}`}
+              className="cm-swatch"
+              onClick={() => pick(o.id)}
+              style={{ width: 20, height: 20, borderRadius: '50%', padding: 0, cursor: 'pointer', border: 'none', background: `var(--${o.id})`, boxShadow: on ? '0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent)' }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export interface ContextMenuProps {
@@ -116,7 +168,12 @@ export function ContextMenu({ x, y, items, onDismiss }: ContextMenuProps) {
           {sub.label}
         </button>
       )}
-      {shown.map((item, i) => item.header ? (
+      {shown.map((item, i) => item.swatches ? (
+        <Fragment key={i}>
+          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: 'var(--paper-3)', margin: '4px 0' }} />}
+          <SwatchRow item={item} onDone={onDismiss} />
+        </Fragment>
+      ) : item.header ? (
         <div
           key={i}
           role="presentation"
