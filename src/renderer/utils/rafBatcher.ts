@@ -31,8 +31,9 @@ function tick() {
   woken = false;
   for (const b of batches) b.read();
   for (const b of batches) b.write();
-  // Something changed again during this frame: one more.
-  if (woken && batches.size > 0) rafId = requestAnimationFrame(tick);
+  // Something changed again during this frame: one more (a wake inside this
+  // frame may already have asked for it — never two).
+  if (woken && batches.size > 0 && rafId === null) rafId = requestAnimationFrame(tick);
 }
 
 /** Something trackers follow has changed: run the batches on the next frame. */

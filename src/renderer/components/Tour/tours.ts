@@ -216,6 +216,8 @@ const SAVED = '[data-testid="topbar-live-badge"]';
 const SYNC_SHEET = '[data-testid="sync-status"]';
 const SERVICES = '[data-testid="settings-tab-services"]';
 const SERVICE_NEW = '[data-testid="services-new"]';
+const BACKUPS = '[data-testid="settings-tab-backups"]';
+const BACKUP_NOW = '[data-testid="backups-now"]';
 // The names of the examples a tour adds (store/tourExamples.ts), so a step can ring that card.
 const EXAMPLE_MISSED_TEXT = 'Example: Read chapter 2';
 const EXAMPLE_PLAN_TEXT = 'Example: Read chapter 3';
@@ -540,6 +542,19 @@ export const TOURS: readonly Tour[] = [
       // server-updates F11: where server updates show up.
       { say: "When your server has a new version, a small dot appears on this badge. Its menu updates the server in one click, with your password: a backup first, and back by itself if anything fails. Settings, Updates, shows your server too.", target: SAVED, badge: 'SERVER UPDATES', text: 'When your server has a **new version**, a small dot appears on this badge. Its menu updates it in **one click**, with your password: a backup first, and back by itself if anything fails. **Settings › Updates** shows your server too.' },
       { say: "On your phone, open your server's address and log in. Today, the timer, your calendar, habits and the canvas, laid out for the phone. The terminal and the AI stay in this app.", target: SAVED, badge: 'ON YOUR PHONE', text: 'On your phone, open your server\'s address and **log in**: Today, the timer, calendar, habits and the canvas, laid out for the phone. The **terminal and AI** stay in this app.' },
+    ],
+  },
+  // Owner, 2026-12-08 — Settings › Backups: see, make and load copies of the board.
+  {
+    id: 'backups',
+    voicePending: true,
+    desktopOnly: true,
+    title: 'Backups',
+    summary: 'See your copies, make one now, and load one',
+    steps: [
+      { say: "Settings, Backups, shows every copy of this board: one while you work, one a day for two weeks, one before every update, and the ones you make.", press: GEAR, target: BACKUPS, badge: 'BACKUPS', text: '**Settings › Backups** shows every copy of this board: one **while you work**, one **a day** for two weeks, one **before every update**, and the ones **you make**.' },
+      { say: "Press Back up now: a copy of the board as it is right now.", press: GEAR, target: BACKUP_NOW, badge: 'PRESS', text: 'Press **Back up now**: a copy of the board as it is right now.', waitFor: { click: BACKUP_NOW }, hint: 'Waiting for Back up now…' },
+      { say: "To go back, hold Load on a copy. The board as it is now is kept as a copy first, so you can always undo it. With your own server, its last fifty versions are listed too.", press: BACKUP_NOW, target: '[data-testid="settings-backups"]', badge: 'HOLD TO LOAD', text: 'To go back, **hold to load** a copy. The board as it is now is **kept as a copy first**, so you can always undo it. With your own server, its **last 50 versions** are listed too.' },
     ],
   },
   // Decision 69 — Connected services: other apps and screens read views of the board.

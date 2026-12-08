@@ -27,6 +27,8 @@ Four faults made it possible, and each one is fixed here:
 | F8 | **The terminal recovers the same way.** `krnl` commands read boards through the same code: a damaged board is recovered exactly as the app would, and a command never writes over a damaged board with an empty one. |
 | F9 | **History from the app and the terminal.** `krnl sync history [board]` lists the server's last versions of a board (revision, time, size, windows and plans count); `krnl sync restore <rev> [board]` brings one back as a new version, which every device then receives. |
 | F10 | **Saves that Windows blocks.** If a save is refused (for example by Windows ransomware protection, `EPERM`), the board stays in the open window and the save is tried again on the next change; the badge shows *not saved* until a save works. |
+| F11 | **Backups you can see** (owner, 2026-12-08). Settings › Backups lists every copy of the open board on this computer (made by you, daily, last good, before an update) with its time and what is in it, and with a server the server's last versions. **Back up now** makes a copy; **hold to load** one: the board as it is now is kept as a copy first (`restore-…`). Loading a server version stores it as the newest version on the server. |
+| F12 | **The terminal too.** `krnl backup list [--json]`, `krnl backup now`, `krnl backup restore <id>` (the id from the list; only the board's own copies are accepted). |
 
 ## Non-Functional Requirements
 

@@ -49,7 +49,7 @@ const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; lab
 const TARGET_SECTION: ReadonlyArray<[string, SettingsSection]> = [
   ['settings-sound', 'sounds'], ['settings-finished', 'finished'], ['settings-show-finished', 'finished'],
   ['settings-pocket', 'timer'], ['settings-celebrations', 'celebrations'], ['settings-updates', 'updates'],
-  ['settings-backups', 'backups'], ['settings-factory-reset', 'reset'], ['settings-theme', 'general'],
+  ['settings-backups', 'backups'], ['settings-tab-backups', 'backups'], ['backups-', 'backups'], ['backup-', 'backups'], ['settings-factory-reset', 'reset'], ['settings-theme', 'general'],
   ['settings-mode', 'general'], ['Easy or Advanced', 'general'], ['Light or dark', 'general'],
   ['settings-services', 'services'], ['settings-tab-services', 'services'], ['services-', 'services'],
 ];

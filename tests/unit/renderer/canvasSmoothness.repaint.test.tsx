@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // canvas-smoothness F8–F10 (2026-12-08): nothing repaints on its own every
 // frame, the minimap does not redraw while the camera moves, and the shared
 // frame loop runs only on demand.

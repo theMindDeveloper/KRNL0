@@ -4004,3 +4004,21 @@ Typecheck clean; all tests pass.
 - `krnl sync history [board]` and `krnl sync restore <rev> [board]`; the terminal recovers a damaged board like the app (when no window is open); the badge says **not saved** when a save fails; no first-day tour after a recovery.
 - Server (S15): durable writes, 50 versions per document, history and restore endpoints, `krnl0 docs`, refuses an empty board over a board with content without the intent, never deletes the board list.
 - Tests: 19 disk and recovery tests, 9 sync engine tests (the incident, older copy vs newer server, edits after recovery, unreadable board and list, reset, wipe refusal); server 12. Typecheck clean; app and server suites green.
+
+---
+
+## [2026-12-08] — 0.20.0 batch: a smoother canvas, Backups, Connected services, accent picker, day cards
+
+**Type:** Feature + Bug Fix (release batch, not merged yet: waiting for the owner's look)
+**PRs/Commits:** branch `fix/board-data-safety` (local commits after #329)
+**Files changed:** `src/renderer/components/Canvas/{CanvasMiniMap,CanvasFlow}.tsx`, `src/renderer/utils/{rafBatcher,viewportBus}.ts`, `src/renderer/components/nodes/ClockNode/{SecondHand,index,ClockWeek}.tsx`, `src/renderer/components/Orb/index.tsx`, `src/renderer/components/nodes/PomoNode/index.tsx`, `src/renderer/components/TopBar/{ServicesSection,AccentPicker,BackupsPage,SettingsModal,LaunchSettings}.tsx`, `src/renderer/components/DayMoments/index.tsx`, `src/renderer/components/Launch/MilestoneNotice.tsx`, `src/main/persistence/backups.ts`, `src/sys/commands/backup.ts`, `src/renderer/styles/{launch,tokens,reactflow-theme}.css`, tours, What's new 0.20, `docs/06-requirements/{canvas-smoothness,data-safety}.md`, `CHANGELOG.md`, `docs/releases/v0.20.0.md`, tests
+
+**Summary:**
+- **Canvas lag** (owner's 218 Hz screen, 4.6 ms a frame): traced in the built app on the owner's board, rendered off-screen over the DevTools protocol, A/B against the unchanged build. Endless animations inside SVGs (the Clock's sweeping second hand, now-dot and arc glow, the Orb's swirl) repainted on every frame, and React Flow's minimap redrew every window on every pan frame. Now the second hand ticks once a second, the glow and dot are still, the swirl turns as an HTML element, an own minimap moves only its viewport box, and the shared frame loop runs only on demand. Idle repaints 46 → 0 per 80 frames; pan main-thread 8.65 → 7.15 ms a frame; dropped pan frames 4 → 1. Giving the second hand its own GPU layer was tried and rejected: it promoted ~20 canvas elements to layers (canvas-smoothness F8–F10).
+- **Timer digits clipped** in a short Free-canvas window: the face now fits its window everywhere (it did only in the Station).
+- **Connected services**: plain rows (address, one row per key, new key inline, key shown once), no preview; its nav icon drawn at the same size as the others.
+- **Accent colour**: an app-styled picker (colour field, hue bar, presets, hex, Reset, preview); too-dark colours lightened just enough.
+- **Day moments**: the day and week recap, morning card and milestone card rebuilt in the window frame (36 px bar, one headline, one picture, three numbers, 44 px footer).
+- **Backups**: Settings › Backups and `krnl backup list|now|restore`, with the server's versions (`krnl sync history|restore`); a Backups tour (voice pending).
+- Drafts for services, accent (canvas "KRNL0 0.20 UI drafts"); the owner asked to pick the best: services A + B's key box, accent A; day cards and backups designed in the app's frame standard.
+- Version 0.20.0; release notes and What's new 0.20 written (pictures reuse earlier plates) for the owner's approval. Nothing pushed or released yet.
