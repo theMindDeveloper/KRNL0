@@ -80,6 +80,7 @@ export const RELEASES: readonly WhatsNewRelease[] = [
       'Point at the red now line to start a new plan or event exactly at now.',
       'In My layout the canvas has a grip like every window: drag it to change places.',
       'The minimap shows your windows again.',
+      'Past events leave the board like finished tasks and fold into Past in the Events list.',
       'The Clock has new hands, and Settings › Clock lets the second hand tick or sweep.',
       'Settings › Appearance › Font: any font on your computer for the words in KRNL0.',
       'No blur anywhere: panels are solid and stay sharp.',

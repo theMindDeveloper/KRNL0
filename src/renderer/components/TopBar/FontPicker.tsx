@@ -30,9 +30,10 @@ export function FontPicker(): JSX.Element {
         aria-label={`Font: ${font ?? 'default'}, change`}
         data-testid="settings-font-open"
         onClick={() => setOpen((o) => !o)}
-        style={{ fontFamily: font ? `"${font}", var(--font-read)` : 'var(--font-read)', paddingLeft: 10, maxWidth: 220 }}
+        style={{ fontFamily: 'var(--font-read)', paddingLeft: 10, maxWidth: 240 }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{font ?? 'Default'}</span>
+        <Sample family={font} />
       </button>
       <Popover anchor={anchor.current} open={open} onClose={() => setOpen(false)} minWidth={280}>
         <FontList current={font} onPick={(f) => { saveAppFont(f); setOpen(false); }} />
@@ -62,6 +63,9 @@ function FontList({ current, onPick }: { current: string | null; onPick: (family
     if (err) { setProblem(err); return; }
     onPick(typed);
   };
+  // The name in the app's own font (a symbol font would turn it into
+  // pictures), the font itself in a small sample at the right (owner,
+  // 2026-12-09: rows squeezed into each other and some names were unreadable).
   const row = (label: string, family: string | null, testId: string): JSX.Element => (
     <button
       key={testId}
@@ -70,9 +74,9 @@ function FontList({ current, onPick }: { current: string | null; onPick: (family
       aria-pressed={current === family}
       className="fp-row"
       onClick={() => onPick(family)}
-      style={{ fontFamily: family ? `"${family}", var(--font-read)` : 'var(--font-read)' }}
     >
-      {label}
+      <span className="fp-row__name">{label}</span>
+      <Sample family={family} />
     </button>
   );
   return (
@@ -103,4 +107,9 @@ function FontList({ current, onPick }: { current: string | null; onPick: (family
       </div>
     </div>
   );
+}
+
+/** "Aa" in the font, clipped to one line: shows what it looks like whatever its metrics. */
+function Sample({ family }: { family: string | null }): JSX.Element {
+  return <span aria-hidden className="fp-sample" style={{ fontFamily: family ? `"${family}", var(--font-read)` : 'var(--font-read)' }}>Aa</span>;
 }

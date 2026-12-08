@@ -38,7 +38,7 @@ const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; lab
   { id: 'services', icon: 'services', label: 'Connected services', title: 'Connected services', blurb: 'Let other apps and screens read your day. They can never change it.' },
   { id: 'timer', icon: 'timer', label: 'Floating timer', title: 'Floating timer', blurb: 'Keep the Timer in sight while you work in other apps.' },
   { id: 'sounds', icon: 'sound', label: 'Sounds', title: 'Sounds', blurb: 'Small sounds that confirm what you just did.' },
-  { id: 'finished', icon: 'finished', label: 'Finished cards', title: 'Finished cards', blurb: 'Done tasks clear off the board so today stays in focus.' },
+  { id: 'finished', icon: 'finished', label: 'Finished cards', title: 'Finished cards', blurb: 'Done tasks and past events clear off the board so today stays in focus.' },
   { id: 'celebrations', icon: 'celebrations', label: 'Celebrations', title: 'Celebrations', blurb: 'A card to keep or share when you hit a milestone.' },
   // Owner, 2026-12-08: a page of its own for backups (see, make and load them).
   { id: 'backups', icon: 'backups', label: 'Backups', title: 'Backups', blurb: 'Copies of this board you can go back to, on this computer and on your server.' },

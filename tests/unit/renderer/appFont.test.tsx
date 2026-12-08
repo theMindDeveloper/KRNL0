@@ -48,14 +48,17 @@ describe('the picker', () => {
   it('lists the computer\'s fonts, filters as you type, and picks one', async () => {
     vi.stubGlobal('queryLocalFonts', async () => [{ family: 'Segoe UI' }, { family: 'Arial' }, { family: 'Arial' }, { family: 'Cascadia Code' }]);
     const { getByTestId, queryByTestId, findByTestId } = render(<FontPicker />);
-    expect(getByTestId('settings-font-open').textContent).toBe('Default');
+    expect(getByTestId('settings-font-open').querySelector('span')!.textContent).toBe('Default');
     fireEvent.click(getByTestId('settings-font-open'));
-    await findByTestId('settings-font-Arial');
+    const arial = await findByTestId('settings-font-Arial');
+    // The name is in the app's font (a symbol font would garble it); the font shows in a small sample.
+    expect(arial.querySelector('.fp-row__name')!.textContent).toBe('Arial');
+    expect(arial.querySelector<HTMLElement>('.fp-sample')!.style.fontFamily).toContain('Arial');
     fireEvent.change(getByTestId('settings-font-search'), { target: { value: 'seg' } });
     expect(queryByTestId('settings-font-Arial')).toBeNull();
     await act(async () => { fireEvent.click(getByTestId('settings-font-Segoe UI')); });
     expect(loadAppFont()).toBe('Segoe UI');
-    expect(getByTestId('settings-font-open').textContent).toBe('Segoe UI');
+    expect(getByTestId('settings-font-open').querySelector('span')!.textContent).toBe('Segoe UI');
   });
 
   it('when the system does not share its fonts, a typed name is used', async () => {
@@ -72,5 +75,16 @@ describe('krnl theme font', () => {
   it('takes a name with spaces', () => {
     expect(SysParser.parse(['theme', 'font', 'Segoe', 'UI'])).toMatchObject({ kind: 'theme', sub: 'font', value: 'Segoe UI' });
     expect(SysParser.parse(['theme', 'font', 'default'])).toMatchObject({ kind: 'theme', sub: 'font', value: 'default' });
+  });
+});
+
+describe('the list rows', () => {
+  it('never shrink into each other: a fixed 32 px row that does not shrink in the scrolling list', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/renderer/styles/launch.css', 'utf8');
+    const rule = css.slice(css.indexOf('.fp-row {'), css.indexOf('}', css.indexOf('.fp-row {')));
+    expect(rule).toMatch(/flex: 0 0 32px/);
+    expect(rule).toMatch(/height: 32px/);
+    expect(rule).toMatch(/font-family: var\(--font-read\)/);
   });
 });

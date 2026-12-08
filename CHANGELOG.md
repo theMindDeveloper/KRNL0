@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The accent colour picker no longer jumps: the too-dark area is shaded, the knob stops at its edge while you drag, and stays where you let go.
 - Carrying a window in My layout no longer stutters over other windows (the held window only moves and scales; the drop preview slides on the GPU), and Sweep turns the second hand on the GPU with no per-frame work.
 - The Calendar's dashed half-hour line is gone: only the hours are lined.
+- Past events leave the board by the Finished cards rule (overnight by default), and the Events list folds them into a closed Past group; nothing is deleted.
+- Settings › Font: rows no longer squeeze into each other; names are always readable, with a small sample of each font.
 - Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
 - No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.
 - The Timer face fits short windows on the Free canvas (the digits were clipped).

@@ -3,6 +3,7 @@
 // letters, and what is next — never a tick.
 
 import { useEffect, useState } from 'react';
+import { eventEndedAt } from '../../../store/finishedCards';
 import type { Habit, IsoDow } from './types';
 import { routineOccurrence, routineSpansOn } from './types';
 import { HabitIcon } from './HabitIcon';
@@ -80,13 +81,16 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
     const id = window.setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const rows = routines
-    .map((h) => ({ h, s: routineStatus(h, today, nowMin) }))
+  // Owner, 2026-12-09 — events that are over fold into "Past" (closed), by the
+  // same rule that takes their cards off the board (finishedCards.eventEndedAt).
+  const [pastOpen, setPastOpen] = useState(false);
+  const all = routines
+    .map((h) => ({ h, s: routineStatus(h, today, nowMin), over: eventEndedAt(h, Date.now()) !== null }))
     .sort((a, b) => sortKey(a.s, today).localeCompare(sortKey(b.s, today)));
+  const rows = all.filter((r) => !r.over);
+  const past = all.filter((r) => r.over);
 
-  return (
-    <div data-testid="routine-shelf" style={{ display: 'flex', flexDirection: 'column' }}>
-      {rows.map(({ h, s }) => {
+  const row = ({ h, s }: { h: Habit; s: RoutineStatus }): JSX.Element => {
         const days = scheduledDows(h);
         const skippedDow = s.kind === 'skipped' ? dowOf(s.date) : null;
         const range = h.schedule?.timeOfDay ? `${h.schedule.timeOfDay}–${hm(Math.min(1440, (Number(h.schedule.timeOfDay.slice(0, 2)) * 60 + Number(h.schedule.timeOfDay.slice(3))) + (h.schedule.durationMin ?? 60)))}` : '';
@@ -129,7 +133,26 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
             </span>
           </div>
         );
-      })}
+  };
+
+  return (
+    <div data-testid="routine-shelf" style={{ display: 'flex', flexDirection: 'column' }}>
+      {rows.map(row)}
+      {past.length > 0 && (
+        <>
+          <button
+            type="button"
+            data-testid="routine-past-toggle"
+            aria-expanded={pastOpen}
+            onClick={() => setPastOpen((o) => !o)}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, marginTop: rows.length ? 4 : 0, padding: '0 2px', border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-read)', fontSize: 12, color: 'var(--ink-3)' }}
+          >
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: pastOpen ? 'rotate(90deg)' : undefined, transition: 'transform 120ms ease-out' }}><path d="M9 6l6 6-6 6" /></svg>
+            Past · {past.length}
+          </button>
+          {pastOpen && <div data-testid="routine-past">{past.map(row)}</div>}
+        </>
+      )}
     </div>
   );
 }

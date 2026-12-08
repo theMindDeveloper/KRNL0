@@ -39,6 +39,7 @@ Rules from the research:
 - **F18** The Clock draws an outer ring that closes as the day's planned blocks are ticked, shown only when there is a plan. Under the dial, one small ring per day of this week: a check when complete, dotted when nothing was planned. Clicking a day opens it.
 - **F19** A missed calendar block (its time passed, not done) has a dashed outline and a **↻ REPLAN** badge in its corner at any size ("didn't happen? drag it to a new time" when the block is wide). REPLAN makes the block itself lift and hop once, with a tiny "drag to a new time" chip beside it. Nothing covers the Calendar. Right-click → Unschedule takes it off. The CLI equivalent is `task schedule` / `task unschedule`.
 - **F20** (UX review pick 3A, 2026-11-18) **A done card says why it stays.** (**Decision 63:** only its own steps hold it: "waits on its steps".) When the finished-cards policy would have taken a done card off the board but its chain or subtasks are not all done, its meta row reads **waits on chain** (tooltip: the open task that holds it). Every done card has an Archive button (task-node F22).
+- **F21** (Owner, 2026-12-09: "what happens to events that already passed? … no way to hide them, no auto hide like for passed tasks") **Past events leave too.** An event is over when it has a last day (a one-time event, or a series ended with "End after this day"), that day has come and its last occurrence has finished; a series with no last day never ends. Its cards leave the board by the same Finished cards rule as done tasks (overnight by default, after an hour, or keep), timed from the end of its last occurrence; **Show finished cards** brings them back. In the Events list, events that are over fold into a closed **Past · n** group at the bottom. Nothing is deleted: the event stays on the Calendar and in history (`finishedCards.eventEndedAt`, `finishedEventCardIds`; `krnl finished` counts them).
 
 ## Non-Functional Requirements
 
@@ -99,4 +100,4 @@ Feature: Plan by dragging
     And nothing covers the Calendar or repeats
 ```
 
-- [x] F1 · [x] F2 · [x] F3 · [x] F4 · [x] F5 · [x] F6 · [x] F7 · [x] F8 · [x] F9 · [x] F10 · [x] F11 · [x] F12 · [x] F13 · [x] F14 · [x] F15 · [x] F16 · [x] F17 · [x] F18 · [x] F19. The tests are in `tests/unit/renderer/engagement.test.ts`. The UI has not been checked by hand in the app.
+- [x] F1 · [x] F2 · [x] F3 · [x] F4 · [x] F5 · [x] F6 · [x] F7 · [x] F8 · [x] F9 · [x] F10 · [x] F11 · [x] F12 · [x] F13 · [x] F14 · [x] F15 · [x] F16 · [x] F17 · [x] F18 · [x] F19 · [x] F21. The tests are in `tests/unit/renderer/engagement.test.ts` and `tests/unit/renderer/pastEvents.test.tsx`. The UI has not been checked by hand in the app.

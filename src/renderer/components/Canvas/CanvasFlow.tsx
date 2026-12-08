@@ -60,7 +60,7 @@ import { CanvasGrid } from './CanvasGrid';
 import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
 import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
-import { finishedClockKey, finishedTaskIds, useFinishedCards } from '../../store/finishedCards';
+import { finishedCardIds, finishedClockKey, useFinishedCards } from '../../store/finishedCards';
 import { ContextMenu } from '../ContextMenu';
 import { ingestImageFile, imageRejectReason, initialDisplaySize } from './dropImage';
 import { classifyFile, classifyUrl } from './dropMedia';
@@ -1487,7 +1487,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // whose kind has a registered layer (tasks / texts / images) are affected;
     // mothers + frames + habits stay visible regardless. Spread-clone only the
     // ones that need `hidden:true` so identity is preserved for unaffected nodes.
-    const leftBoard = showFinished ? new Set<string>() : finishedTaskIds(board, finishedPolicy, Date.now());
+    // Finished plans and past events (finishedCards.ts) leave by the same rule.
+    const leftBoard = showFinished ? new Set<string>() : finishedCardIds(board, finishedPolicy, Date.now());
     const filteredBase = baseNodes.map((rf, idx) => {
       const node = sourceNodes[idx];
       if (!node) return rf;
