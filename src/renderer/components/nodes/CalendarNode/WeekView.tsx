@@ -262,12 +262,11 @@ const MIN_ROW_HEIGHT = 28; // px — minimum row height
 /** Decision 60 — the zoom at which the whole day fits the window. */
 const ZOOM_FIT = 2;
 // Grid lines (owner, 2026-11-21: they were too faint to read). Frame styles
-// can still set --k-cal-grid; the half hour stays a quiet dashed line.
+// can still set --k-cal-grid. No half-hour line (owner, 2026-12-09).
 const CAL_HOUR_LINE = 'var(--k-cal-grid, color-mix(in srgb, var(--ink) 11%, transparent))';
 const CAL_DAY_LINE = 'var(--k-cal-grid, color-mix(in srgb, var(--ink) 11%, transparent))';
 // Owner, 2026-11-24 (twice): the every-other-hour shade read as stripes, even at
 // 1.1 % (3 brightness levels, plain on a VA screen). No shade: the hour lines mark the hours.
-const CAL_HALF_LINE = 'linear-gradient(to right, color-mix(in srgb, var(--ink) 7%, transparent) 50%, transparent 0)';
 /** F31 — the wrapped name in a narrow block: 10 px mono, one letter about 5.5 px wide, 11 px a line. */
 const WRAP_CH_PX = 5.5;
 const WRAP_LINE_PX = 11;
@@ -3487,12 +3486,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                         height: rh(1),
                         boxSizing: 'border-box',
                         borderBottom: `1px solid ${CAL_HOUR_LINE}`,
-                        // #4 — a faint dashed half-hour line once the grid is
-                        // tall enough to need it, so blocks read against a ruler.
-                        backgroundImage: subMarks.length > 0 ? CAL_HALF_LINE : undefined,
-                        backgroundSize: subMarks.length > 0 ? '6px 1px' : undefined,
-                        backgroundPosition: subMarks.length > 0 ? '0 50%' : undefined,
-                        backgroundRepeat: subMarks.length > 0 ? 'repeat-x' : undefined,
+                        // No half-hour line (owner, 2026-12-09: "remove this 30 min dotted line").
                       }}
                     />
                   );
