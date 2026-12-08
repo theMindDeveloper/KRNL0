@@ -3987,3 +3987,20 @@ Typecheck clean; all tests pass.
 - Tested before the release: a local server with the real views module and the owner's board answered `today`, `week` and `timer`, 304 on an unchanged view, 401 on a wrong key; a finished break showing as a break was fixed.
 - krnl0-trmnl: five TRMNL screens (Today, Day clock, Calendar, Week, Overview) in four greys and a stripe for a 2-bit panel, a TRMNL-service copy of each, and `scripts/terminus-setup.mjs`, which installs them on a Terminus through its API.
 - The Connected services tour runs text-only until the owner checks its lines and the voice is recorded. Left: the owner's screen (server update, `viewsApi on`, a key, the setup script) and the Microsoft Store package.
+
+---
+
+## [2026-12-08] — Data safety: a crash or one damaged device never empties your boards
+
+**Type:** Bug Fix (architecture)
+**PRs/Commits:** issue #328, branch `fix/board-data-safety`; server krnl0-server branch `fix/doc-history-wipe-guard`
+**Files changed:** `src/main/persistence/{board,recovery,timelog}.ts`, `src/main/boardIo.ts`, `src/main/sync/{host,store,transport,service}.ts`, `src/shared/sync/{engine,types,port,blank}.ts`, `src/web/sync/transport.ts`, `src/sys/{SysFacade,parser}.ts`, `src/sys/commands/sync.ts`, `src/shared/timelog/entries.ts`, `src/main/{preload,ipc/handlers}.ts`, `src/renderer/{env.d.ts,components/Orb/index.tsx,components/Sync/SyncChip.tsx,store/syncStore.ts,store/eventLog/boardSaveLogging.ts}`, `docs/06-requirements/data-safety.md`, `docs/03-architecture/decisions.md` (Decision 71), tests
+
+**Summary:**
+- Incident: a power cut zeroed the owner's `board.json`; the next start showed the first layout and the tour, sync uploaded it, and the phone showed an empty board. Nothing was lost (copies aside, update backup, server backups), but every device looked empty.
+- Saves are flushed to disk before the rename (about 1.6 ms for a 90 KB board); time log appends are flushed and skip zero bytes.
+- Last good copies per board id (`backups/boards/<id>/last.json`, 14 daily copies); a damaged board is recovered from the newest good copy (copies, sync base, update backup) and written back; the first layout only when nothing exists.
+- A recovered board merges with the server's copy (recovered body as base) instead of overwriting it; an unreadable board or board list is never read as deleted; an empty board is uploaded with `X-KRNL0-Intent: empty`; a `wipe` refusal takes the server's board.
+- `krnl sync history [board]` and `krnl sync restore <rev> [board]`; the terminal recovers a damaged board like the app (when no window is open); the badge says **not saved** when a save fails; no first-day tour after a recovery.
+- Server (S15): durable writes, 50 versions per document, history and restore endpoints, `krnl0 docs`, refuses an empty board over a board with content without the intent, never deletes the board list.
+- Tests: 19 disk and recovery tests, 9 sync engine tests (the incident, older copy vs newer server, edits after recovery, unreadable board and list, reset, wipe refusal); server 12. Typecheck clean; app and server suites green.
