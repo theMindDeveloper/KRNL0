@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Data safety (Decision 71, #328): saves are flushed to disk before they replace the board; a damaged board is recovered from its newest good copy (kept per board, last good + 14 daily) instead of a fresh board; sync never treats an unreadable board or board list as deleted, merges a recovered board with the server instead of overwriting it, and sends an empty board only with an explicit intent. Server side in KRNL0 server 0.4.0 (Decision S15): refuses a silent wipe and keeps 50 versions per board.
 - Settings › Backups: every copy of the open board (made by you, daily, last good, before an update) and the server's last versions; Back up now; hold to load (the board as it is now is kept first); a tour.
 - `krnl backup list|now|restore`; `krnl sync history|restore`.
-- Block colour: right-click a plan (Calendar or Clock) or an event (Calendar) › Colour, ten app colours (and Auto for plans); `krnl task color <ref> <colour|auto>`.
+- Block colour: right-click a plan (Calendar or Clock) or an event (Calendar) › Colour (one row; the dots open from it), ten app colours (and Automatic for plans); `krnl task color <ref> <colour|auto>`.
 - Adding on the Calendar or Clock: pointing near the red now line starts the new plan or event exactly at now.
-- The mouse wheel zooms smoothly: each notch glides to its zoom around the pointer instead of jumping.
+- Zooming runs at the screen's full rate (canvas-smoothness F13–F14): each wheel notch glides to its zoom around the pointer and moves in the next frame; while the zoom changes the windows are scaled as drawn and drawn sharp once it stops (frames 12.5 → 4.2 ms median on a 240 Hz screen).
 - In My layout the canvas has the same grip as every window, so it can change places.
 
 ### Changed

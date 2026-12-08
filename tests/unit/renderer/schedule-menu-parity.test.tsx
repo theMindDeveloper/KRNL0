@@ -104,7 +104,7 @@ describe('Calendar ↔ Clock right-click parity', () => {
     seed();
     const cal = calendarMenuAt(8.5);
     const clock = clockMenu('[data-testid="clock-plan-arc"][data-task-id="t-math"]');
-    expect(cal).toEqual(['Details…', 'Start focus', 'Mark done', 'Show on canvas', 'Unschedule']);
+    expect(cal).toEqual(['Details…', 'Start focus', 'Mark done', 'Show on canvas', 'Colour', 'Unschedule']);
     // Identical on both surfaces, Details… included.
     expect(clock).toEqual(cal);
   });

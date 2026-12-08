@@ -99,6 +99,16 @@ Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 m
   zoom. Pressing on the canvas stops the glide; with reduced motion a notch
   applies at once. Trackpad pinch and Ctrl + wheel keep React Flow's own zoom
   (they already move in small steps). `components/Canvas/smoothZoom.ts`.
+- **F14** — While the zoom changes, the windows are scaled as drawn, not drawn
+  again (owner, 2026-12-08: "find the root solution", then "you choose";
+  this amends F2). Every window, the wires and the overlay get `will-change:
+  transform` (class `krnl-zooming` on the canvas, set from the camera's zoom,
+  never on a pan); 200 ms after the last zoom change it goes and they are
+  drawn sharp once, so a scroll of several notches sharpens once, at the end.
+  Zooming in is a little soft while it moves; zooming out stays sharp. The
+  canvas layer's own hint stays opacity. Measured on the owner's board:
+  GPU raster ~1840 → ~440 tiles and ~7 → ~1 ms a zoom frame; frames 12.5 →
+  4.2 ms median, worst 21 → 8–12 ms. `components/Canvas/zoomHint.ts`.
 
 ## Non-Functional Requirements
 

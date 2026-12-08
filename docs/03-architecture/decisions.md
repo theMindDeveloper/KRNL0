@@ -3019,6 +3019,8 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** Text on the canvas keeps one kind of smoothing at all times (the layer's), also at rest. A rested zoom costs one redraw. The viewport bus (`rfToScreen`) and drag geometry are unaffected (the pixel correction is under half a pixel).
 
+**Amended 2026-12-08 (canvas-smoothness F13–F14).** The owner, on a 240 Hz screen: "the zoom is very, very unsmooth ... find the root solution", then "you choose". Measured: a zoom frame redrew every window's pixels (~1840 tiles, ~7 ms of GPU raster), 12.5–21 ms a frame. Chromium keeps far-apart windows on layers of their own, and whatever is drawn over them gets a layer too, so the canvas layer's hint never reached them. Now, while the zoom changes, every window, the wires and the overlay carry `will-change: transform` (class `krnl-zooming`) and are scaled as drawn; 200 ms after the zoom stops they are drawn sharp once (4.2 ms median frames, worst 8–12 ms). This gives up "sharp throughout the zoom" (F2) for zooming in: soft while it moves, sharp at rest, one sharpening per scroll, not per notch. Wheel notches glide (~60 ms, first step in the event).
+
 ---
 
 ## Decision 66 — New cards find a free spot; Easy mode is retired (2026-11-25)
