@@ -288,6 +288,15 @@ export function installPreviewBridge(): void {
     boardsDelete: async () => ({ ok: true, message: '' }),
     boardsSwitch: async () => ({ ok: true, message: '' }),
     boardsAckNotice: async () => {},
+    // ?sync=1 — a connected server, so Settings pages that need one can be checked (dev only).
+    ...(new URLSearchParams(location.search).get('sync') ? {
+      syncStatus: async () => ({ configured: true, state: 'synced', origin: 'https://192.168.1.20:8443', fingerprint: null, deviceName: 'Preview', lastSyncedAt: Date.now(), clockOffsetMs: 0, readOnly: [], message: null }),
+      serviceKeys: async () => ({ kind: 'on', origin: 'https://192.168.1.20:8443', boards: [{ id: 'b-main', name: 'Main' }], keys: [
+        { id: 'k1', name: 'TRMNL', views: ['today', 'week', 'timer'], boards: [], createdAt: Date.now() - 86_400_000, lastUsedAt: Date.now() - 120_000 },
+        { id: 'k2', name: 'Kitchen tablet', views: ['today'], boards: [], createdAt: Date.now() - 3_600_000, lastUsedAt: null },
+      ] }),
+      syncHistory: async () => ({ ok: true, board: { id: 'b-main', name: 'Main' }, revisions: [841, 840, 839].map((rev, i) => ({ rev, updatedAt: new Date(Date.now() - i * 3_600_000).toISOString(), size: 50_000, deleted: false, summary: { nodes: 29 - i, items: 17 - i } })) }),
+    } : {}),
     clipboardReadText: async () => '',
     clipboardWriteText: noop,
     sysRun: async () => ({ ok: false, message: 'preview mode — no krnl' }),

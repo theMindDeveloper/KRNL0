@@ -11,7 +11,7 @@ import { useBoardStore } from '../../store/boardStore';
 import { addDays } from '../../analytics/dateRange';
 import { fmtMinutes } from '../../analytics/summary';
 import {
-  boardHasHistory, dayHeadline, daySummary, DAY_MOMENTS_KEY, mondayOf, morningLine, parseSeen,
+  boardHasHistory, daySummary, DAY_MOMENTS_KEY, mondayOf, morningLine, parseSeen,
   shouldShowRecap, shouldShowWeek, weekSummary, ymdOf,
   type DaySummary, type Seen, type WeekSummary,
 } from '../../store/dayRecap';
@@ -117,10 +117,10 @@ export function DayMoments() {
       {morning && !card && (
         <div role="status" data-testid="morning-line" className="dm-morning" style={{ zIndex: Z.notice }}>
           <span className="dm-morning__sun" aria-hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
           </span>
-          <span className="dm-morning__text"><b>Good morning.</b> {morning}</span>
-          <button type="button" aria-label="Dismiss" data-testid="morning-line-close" className="dm-morning__close" onClick={() => setMorning(null)}>
+          <span className="dm-morning__text"><b>Good morning</b><span>{morning}</span></span>
+          <button type="button" aria-label="Dismiss" data-testid="morning-line-close" className="dm-x" onClick={() => setMorning(null)}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
@@ -135,10 +135,21 @@ export function DayMoments() {
             onClick={(e) => e.stopPropagation()}
             className="ln-dialog dm-card"
           >
+            <header className="dm-bar">
+              <span className="dm-bar__dot" aria-hidden />
+              <span className="dm-bar__title">
+                {card.kind === 'day'
+                  ? `Today · ${longDate(card.day.date, { weekday: 'short', day: 'numeric', month: 'short' })}`
+                  : `Last week · ${longDate(card.week.start, { day: 'numeric', month: 'short' })} – ${longDate(card.week.end, { day: 'numeric', month: 'short' })}`}
+              </span>
+              <button type="button" aria-label="Close" className="dm-x" onClick={() => setCard(null)}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </header>
             {card.kind === 'day' ? <DayCard day={card.day} /> : <WeekCard week={card.week} />}
             <footer className="dm-foot">
-              <span className="ln-meta">
-                {card.kind === 'day' ? 'Tomorrow starts fresh. See you then.' : 'A fresh week. Nothing carries over as debt.'}
+              <span className="dm-foot__hint">
+                {card.kind === 'day' ? 'Tomorrow starts fresh.' : 'A fresh week. Nothing carries over.'}
               </span>
               <button type="button" data-testid="day-moment-close" className="ln-btn ln-btn--sm ln-btn--primary" onClick={() => setCard(null)}>
                 {card.kind === 'day' ? 'Good night' : 'Start the week'}
@@ -161,64 +172,50 @@ function planVerdict(plan: number, real: number): string {
   return d > 0 ? `${fmtMinutes(d)} more than planned` : `${fmtMinutes(-d)} less than planned`;
 }
 
-function Ring({ done, total }: { done: number; total: number }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const f = total > 0 ? Math.min(1, done / total) : 1;
+// Owner, 2026-12-08: the day cards were "extremely trash" (a 40 px serif
+// title, a ring, tiles and a meter at once). They are windows like the rest of
+// KRNL0 now: a 36 px bar with the name, one plain headline, one picture, one
+// row of numbers, and the 44 px footer with the main button.
+
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden className="dm-ring">
-      <circle cx="42" cy="42" r={r} fill="none" stroke="var(--paper-3)" strokeWidth="7" />
-      <circle cx="42" cy="42" r={r} fill="none" stroke="var(--acid)" strokeWidth="7" strokeLinecap="round"
-        strokeDasharray={`${(c * f).toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 42 42)" />
-    </svg>
+    <div className="dm-stat">
+      <span className="dm-stat__label">{label}</span>
+      <span className="dm-stat__value">{value}</span>
+    </div>
   );
 }
 
 function DayCard({ day }: { day: DaySummary }) {
   const plan = day.plannedMin;
-  const scale = Math.max(plan, day.focusMin, 1) * 1.08;
   const hasPlan = day.planned > 0;
+  const scale = Math.max(plan, day.focusMin, 1);
+  const headline = hasPlan
+    ? day.plannedDone >= day.planned ? 'Everything you planned is done.' : `${day.plannedDone} of ${day.planned} planned done.`
+    : day.done > 0 ? `${day.done} done today.` : 'A quiet day.';
   return (
-    <>
-      <header className="dm-head">
-        <span className="ln-label dm-kicker"><i aria-hidden />Day complete · {longDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-        <h2 className="ln-display dm-title">{dayHeadline(day)}</h2>
-      </header>
-
-      <div className="dm-grid">
-        <div className="dm-tile dm-tile--ring">
-          <div className="dm-ring-wrap">
-            <Ring done={hasPlan ? day.plannedDone : day.done} total={hasPlan ? day.planned : Math.max(1, day.done)} />
-            <span className="dm-ring__num">{hasPlan ? `${day.plannedDone}/${day.planned}` : day.done}</span>
-          </div>
-          <span className="ln-label">{hasPlan ? 'of the plan done' : 'tasks done'}</span>
-        </div>
-        <div className="dm-stack">
-          <div className="dm-tile">
-            <span className="ln-label">Recorded</span>
-            <span className="dm-num">{fmtMinutes(day.focusMin)}</span>
-          </div>
-          <div className="dm-tile">
-            <span className="ln-label">{day.topStreak ? day.topStreak.label : 'Streak'}</span>
-            <span className="dm-num">{day.topStreak ? <><span className="dm-up" aria-hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" style={{ verticalAlign: '-2px' }}><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.6 3-5.3 3.6-8.8 2.6 1.4 4 3.6 4.1 5.6 1-.6 1.6-1.7 1.8-3 1.9 1.6 3.5 3.8 3.5 6.3 0 3.5-2.6 6.1-6.5 6.1z" /></svg></span> {day.topStreak.streak} {day.topStreak.streak === 1 ? 'day' : 'days'}</> : '—'}</span>
-          </div>
-        </div>
-      </div>
-
-      {plan > 0 && (
-        <div data-testid="day-recap-bars" className="dm-meter">
-          <div className="dm-meter__track">
-            <span className="dm-meter__fill" style={{ width: `${(day.focusMin / scale) * 100}%` }} />
-            <span className="dm-meter__plan" style={{ left: `${(plan / scale) * 100}%` }} title={`Planned ${fmtMinutes(plan)}`} />
-          </div>
-          <div className="dm-meter__legend">
-            <span><i className="dm-key dm-key--real" />recorded {fmtMinutes(day.focusMin)}</span>
-            <span><i className="dm-key dm-key--plan" />planned {fmtMinutes(plan)}</span>
-            <span className="dm-meter__verdict">{planVerdict(plan, day.focusMin)}</span>
-          </div>
+    <div className="dm-body">
+      <h2 className="dm-headline">{headline}</h2>
+      {hasPlan && (
+        <div className="dm-segs" role="img" aria-label={`${day.plannedDone} of ${day.planned} planned tasks done`}>
+          {Array.from({ length: Math.min(day.planned, 24) }, (_, i) => <span key={i} className={i < day.plannedDone ? 'dm-seg is-done' : 'dm-seg'} />)}
         </div>
       )}
-    </>
+      <div className="dm-stats">
+        <Stat label="Done" value={String(day.done)} />
+        <Stat label="Recorded" value={fmtMinutes(day.focusMin)} />
+        <Stat label={day.topStreak ? day.topStreak.label : 'Streak'} value={day.topStreak ? `${day.topStreak.streak} ${day.topStreak.streak === 1 ? 'day' : 'days'}` : '–'} />
+      </div>
+      {plan > 0 && (
+        <div data-testid="day-recap-bars" className="dm-plan">
+          <div className="dm-plan__track">
+            <span className="dm-plan__fill" style={{ width: `${Math.min(100, (day.focusMin / scale) * 100)}%` }} />
+            <span className="dm-plan__mark" style={{ left: `${(plan / scale) * 100}%` }} title={`Planned ${fmtMinutes(plan)}`} />
+          </div>
+          <span className="dm-plan__words">Recorded {fmtMinutes(day.focusMin)} of {fmtMinutes(plan)} planned · {planVerdict(plan, day.focusMin)}</span>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -227,32 +224,24 @@ function WeekCard({ week }: { week: WeekSummary }) {
   const activeDays = week.days.filter((d) => d.done > 0 || d.focusMin > 0).length;
   const best = week.bestDay ? longDate(week.bestDay, { weekday: 'long' }) : null;
   return (
-    <>
-      <header className="dm-head">
-        <span className="ln-label dm-kicker"><i aria-hidden />Last week · {longDate(week.start, { day: 'numeric', month: 'short' })} – {longDate(week.end, { day: 'numeric', month: 'short' })}</span>
-        <h2 className="ln-display dm-title">{week.done} done, {fmtMinutes(week.focusMin)} focused.</h2>
-        {best && <p className="ln-body" style={{ margin: 0 }}>Your best day was <b style={{ color: 'var(--ink)' }}>{best}</b>.</p>}
-      </header>
-
+    <div className="dm-body">
+      <h2 className="dm-headline">{week.done} done, {fmtMinutes(week.focusMin)} recorded.</h2>
       <div data-testid="week-recap-bars" className="dm-week">
         {week.days.map((d) => {
-          const h = d.focusMin > 0 ? Math.max(6, Math.round((d.focusMin / max) * 92)) : 3;
           const isBest = d.date === week.bestDay;
           return (
-            <div key={d.date} className="dm-week__col" title={`${d.done} done · ${fmtMinutes(d.focusMin)}`}>
-              <span className="dm-week__val">{d.focusMin > 0 ? fmtMinutes(d.focusMin) : ''}</span>
-              <span className={`dm-week__bar${isBest ? ' is-best' : ''}${d.focusMin === 0 ? ' is-empty' : ''}`} style={{ height: h }} />
+            <div key={d.date} className="dm-week__col" title={`${longDate(d.date, { weekday: 'long' })}: ${d.done} done · ${fmtMinutes(d.focusMin)}`}>
+              <span className={`dm-week__bar${isBest ? ' is-best' : ''}${d.focusMin === 0 ? ' is-empty' : ''}`} style={{ height: d.focusMin > 0 ? `${Math.max(8, (d.focusMin / max) * 100)}%` : 3 }} />
               <span className={`dm-week__day${isBest ? ' is-best' : ''}`}>{longDate(d.date, { weekday: 'short' }).slice(0, 2)}</span>
             </div>
           );
         })}
       </div>
-
-      <div className="dm-row3">
-        <div className="dm-tile"><span className="ln-label">Done</span><span className="dm-num">{week.done}</span></div>
-        <div className="dm-tile"><span className="ln-label">Focused</span><span className="dm-num">{fmtMinutes(week.focusMin)}</span></div>
-        <div className="dm-tile"><span className="ln-label">Active days</span><span className="dm-num">{activeDays} of 7</span></div>
+      <div className="dm-stats">
+        <Stat label="Active days" value={`${activeDays} of 7`} />
+        <Stat label="Best day" value={best ?? '–'} />
+        <Stat label="Per active day" value={activeDays ? fmtMinutes(Math.round(week.focusMin / activeDays)) : '–'} />
       </div>
-    </>
+    </div>
   );
 }
