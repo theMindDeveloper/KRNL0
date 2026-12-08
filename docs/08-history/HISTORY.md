@@ -4009,8 +4009,8 @@ Typecheck clean; all tests pass.
 
 ## [2026-12-08] — 0.20.0 batch: a smoother canvas, Backups, Connected services, accent picker, day cards
 
-**Type:** Feature + Bug Fix (release batch, not merged yet: waiting for the owner's look)
-**PRs/Commits:** branch `fix/board-data-safety` (local commits after #329)
+**Type:** Feature + Bug Fix (release batch, approved by the owner 2026-12-08)
+**PRs/Commits:** #329 (branch `fix/board-data-safety`, with the data-safety entry above)
 **Files changed:** `src/renderer/components/Canvas/{CanvasMiniMap,CanvasFlow}.tsx`, `src/renderer/utils/{rafBatcher,viewportBus}.ts`, `src/renderer/components/nodes/ClockNode/{SecondHand,index,ClockWeek}.tsx`, `src/renderer/components/Orb/index.tsx`, `src/renderer/components/nodes/PomoNode/index.tsx`, `src/renderer/components/TopBar/{ServicesSection,AccentPicker,BackupsPage,SettingsModal,LaunchSettings}.tsx`, `src/renderer/components/DayMoments/index.tsx`, `src/renderer/components/Launch/MilestoneNotice.tsx`, `src/main/persistence/backups.ts`, `src/sys/commands/backup.ts`, `src/renderer/styles/{launch,tokens,reactflow-theme}.css`, tours, What's new 0.20, `docs/06-requirements/{canvas-smoothness,data-safety}.md`, `CHANGELOG.md`, `docs/releases/v0.20.0.md`, tests
 
 **Summary:**
@@ -4021,7 +4021,7 @@ Typecheck clean; all tests pass.
 - **Day moments**: the day and week recap, morning card and milestone card rebuilt in the window frame (36 px bar, one headline, one picture, three numbers, 44 px footer).
 - **Backups**: Settings › Backups and `krnl backup list|now|restore`, with the server's versions (`krnl sync history|restore`); a Backups tour (voice pending).
 - Drafts for services, accent (canvas "KRNL0 0.20 UI drafts"); the owner asked to pick the best: services A + B's key box, accent A; day cards and backups designed in the app's frame standard.
-- Version 0.20.0; release notes and What's new 0.20 written (pictures reuse earlier plates) for the owner's approval. Nothing pushed or released yet.
+- Version 0.20.0; release notes and What's new 0.20 written (pictures reuse earlier plates); the owner approved the release on 2026-12-08.
 - **Smoother drags and zoom** (canvas-smoothness F11–F12): a window drag applies its moves once per animation frame (frames over budget 39% → 20% on the owner's 240 Hz screen); `StableViewportPortal` stops React Flow's per-change `querySelector`; the grid is scaled between zoom redraws; resize handles mount only when needed. Zoom median 20.8 → 16.7 ms a frame, still over budget: the rest is raster of the grid and an overlap layer.
 - **Snap to now**: adding on the Calendar or Clock within 12 px of the red now line starts at now (`nowReachMin`).
 - **Block colour** (`docs/06-requirements/block-colour.md`): right-click › Colour on plans (Calendar, Clock) and events (Calendar); one palette of ten app colours shared with events (`src/shared/blockColors.ts`); a plan's `state.color` wins over its automatic slot (`toneVarForTask`), Auto clears it; `task.setColor` command, `krnl task color`; a `swatches` row in the shared ContextMenu.
