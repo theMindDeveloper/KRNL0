@@ -349,3 +349,10 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .fp-row[aria-pressed='true'] { background: color-mix(in srgb, var(--acid) 16%, var(--paper-2)); }
 .fp-row:focus-visible { outline: 2px solid var(--rust); outline-offset: -2px; }
 .fp-note { font-family: var(--font-read); font-size: 12px; line-height: 1.45; color: var(--ink-3); padding: 6px 8px; }
+
+/* Accent picker: the too-dark area of the colour field (AccentPicker darkZone). */
+.ap-field { position: relative; }
+.ap-dark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; }
+.ap-dark polygon { fill: rgba(10, 10, 10, 0.55); }
+.ap-dark polyline { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ap-knob { z-index: 1; }

@@ -96,33 +96,89 @@ export function AccentPicker(): JSX.Element {
   );
 }
 
+/** Smallest brightness at which dark text reads on (h, s); > 1 when none does. */
+export function minReadableV(h: number, s: number): number {
+  if (accentProblem(hsvToHex({ h, s, v: 1 }))) return 2;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (accentProblem(hsvToHex({ h, s, v: m }))) lo = m; else hi = m; }
+  return hi;
+}
+
+/** Most colour (at full brightness) dark text still reads on, for hue h. */
+function maxReadableS(h: number): number {
+  let lo = 0, hi = 1;
+  if (!accentProblem(hsvToHex({ h, s: 1, v: 1 }))) return 1;
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (accentProblem(hsvToHex({ h, s: m, v: 1 }))) hi = m; else lo = m; }
+  return lo;
+}
+
+/**
+ * The nearest readable point to (h, s, v), keeping the hue: raise the
+ * brightness, and where even full brightness is too dark, take out colour.
+ * Used live while dragging, so the knob stops at the edge of the shaded
+ * too-dark area instead of jumping after you let go (owner, 2026-12-08:
+ * "this menu is very bugged, changing colour snapping").
+ */
+export function readableHsv(c: Hsv): { hsv: Hsv; moved: boolean } {
+  if (!accentProblem(hsvToHex(c))) return { hsv: c, moved: false };
+  const vm = minReadableV(c.h, c.s);
+  if (vm <= 1) return { hsv: { h: c.h, s: c.s, v: vm }, moved: true };
+  return { hsv: { h: c.h, s: Math.min(c.s, maxReadableS(c.h)), v: 1 }, moved: true };
+}
+
+/** The too-dark area of the field for hue h, as a polygon in a 100 × 100 box. */
+export function darkZone(h: number): { area: string; edge: string } {
+  const pts: string[] = [];
+  for (let i = 0; i <= 32; i++) {
+    const s = i / 32;
+    const y = (1 - Math.min(1, minReadableV(h, s))) * 100;
+    pts.push(`${(s * 100).toFixed(2)},${y.toFixed(2)}`);
+  }
+  return { area: `0,100 ${pts.join(' ')} 100,100`, edge: pts.join(' ') };
+}
+
 function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string | null) => void }): JSX.Element {
+  // The picker's own place while it is open: never re-read from the saved
+  // colour after its own pick (that made the knob jump, and a grey lost its hue).
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(accent));
   const [text, setText] = useState(accent.toUpperCase());
   const [moved, setMoved] = useState(false);
+  const own = useRef<string | null>(null);
   const shown = hsvToHex(hsv);
-  // Follow a change made elsewhere (a preset, Reset, the CLI).
-  useEffect(() => { setHsv(hexToHsv(accent)); setText(accent.toUpperCase()); }, [accent]);
+  // A change made elsewhere (Reset, the terminal, another window): follow it.
+  useEffect(() => {
+    if (own.current === accent) return;
+    setHsv((cur) => { const n = hexToHsv(accent); return n.s === 0 ? { ...n, h: cur.h } : n; });
+    setText(accent.toUpperCase());
+    setMoved(false);
+  }, [accent]);
 
-  /** Use a colour: lightened if dark text could not be read on it. */
-  const commit = useCallback((hex: string) => {
-    const r = readableAccent(hex);
+  const place = useCallback((c: Hsv): Hsv => {
+    const r = readableHsv(c);
+    setHsv(r.hsv);
     setMoved(r.moved);
-    onPick(r.hex === ACCENT_DEFAULT ? null : r.hex);
+    setText(hsvToHex(r.hsv).toUpperCase());
+    return r.hsv;
+  }, []);
+  /** Use the colour shown (already readable). */
+  const commit = useCallback((c: Hsv) => {
+    const hex = hsvToHex(c);
+    own.current = hex === ACCENT_DEFAULT ? ACCENT_DEFAULT : hex;
+    onPick(hex === ACCENT_DEFAULT ? null : hex);
   }, [onPick]);
 
   const drag = (el: HTMLDivElement, e: React.PointerEvent, at: (x: number, y: number, rect: DOMRect) => Hsv): void => {
     el.setPointerCapture(e.pointerId);
     const rect = el.getBoundingClientRect();
-    let last = at(e.clientX, e.clientY, rect);
-    setHsv(last);
-    const move = (ev: PointerEvent): void => { last = at(ev.clientX, ev.clientY, rect); setHsv(last); setText(hsvToHex(last).toUpperCase()); };
-    const up = (): void => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); commit(hsvToHex(last)); };
+    let last = place(at(e.clientX, e.clientY, rect));
+    const move = (ev: PointerEvent): void => { last = place(at(ev.clientX, ev.clientY, rect)); };
+    const up = (): void => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); commit(last); };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   };
   const clamp = (n: number): number => Math.max(0, Math.min(1, n));
+  const zone = darkZone(hsv.h);
 
   return (
     <div className="ap-panel" role="dialog" aria-label="Pick an accent colour" data-testid="settings-accent-picker">
@@ -132,17 +188,22 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
         tabIndex={0}
         aria-label="Colour and brightness"
         aria-valuetext={shown.toUpperCase()}
+        data-testid="settings-accent-field"
         style={{ width: FIELD_W, height: FIELD_H, background: `linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, ${hsvToHex({ h: hsv.h, s: 1, v: 1 })})` }}
-        onPointerDown={(e) => drag(e.currentTarget, e, (x, y, r) => ({ h: hsv.h, s: clamp((x - r.left) / r.width), v: clamp(1 - (y - r.top) / r.height) }))}
+        onPointerDown={(e) => { const h = hsv.h; drag(e.currentTarget, e, (x, y, r) => ({ h, s: clamp((x - r.left) / r.width), v: clamp(1 - (y - r.top) / r.height) })); }}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 0.1 : 0.02;
           const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
           if (!d) return;
           e.preventDefault();
-          const next = { h: hsv.h, s: clamp(hsv.s + d[0]!), v: clamp(hsv.v + d[1]!) };
-          setHsv(next); commit(hsvToHex(next));
+          commit(place({ h: hsv.h, s: clamp(hsv.s + d[0]!), v: clamp(hsv.v + d[1]!) }));
         }}
       >
+        {/* Too dark for the dark text drawn on the accent: shaded, and the knob stops at its edge. */}
+        <svg className="ap-dark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <polygon points={zone.area} />
+          <polyline points={zone.edge} />
+        </svg>
         <span className="ap-knob" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: shown }} />
       </div>
       <div
@@ -153,20 +214,20 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={Math.round(hsv.h)}
-        onPointerDown={(e) => drag(e.currentTarget, e, (x, _y, r) => ({ ...hsv, h: clamp((x - r.left) / r.width) * 359.9 }))}
+        data-testid="settings-accent-hue"
+        onPointerDown={(e) => { const { s: s0, v: v0 } = hsv; drag(e.currentTarget, e, (x, _y, r) => ({ h: clamp((x - r.left) / r.width) * 359.9, s: s0, v: v0 })); }}
         onKeyDown={(e) => {
           const d = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0;
           if (!d) return;
           e.preventDefault();
-          const next = { ...hsv, h: (hsv.h + d + 360) % 360 };
-          setHsv(next); commit(hsvToHex(next));
+          commit(place({ ...hsv, h: (hsv.h + d + 360) % 360 }));
         }}
       >
         <span className="ap-hue__knob" style={{ left: `${(hsv.h / 360) * 100}%`, background: hsvToHex({ h: hsv.h, s: 1, v: 1 }) }} />
       </div>
       <div className="ap-presets" role="radiogroup" aria-label="Preset colours">
         {ACCENT_PRESETS.map((p) => {
-          const on = accent === p.hex;
+          const on = shown === p.hex;
           return (
             <button
               key={p.id}
@@ -177,7 +238,7 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
               title={p.name}
               data-testid={`settings-accent-${p.id}`}
               className="ap-preset"
-              onClick={() => commit(p.hex)}
+              onClick={() => commit(place(hexToHsv(p.hex)))}
               style={{ background: p.hex, boxShadow: on ? `0 0 0 2px var(--paper-2), 0 0 0 4px ${p.hex}` : undefined }}
             />
           );
@@ -193,20 +254,20 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
             spellCheck={false}
             data-own-escape
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const h = parseAccent(text); if (h) commit(h); } }}
-            onBlur={() => { const h = parseAccent(text); if (h && h !== accent) commit(h); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const h = parseAccent(text); if (h) commit(place(hexToHsv(h))); } }}
+            onBlur={() => { const h = parseAccent(text); if (h && h !== shown) commit(place(hexToHsv(h))); }}
           />
         </label>
-        <button type="button" className="cs-btn cs-btn--s" data-testid="settings-accent-reset" disabled={accent === ACCENT_DEFAULT} onClick={() => { setMoved(false); onPick(null); }}>
+        <button type="button" className="cs-btn cs-btn--s" data-testid="settings-accent-reset" disabled={accent === ACCENT_DEFAULT && shown === ACCENT_DEFAULT} onClick={() => { own.current = null; setMoved(false); onPick(null); }}>
           Reset
         </button>
       </div>
-      {moved && <div className="ap-note" role="status" data-testid="settings-accent-moved">Made a little lighter, so dark text on it stays readable.</div>}
+      {moved && <div className="ap-note" role="status" data-testid="settings-accent-moved">Darker shades are shaded off: dark text on them would be hard to read.</div>}
       <div className="ap-preview" aria-hidden>
         <span className="ap-preview__label">Looks like</span>
-        <span className="ap-preview__btn" style={{ background: accent }}>Start</span>
-        <span className="ap-preview__dot" style={{ background: accent }}>8</span>
-        <span className="ap-preview__line" style={{ background: accent }} />
+        <span className="ap-preview__btn" style={{ background: shown }}>Start</span>
+        <span className="ap-preview__dot" style={{ background: shown }}>8</span>
+        <span className="ap-preview__line" style={{ background: shown }} />
       </div>
     </div>
   );
