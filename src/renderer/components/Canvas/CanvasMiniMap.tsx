@@ -5,19 +5,16 @@
 // out and painted again, and that paint made the page re-layer (measured
 // 2026-12-08: the only repaint left in a pan, 13 rects x every frame).
 //
-// Here the picture is drawn when the windows change or the camera comes to
-// rest; what follows the camera while it moves is one small HTML box moved by
+// Here the picture is drawn when the windows change (fitted to them only); what follows the camera while it moves is one small HTML box moved by
 // `transform` alone, which the GPU does with no repaint. Same behaviour as
 // before: drag on it to pan, click to jump there, scroll on it to zoom.
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Panel, useReactFlow, useStore, useStoreApi, type InternalNode, type Node, type ReactFlowState } from '@xyflow/react';
 
 const W = 160;
 const H = 120;
 const PAD = 8;
-/** How long the camera must be still before the picture is fitted again. */
-const SETTLE_MS = 200;
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -32,6 +29,19 @@ const union = (a: Box, b: Box): Box => {
 };
 
 /** Where flow coordinates land in the minimap (and back). */
+/** The camera box on the map, clipped to it and never thinner than 4 px, so
+ *  some of it always shows on the map's edge. */
+export function cameraBoxOnMap(v: Box, scale: number, ox: number, oy: number): Box {
+  const MIN = 4;
+  let x0 = ox + v.x * scale;
+  let y0 = oy + v.y * scale;
+  let x1 = x0 + v.w * scale;
+  let y1 = y0 + v.h * scale;
+  x0 = Math.min(Math.max(x0, 0), W - MIN); y0 = Math.min(Math.max(y0, 0), H - MIN);
+  x1 = Math.max(Math.min(x1, W), x0 + MIN); y1 = Math.max(Math.min(y1, H), y0 + MIN);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function miniMapFit(frame: Box): { scale: number; ox: number; oy: number } {
   const w = Math.max(1, frame.w);
   const h = Math.max(1, frame.h);
@@ -39,17 +49,19 @@ export function miniMapFit(frame: Box): { scale: number; ox: number; oy: number 
   return { scale, ox: (W - w * scale) / 2 - frame.x * scale, oy: (H - h * scale) / 2 - frame.y * scale };
 }
 
-const selectLookup = (s: ReactFlowState) => s.nodeLookup;
+// React Flow changes `nodeLookup` in place, so it never told the map that
+// windows had been measured: the map stayed empty (owner, 2026-12-08). The
+// nodes array is replaced whenever a window moves, appears or gets its size.
+const selectNodes = (s: ReactFlowState) => s.nodes;
 
 function CanvasMiniMapImpl<N extends Node>({ nodeColor }: { nodeColor: (n: N) => string }) {
   const store = useStoreApi();
   const rf = useReactFlow();
-  const lookup = useStore(selectLookup);
-  // Bumped when the camera comes to rest: the picture is fitted again then.
-  const [settled, setSettled] = useState(0);
+  const nodes = useStore(selectNodes);
 
   const rects = useMemo(() => {
     const out: Array<{ id: string; x: number; y: number; w: number; h: number; color: string }> = [];
+    const lookup = store.getState().nodeLookup;
     for (const n of lookup.values() as IterableIterator<InternalNode>) {
       if (n.hidden) continue;
       const w = n.measured?.width ?? n.width ?? 0;
@@ -58,18 +70,20 @@ function CanvasMiniMapImpl<N extends Node>({ nodeColor }: { nodeColor: (n: N) =>
       out.push({ id: n.id, x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w, h, color: nodeColor(n.internals.userNode as N) });
     }
     return out;
-  }, [lookup, nodeColor]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, nodeColor, store]);
 
+  // Fitted to the windows only, so its scale never jumps while you pan or zoom
+  // (it refitted to "windows + camera" 200 ms after the camera stopped: the
+  // map grew and snapped). The camera box is kept on the map's edge when the
+  // camera is away from every window.
   const frame = useMemo<Box>(() => {
-    const v = viewportBox(store.getState());
     let b: Box | null = null;
     for (const r of rects) b = b ? union(b, r) : { x: r.x, y: r.y, w: r.w, h: r.h };
-    const all = b ? union(b, v) : v;
-    const m = Math.max(all.w, all.h) * 0.05;
+    const all = b ?? viewportBox(store.getState());
+    const m = Math.max(all.w, all.h) * 0.08;
     return { x: all.x - m, y: all.y - m, w: all.w + 2 * m, h: all.h + 2 * m };
-  // `settled` re-reads the camera once it rests.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rects, settled, store]);
+  }, [rects, store]);
   const { scale, ox, oy } = miniMapFit(frame);
 
   // The "you are here" box: a 1x1 px element placed and sized by transform only.
@@ -78,18 +92,15 @@ function CanvasMiniMapImpl<N extends Node>({ nodeColor }: { nodeColor: (n: N) =>
     const place = (s: ReactFlowState): void => {
       const el = boxRef.current;
       if (!el) return;
-      const v = viewportBox(s);
-      el.style.transform = `translate(${ox + v.x * scale}px, ${oy + v.y * scale}px) scale(${Math.max(1, v.w * scale)}, ${Math.max(1, v.h * scale)})`;
+      const b = cameraBoxOnMap(viewportBox(s), scale, ox, oy);
+      el.style.transform = `translate(${b.x}px, ${b.y}px) scale(${b.w}, ${b.h})`;
     };
     place(store.getState());
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const off = store.subscribe((s, prev) => {
       if (s.transform === prev.transform && s.width === prev.width && s.height === prev.height) return;
       place(s);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setSettled((n) => n + 1), SETTLE_MS);
     });
-    return () => { off(); if (timer) clearTimeout(timer); };
+    return off;
   }, [store, ox, oy, scale]);
 
   // Drag to pan, click to jump: the camera centres on the flow point under the pointer.

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `krnl backup list|now|restore`; `krnl sync history|restore`.
 - Block colour: right-click a plan (Calendar or Clock) or an event (Calendar) › Colour, ten app colours (and Auto for plans); `krnl task color <ref> <colour|auto>`.
 - Adding on the Calendar or Clock: pointing near the red now line starts the new plan or event exactly at now.
+- The mouse wheel zooms smoothly: each notch glides to its zoom around the pointer instead of jumping.
+- In My layout the canvas has the same grip as every window, so it can change places.
 
 ### Changed
 - Accent colour: a full app-styled colour picker opens on the colour; too-dark colours are lightened just enough.
@@ -21,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Canvas smoothness (canvas-smoothness F8–F12): no endless animation inside SVGs (the Clock's second hand ticks once a second), an own minimap that does not redraw while the camera moves, the shared frame loop runs only on demand, a window drag re-renders at most once a frame, and a zoom step redraws less (grid scaled between redraws, resize handles mounted only when needed).
 
 ### Fixed
+- The minimap shows your windows again, and no longer grows and snaps back while you move.
+- The dot grid no longer jumps for a frame while you zoom.
 - The Timer face fits short windows on the Free canvas (the digits were clipped).
 - The saved badge says "not saved" when a save fails.
 - The first-day tour no longer starts after a damaged board was recovered.

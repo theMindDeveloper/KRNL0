@@ -94,7 +94,7 @@ export function SplitStationLayout() {
 
 function ItemView({ item, path }: { item: Item; path: number[] }) {
   if (isLeaf(item)) {
-    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell /></div>;
+    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell movable /></div>;
     return (
       <div data-split-window={item.window} style={{ width: '100%', height: '100%' }}>
         <CellWrapper><StationCell kind={item.window} /></CellWrapper>

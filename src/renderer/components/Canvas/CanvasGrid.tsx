@@ -48,8 +48,12 @@ function CanvasGridImpl() {
   // comes to rest. Redrawing the screen-sized pattern on every wheel step was
   // part of each zoom frame.
   const [drawnZoom, setDrawnZoom] = useState(() => store.getState().transform[2]);
-  const drawnRef = useRef(drawnZoom);
-  drawnRef.current = drawnZoom;
+  // askedRef: the zoom a redraw was asked for; shownRef: the zoom the dots on
+  // screen were drawn at. The layer is always scaled against shownRef, which
+  // changes only once the redraw is on screen (owner, 2026-12-08: the grid
+  // jumped for a frame on each redraw, scaled against a drawing not there yet).
+  const askedRef = useRef(drawnZoom);
+  const shownRef = useRef(drawnZoom);
   const ref = useRef<SVGSVGElement>(null);
   // Pattern ids unique per grid: two canvases on screen never share one.
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -61,25 +65,26 @@ function CanvasGridImpl() {
       if (!el) return;
       const origin = getCanvasOrigin();
       const o = gridOffset(t[0], t[1], t[2], window.devicePixelRatio || 1, origin.left, origin.top);
-      const scale = t[2] / drawnRef.current;
+      const scale = t[2] / shownRef.current;
       el.style.transform = scale === 1 ? `translate3d(${o.x}px, ${o.y}px, 0)` : `translate3d(${o.x}px, ${o.y}px, 0) scale(${scale})`;
     };
     place(store.getState().transform);
     const off = store.subscribe((st, prev) => {
       if (st.transform === prev.transform) return;
       const z = st.transform[2];
-      const ratio = z / drawnRef.current;
-      if (ratio > GRID_REDRAW_RATIO || ratio < 1 / GRID_REDRAW_RATIO) { drawnRef.current = z; setDrawnZoom(z); }
+      const ratio = z / askedRef.current;
+      if (ratio > GRID_REDRAW_RATIO || ratio < 1 / GRID_REDRAW_RATIO) { askedRef.current = z; setDrawnZoom(z); }
       place(st.transform);
       if (z !== prev.transform[2]) {
         if (settle) clearTimeout(settle);
-        settle = setTimeout(() => { const now = store.getState().transform[2]; if (now !== drawnRef.current) { drawnRef.current = now; setDrawnZoom(now); } }, GRID_SETTLE_MS);
+        settle = setTimeout(() => { const now = store.getState().transform[2]; if (now !== askedRef.current) { askedRef.current = now; setDrawnZoom(now); } }, GRID_SETTLE_MS);
       }
     });
     return () => { off(); if (settle) clearTimeout(settle); };
   }, [store]);
   // After a redraw at a new zoom, the layer's scale goes back to 1.
   useLayoutEffect(() => {
+    shownRef.current = drawnZoom;
     const el = ref.current;
     if (!el) return;
     const t = store.getState().transform;

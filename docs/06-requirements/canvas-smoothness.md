@@ -56,6 +56,13 @@ frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 �
   box moves, by `transform`. React Flow's `<MiniMap>` fitted its picture to the
   camera, so every pan frame laid out and painted every window's rectangle.
   Drag on it pans, a click jumps there, scrolling on it zooms (as before).
+  *Amended 2026-12-08 (owner: "the small map gets bigger and suddenly snaps
+  back, and nodes are not showing at all"):* the picture is fitted to the
+  windows only, never to the camera, so its scale does not change while you
+  move; the camera box is clipped to the map and keeps a 4 px sliver on its
+  edge when the camera is away from every window. The windows are read when
+  React Flow's nodes array changes (its `nodeLookup` is changed in place, so
+  the map never saw the windows get their sizes and stayed empty).
 - **F10** — The shared frame loop (`rafBatcher`) runs only after something it
   tracks has changed — the camera, the canvas's place, the pointer — and stops
   after a frame with no change. A tracker for something not drawn (the hidden
@@ -77,7 +84,18 @@ Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 m
   selected, or a resize runs (React Flow re-scales every mounted handle on each
   zoom step, and an idle one was a GPU layer of its own). A `will-change:
   transform` hint during zoom was measured and did not stop the redraw in this
-  Chromium, so it is not used.
+  Chromium, so it is not used. The grid layer is always scaled against the
+  zoom its dots on screen were drawn at; it switches only once the redraw is
+  on screen (it switched when the redraw was asked for, so for one frame the
+  old dots were shown at the wrong scale: the grid jumped).
+- **F13** — A mouse-wheel notch glides (owner, 2026-12-08: "the zoom is not
+  smooth at all, maybe an animation will smooth it"). A notch sets where the
+  zoom is heading (about 17% per notch) and the camera eases there over about
+  150 ms (95% of the way), keeping the point under the pointer still. Notches
+  that come while it glides aim from where it is heading, so a fast spin is one
+  zoom. Pressing on the canvas stops the glide; with reduced motion a notch
+  applies at once. Trackpad pinch and Ctrl + wheel keep React Flow's own zoom
+  (they already move in small steps). `components/Canvas/smoothZoom.ts`.
 
 ## Non-Functional Requirements
 

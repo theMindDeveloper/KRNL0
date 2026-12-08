@@ -196,6 +196,16 @@ let holding = false;
  * pixels (a plain click stays a click); then the window is picked up.
  */
 export function beginHold(e: React.PointerEvent, nodeId: string): void {
+  holdWindow(e, nodeId);
+}
+
+/** The canvas in My layout is no node: it is carried by its cell (owner,
+ *  2026-12-08: the canvas had no grip, so it could not change places). */
+export function beginCanvasHold(e: React.PointerEvent): void {
+  holdWindow(e, '');
+}
+
+function holdWindow(e: React.PointerEvent, nodeId: string): void {
   if (e.button !== 0 || holding) return;
   e.preventDefault();
   e.stopPropagation(); // the canvas must not start a pan
@@ -238,7 +248,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
   };
 
   const pickUp = (): void => {
-    source = frameOf(nodeId);
+    source = nodeId ? frameOf(nodeId) : document.querySelector<HTMLElement>('[data-split-window="canvas"]');
     if (!source) return;
     picked = true;
     holding = true;
@@ -298,7 +308,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
     const carried = split.carried;
     if (d.kind === 'swap') {
       const target = useBoardStore.getState().board?.nodes.find((n) => n.isMother && n.kind === d.target);
-      if (target) { release(target.id); return; } // the swap flight, as before
+      if (target && nodeId) { release(target.id); return; } // the swap flight, as before
       // The canvas is no node: just change places.
       cleanup();
       endMotherDrag();
@@ -391,7 +401,7 @@ export function beginHold(e: React.PointerEvent, nodeId: string): void {
   function onUp(): void {
     if (!picked) { cleanup(); return; }
     if (split) { releaseSplit(drop); return; }
-    release(currentTarget?.dataset.tour ?? null);
+    release(nodeId ? currentTarget?.dataset.tour ?? null : null);
   }
   function onCancel(): void { release(null); }
   function onKey(ev: KeyboardEvent): void {

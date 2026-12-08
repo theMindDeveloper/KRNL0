@@ -70,7 +70,7 @@ export const RELEASES: readonly WhatsNewRelease[] = [
         kicker: 'Faster · the canvas',
         caption: 'Less work on every frame you pan or zoom.',
         title: 'A smoother\ncanvas.',
-        body: 'Nothing repaints on its own any more while the canvas sits still or moves: the Clock\'s second hand ticks once a second, and the minimap only slides its box while you pan. You feel it most on fast screens.',
+        body: 'Zooming, panning and dragging windows do far less work on every frame, and nothing repaints on its own while the canvas sits still. You feel it most on fast screens.',
         art: 'calmcanvas',
         action: 'none',
       },
@@ -78,6 +78,8 @@ export const RELEASES: readonly WhatsNewRelease[] = [
     more: [
       'Right-click a plan (Calendar or Clock) or an event (Calendar) to give it one of ten colours.',
       'Point at the red now line to start a new plan or event exactly at now.',
+      'In My layout the canvas has a grip like every window: drag it to change places.',
+      'The minimap shows your windows again.',
       'Accent colour: click your colour to pick any colour from a full picker.',
       'Connected services is a plain list: one row per key, no preview.',
       'The day and week recaps, the good-morning card and the milestone card are redesigned.',
