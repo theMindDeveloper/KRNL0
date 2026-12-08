@@ -33,6 +33,8 @@ interface KrnlBridge {
   boardLoad: () => Promise<unknown>
   boardSave: (data: unknown) => Promise<void>
   boardReset: () => Promise<unknown>
+  /** Decision 71 F5: the open board was recovered from a copy at start (no first-day tour). */
+  boardRecovered?: () => Promise<boolean>
   boardSaveViewport: (viewport: { x: number; y: number; zoom: number }) => Promise<void>
   ptyCreate: (cols: number, rows: number, shell?: string) => Promise<{ sessionId: string; motd: string }>
   ptyWrite: (sessionId: string, data: string) => Promise<void>

@@ -13,7 +13,9 @@ import {
   type ConnectHandlers,
   type DeleteResult,
   type DocListing,
+  type DocRevision,
   type Json,
+  type PutOptions,
   type Notice,
   type PutResult,
   type RemoteDoc,
@@ -62,8 +64,8 @@ export class WebTransport implements SyncTransport {
     return this.serverClock ? this.serverClock.serverMs + (Date.now() - this.serverClock.at) : Number.NaN;
   }
 
-  private async call(method: string, path: string, body?: { json?: unknown; raw?: Uint8Array }, retried = false): Promise<Reply> {
-    const headers: Record<string, string> = { ...(this.opts.headers ?? {}) };
+  private async call(method: string, path: string, body?: { json?: unknown; raw?: Uint8Array; headers?: Record<string, string> }, retried = false): Promise<Reply> {
+    const headers: Record<string, string> = { ...(this.opts.headers ?? {}), ...(body?.headers ?? {}) };
     if (method !== 'GET') {
       headers['X-KRNL0-CSRF'] = this.csrf;
       if (this.connectionId) headers['X-KRNL0-Connection'] = this.connectionId;
@@ -125,22 +127,41 @@ export class WebTransport implements SyncTransport {
     return { rev: j.rev as number, body: j.body as Json, deleted: false };
   }
 
-  async putDoc(name: string, baseRev: number, body: Json): Promise<PutResult> {
-    const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body } });
+  async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult> {
+    const headers: Record<string, string> = opts?.intent ? { 'X-KRNL0-Intent': opts.intent } : {};
+    const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body }, headers });
     const j = await r.json();
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean; storedSchemaVersion?: number; message?: string };
     if (r.status === 413 || (r.status === 400 && err.code === 'invalid')) throw new SyncError('refused', 'This board is too large for the server (20 MB). It stays in this browser; everything else keeps syncing.');
     if (r.status === 409 && err.code === 'schema') return { ok: false, reason: 'schema', storedSchemaVersion: err.storedSchemaVersion ?? 0 };
+    if (r.status === 409 && err.code === 'wipe') return { ok: false, reason: 'wipe', rev: err.rev ?? 0, body: err.body ?? null };
     if (r.status === 409) return { ok: false, reason: 'conflict', rev: err.rev ?? 0, body: err.body ?? null, deleted: !!err.deleted };
     throw new SyncError('server', `put ${name}: ${r.status} ${err.message ?? ''}`);
+  }
+
+  /** Decision 71 F9: the server's stored revisions of a document, newest first. */
+  async history(name: string): Promise<DocRevision[]> {
+    const r = await this.call('GET', `/api/v1/docs/${encodeURIComponent(name)}/history`);
+    if (r.status !== 200) throw new SyncError('server', `history ${name}: ${r.status}`);
+    return (((await r.json()).revisions as DocRevision[] | undefined) ?? []);
+  }
+
+  /** Decision 71 F9: bring revision `rev` back as a new revision. */
+  async restore(name: string, rev: number): Promise<{ rev: number }> {
+    const r = await this.call('POST', `/api/v1/docs/${encodeURIComponent(name)}/restore`, { json: { rev } });
+    const j = await r.json();
+    if (r.status === 200) return { rev: j.rev as number };
+    const err = (j.error ?? {}) as { message?: string };
+    throw new SyncError('server', err.message ?? `restore ${name}: ${r.status}`);
   }
 
   async deleteDoc(name: string, baseRev: number): Promise<DeleteResult> {
     const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}`);
     const j = await r.json();
     if (r.status === 200) return { ok: true, rev: j.rev as number };
-    const err = (j.error ?? {}) as { rev?: number; body?: Json; deleted?: boolean };
+    const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean };
+    if (r.status === 409 && err.code === 'protected') throw new SyncError('refused', 'The server keeps its list of boards.');
     if (r.status === 409) return { ok: false, reason: 'conflict', rev: err.rev ?? 0, body: err.body ?? null, deleted: !!err.deleted };
     if (r.status === 404) return { ok: false, reason: 'missing' };
     throw new SyncError('server', `delete ${name}: ${r.status}`);

@@ -165,7 +165,8 @@ export function serializeEntry(entry: TimeLogEntry): string {
 export function parseTimeLogText(text: string): TimeLogEntry[] {
   const out: TimeLogEntry[] = [];
   for (const line of text.split('\n')) {
-    const trimmed = line.trim();
+    // A power cut can leave zero bytes where lines were (Decision 71): skip them.
+    const trimmed = line.replace(/\0+/g, '').trim();
     if (!trimmed) continue;
     let raw: unknown;
     try {

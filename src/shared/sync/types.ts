@@ -26,7 +26,36 @@ export interface DocListing {
 export type PutResult =
   | { ok: true; rev: number }
   | { ok: false; reason: 'conflict'; rev: number; body: Json | null; deleted: boolean }
-  | { ok: false; reason: 'schema'; storedSchemaVersion: number };
+  | { ok: false; reason: 'schema'; storedSchemaVersion: number }
+  /** Decision 71: the server refused to replace a board with content by an empty one. */
+  | { ok: false; reason: 'wipe'; rev: number; body: Json | null };
+
+/** What a document upload says about itself (Decision 71). */
+export interface PutOptions {
+  /** 'empty': this device emptied the board on purpose (a reset, or every item removed by hand). */
+  intent?: 'empty';
+}
+
+/** One stored revision of a document on the server (Decision 71 F9). */
+export interface DocRevision {
+  rev: number;
+  updatedAt: string;
+  size: number;
+  deleted: boolean;
+  /** Windows, plans and habits in that revision (boards only). */
+  summary: { nodes: number; items: number } | null;
+}
+
+/**
+ * Decision 71 F6: a document this device has but cannot read right now
+ * (damaged or locked). It is neither missing nor deleted: sync leaves it alone.
+ */
+export class DocUnreadableError extends Error {
+  constructor(readonly doc: string, message: string) {
+    super(message);
+    this.name = 'DocUnreadableError';
+  }
+}
 
 export type DeleteResult =
   | { ok: true; rev: number }
@@ -61,7 +90,7 @@ export class SyncError extends Error {
 export interface SyncTransport {
   listDocs(): Promise<DocListing[]>;
   getDoc(name: string): Promise<RemoteDoc>;
-  putDoc(name: string, baseRev: number, body: Json): Promise<PutResult>;
+  putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult>;
   deleteDoc(name: string, baseRev: number): Promise<DeleteResult>;
   appendTimelog(boardId: string, items: TimelogItem[]): Promise<void>;
   queryTimelog(boardId: string, fromMonth: string, toMonth: string): Promise<Record<string, Json[]>>;
@@ -88,7 +117,10 @@ export interface ConnectHandlers {
 export interface SyncHost {
   /** Names of synced documents this device has: 'boards' and 'board:<id>'. */
   localDocs(): string[];
-  /** The full local body (with per-device keys), or null when this device has none. */
+  /**
+   * The full local body (with per-device keys), or null when this device has
+   * none (no file). Throws DocUnreadableError when it has one but cannot read it.
+   */
   read(name: string): Json | null;
   /** Apply a body from the server or a merge. Per-device keys are already restored. */
   write(name: string, body: Json): void;
@@ -100,6 +132,13 @@ export interface SyncHost {
   readonly schemaVersion: number;
   /** True for an untouched new board/list: on a first sync the server's version is taken instead. */
   isPristine?(name: string): boolean;
+  /**
+   * Decision 71 F4: the body this device recovered the document to after it
+   * was damaged (the base for merging with the server's copy), or null.
+   */
+  recovered?(name: string): Json | null;
+  /** The recovered body was merged: forget it. */
+  clearRecovered?(name: string): void;
   // Time log
   timelogBoards(): string[];
   /** Every local entry of a board (for the first upload). */

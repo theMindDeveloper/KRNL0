@@ -8,7 +8,8 @@ import { hostname } from 'os';
 import { join } from 'path';
 import { writeFileAtomic } from '../persistence/board';
 import { SyncEngine } from '../../shared/sync/engine';
-import { PROTOCOL, type SyncStatus } from '../../shared/sync/types';
+import { PROTOCOL, type DocRevision, type SyncStatus } from '../../shared/sync/types';
+import { readBoardsIndex, resolveBoard } from '../persistence/boards';
 import type { SyncDevice, SyncInfo, SyncPort } from '../../shared/sync/port';
 import { readServerUpdate, type ServerUpdate, type ServerUpdateResult } from '../../shared/sync/serverUpdate';
 import { addedKeyFrom, serviceKeysFrom, type AddServiceKeyResult, type RemoveServiceKeyResult, type ServiceKeysState } from '../../shared/sync/serviceKeys';
@@ -292,6 +293,39 @@ export class SyncService implements SyncPort {
     } catch {
       return [];
     }
+  }
+
+  /** The board a history / restore command means: by name or id, or the open one. */
+  private boardFor(ref: string | undefined): { id: string; name: string } {
+    const idx = readBoardsIndex(this.deps.boardDir);
+    if (!ref) {
+      const open = idx.boards.find((b) => b.id === idx.activeId);
+      if (!open) throw new Error('No open board.');
+      return { id: open.id, name: open.name };
+    }
+    const hit = resolveBoard(idx, ref);
+    if (typeof hit === 'string') throw new Error(hit);
+    return { id: hit.id, name: hit.name };
+  }
+
+  private transportNow(): NodeTransport {
+    const cfg = this.config;
+    if (!cfg) throw new Error('Connect your server first.');
+    return new NodeTransport({ origin: cfg.origin, token: this.deps.secrets.open(cfg.sealedToken), caPem: cfg.caPem }, this.deps.appVersion);
+  }
+
+  async history(boardRef?: string): Promise<{ board: { id: string; name: string }; revisions: DocRevision[] }> {
+    const board = this.boardFor(boardRef);
+    const revisions = await this.transportNow().history(`board:${board.id}`);
+    return { board, revisions };
+  }
+
+  async restore(rev: number, boardRef?: string): Promise<{ board: { id: string; name: string }; rev: number }> {
+    const board = this.boardFor(boardRef);
+    const r = await this.transportNow().restore(`board:${board.id}`, rev);
+    // Take it here at once; the other devices hear about it from the server.
+    void this.engine?.syncNow();
+    return { board, rev: r.rev };
   }
 
   async retry(): Promise<SyncInfo> {

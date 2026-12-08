@@ -19,6 +19,7 @@
  */
 
 import { emit } from './emit';
+import { noteSaveResult } from '../syncStore';
 
 interface KrnlBridge {
   boardSave?: (data: unknown) => Promise<void>;
@@ -95,7 +96,15 @@ export async function saveBoard(data: unknown): Promise<void> {
   if (typeof window === 'undefined') return;
   const bridge = (window as unknown as MaybeWindow).krnl;
   if (!bridge?.boardSave) return;
-  await bridge.boardSave(withLiveViewport(data));
+  try {
+    await bridge.boardSave(withLiveViewport(data));
+    noteSaveResult(true);
+  } catch (err) {
+    // Decision 71 F10: the board stays in the window; the badge says "not saved"
+    // until a later save (every change saves the whole board) works.
+    noteSaveResult(false);
+    throw err;
+  }
 }
 
 // The live camera sits in the store's `viewport`, not in `board.viewport`

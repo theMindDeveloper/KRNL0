@@ -12,6 +12,7 @@ import { getUpdater } from '../updater';
 import { getSync } from '../sync';
 import { getCalendars } from '../calendars/registry';
 import { loadBoardFrom, saveBoardTo, seedBoard, migrateBoard, RendererRevGuard, BoardCorruptError } from '../persistence/board';
+import { recoveriesThisRun } from '../persistence/recovery';
 import { notifyBoardChanged, windowViewSize } from '../boardIo';
 import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
 import { mergeBoards } from '../../shared/boardMerge';
@@ -261,6 +262,9 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     // Decision 64: a change here reaches the KRNL0 calendar on the phone in a few seconds.
     getCalendars()?.nudge();
   });
+
+  // Decision 71 F5 — the open board was recovered from a copy during this run.
+  ipcMain.handle('board:recovered', async () => recoveriesThisRun().some((r) => r.path === BOARD_PATH));
 
   // Factory reset — overwrite board.json with a fresh canonical seed and return
   // the loaded (migrated/validated) board so the renderer can adopt it directly.

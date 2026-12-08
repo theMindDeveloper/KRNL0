@@ -306,8 +306,13 @@ export function Orb() {
       if (!board || launchDialogOpen() || activeTour()) return;
       window.clearInterval(id);
       if (!isFreshBoard(board)) return;
-      markFirstDayOffered();
-      startTour('first-day');
+      // Decision 71 F5: an empty board after a damaged one was recovered is
+      // not a first day — sync is about to bring the real board back.
+      void (window.krnl?.boardRecovered?.() ?? Promise.resolve(false)).catch(() => false).then((recovered) => {
+        if (recovered || firstDayOffered() || !isFreshBoard(useBoardStore.getState().board)) return;
+        markFirstDayOffered();
+        startTour('first-day');
+      });
     }, 1500);
     return () => window.clearInterval(id);
   }, []);

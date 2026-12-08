@@ -9,14 +9,15 @@
 // Everything written here came from the server or a merge, so it is written
 // `quietly` (the write observers stay silent: no echo upload).
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { migrateBoard, readBoardText, saveBoardTo, writeFileAtomic } from '../persistence/board';
+import { BoardUnreadableError, migrateBoard, readBoardText, saveBoardTo, writeFileAtomic } from '../persistence/board';
+import { clearRecovered, readRecovered } from '../persistence/recovery';
 import { BOARDS_DIRNAME, BOARDS_INDEX, BOARD_FILE, deleteBoard } from '../persistence/boards';
 import { appendTimeLogEntries, readTimeLog, readTimeLogMonth } from '../persistence/timelog';
 import { monthKeyOf, type TimeLogEntry } from '../../shared/timelog';
 import { docName } from '../../shared/sync/shape';
-import type { Json, SyncHost } from '../../shared/sync/types';
+import { DocUnreadableError, type Json, type SyncHost } from '../../shared/sync/types';
 import { quietly } from './observers';
 
 const ASSET_FILE = /^([A-Za-z0-9_-]{8,64})\.([a-z0-9]{1,10})$/;
@@ -45,13 +46,26 @@ export class DesktopHost implements SyncHost {
 
   // ── Board list and boards ───────────────────────────────────────────────
 
-  private index(): Index | null {
+  /** The board list; null when there is none. Throws DocUnreadableError when it is there but damaged (F6). */
+  private indexOrThrow(): Index | null {
+    const path = join(this.dir, BOARDS_INDEX);
+    let text: string;
     try {
-      const raw = JSON.parse(readFileSync(join(this.dir, BOARDS_INDEX), 'utf-8')) as Index;
-      return Array.isArray(raw.boards) ? raw : null;
-    } catch {
-      return null;
+      text = readFileSync(path, 'utf-8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw new DocUnreadableError('boards', `boards.json could not be read (${(err as NodeJS.ErrnoException).code ?? 'error'})`);
     }
+    try {
+      const raw = JSON.parse(text) as Index;
+      if (Array.isArray(raw.boards)) return raw;
+    } catch { /* below */ }
+    throw new DocUnreadableError('boards', 'boards.json is damaged');
+  }
+
+  /** The board list, or null when there is none or it cannot be read (callers that only look). */
+  private index(): Index | null {
+    try { return this.indexOrThrow(); } catch { return null; }
   }
 
   private boardDirOf(id: string): string {
@@ -87,14 +101,32 @@ export class DesktopHost implements SyncHost {
   }
 
   read(name: string): Json | null {
-    if (name === 'boards') return this.index();
+    // Decision 71 F6: damaged or locked is never "not here" — that would read
+    // as deleted on this device and delete the document on the server.
+    if (name === 'boards') return this.indexOrThrow();
     const id = docName.boardId(name);
     if (!id) return null;
-    const idx = this.index();
+    const idx = this.indexOrThrow();
     if (!idx || !idx.boards.some((b) => b.id === id)) return null;
-    const text = readBoardText(join(this.boardDirOf(id), BOARD_FILE));
+    let text: string | null;
+    try {
+      text = readBoardText(join(this.boardDirOf(id), BOARD_FILE));
+    } catch (err) {
+      if (err instanceof BoardUnreadableError) throw new DocUnreadableError(name, err.message);
+      throw err;
+    }
     if (text === null) return null;
-    try { return JSON.parse(text) as Json; } catch { return null; }
+    try { return JSON.parse(text) as Json; } catch {
+      throw new DocUnreadableError(name, `${name} is damaged`);
+    }
+  }
+
+  recovered(name: string): Json | null {
+    return name.startsWith('board:') ? (readRecovered(this.dir, name) as Json | null) : null;
+  }
+
+  clearRecovered(name: string): void {
+    clearRecovered(this.dir, name);
   }
 
   write(name: string, body: Json): void {
@@ -148,7 +180,8 @@ export class DesktopHost implements SyncHost {
       const idx = this.index();
       return !!idx && idx.boards.length === 1 && this.isPristine(docName.board(idx.boards[0]!.id));
     }
-    const b = this.read(name);
+    let b: Json | null;
+    try { b = this.read(name); } catch { return false; }
     if (!isObject(b)) return false;
     const nodes = Array.isArray(b.nodes) ? (b.nodes as Array<Record<string, Json>>) : [];
     const edges = Array.isArray(b.edges) ? b.edges : [];
@@ -212,9 +245,6 @@ export class DesktopHost implements SyncHost {
   writeAsset(id: string, ext: string, bytes: Uint8Array): void {
     if (!ASSET_FILE.test(`${id}.${ext}`)) return;
     mkdirSync(this.assetsDir, { recursive: true });
-    const path = join(this.assetsDir, `${id}.${ext}`);
-    const tmp = `${path}.${process.pid}-${Math.random().toString(36).slice(2, 8)}.tmp`;
-    writeFileSync(tmp, bytes);
-    renameSync(tmp, path);
+    writeFileAtomic(join(this.assetsDir, `${id}.${ext}`), bytes, { notify: false });
   }
 }

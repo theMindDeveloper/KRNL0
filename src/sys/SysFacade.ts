@@ -214,14 +214,19 @@ export class SysFacade {
    * synchronously, so a renderer save cannot slip in between.
    */
   async run(argv: string[]): Promise<SysResult> {
-    // A damaged board.json is never written over by a command (it would start
-    // from an empty board); the open window rewrites it from its own copy.
+    // A damaged board.json is never written over by a command with an empty
+    // board. With the window open, the window rewrites it from its own (newest)
+    // copy; without one, the command recovers it exactly as the app would
+    // (Decision 71 F8) and then runs on the recovered board.
     if (argv.length > 0 && argv[0] !== 'help' && boardFileIsCorrupt(this.deps.boardPath)) {
-      loadBoardFrom(this.deps.boardPath); // keeps a copy aside (once per version)
-      return {
-        ok: false,
-        message: 'board.json is damaged, so nothing was changed (a copy was kept as board.json.corrupt-…). Make any change in the KRNL0 window to write the board back from the open window, then run the command again.',
-      };
+      if (this.deps.hasOpenRenderer()) {
+        try { loadBoardFrom(this.deps.boardPath, { seedIfCorrupt: false }); } catch { /* kept aside (once per version) */ }
+        return {
+          ok: false,
+          message: 'board.json is damaged, so nothing was changed (a copy was kept as board.json.corrupt-…). Make any change in the KRNL0 window to write the board back from the open window, then run the command again.',
+        };
+      }
+      loadBoardFrom(this.deps.boardPath); // recovers in place from the newest good copy
     }
     const parsed = argv.length > 0 ? SysParser.parse(argv) : null;
     if (!parsed || !changesTime(parsed)) return this.runCommand(argv);
@@ -410,6 +415,8 @@ export class SysFacade {
         case 'disconnect': return syncCmd.syncDisconnect(sync);
         case 'retry': return syncCmd.syncRetry(sync);
         case 'server': return syncCmd.syncServer(sync, command.json);
+        case 'history': return syncCmd.syncHistory(sync, command.board, command.json);
+        case 'restore': return syncCmd.syncRestore(sync, command.rev, command.board);
       }
     }
 

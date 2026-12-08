@@ -109,6 +109,8 @@ export type SysCommand =
   | { kind: 'sync'; sub: 'pair'; password: string | undefined; code: string | undefined }
   | { kind: 'sync'; sub: 'disconnect' | 'retry' }
   | { kind: 'sync'; sub: 'server'; json: boolean }
+  | { kind: 'sync'; sub: 'history'; board: string | undefined; json: boolean }
+  | { kind: 'sync'; sub: 'restore'; rev: number | undefined; board: string | undefined }
   // Decision 69 — the Views API
   | { kind: 'view'; view: string | undefined; board: string | undefined; json: boolean }
   | { kind: 'service-key'; sub: 'list'; json: boolean }
@@ -438,7 +440,14 @@ export class SysParser {
       }
       if (sub === 'disconnect' || sub === 'retry') return { kind: 'sync', sub };
       if (sub === 'server') return { kind: 'sync', sub: 'server', json: hasFlag(rest, 'json') };
-      return { kind: 'invalid', message: `Unknown subcommand: sync ${sub}. Try: sync status | connect <address> | pair --password-stdin | disconnect | retry | server` };
+      // Decision 71 F9 — the server's earlier versions of a board.
+      if (sub === 'history') return { kind: 'sync', sub: 'history', board: rest.find((a) => !a.startsWith('--')), json: hasFlag(rest, 'json') };
+      if (sub === 'restore') {
+        const args = rest.filter((a) => !a.startsWith('--'));
+        const rev = args[0] !== undefined && /^\d+$/.test(args[0]) ? Number(args[0]) : undefined;
+        return { kind: 'sync', sub: 'restore', rev, board: args[1] };
+      }
+      return { kind: 'invalid', message: `Unknown subcommand: sync ${sub}. Try: sync status | connect <address> | pair --password-stdin | disconnect | retry | server | history [board] | restore <rev> [board]` };
     }
 
     // Decision 69 — what other services read (the server's Views API).
