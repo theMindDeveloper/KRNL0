@@ -448,18 +448,12 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    smoothing). The hint is OPACITY, never transform: a `will-change:
    transform` layer keeps the scale it was drawn at, so zooming stretched a
    soft picture and it snapped sharp after (the owner: "blur flickering when
-   zooming"). This layer is drawn again at each zoom step; while a zoom moves,
-   the windows themselves are scaled as drawn (F14 below).
+   zooming"). This layer is drawn again at each zoom step: sharp throughout.
+   Never give a window (or anything inside the canvas) a transform hint: it
+   keeps the scale it was drawn at and stays soft after a zoom (owner,
+   2026-12-08, twice). canvas-smoothness F14.
    Measured on the owner's board: pan p95 4.3 ms, sharpness mid-zoom as at rest. */
 .krnl-canvas .react-flow__viewport { will-change: opacity; }
-/* canvas-smoothness F14 (owner, 2026-12-08) — while the zoom changes, every
-   window, the wires and the overlay are scaled by the GPU as drawn (Chromium
-   keeps far-apart windows on layers of their own, so the canvas layer's hint
-   never reached them and each was drawn again on every zoom frame: ~7 ms a
-   frame). Drawn sharp once, 200 ms after the zoom stops (zoomHint.ts). */
-.krnl-zooming .react-flow__node,
-.krnl-zooming .react-flow__edges,
-.krnl-zooming .react-flow__viewport-portal { will-change: transform; }
 .react-flow__node[data-over-calendar] > * { transform: scale(0.04); opacity: 0 !important; transform-origin: var(--grab-x, 50%) var(--grab-y, 50%); }
 @media (prefers-reduced-motion: reduce) {
   .cal-drop-ghost, .cal-drop-ghost.is-shown, .cal-drop-rule, .cal-drop-rule.is-shown, .krnl-carry-box, .krnl-carry-box * { animation: none !important; transition: none; }

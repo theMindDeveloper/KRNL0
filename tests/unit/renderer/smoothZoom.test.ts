@@ -108,43 +108,13 @@ describe('the canvas in My layout has the window grip', () => {
   });
 });
 
-describe('F14 the windows are scaled as drawn while the zoom changes, drawn sharp after', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  const makeStore = () => {
-    let state = { transform: [0, 0, 1] as readonly [number, number, number] };
-    const subs = new Set<(s: typeof state, p: typeof state) => void>();
-    return {
-      getState: () => state,
-      subscribe: (fn: (s: typeof state, p: typeof state) => void) => { subs.add(fn); return () => subs.delete(fn); },
-      set: (t: readonly [number, number, number]) => { const prev = state; state = { transform: t }; for (const f of subs) f(state, prev); },
-    };
-  };
-
-  it('a zoom marks the canvas until it has been still for the settle time; a pan never does', async () => {
-    const { installZoomHint, ZOOMING_CLASS, ZOOM_SETTLE_MS } = await import('../../../src/renderer/components/Canvas/zoomHint');
-    const store = makeStore();
-    const el = document.createElement('div');
-    const off = installZoomHint(store, el);
-    store.set([10, 0, 1]); // pan
-    expect(el.classList.contains(ZOOMING_CLASS)).toBe(false);
-    store.set([10, 0, 1.1]);
-    expect(el.classList.contains(ZOOMING_CLASS)).toBe(true);
-    vi.advanceTimersByTime(ZOOM_SETTLE_MS - 50);
-    store.set([10, 0, 1.2]); // the next notch keeps it on: one sharpening at the end
-    vi.advanceTimersByTime(ZOOM_SETTLE_MS - 50);
-    expect(el.classList.contains(ZOOMING_CLASS)).toBe(true);
-    vi.advanceTimersByTime(60);
-    expect(el.classList.contains(ZOOMING_CLASS)).toBe(false);
-    store.set([10, 0, 1.3]);
-    off();
-    expect(el.classList.contains(ZOOMING_CLASS)).toBe(false);
-  });
-
-  it('the hint is on every window, the wires and the overlay, only while zooming', () => {
+describe('F14 nothing inside the canvas is scaled as drawn (owner, 2026-12-08: "remove this blur")', () => {
+  it('no window, wire or overlay gets a transform hint, and the zoom-hint class is gone', () => {
     const css = readFileSync('src/renderer/styles/reactflow-theme.css', 'utf8');
-    expect(css).toMatch(/\.krnl-zooming \.react-flow__node,\s*\.krnl-zooming \.react-flow__edges,\s*\.krnl-zooming \.react-flow__viewport-portal \{ will-change: transform; \}/);
-    expect(css).toMatch(/\.krnl-canvas \.react-flow__viewport \{ will-change: opacity; \}/);
+    expect(css).not.toContain('krnl-zooming');
+    expect(css).not.toMatch(/react-flow__(node|edges|viewport-portal)[^{]*{[^}]*will-change:s*transform/);
+    const chassis = readFileSync('src/renderer/styles/chassis.css', 'utf8');
+    expect(chassis).not.toMatch(/.md-sub-helm-wheel {[^}]*will-change:s*transform/);
+    expect(readFileSync('src/renderer/components/Canvas/CanvasFlow.tsx', 'utf8')).not.toContain('installZoomHint');
   });
 });

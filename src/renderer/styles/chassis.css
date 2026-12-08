@@ -3358,7 +3358,9 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
 }
 .md-sub-helm-wheel {
   width: 64px; height: 64px;
-  will-change: transform;
+  /* No will-change: in Free canvas this sits inside the zoomed canvas, and a
+     transform hint keeps it at the scale it was first drawn: soft after a zoom
+     (canvas-smoothness F14). */
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
 }
 .md-sub-helm-wheel svg { width: 100%; height: 100%; }

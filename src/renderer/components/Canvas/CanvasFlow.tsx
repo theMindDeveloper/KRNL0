@@ -8,7 +8,6 @@
 
 import { useMemo, useCallback, useState, useEffect, useLayoutEffect, useRef, createContext, useContext, memo, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createSmoothZoom } from './smoothZoom';
-import { installZoomHint } from './zoomHint';
 import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes/CalendarNode/calendarDrag';
 import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
 import { afterPaint } from '../../utils/afterPaint';
@@ -597,9 +596,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   useEffect(() => {
     const el = canvasContainerRef.current;
     if (!el) return;
-    // canvas-smoothness F14 — while the zoom changes (wheel, pinch, fit), the GPU
-    // scales the windows as drawn; they are drawn sharp 200 ms after it stops.
-    const offHint = installZoomHint(rfStore, el);
     // canvas-smoothness F13 — a notch glides to its zoom instead of jumping.
     const glide = createSmoothZoom(getViewport, (vp) => setRfViewport(vp));
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -629,12 +625,11 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // Capture + non-passive so we beat RF's listener and can preventDefault.
     el.addEventListener('wheel', onWheel, { capture: true, passive: false });
     return () => {
-      offHint();
       glide.stop();
       el.removeEventListener('wheel', onWheel, { capture: true });
       el.removeEventListener('pointerdown', onDown, { capture: true });
     };
-  }, [getViewport, setRfViewport, rfStore]);
+  }, [getViewport, setRfViewport]);
 
   // ── Fit-view on first launch (Architect Amendment B) ──────────────────────
   // When the persisted viewport equals the legacy seed sentinel {0, 220, 1},
