@@ -57,7 +57,7 @@ import { useDrawStore } from '../../store/drawStore';
 import type { TextLook } from '../nodes/TextNode/types';
 import { ChassisLayer } from '../ChassisLayer';
 import { CanvasGrid } from './CanvasGrid';
-import { createCanvasLayer, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
+import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
 import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
 import { finishedClockKey, finishedTaskIds, useFinishedCards } from '../../store/finishedCards';
@@ -454,6 +454,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const updateNodeInternals = useUpdateNodeInternals();
   // React Flow's own store (the edge auto-pan switch, Decision 63).
   const rfStore = useStoreApi();
+  // canvas-smoothness F15 — every window on whole device pixels once the zoom rests
+  // (a window's own GPU layer between pixels was drawn blurred).
+  useEffect(() => installNodeSnap(rfStore as never, () => canvasContainerRef.current), [rfStore]);
 
   // Dock-frame variant (classic | synthesizer | telemetry | phosphor).
   // Hook applies `data-dock` to <html> and persists in localStorage.

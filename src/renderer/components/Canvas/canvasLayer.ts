@@ -51,3 +51,73 @@ export function createCanvasLayer(getContainer: () => HTMLElement | null): Canva
     dispose() { /* nothing to undo */ },
   };
 }
+
+/**
+ * canvas-smoothness F15 (owner, 2026-12-08: "everything inside Habits is
+ * blurred out", after zooming with + / -). Chromium draws a big window on
+ * the canvas as a GPU layer of its own when it overlaps other canvas content,
+ * and such a layer resting between whole pixels is smoothed like a resized
+ * picture: its text and lines looked blurred. Which window, and how much,
+ * changed with every zoom level. Measured at 38 %: the Habits window at
+ * x = 340.745 was smeared, at 341.000 sharp.
+ *
+ * The viewport already sits on whole pixels (above), so a window lands on one
+ * when its own offset, position × zoom, does: this is the correction for that,
+ * in the window's own (unzoomed) pixels, always under half a device pixel.
+ */
+export function nodeSnapOffset(x: number, y: number, zoom: number, dpr: number): { x: number; y: number } {
+  const d = dpr > 0 ? dpr : 1;
+  const z = zoom > 0 ? zoom : 1;
+  const r = (v: number): number => {
+    const s = v * z;
+    const o = Math.round(((Math.round(s * d) / d - s) / z) * 1000) / 1000;
+    return o === 0 ? 0 : o;
+  };
+  return { x: r(x), y: r(y) };
+}
+
+interface SnapStore {
+  getState: () => { transform: readonly [number, number, number]; nodes: unknown; nodeLookup: Map<string, { internals: { positionAbsolute: { x: number; y: number } } }> };
+  subscribe: (fn: (s: { transform: readonly [number, number, number]; nodes: unknown }, prev: { transform: readonly [number, number, number]; nodes: unknown }) => void) => () => void;
+}
+
+/** How long the zoom or the windows must rest before the windows are put on whole pixels. */
+export const NODE_SNAP_SETTLE_MS = 120;
+
+/**
+ * Puts every window of this canvas on whole device pixels once the zoom has
+ * rested and after windows move, appear or resize (a pan needs nothing: the
+ * viewport moves by whole pixels, the windows' offsets stay). Written with
+ * the CSS `translate` property, which React Flow leaves alone; a window
+ * resize slides its neighbours with `translate` while you drag and clears it
+ * after, and the next settle puts the correction back.
+ */
+export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElement | null, settleMs = NODE_SNAP_SETTLE_MS): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const snap = (): void => {
+    timer = null;
+    const root = getContainer();
+    if (!root) return;
+    const s = store.getState();
+    const zoom = s.transform[2];
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    root.querySelectorAll<HTMLElement>('.react-flow__node').forEach((el) => {
+      const id = el.getAttribute('data-id');
+      const node = id ? s.nodeLookup.get(id) : undefined;
+      if (!node) return;
+      const p = node.internals.positionAbsolute;
+      const o = nodeSnapOffset(p.x, p.y, zoom, dpr);
+      const next = o.x === 0 && o.y === 0 ? '' : `${o.x}px ${o.y}px`;
+      if (el.style.translate !== next) el.style.translate = next;
+    });
+  };
+  const schedule = (): void => {
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(snap, settleMs);
+  };
+  const off = store.subscribe((s, prev) => {
+    if (s.transform[2] !== prev.transform[2] || s.nodes !== prev.nodes) schedule();
+  });
+  schedule();
+  return () => { off(); if (timer !== null) clearTimeout(timer); };
+}

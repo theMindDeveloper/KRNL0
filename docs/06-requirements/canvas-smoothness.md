@@ -116,6 +116,17 @@ Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 m
   blur effect"): no `blur()` filter and no blurred backdrop; panels are solid
   and scrims only dim (the command bar, the Orb's panels, the radial chooser,
   the phone bar, the Vapor timer's glow). `tests/unit/renderer/noBlur.test.ts`.
+- **F15** — Every window sits on whole device pixels at rest (owner,
+  2026-12-08: "everything inside Habits is blurred out", after zooming with
+  + / -). Chromium draws a window that overlaps other canvas content as a GPU
+  layer of its own; such a layer resting between whole pixels is smoothed like
+  a resized picture, so its text and lines looked blurred, and which window
+  it hit changed with every zoom level (the viewport itself was already on
+  whole pixels, F3). Measured at 38 %: Habits at x = 523.273 smeared, at
+  523.000 sharp. 120 ms after the zoom rests, and after windows move, appear
+  or resize, each window gets a CSS `translate` under half a device pixel
+  that lands position × zoom on a whole pixel (`installNodeSnap` in
+  `Canvas/canvasLayer.ts`); a pan needs nothing.
 
 ## Non-Functional Requirements
 
