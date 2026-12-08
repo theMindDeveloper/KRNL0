@@ -209,7 +209,7 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .ap-trigger { appearance: none; border: 0; font: inherit; font-family: var(--font-mono); font-size: 12px; height: 32px; padding: 0 10px 0 6px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex-shrink: 0; background: var(--paper); color: var(--ink); }
 .ap-trigger:focus-visible, .ap-field:focus-visible, .ap-hue:focus-visible, .ap-preset:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
 .ap-chip { width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
-.ap-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.ap-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; width: 276px; box-sizing: border-box; }
 .ap-field { position: relative; border-radius: 8px; cursor: crosshair; touch-action: none; }
 .ap-knob { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 999px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, .5); pointer-events: none; }
 .ap-hue { position: relative; height: 14px; border-radius: 999px; cursor: pointer; touch-action: none; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
@@ -217,7 +217,7 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .ap-presets { display: flex; gap: 6px; }
 .ap-preset { appearance: none; border: 0; flex: 1; height: 24px; border-radius: 6px; cursor: pointer; padding: 0; }
 .ap-row { display: flex; align-items: center; gap: 8px; }
-.ap-hex { flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 7px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink-3); }
+.ap-hex { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 7px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink-3); }
 .ap-hex .ap-chip { width: 14px; height: 14px; border-radius: 4px; }
 .ap-hex input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-family: var(--font-mono); font-size: 12.5px; }
 .ap-note { font-size: 11px; line-height: 16px; color: var(--ink-2); }
@@ -356,3 +356,4 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .ap-dark polygon { fill: rgba(10, 10, 10, 0.55); }
 .ap-dark polyline { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .ap-knob { z-index: 1; }
+.ap-row > .cs-btn { flex-shrink: 0; }

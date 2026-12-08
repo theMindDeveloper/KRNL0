@@ -51,7 +51,7 @@ describe('dragging in the picker', () => {
     act(() => { field.dispatchEvent(new MouseEvent('pointermove', { clientX: 70, clientY: 98 }) as unknown as PointerEvent); });
     const knobTop = parseFloat((field.querySelector('.ap-knob') as HTMLElement).style.top);
     expect(knobTop).toBeLessThan(98); // held at the edge, not in the dark
-    expect(getByTestId('settings-accent-moved')).toBeTruthy();
+    expect(field.getAttribute('aria-valuetext')).toMatch(/darkest readable shade/);
     act(() => { field.dispatchEvent(new MouseEvent('pointerup', {})); });
     const saved = loadAccent()!;
     expect(accentProblem(saved)).toBeNull();

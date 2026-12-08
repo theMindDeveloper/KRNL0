@@ -87,10 +87,10 @@ describe('Settings → Appearance', () => {
     fireEvent.change(hex, { target: { value: '#ff9f5a' } });
     act(() => { fireEvent.keyDown(hex, { key: 'Enter' }); });
     expect(loadAccent()).toBe('#ff9f5a');
-    // A colour too dark for dark text is lightened just enough, and the picker says so.
+    // A colour too dark for dark text is lightened just enough (the shaded area of the field shows where).
     fireEvent.change(hex, { target: { value: '#3a1020' } });
     act(() => { fireEvent.keyDown(hex, { key: 'Enter' }); });
-    expect(screen.getByTestId('settings-accent-moved')).toBeTruthy();
+    expect(screen.getByTestId('settings-accent-field').getAttribute('aria-valuetext')).toMatch(/darkest readable shade/);
     const saved = loadAccent()!;
     expect(saved).not.toBe('#3a1020');
     expect(accentProblem(saved)).toBeNull();

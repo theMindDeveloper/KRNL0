@@ -142,7 +142,7 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
   // colour after its own pick (that made the knob jump, and a grey lost its hue).
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(accent));
   const [text, setText] = useState(accent.toUpperCase());
-  const [moved, setMoved] = useState(false);
+  const [moved, setMoved] = useState(false); // the knob is held at the edge of the too-dark area
   const own = useRef<string | null>(null);
   const shown = hsvToHex(hsv);
   // A change made elsewhere (Reset, the terminal, another window): follow it.
@@ -187,9 +187,9 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
         role="slider"
         tabIndex={0}
         aria-label="Colour and brightness"
-        aria-valuetext={shown.toUpperCase()}
+        aria-valuetext={moved ? `${shown.toUpperCase()}, at the darkest readable shade` : shown.toUpperCase()}
         data-testid="settings-accent-field"
-        style={{ width: FIELD_W, height: FIELD_H, background: `linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, ${hsvToHex({ h: hsv.h, s: 1, v: 1 })})` }}
+        style={{ width: '100%', height: FIELD_H, background: `linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, ${hsvToHex({ h: hsv.h, s: 1, v: 1 })})` }}
         onPointerDown={(e) => { const h = hsv.h; drag(e.currentTarget, e, (x, y, r) => ({ h, s: clamp((x - r.left) / r.width), v: clamp(1 - (y - r.top) / r.height) })); }}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 0.1 : 0.02;
@@ -202,7 +202,6 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
         {/* Too dark for the dark text drawn on the accent: shaded, and the knob stops at its edge. */}
         <svg className="ap-dark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <polygon points={zone.area} />
-          <polyline points={zone.edge} />
         </svg>
         <span className="ap-knob" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: shown }} />
       </div>
@@ -261,13 +260,6 @@ function PickerPanel({ accent, onPick }: { accent: string; onPick: (hex: string 
         <button type="button" className="cs-btn cs-btn--s" data-testid="settings-accent-reset" disabled={accent === ACCENT_DEFAULT && shown === ACCENT_DEFAULT} onClick={() => { own.current = null; setMoved(false); onPick(null); }}>
           Reset
         </button>
-      </div>
-      {moved && <div className="ap-note" role="status" data-testid="settings-accent-moved">Darker shades are shaded off: dark text on them would be hard to read.</div>}
-      <div className="ap-preview" aria-hidden>
-        <span className="ap-preview__label">Looks like</span>
-        <span className="ap-preview__btn" style={{ background: shown }}>Start</span>
-        <span className="ap-preview__dot" style={{ background: shown }}>8</span>
-        <span className="ap-preview__line" style={{ background: shown }} />
       </div>
     </div>
   );
