@@ -10,6 +10,7 @@ One standard for right-click menus, so the same thing is in the same place in ev
 4. **Delete is always last and red.** The row above it is the gentle way out (Won't do, Archive).
 5. **Every row has an icon** from `ui/menuIcons.tsx`.
 6. **A hint is two or three words** ("not missed", "keeps history"), or the current value ("Sun 16:05").
+7. **A colour strip is not a row** (owner, 2026-12-08, `docs/06-requirements/block-colour.md`). A Calendar or Clock block's menu ends its actions with a strip of colour dots (the `swatches` row: a small caption, ten dots, Auto for plans), under a rule, just above the ways out. It is a picker, not an action, so it has no icon and does not count toward the six rows.
 
 ## The plan menu
 
@@ -37,7 +38,11 @@ The same from a Todo row, a board card and a Calendar block's card.
 
 ## The repeating-event menu
 
-Skip this one (or Undo skip) · Move this one… (or Back to its usual time) · Edit event… · More (Remind me…, and Move when it was moved) · End after this day · Delete event.
+Skip this one (or Undo skip) · Move this one… (or Back to its usual time) · Edit event… · More (Remind me…, and Move when it was moved) · the colour strip · End after this day · Delete event.
+
+## The Calendar and Clock block menu (a plan)
+
+Details… · Start focus (Advanced) · Mark done · Show on canvas · the colour strip (with Auto) · Unschedule.
 
 ## Not converted yet
 
