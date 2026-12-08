@@ -13,12 +13,12 @@ import { afterPaint } from '../../utils/afterPaint';
 import { toneVarForTask } from '../../utils/taskColor';
 import { createPortal } from 'react-dom';
 import { scheduleBatch } from '../../utils/rafBatcher';
+import { CanvasMiniMap } from './CanvasMiniMap';
 import { rfToScreen, updateViewport, updateCanvasRect } from '../../utils/viewportBus';
 import { useCameraEnsureVisible } from '../../utils/cameraEnsureVisible';
 import {
   ReactFlow,
   Controls,
-  MiniMap,
   Panel,
   BaseEdge,
   getBezierPath,
@@ -224,6 +224,7 @@ const SwapButtonNode = memo(function SwapButtonNode({
     let cursorY = 0;
     let btnCX = 0;
     let btnCY = 0;
+    let wasNear: boolean | null = null;
 
     const onPointerMove = (e: PointerEvent) => {
       cursorX = e.clientX;
@@ -245,6 +246,8 @@ const SwapButtonNode = memo(function SwapButtonNode({
         const dx = cursorX - btnCX;
         const dy = cursorY - btnCY;
         const near = (dx * dx + dy * dy) < PROXIMITY_SQ;
+        if (near === wasNear) return; // nothing changed: no style write
+        wasNear = near;
         btn.style.opacity = near ? '1' : '0';
         btn.style.pointerEvents = near ? 'all' : 'none';
       },
@@ -2091,18 +2094,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           colored rect so the user can see the board layout at a glance and
           click-to-pan to a region. nodeColor is a module-level function so
           the browser doesn't allocate a new closure per paint. */}
-      <MiniMap
-        position="bottom-right"
-        pannable
-        zoomable
-        nodeColor={miniMapNodeColor}
-        nodeStrokeWidth={2}
-        maskColor="rgba(14, 13, 11, 0.55)"
-        style={{
-          width: 160,
-          height: 120,
-        }}
-      />
+      {/* canvas-smoothness F9 — our own minimap: React Flow's repainted every window on every pan frame. */}
+      <CanvasMiniMap nodeColor={miniMapNodeColor} />
 
       {/* Mother-row chassis (synthesizer / telemetry variants).
           Renders in flow coordinates behind the 6 fixed mother nodes via

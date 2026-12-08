@@ -1013,7 +1013,11 @@ export function Orb() {
         onClick={onOrbClick}
         style={orbButtonStyle}
       >
-        <svg viewBox="0 0 80 80" width="64" height="64">
+        {/* canvas-smoothness F8: the swirl turns as its own HTML layer between the
+            ball and its highlight. A turning <g> inside the SVG repainted the
+            Orb (and re-layered the whole page) on every frame. */}
+        <span style={{ position: 'relative', display: 'block', width: 64, height: 64 }}>
+        <svg viewBox="0 0 80 80" width="64" height="64" style={{ display: 'block' }}>
           <defs>
             {/* #316 — the whole orb follows the accent (only its middle did, so a
                 pink accent drew a pink-and-green orb). Running keeps its violet. */}
@@ -1034,26 +1038,26 @@ export function Orb() {
           <circle cx="40" cy="40" r="38" fill="url(#orbGrad)" opacity="0.18" />
           <circle cx="40" cy="40" r="32" fill="url(#orbGrad)" opacity="0.35" />
           <circle cx="40" cy="40" r="26" fill="url(#orbGrad)" filter="url(#orbBlur)" />
-          <g
-            style={{
-              animation: isPurple
+        </svg>
+        <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'block', willChange: 'transform', animation: isPurple
                 ? 'ai-swirl 1.8s linear infinite'
                 : isSpeaking
                   ? 'ai-swirl 3s linear infinite'
                   : isRunning
                     ? 'ai-swirl 2.5s linear infinite'
-                    : 'ai-swirl 8s linear infinite',
-              transformOrigin: '40px 40px',
-            }}
-          >
+                    : 'ai-swirl 8s linear infinite' }}>
+          <svg viewBox="0 0 80 80" width="64" height="64" style={{ display: 'block' }}>
             <ellipse cx="40" cy="36" rx="22" ry="7"
               style={{ fill: isRunning ? '#b4a0ff' : 'var(--acid)' }} opacity="0.35" />
             <ellipse cx="40" cy="44" rx="18" ry="5"
               style={{ fill: isRunning ? '#6b4ea8' : ORB_DEEP }} opacity="0.4" />
-          </g>
+          </svg>
+        </span>
+        <svg viewBox="0 0 80 80" width="64" height="64" aria-hidden style={{ position: 'absolute', inset: 0, display: 'block' }}>
           <ellipse cx="32" cy="30" rx="9" ry="6" fill="url(#orbHi)" />
           <circle cx="29" cy="27" r="2" fill="#ffffff" opacity="0.9" />
         </svg>
+        </span>
 
         {/* Pulse rings — listening + speaking */}
         {showRings && (

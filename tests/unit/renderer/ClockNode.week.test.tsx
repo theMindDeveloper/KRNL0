@@ -54,7 +54,7 @@ describe('ClockWeek', () => {
     expect(getByTestId('clock-week-total').textContent).toContain('2h');
     // Only today's clock has a second hand (the one animated element).
     expect(container.querySelectorAll('[data-testid=clock-week-second]').length).toBe(1);
-    expect((container.innerHTML.match(/clock-sec-sweep/g) ?? []).length).toBe(1);
+    expect(container.innerHTML).not.toMatch(/clock-sec-/); // ticks by attribute, no CSS animation (canvas-smoothness F8)
     fireEvent.click(getByTestId('clock-week-day-2026-11-03'));
     expect(onPick).toHaveBeenCalledWith('2026-11-03');
   });

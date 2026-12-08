@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { TickingSecondHand } from './SecondHand';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
 import { checkCalendarDragLanded, registerCalendarSurface, type CalendarSurface } from '../CalendarNode/calendarDrag';
@@ -272,9 +273,6 @@ export function ClockNode({
     return () => clearInterval(id);
   }, [isLive]);
 
-  // Initial seconds offset for the CSS-driven second-hand sweep. Captured
-  // once at mount; the hand continues sweeping via CSS regardless of React.
-  const initialSecOffsetRef = useRef<number>(new Date().getSeconds());
 
   const hours = now.getHours();
   const mins  = now.getMinutes();
@@ -440,6 +438,10 @@ export function ClockNode({
   // engagement.md F18 — the outer ring closes as the day's planned blocks are ticked.
   const dayDone = useMemo(() => dayProgress(board0, selectedDate), [board0, selectedDate]);
   const ringR = trackOuterEdge + 6;
+  // Grow the drawing area with the plan lanes so many parallel tasks are never
+  // clipped by the panel (240 = the base dial). The second-hand layer uses it too.
+  const dialHalf = Math.max(120, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4)));
+  const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
 
   return (
@@ -711,12 +713,7 @@ export function ClockNode({
                 }],
               });
             }}
-            viewBox={(() => {
-              // Grow the drawing area with the plan lanes so many parallel
-              // tasks are never clipped by the panel (240 = the base dial).
-              const half = Math.max(120, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4)));
-              return `${CX - half} ${CY - half} ${half * 2} ${half * 2}`;
-            })()}
+            viewBox={dialViewBox}
             style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
           >
             {/* Frame-style bezel (ADR 0009) — under everything, Classic draws none. */}
@@ -791,7 +788,7 @@ export function ClockNode({
                 const sw = stroke;
                 const r = radiusFor(t);
                 const activeStyle: React.CSSProperties = active
-                  ? { animation: 'clock-arc-pulse 2.4s ease-in-out infinite', color: t.colorVar }
+                  ? { filter: 'drop-shadow(0 0 6px currentColor)', color: t.colorVar }
                   : {};
                 const breakdown = t.breakdown;
 
@@ -970,11 +967,6 @@ export function ClockNode({
                     fill="var(--rust)"
                     stroke="var(--k-pointer-core, #fff5ec)"
                     strokeWidth={0.8}
-                    style={{
-                      animation: 'clock-now-pulse 2s ease-in-out infinite',
-                      transformBox: 'fill-box',
-                      transformOrigin: 'center',
-                    }}
                   />
                 </>
               );
@@ -1018,7 +1010,7 @@ export function ClockNode({
                   opacity={(isWork ? (seg.live ? 0.42 : 0.3) : 0.5) + (hoverSegId === seg.id ? 0.2 : 0)}
                   style={
                     seg.live
-                      ? { animation: 'clock-arc-pulse 2.4s ease-in-out infinite', color: tone, cursor: 'pointer' }
+                      ? { filter: 'drop-shadow(0 0 6px currentColor)', color: tone, cursor: 'pointer' }
                       : { cursor: 'pointer' }
                   }
                 >
@@ -1129,26 +1121,8 @@ export function ClockNode({
               <Hand kind={clockSkin.hand} back={10} len={56} width={2} />
             </g>
 
-            {/* Second hand — CSS keyframe sweep (60s linear infinite).
-                Continuous, GPU-composited, zero React work per frame.
-                animation-delay aligns the starting angle to the current
-                seconds at mount. */}
-            <g
-              style={{
-                transformOrigin: `${CX}px ${CY}px`,
-                animation: 'clock-sec-sweep 60s linear infinite',
-                animationDelay: `-${initialSecOffsetRef.current}s`,
-              }}
-            >
-              <line
-                x1={CX - 14} y1={CY} x2={CX + 62} y2={CY}
-                stroke="var(--rust)"
-                strokeWidth={1}
-                strokeLinecap="round"
-                opacity={0.9}
-              />
-              <circle cx={CX + 60} cy={CY} r={2} fill="var(--rust)" />
-            </g>
+            {/* Second hand: ticks once a second (canvas-smoothness F8). */}
+            <TickingSecondHand cx={CX} cy={CY} />
 
             {/* Hub */}
             <circle cx={CX} cy={CY} r={5} fill="var(--k-clock-hand, var(--ink))" />

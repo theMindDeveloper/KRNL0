@@ -6,6 +6,7 @@
 // existing 30-second tick. Clicking a day opens it in the normal Clock.
 
 import type { TagDef } from '../../../../shared/tags/classify';
+import { TickingSecondHand } from './SecondHand';
 import type { RealitySegment } from '../../../store/pomoReality';
 import { spanTone } from '../../../store/spanTags';
 import {
@@ -198,10 +199,7 @@ function MiniClock({ day, size, live, skin }: { day: WeekDayModel; size: number;
         <>
           <g transform={`rotate(${hourAng - 90} ${CX} ${CY})`}><MiniHand kind={skin.hand} back={8} len={38} width={3.2} /></g>
           <g transform={`rotate(${minAng - 90} ${CX} ${CY})`}><MiniHand kind={skin.hand} back={10} len={56} width={2} /></g>
-          <g data-testid="clock-week-second" style={{ transformOrigin: `${CX}px ${CY}px`, animation: 'clock-sec-sweep 60s linear infinite', animationDelay: `-${now.getSeconds()}s` }}>
-            <line x1={CX - 14} y1={CY} x2={CX + 62} y2={CY} stroke="var(--rust)" strokeWidth={1} strokeLinecap="round" opacity={0.9} />
-            <circle cx={CX + 60} cy={CY} r={2} fill="var(--rust)" />
-          </g>
+          <TickingSecondHand testId="clock-week-second" cx={CX} cy={CY} />
         </>
       )}
       <circle cx={CX} cy={CY} r={live ? 5 : 3} fill="var(--k-clock-hand, var(--ink))" />

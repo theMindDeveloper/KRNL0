@@ -23,7 +23,7 @@ export function SoloPreview({ kind }: { kind: string }) {
   if (!Component) return null;
   return (
     <ReactFlowProvider>
-    <MotherFrameStationContext.Provider value={true}>
+    <MotherFrameStationContext.Provider value={!new URLSearchParams(location.search).has('free')}>
       <div style={{ position: 'fixed', inset: 0, background: 'var(--bg, #111)' }}>
         <Component
           node={node}

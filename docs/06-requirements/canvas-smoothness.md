@@ -35,6 +35,33 @@ in Free and in the Station layouts that embed the canvas. Decision 65.
   anything, and the embed guard class is set only when the page holds an
   iframe.
 
+The owner reported lag again on 2026-12-08 (a 218 Hz screen: 4.6 ms per
+frame). Traced in the built app on their board (off-screen rendering over the
+DevTools protocol): nothing in the canvas code had regressed, but the app
+repainted on most frames even at rest, and every pan and zoom frame paid for
+it. Measured before → after on the same board: idle repaints 46 → 0 in 80
+frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 → 1.
+
+- **F8** — Nothing repaints on its own every frame. An endless animation never
+  moves an element *inside* an SVG (Chromium never composites those: the
+  Clock's sweeping second hand, its now-dot and plan-arc glow, and the Orb's
+  swirl repainted on every frame). The Clock's second hand ticks once a second
+  (set on the element, no React render, no CSS animation); the glow and dot are
+  still; the Orb's swirl turns as an HTML element outside the canvas. Inside
+  the canvas no element is given its own GPU layer (`will-change`, a transform
+  animation): a layer there pulls every window above it onto layers too
+  ("overlaps other composited content"), which slows every pan and zoom frame.
+- **F9** — The minimap redraws its picture only when the windows change or the
+  camera has rested for 200 ms; while the camera moves only its "you are here"
+  box moves, by `transform`. React Flow's `<MiniMap>` fitted its picture to the
+  camera, so every pan frame laid out and painted every window's rectangle.
+  Drag on it pans, a click jumps there, scrolling on it zooms (as before).
+- **F10** — The shared frame loop (`rafBatcher`) runs only after something it
+  tracks has changed — the camera, the canvas's place, the pointer — and stops
+  after a frame with no change. A tracker for something not drawn (the hidden
+  slot badge) is not registered, and a tracker writes a style only when the
+  value changes.
+
 ## Non-Functional Requirements
 
 - **NF1** — No change of layout or position at rest beyond sub-pixel rounding
