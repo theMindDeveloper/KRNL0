@@ -168,6 +168,12 @@ contextBridge.exposeInMainWorld('krnl', {
   syncDisconnect: (): Promise<unknown> => ipcRenderer.invoke('sync:disconnect'),
   syncRetry: (): Promise<unknown> => ipcRenderer.invoke('sync:retry'),
   syncDevices: (): Promise<unknown> => ipcRenderer.invoke('sync:devices'),
+  syncHistory: (): Promise<unknown> => ipcRenderer.invoke('sync:history'),
+  syncRestore: (rev: number): Promise<unknown> => ipcRenderer.invoke('sync:restore', rev),
+  // Settings › Backups (owner, 2026-12-08)
+  backupsList: (): Promise<unknown> => ipcRenderer.invoke('backups:list'),
+  backupsNow: (): Promise<unknown> => ipcRenderer.invoke('backups:now'),
+  backupsRestore: (id: string): Promise<unknown> => ipcRenderer.invoke('backups:restore', id),
   syncServer: (check?: boolean): Promise<unknown> => ipcRenderer.invoke('sync:server', check === true),
   syncServerUpdate: (password: string, code?: string): Promise<unknown> => ipcRenderer.invoke('sync:server-update', password, code),
   syncServerAuto: (on: boolean, password: string, code?: string): Promise<unknown> => ipcRenderer.invoke('sync:server-auto', on, password, code),

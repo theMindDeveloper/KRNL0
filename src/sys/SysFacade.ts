@@ -29,6 +29,7 @@ import * as updateCmd from './commands/update';
 import type { UpdaterPort } from '../shared/update';
 import type { SyncPort } from '../shared/sync/port';
 import * as syncCmd from './commands/sync';
+import * as backupCmd from './commands/backup';
 import * as viewsCmd from './commands/views';
 import { textAdd, textSet, textResize, textLook } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
@@ -403,6 +404,12 @@ export class SysFacade {
         case 'add': return viewsCmd.serviceKeyAdd(sync, command.name, command.views, command.board);
         case 'remove': return viewsCmd.serviceKeyRemove(sync, command.id);
       }
+    }
+
+    if (command.kind === 'backup') {
+      const r = backupCmd.run(this.deps.boardPath, command);
+      if (r.ok && command.sub === 'restore') this.deps.onBoardChanged?.();
+      return r;
     }
 
     if (command.kind === 'sync') {

@@ -114,6 +114,13 @@ interface KrnlBridge {
   syncDisconnect?: (force?: boolean) => Promise<unknown>
   syncRetry?: () => Promise<unknown>
   syncDevices?: () => Promise<unknown>
+  /** Decision 71 F9: the server's versions of the open board. */
+  syncHistory?: () => Promise<unknown>
+  syncRestore?: (rev: number) => Promise<unknown>
+  /** Settings › Backups: this computer's copies of the open board. */
+  backupsList?: () => Promise<unknown>
+  backupsNow?: () => Promise<unknown>
+  backupsRestore?: (id: string) => Promise<unknown>
   // server-updates F1–F6 (Decision 52)
   syncServer?: (check?: boolean) => Promise<unknown>
   syncServerUpdate?: (password: string, code?: string) => Promise<unknown>

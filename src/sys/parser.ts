@@ -104,6 +104,9 @@ export type SysCommand =
   | { kind: 'info'; json: boolean }
   | { kind: 'update'; sub: 'status' | 'check'; json: boolean }
   | { kind: 'update'; sub: 'install' | 'open' }
+  | { kind: 'backup'; sub: 'list'; json: boolean }
+  | { kind: 'backup'; sub: 'now' }
+  | { kind: 'backup'; sub: 'restore'; id: string | undefined }
   | { kind: 'sync'; sub: 'status'; json: boolean }
   | { kind: 'sync'; sub: 'connect'; address: string | undefined }
   | { kind: 'sync'; sub: 'pair'; password: string | undefined; code: string | undefined }
@@ -428,6 +431,14 @@ export class SysParser {
     }
 
     // Decision 51 — sync with the owner's KRNL0 server. Bare `sync` = status.
+    // Settings › Backups (owner, 2026-12-08) — copies of the open board on this computer.
+    if (cmd === 'backup' || cmd === 'backups') {
+      if (sub === undefined || sub === 'list' || sub.startsWith('--')) return { kind: 'backup', sub: 'list', json: hasFlag([sub ?? '', ...rest], 'json') };
+      if (sub === 'now') return { kind: 'backup', sub: 'now' };
+      if (sub === 'restore' || sub === 'load') return { kind: 'backup', sub: 'restore', id: rest.find((a) => !a.startsWith('--')) };
+      return { kind: 'invalid', message: `Unknown subcommand: backup ${sub}. Try: backup list | now | restore <id>` };
+    }
+
     if (cmd === 'sync') {
       if (sub === undefined || sub.startsWith('--')) return { kind: 'sync', sub: 'status', json: hasFlag([sub ?? '', ...rest], 'json') };
       if (sub === 'status') return { kind: 'sync', sub: 'status', json: hasFlag(rest, 'json') };

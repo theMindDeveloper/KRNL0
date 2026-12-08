@@ -376,6 +376,17 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'pair', usage: 'sync pair --password-stdin [--code <2FA>]', summary: 'Pair this computer after the fingerprint matched (password read from stdin)' },
       { name: 'disconnect', usage: 'sync disconnect', summary: 'Stop syncing; the boards on this computer stay' },
       { name: 'retry', usage: 'sync retry', summary: 'Sync everything again now (after "sync paused")' },
+      { name: 'history', usage: 'sync history [<board>] [--json]', summary: "The server's last 50 versions of a board (default: the open one)" },
+      { name: 'restore', usage: 'sync restore <version> [<board>]', summary: 'Bring a version back as the newest; every device receives it' },
+    ],
+  },
+  {
+    group: 'backup',
+    summary: 'Copies of the open board on this computer (same as Settings › Backups)',
+    subcommands: [
+      { name: 'list', usage: 'backup list [--json]', summary: 'Every copy, newest first: made by you, daily, last good, before an update (default)' },
+      { name: 'now', usage: 'backup now', summary: 'Copy the board as it is now' },
+      { name: 'restore', usage: 'backup restore <id>', summary: 'Load a copy; the board as it is now is kept as a copy first' },
     ],
   },
   {

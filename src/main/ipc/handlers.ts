@@ -13,6 +13,7 @@ import { getSync } from '../sync';
 import { getCalendars } from '../calendars/registry';
 import { loadBoardFrom, saveBoardTo, seedBoard, migrateBoard, RendererRevGuard, BoardCorruptError } from '../persistence/board';
 import { recoveriesThisRun } from '../persistence/recovery';
+import { backupNow, listBoardBackups, restoreBoardBackup } from '../persistence/backups';
 import { notifyBoardChanged, windowViewSize } from '../boardIo';
 import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
 import { mergeBoards } from '../../shared/boardMerge';
@@ -261,6 +262,18 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     rendererBase = asBoard(data);
     // Decision 64: a change here reaches the KRNL0 calendar on the phone in a few seconds.
     getCalendars()?.nudge();
+  });
+
+  // Settings › Backups (owner, 2026-12-08): see, make and load copies of the open board.
+  ipcMain.handle('backups:list', async () => ({ ok: true, backups: listBoardBackups(BOARD_PATH) }));
+  ipcMain.handle('backups:now', async () => {
+    const r = backupNow(BOARD_PATH);
+    return typeof r === 'string' ? { ok: false, message: r } : { ok: true, entry: r };
+  });
+  ipcMain.handle('backups:restore', async (_e, id: unknown) => {
+    const r = restoreBoardBackup(BOARD_PATH, String(id ?? ''));
+    if (r.ok) notifyBoardChanged(); // the window loads the copy (its stale-save merge keeps the file's board)
+    return r;
   });
 
   // Decision 71 F5 — the open board was recovered from a copy during this run.
