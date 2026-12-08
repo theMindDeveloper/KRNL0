@@ -11,6 +11,7 @@
 // "Details…" and "Show on canvas" only open UI / move the camera.
 
 import { openRetagPicker } from '../ui/SpanEditor';
+import type { ReactNode } from 'react';
 import type { ContextMenuItem } from './index';
 import {
   deleteSegment,
@@ -22,7 +23,7 @@ import {
   focusNode,
   setTaskColor,
 } from '../../store/scheduleActions';
-import { BLOCK_COLORS, taskColorOverride } from '../../utils/taskColor';
+import { BLOCK_COLORS, taskColorOverride, toneVarForTask } from '../../utils/taskColor';
 
 export interface MenuSegment {
   id: string;
@@ -110,6 +111,19 @@ export function segmentMenuItems(
   return items;
 }
 
+/** One "Colour" row: the current colour as a dot; choosing it shows the ten
+ *  dots in place of the menu (owner, 2026-12-08: one line, not a strip). */
+export function colourMenuItem(opts: { value: string | null; shown: string; auto?: boolean; icon?: ReactNode; testId?: string; onPick: (c: string | null) => void }): ContextMenuItem {
+  return {
+    label: 'Colour',
+    ...(opts.icon ? { icon: opts.icon } : {}),
+    dot: opts.shown,
+    ...(opts.testId ? { testId: opts.testId } : {}),
+    onSelect: () => {},
+    children: [{ label: 'Colour', onSelect: () => {}, swatches: { options: BLOCK_COLORS, value: opts.value, auto: opts.auto === true, onPick: opts.onPick } }],
+  };
+}
+
 export function taskMenuItems(
   task: MenuTask,
   opts: { onDetails?: () => void; easy?: boolean } = {},
@@ -127,10 +141,7 @@ export function taskMenuItems(
     { label: task.done ? 'Mark not done' : 'Mark done', onSelect: () => { void toggleTaskDone(task.id); } },
     { label: 'Show on canvas', onSelect: () => focusNode(task.id) },
     // Owner, 2026-12-08: the task's own colour on every block; Auto = its automatic one.
-    {
-      label: 'Colour', divider: true, testId: 'menu-task-colour', onSelect: () => {},
-      swatches: { options: BLOCK_COLORS, value: taskColorOverride(task.id), auto: true, onPick: (c) => { void setTaskColor(task.id, c); } },
-    },
+    colourMenuItem({ value: taskColorOverride(task.id), shown: toneVarForTask(task.id), auto: true, testId: 'menu-task-colour', onPick: (c) => { void setTaskColor(task.id, c); } }),
     {
       // A chain successor is placed by its anchor: unscheduling it takes the chain off.
       label: 'Unschedule',

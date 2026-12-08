@@ -13,7 +13,7 @@ import { HABIT_COLORS } from '../../../src/renderer/components/nodes/HabitNode/t
 import { setTaskColorAssignments, setTaskColorOverrides, taskColorOverride, toneVarForTask } from '../../../src/renderer/utils/taskColor';
 import { taskColorOverridesOf } from '../../../src/renderer/store/taskColors';
 import { ContextMenu } from '../../../src/renderer/components/ContextMenu';
-import { taskMenuItems } from '../../../src/renderer/components/ContextMenu/scheduleMenus';
+import { colourMenuItem, taskMenuItems } from '../../../src/renderer/components/ContextMenu/scheduleMenus';
 import { SysFacade } from '../../../src/sys/SysFacade';
 import { seedBoard } from '../../../src/main/persistence/board';
 import type { Board } from '../../../src/shared/types';
@@ -68,13 +68,31 @@ describe("a task's own colour wins over its automatic one", () => {
 
 describe('the right-click menu', () => {
   afterEach(cleanup);
-  it('a task menu has a Colour row with Auto chosen while the task has no colour of its own', () => {
+  it('a task menu has one Colour row (its colour as a dot) that opens the dots, Auto chosen while it has no colour of its own', () => {
     const items = taskMenuItems({ id: 'nobody', text: 'Write report', done: false });
-    const row = items.find((i) => i.swatches);
-    expect(row?.label).toBe('Colour');
-    expect(row?.swatches?.auto).toBe(true);
-    expect(row?.swatches?.value).toBeNull();
-    expect(row?.swatches?.options).toBe(BLOCK_COLORS);
+    const row = items.find((i) => i.label === 'Colour');
+    expect(row?.swatches).toBeUndefined();
+    expect(row?.dot?.startsWith('var(--task-')).toBe(true);
+    const sw = row?.children?.[0]?.swatches;
+    expect(sw?.auto).toBe(true);
+    expect(sw?.value).toBeNull();
+    expect(sw?.options).toBe(BLOCK_COLORS);
+  });
+
+  it('the Colour row is one line; choosing it shows the dots with a way back', () => {
+    const onPick = vi.fn();
+    const { getByText, getByTestId, queryByTestId } = render(
+      <ContextMenu x={10} y={10} onDismiss={() => {}} items={[
+        colourMenuItem({ value: 'teal', shown: 'var(--teal)', auto: true, testId: 'row', onPick }),
+      ]} />,
+    );
+    expect(queryByTestId('swatch-teal')).toBeNull();
+    expect(getByTestId('menu-dot')).toBeTruthy();
+    fireEvent.click(getByText('Colour'));
+    expect(getByTestId('menu-back')).toBeTruthy();
+    expect(getByTestId('swatch-teal').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(getByTestId('swatch-rose'));
+    expect(onPick).toHaveBeenLastCalledWith('rose');
   });
 
   it('shows ten dots, marks the chosen one, picks a colour or Auto and closes', () => {

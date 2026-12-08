@@ -13,7 +13,7 @@ The owner (2026-12-08): "when you right click on a specific task on the calendar
 | # | Requirement |
 |---|---|
 | F1 | **One palette for every block.** Ten distinct, vibrant app colours: acid, moss, teal, cyan, lilac, plum, rose, rust, amber, spine (`src/shared/blockColors.ts`). Every one is also an event colour, so an event and a plan given the same colour look the same. They are theme tokens, so they follow the theme. |
-| F2 | **A plan's own colour.** Right-click a plan on the Calendar or the Clock › Colour: a row of ten round dots and an **Auto** chip. Choosing a dot stores it on the plan (`state.color`); it then wins over the automatic slot everywhere the plan is drawn (Calendar, Clock, Todo, pickers). **Auto** removes it and the plan gets its automatic colour back. The chosen dot (or Auto) is ringed. |
+| F2 | **A plan's own colour.** Right-click a plan on the Calendar or the Clock › **Colour** (one row; its current colour as a dot at the right). Choosing it shows ten round dots in place of the menu, with a way back, and an **Automatic** line under them. Choosing a dot stores it on the plan (`state.color`); it then wins over the automatic slot everywhere the plan is drawn (Calendar, Clock, Todo, pickers). **Auto** removes it and the plan gets its automatic colour back. The chosen dot (or Auto) is ringed. |
 | F3 | **An event's colour.** Right-click an event or routine on the Calendar › Colour: the same dots (no Auto: an event always has a colour). Choosing one sets the event's own colour, exactly as the Habit window does (`habit.setColor`). |
 | F4 | **No conflict.** The automatic colours are unchanged for plans without a colour of their own; a plan's own colour does not take a slot from another plan; a value outside the palette is ignored (the plan stays automatic). |
 | F5 | **The terminal too.** `krnl task color <ref> <colour|auto>` (also `colour`); `krnl habit color <id|name> <colour>` for events, as before. |
@@ -22,7 +22,7 @@ The owner (2026-12-08): "when you right click on a specific task on the calendar
 
 | # | Requirement |
 |---|---|
-| NF1 | The colour row lives in the shared context menu (`swatches` row type), so every surface draws it the same way. No native picker. |
+| NF1 | One row in the shared context menu (`colourMenuItem`), so every surface draws it the same way; the dots appear only once it is chosen (owner: "one single line, not this huge strip"). No native picker. |
 | NF2 | A colour change is one board change (undo, sync and history as any other edit). |
 
 ## Use Cases

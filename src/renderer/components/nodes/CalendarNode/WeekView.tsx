@@ -5,7 +5,6 @@
 // HabitSwapModal. NowLine is rendered as an overlay.
 
 import { pickerOpen } from '../../ui/Popover';
-import { BLOCK_COLORS } from '../../../utils/taskColor';
 import { passRightClick, useOneOverlay } from '../../ui/oneOverlay';
 import { KindIcon, KIND_LABEL } from '../../ui/kindIcons';
 import { beginCalendarDrag, nowReachMin, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target } from './calendarDrag';
@@ -59,7 +58,7 @@ import { toneVarForTask } from '../../../utils/taskColor';
 import { boardTagLibrary, spanTone } from '../../../store/spanTags';
 import { useEasyMode } from '../../../store/uiMode';
 import { ContextMenu, type ContextMenuItem } from '../../ContextMenu';
-import { segmentMenuItems, taskMenuItems } from '../../ContextMenu/scheduleMenus';
+import { segmentMenuItems, taskMenuItems, colourMenuItem } from '../../ContextMenu/scheduleMenus';
 import { PagedView } from '../../ui/PagedView';
 import { TaskPopup } from './TaskPopup';
 import { useDismissOutside } from '../../ui/useDismissOutside';
@@ -1412,10 +1411,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const dayHint = new Date(`${occ.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
     const days = daysOf(h);
     // Owner, 2026-12-08: the event's colour, from the same palette as plans.
-    const colourRow: ContextMenuItem = {
-      label: 'Colour', divider: true, testId: 'menu-event-colour', onSelect: () => {},
-      swatches: { options: BLOCK_COLORS, value: h.color ?? null, onPick: (c) => { if (c) void habitMotherCommand('habit.setColor', { id: h.id, color: c }); } },
-    };
+    const colourRow = colourMenuItem({
+      value: h.color ?? null, shown: `var(--${h.color ?? 'acid'})`, icon: <MenuIcon name="color" />, testId: 'menu-event-colour',
+      onPick: (c) => { if (c) void habitMotherCommand('habit.setColor', { id: h.id, color: c }); },
+    });
     if (isOneTimeEvent(h)) {
       return [
         { header: true, label: `${h.name} · ${hmOf(s0)}–${hmOf(s1)}${s1 > 1440 ? ' (next day)' : ''} · ${new Date(`${occ.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`, onSelect: () => {} },
