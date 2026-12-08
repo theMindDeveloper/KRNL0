@@ -10,6 +10,7 @@
  */
 
 import { parseAccent, saveAccent } from '../themes/accent';
+import { saveAppFont } from '../themes/appFont';
 import { useEffect } from 'react';
 import { useBoardStore, historyGroup } from './boardStore';
 import { emit, saveBoard } from './eventLog';
@@ -195,6 +196,17 @@ export function useCliDispatch(): void {
             } else {
               message = `Invalid theme: ${value}`;
             }
+            break;
+          }
+
+          // The app's font (Settings → Appearance → Font).
+          case 'theme.font': {
+            const raw = String((args as { value?: unknown }).value ?? '').trim();
+            const reset = /^(reset|default)$/i.test(raw);
+            const err = saveAppFont(reset ? null : raw);
+            if (err) { message = err; break; }
+            ok = true;
+            message = reset ? 'Font: default' : `Font: ${raw}`;
             break;
           }
 

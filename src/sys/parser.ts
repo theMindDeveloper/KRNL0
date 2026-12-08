@@ -250,6 +250,7 @@ export type SysCommand =
   | { kind: 'theme'; sub: 'frames'; json: boolean }
   | { kind: 'theme'; sub: 'frame'; value: string | undefined }
   | { kind: 'theme'; sub: 'accent'; value: string | undefined }
+  | { kind: 'theme'; sub: 'font'; value: string | undefined }
   | { kind: 'invalid'; message: string }
 ;
 
@@ -1093,6 +1094,10 @@ export class SysParser {
         return { kind: 'theme', sub: 'frame', value: rest[0] };
       }
       // The accent colour (Settings → Appearance): #rrggbb, a preset name, or reset.
+      if (sub === 'font') {
+        // A name can have spaces: everything after "font" is the name.
+        return { kind: 'theme', sub: 'font', value: rest.length ? rest.join(' ') : undefined };
+      }
       if (sub === 'accent') {
         return { kind: 'theme', sub: 'accent', value: rest[0] };
       }

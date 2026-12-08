@@ -525,6 +525,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'show', usage: 'theme show [--json]', summary: 'Read current theme from settings (headless-capable)' },
       { name: 'frames', usage: 'theme frames [--json]', summary: 'List the window frame styles' },
       { name: 'frame', usage: 'theme frame <style>', summary: 'Set the window frame style' },
+      { name: 'font', usage: 'theme font <font name|default>', summary: 'Set the app font from the fonts on this computer (default = the app fonts; requires open renderer)' },
       { name: 'accent', usage: 'theme accent <rrggbb|name|reset>', summary: 'Set the accent colour (reset = KRNL0 green; requires open renderer)' },
     ],
   },

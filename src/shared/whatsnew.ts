@@ -81,6 +81,7 @@ export const RELEASES: readonly WhatsNewRelease[] = [
       'In My layout the canvas has a grip like every window: drag it to change places.',
       'The minimap shows your windows again.',
       'The Clock has new hands, and Settings › Clock lets the second hand tick or sweep.',
+      'Settings › Appearance › Font: any font on your computer for the words in KRNL0.',
       'No blur anywhere: panels are solid and stay sharp.',
       'Accent colour: click your colour to pick any colour from a full picker.',
       'Connected services is a plain list: one row per key, no preview.',

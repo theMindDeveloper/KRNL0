@@ -20,6 +20,7 @@ import { BackupsPage } from './BackupsPage';
 import { SoundSection } from './SoundSection';
 import { FinishedSection } from './FinishedSection';
 import { AccentPicker } from './AccentPicker';
+import { FontPicker } from './FontPicker';
 import { Switch } from '../ui/Switch';
 import { gridScopeOf } from '../Canvas/alignGrid';
 import { SettingsIcon, type SettingsIconName } from '../ui/SettingsIcons';
@@ -183,6 +184,7 @@ function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void
           ))}
         </div>
         <AccentPicker />
+        <FontPicker />
       </Card>
       {/* Mode: Easy is retired (2026-11-25); KRNL0 has one mode, so there is nothing to pick. */}
       <Card title="Canvas" icon="box">

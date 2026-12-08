@@ -584,6 +584,12 @@ export class SysFacade {
       if (command.sub === 'frames') {
         return themeFrames(command.json);
       }
+      if (command.sub === 'font') {
+        // A per-device preference like the accent: the open window applies it.
+        if (!command.value) return { ok: false, message: 'theme font requires a font name installed on this computer, or default' };
+        if (!this.deps.cliDispatch) return { ok: false, message: 'theme font requires an open renderer window', data: { exitCode: 2 } };
+        return this.deps.cliDispatch('theme.font', { value: command.value });
+      }
       if (command.sub === 'accent') {
         // A per-window preference like the frame style: the open window applies it.
         // A shell drops "#6aa8ff" after a space (a comment), so an empty value

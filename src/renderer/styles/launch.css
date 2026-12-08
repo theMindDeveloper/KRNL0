@@ -338,3 +338,14 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .wb-going { display: inline-flex; align-items: center; gap: 5px; color: var(--acid-ink, var(--acid)) !important; font-weight: 600; }
 .wb-foot { display: flex; align-items: center; gap: 8px; padding: 14px 28px 20px; box-shadow: inset 0 1px 0 var(--paper-3); }
 @media (max-width: 700px) { .wb { width: calc(100vw - 32px); } .wb-habits { grid-template-columns: 1fr; } }
+
+/* Settings › Font (FontPicker.tsx): a searchable list of this computer's fonts, each drawn in itself. */
+.fp-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; width: 280px; box-sizing: border-box; }
+.fp-search { height: 32px; border-radius: 7px; border: 0; padding: 0 10px; font: inherit; font-family: var(--font-read); font-size: 13px; background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--control-edge, var(--paper-3)); }
+.fp-search:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+.fp-list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
+.fp-row { appearance: none; border: 0; background: transparent; color: var(--ink); text-align: left; font-size: 14px; padding: 7px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-row:hover { background: var(--paper-2); }
+.fp-row[aria-pressed='true'] { background: color-mix(in srgb, var(--acid) 16%, var(--paper-2)); }
+.fp-row:focus-visible { outline: 2px solid var(--rust); outline-offset: -2px; }
+.fp-note { font-family: var(--font-read); font-size: 12px; line-height: 1.45; color: var(--ink-3); padding: 6px 8px; }
