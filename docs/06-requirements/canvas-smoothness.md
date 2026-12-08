@@ -91,7 +91,10 @@ Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 m
 - **F13** — A mouse-wheel notch glides (owner, 2026-12-08: "the zoom is not
   smooth at all, maybe an animation will smooth it"). A notch sets where the
   zoom is heading (about 17% per notch) and the camera eases there over about
-  150 ms (95% of the way), keeping the point under the pointer still. Notches
+  60 ms (95% of the way), keeping the point under the pointer still. The first
+  step is taken inside the wheel event, so the camera moves in the next frame
+  drawn: the glide adds no input lag (owner: "huge input latency" with a
+  150 ms glide that waited a frame before moving). Notches
   that come while it glides aim from where it is heading, so a fast spin is one
   zoom. Pressing on the canvas stops the glide; with reduced motion a notch
   applies at once. Trackpad pinch and Ctrl + wheel keep React Flow's own zoom

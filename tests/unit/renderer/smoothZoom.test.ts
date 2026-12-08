@@ -33,7 +33,7 @@ describe('F13 one notch glides instead of jumping', () => {
     const zooms: number[] = [];
     let done = false;
     for (let i = 0; i < 60 && !done; i++) {
-      const r = glideStep(vp, target, 100, 100, 1000 / 60);
+      const r = glideStep(vp, target, 100, 100, 1000 / 120);
       vp = r.vp; done = r.done; zooms.push(vp.zoom);
     }
     expect(done).toBe(true);
@@ -43,8 +43,8 @@ describe('F13 one notch glides instead of jumping', () => {
     const steps = zooms.map((z, i) => z - (i ? zooms[i - 1]! : 1));
     expect(steps[0]!).toBeLessThan(target - 1);
     for (let i = 2; i < steps.length - 1; i++) expect(steps[i]!).toBeLessThanOrEqual(steps[i - 1]! + 1e-12);
-    // About 95% of the way within ~150 ms.
-    expect(Math.log(zooms[8]!) / Math.log(target)).toBeGreaterThan(0.9);
+    // About 90% of the way within ~50 ms (6 frames at 120 Hz).
+    expect(Math.log(zooms[5]!) / Math.log(target)).toBeGreaterThan(0.9);
   });
 });
 
