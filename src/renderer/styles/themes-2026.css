@@ -139,10 +139,13 @@ html[data-dock="cinema"] .cal-linked { border-radius: 4px !important; }
    apple-design: an inner corner is the outer one minus the gap, never a
    random size). Tonal: windows, cards and frames share one curve and every
    control inside is a pill or a circle. Cinema: everything a few pixels. */
-html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"], [data-testid="event-card-date"]) { border-radius: 22px !important; }
+html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"]) { border-radius: 22px !important; }
+/* A tile inside a card is the card's curve minus the 10 px gap (22 - 10). */
+html[data-dock="tonal"] [data-testid="event-card-date"] { border-radius: 12px !important; }
 html[data-dock="tonal"] .krnl-frame-node { border-radius: 26px !important; }
 html[data-dock="tonal"] :is(.pomo-btn, [data-testid="pomo-discard"], .task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"], .kw-kbd) { border-radius: 999px !important; }
-html[data-dock="cinema"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"], [data-testid="event-card-date"], .krnl-frame-node) { border-radius: 5px !important; }
+html[data-dock="cinema"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"], .krnl-frame-node) { border-radius: 5px !important; }
+html[data-dock="cinema"] [data-testid="event-card-date"] { border-radius: 4px !important; }
 html[data-dock="cinema"] :is(.pomo-btn, [data-testid="pomo-discard"]) { border-radius: 6px !important; }
 html[data-dock="cinema"] :is(.task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"]) { border-radius: 4px !important; }
 /* The Timer display's colon: two small dots that match the light figures. */
