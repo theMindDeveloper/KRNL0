@@ -29,13 +29,13 @@ export function AnalyticsSettings({ hiddenCards, onToggleHidden, onReset, onClos
       onMouseDown={(e) => e.stopPropagation()}
       style={{
         position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 10,
-        padding: '10px 14px 12px', boxSizing: 'border-box', overflow: 'hidden', background: 'var(--k-an-bg, #101214)',
+        padding: '10px 14px 12px', boxSizing: 'border-box', overflow: 'hidden', background: 'var(--k-an-bg, var(--node-bg))',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 650, color: 'var(--k-an-ink, #f4f6f8)' }}>Analytics settings</span>
-          <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--k-an-ink-3, #9aa1a8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 650, color: 'var(--k-an-ink, var(--ink))' }}>Analytics settings</span>
+          <span style={{ fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--k-an-ink-3, var(--ink-3))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             Charts on each page · {shown} of {total} shown
           </span>
         </div>
@@ -53,7 +53,7 @@ export function AnalyticsSettings({ hiddenCards, onToggleHidden, onReset, onClos
           <section key={p.id} data-settings-card style={pageCard}>
             <header style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
               <span style={iconChip}><PageIcon page={p.id} size={14} /></span>
-              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 650, color: 'var(--k-an-ink, #f4f6f8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.label}</span>
+              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 650, color: 'var(--k-an-ink, var(--ink))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.label}</span>
             </header>
             {cardsOfPage(p.id).map((id) => {
               const on = !hiddenCards.includes(id);
@@ -68,10 +68,10 @@ export function AnalyticsSettings({ hiddenCards, onToggleHidden, onReset, onClos
                   onClick={() => onToggleHidden(id)}
                   style={row}
                 >
-                  <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? 'var(--k-an-ink-1, #eef1f4)' : 'var(--k-an-ink-4, #7d848b)' }}>
+                  <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? 'var(--k-an-ink-1, var(--ink))' : 'var(--k-an-ink-4, var(--ink-4))' }}>
                     {ANALYTICS_CARD_LABELS[id]}
                   </span>
-                  <SwitchVisual on={on} offTrack="var(--k-an-line-2, #2a2e33)" offKnob="var(--k-an-ink-3, #9aa1a8)" />
+                  <SwitchVisual on={on} offTrack="var(--k-an-line-2, var(--paper-3))" offKnob="var(--k-an-ink-3, var(--ink-3))" />
                 </button>
               );
             })}
@@ -79,7 +79,7 @@ export function AnalyticsSettings({ hiddenCards, onToggleHidden, onReset, onClos
         ))}
       </PagedView>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid var(--k-an-line, #23262a)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid var(--k-an-line, var(--paper-3))' }}>
         <button type="button" data-testid="analytics-reset-layout" onClick={onReset} style={ghostBtn}>Show all charts</button>
         <div style={{ flex: 1 }} />
         <span title="Erases completed-task records and pomo sessions. Habits are kept." style={{ display: 'inline-flex' }}>
@@ -98,21 +98,21 @@ export function AnalyticsSettings({ hiddenCards, onToggleHidden, onReset, onClos
 
 const pageCard: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0,
-  padding: '8px 10px 6px', borderRadius: 10, background: 'var(--k-an-tile, rgba(255,255,255,0.025))', border: '1px solid var(--k-an-line, #23262a)',
+  padding: '8px 10px 6px', borderRadius: 10, background: 'var(--k-an-tile, var(--paper-2))', border: '1px solid var(--k-an-line, var(--paper-3))',
 };
 const iconChip: React.CSSProperties = {
   width: 24, height: 24, flexShrink: 0, borderRadius: 7, display: 'grid', placeItems: 'center',
-  background: 'color-mix(in srgb, var(--acid) 12%, transparent)', color: 'var(--acid, #c9f158)',
+  background: 'color-mix(in srgb, var(--acid) 12%, transparent)', color: 'var(--acid)',
 };
 const row: React.CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '4px 2px', borderRadius: 6,
   background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 11.5,
 };
 const doneBtn: React.CSSProperties = {
-  padding: '6px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--acid, #c9f158)',
-  color: 'var(--k-an-on-accent, #0e1012)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 650,
+  padding: '6px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--acid)',
+  color: 'var(--k-an-on-accent, var(--ink-on-bright))', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 650,
 };
 const ghostBtn: React.CSSProperties = {
   padding: '6px 10px', borderRadius: 7, cursor: 'pointer', background: 'transparent',
-  border: '1px solid var(--k-an-line-2, #2a2e33)', color: 'var(--k-an-ink-1, #eef1f4)', fontFamily: 'var(--font-sans)', fontSize: 11.5,
+  border: '1px solid var(--k-an-line-2, var(--paper-3))', color: 'var(--k-an-ink-1, var(--ink))', fontFamily: 'var(--font-sans)', fontSize: 11.5,
 };

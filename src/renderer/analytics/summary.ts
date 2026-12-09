@@ -26,6 +26,16 @@ export interface AnalyticsSummary {
   headline: string;
   sentences: string[];
   stats: SummaryStat[];
+  /** The facts behind the sentences, for the figures on the Summary page (Decision 72). */
+  best: {
+    /** Strongest weekday, Mon = 0; null when nothing was recorded. */
+    dow: number | null;
+    /** Busiest hour 0..23; null when nothing was recorded. */
+    hour: number | null;
+    activeDays: number;
+    /** Longest habit streak and its habit; null below two days. */
+    streak: { days: number; label: string } | null;
+  };
 }
 
 const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -115,9 +125,16 @@ export function summarizeAnalytics(
   if (open.tasksOpen > 0) sentences.push(`${open.tasksOpen} task${open.tasksOpen === 1 ? ' is' : 's are'} still open.`);
   if (open.focusMinToday > 0) sentences.push(`Today so far: ${fmtMinutes(open.focusMinToday)} of focus.`);
 
+  const topHabit = [...streaks.perHabit].sort((a, b) => b.streak - a.streak)[0];
   return {
     headline,
     sentences,
+    best: {
+      dow: hasBestDow ? bestDow!.dow : null,
+      hour: hasBestHour ? bestHour!.hour : null,
+      activeDays,
+      streak: streaks.longestHabitStreak > 1 ? { days: streaks.longestHabitStreak, label: topHabit?.label ?? '' } : null,
+    },
     stats: [
       { key: 'tasks', label: 'Tasks done', value: String(tot.tasksDone), deltaPct: tasksDelta, change: changeOf(tot.tasksDone, prev.tasksDone) },
       { key: 'focus', label: 'Focus', value: fmtMinutes(tot.focusMin), deltaPct: focusDelta, change: changeOf(tot.focusMin, prev.focusMin, fmtMinutes) },

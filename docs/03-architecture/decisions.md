@@ -3122,3 +3122,24 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 **Not chosen.** (1) A journal / write-ahead log for board.json: more moving parts for the same guarantee that `fsync` + `.bak` already give. (2) Refusing any upload that removes "a lot": a real clean-up would be refused; only the empty board is unambiguous. (3) Telling the user about the recovery (owner rule: no technical notices); `krnl board info` and the log say which copy was used. (4) Restoring a server backup with `krnl0 restore` for single-board mistakes: it moves every document's revision backwards, which clients ignore (`base.rev >= rev`).
 
 **Consequences.** Sync engine gains the `recovered` path and the `wipe` reason; `SyncHost` gains `recovered(name)` / `clearRecovered(name)`; `DesktopHost.read` throws for unreadable files; the transport sends the reset intent. The server's `sweep()` keeps history bodies and removes only bodies newer than the meta (crash leftovers). Server backups grow by the history (about 50 × board size per board).
+
+## Decision 72 — Analytics as posters: one big figure, one big chart, a colour per measure (2026-12-09)
+
+**Status:** Accepted (owner, 2026-12-09: "complete overhaul of the UI, minimize the text and exaggerate the visuals … keep the same categories"; picked draft A "Poster" of four on the canvas "KRNL0 Analytics redesign — drafts", with "use more colors in it"). Requirements: [analytics-window.md](../06-requirements/analytics-window.md) F16–F21. Supersedes the composition parts of Decisions 57–58 (summary sentences, title rows, one hue per chart); the frame of Decision 59 stands.
+
+**Context.** The Analytics pages were a grid of equal cards, each with a title row, and the Summary was a headline and a list of sentences. The owner found it outdated, wordy and out of place in the app.
+
+**Decision.**
+1. **A page is one element** (`[data-page-item][data-page-id]`, `Pages.tsx`), one per page in PagedView, so pages snap whole and a dropped page (Easy) or a hidden card leaves no gap. `guide.ts` gives each card a page and a role: lead, main or tile.
+2. **Poster layout** (`analytics.css`, container queries on the page): the big figure (`Hero`) and its figures, the main chart filling the rest, small charts in tiles. Wide: a left column (figure, tiles) beside the main chart.
+3. **Plain HTML charts** (`PosterCharts.tsx`): columns with round gridlines and a dashed average, a weekday × hour grid, a year of days, labelled rows, a band, bullet rows (plan outline, spent fill, over in rust), plan columns, stacked tag columns, now-and-before bars, habit days. No SVG sizing loops; every chart fills its box.
+4. **A hue per measure** from theme colours pulled toward the theme's ink (`--an-focus`, `--an-tasks`, `--an-habits`, `--an-sessions`, `--an-plan`, `--an-over`, `--an-break`). No colour literals in the Analytics files, so the app-wide theme being designed elsewhere carries over.
+5. **Lists never hide items.** A list that does not fit flips in pages of whole rows (an inner PagedView); no "+N more".
+6. Same card ids, view names, commands, CLI and data; `summarizeAnalytics` also returns the facts behind its sentences (`best`).
+
+**Not chosen.** B "Bento" (tiles of numbers, the Summary showing only shapes), C "Tracks" (one shared day axis for every metric), D "Instrument" (clock-face figures, counted blocks): the owner picked A. Donuts and radar stay out (Decision 57).
+
+**Amended (owner, 2026-12-09, "there is no rule, no design").** One layout standard for every page (analytics-window F22): row 1 the answer with its figures, row 2 the main chart with the small charts at its right; one left edge; four text styles; figures in a band of equal cells, label above number; a chart's switch in its title row; nothing centred; a quiet sentence when there is no answer yet.
+
+**Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
+

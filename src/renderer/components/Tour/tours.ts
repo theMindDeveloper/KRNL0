@@ -451,12 +451,20 @@ export const TOURS: readonly Tour[] = [
   },
   {
     id: 'analytics',
+    // Decision 72 — the Poster layout's new lines wait for the owner's check
+    // before their voice is recorded.
+    voicePending: true,
     examples: ['plan', 'recorded'],
     title: 'Analytics — where the time went',
-    summary: 'Pages, time per task, planned vs spent',
+    summary: 'Pages, big answers, time per task, planned vs spent',
     summaryEasy: 'Pages: your summary, activity and hours',
     steps: [
       { say: "Analytics turns your recorded time into answers!", node: 'mother-analytics', target: ANALYTICS, badge: 'ANALYTICS', text: 'Analytics turns your **recorded time** into answers.' },
+      { say: "Open the Summary page.", node: 'mother-analytics', target: '[data-testid="analytics-page-summary"]', badge: 'CLICK', text: 'Open the **Summary** page.', waitFor: { click: '[data-testid="analytics-page-summary"]' }, hint: 'Waiting for the Summary icon…' },
+      { say: "Every page opens with a row of its key numbers. Here: how long you focused in the last thirty days, the tasks you finished, your habit check-ins and your sessions. Rest on a number to compare it with the thirty days before.", node: 'mother-analytics', target: '[data-testid="analytics-summary-figures"]', badge: 'KEY NUMBERS', text: 'Every page opens with **a row of its key numbers**. Here: your **focus**, tasks done, check-ins and sessions in the last 30 days. Rest on a number to compare it with the 30 days before.' },
+      { say: "Each measure keeps its own colour on every page: focus, tasks done, habit check-ins and sessions. A colour means the same thing everywhere.", node: 'mother-analytics', target: '[data-page-id="summary"] .an-page__lead .an-figures', badge: 'ONE COLOUR EACH', text: 'Each measure keeps **its own colour** on every page: focus, tasks done, habit check-ins, sessions. A colour means the same thing everywhere.' },
+      { say: "Open the Activity page.", node: 'mother-analytics', target: '[data-testid="analytics-page-activity"]', badge: 'CLICK', text: 'Open the **Activity** page.', waitFor: { click: '[data-testid="analytics-page-activity"]' }, hint: 'Waiting for the Activity icon…' },
+      { say: "Pick what the big chart shows: tasks, habits, focus or sessions. The chart and the numbers above it follow that measure.", node: 'mother-analytics', target: '[data-page-id="activity"] .an-metrics', badge: 'PICK ONE', text: 'Pick what the big chart shows: **tasks, habits, focus or sessions**. The chart and the numbers above it follow that measure.' },
       { say: "Each icon is a page: summary, activity, hours, time per task, and more. The name shows next to them.", onlyIn: 'advanced', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, time per task, and more. The name shows next to them.' },
       { say: "Each icon is a page: summary, activity, hours, and more. The name shows next to them.", onlyIn: 'easy', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, and more. The name shows next to them.' },
       { say: "Open the \"Time per task\" page.", onlyIn: 'advanced', target: '[data-testid="analytics-page-log"]', badge: 'CLICK', text: 'Open the **Time per task** page.', waitFor: { click: '[data-testid="analytics-page-log"]' }, hint: 'Waiting for the Time per task icon…' },
