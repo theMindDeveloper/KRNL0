@@ -328,7 +328,7 @@ export const DOCK_REGISTRY = defineRegistry({
     id: 'studio',
     manifest: MANIFESTS.studio,
     label: 'Studio',
-    sublabel: 'Black and signal orange',
+    sublabel: 'Black and white',
     glyph: STUDIO_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',

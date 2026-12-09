@@ -62,18 +62,17 @@ html:is([data-dock="tonal"], [data-dock="lagoon"]) [data-testid="topbar"] { back
 html:is([data-dock="tonal"], [data-dock="lagoon"]) [data-testid="topbar"] .krnl-topbar-btn { border-radius: 999px !important; background: var(--node-bg) !important; }
 html:is([data-dock="tonal"], [data-dock="lagoon"]) [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 999px !important; }
 
-/* Lagoon's colours: the chosen view in teal, and each window its own green or
-   teal (mint Todos, green Timer, teal Clock, aqua Calendar, sea glass Habits). */
+/* Lagoon's colours stay small (owner, 2026-12-09: "the green on everything is a bad
+   idea"): a deep teal main button, and each window's dot its own green or teal. */
 html[data-dock="lagoon"] .kw-views > button[aria-pressed='true'],
-html[data-dock="lagoon"] .kw-views > button[aria-selected='true'] { background: color-mix(in srgb, #2dd4bf 24%, #171e1c); color: #7af0dd; font-weight: 600; }
-html[data-dock="lagoon"] .kw-btn:hover { background: color-mix(in srgb, #2dd4bf 12%, transparent); color: #7af0dd; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #2dd4bf !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #22c55e !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #3ee6a8 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #67e8f9 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #a7f3d0 !important; }
+html[data-dock="lagoon"] .kw-views > button[aria-selected='true'] { background: #353b39; color: var(--ink); font-weight: 560; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #5fc9b8 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #6cbf86 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #7fd6b0 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #79c9d6 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #a9d8c4 !important; }
 
-/* ═══ Studio — black and signal orange ═══════════════════════════════════════
+/* ═══ Studio — black and white ═══════════════════════════════════════
    Pure black ground, soft black windows, switches that behave like hardware
    keys (the pressed key inverts to white), round icon keys with a fine ring,
    one signal orange. */
@@ -93,7 +92,7 @@ html[data-dock="studio"] .kw-range .kw-btn, html[data-dock="studio"] .kw-kbd { b
 html[data-dock="studio"] .kw-action { height: 36px; border-radius: 4px; background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px #2a2a2a; transition: background-color 120ms ease-out, transform 100ms ease-out; }
 html[data-dock="studio"] .kw-action:hover { color: var(--ink); box-shadow: inset 0 0 0 1px #4a4a4a; }
 html[data-dock="studio"] .kw-action:active { transform: translateY(1px); }
-html[data-dock="studio"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 600; box-shadow: none; }
+html[data-dock="studio"] .kw-action--primary { background: #f5f5f3; color: #000000; font-weight: 600; box-shadow: none; }
 html[data-dock="studio"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); box-shadow: none; }
 html[data-dock="studio"] [data-testid="topbar"] { background: #000000 !important; border-bottom: 0 !important; }
 html[data-dock="studio"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 4px !important; background: transparent !important; box-shadow: inset 0 0 0 1px #2a2a2a; }
@@ -124,3 +123,40 @@ html[data-dock="ink"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 4
 html[data-dock="ink"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: #1c1e22 !important; }
 html[data-dock="ink"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 4px !important; }
 html[data-dock="ink"] [data-testid="statusbar"] { border-top: 1px solid rgba(232, 233, 236, 0.07) !important; }
+
+/* ═══ Inside the windows (owner, 2026-12-09: "they look really basic and rough") ═══
+   Each theme also styles what the windows hold: the todo rows and their
+   checkbox, the calendar's events, the timer's digits, the drag handle. */
+
+/* Shared: a quieter drag handle; events without an outline (their own tint carries them). */
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"], [data-dock="ink"]) .station-drag-handle { opacity: 0.35; transition: opacity 140ms ease-out; }
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"], [data-dock="ink"]) .station-drag-handle:hover { opacity: 0.9; }
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"]) :is(.cal-event, .cal-block) { border-color: transparent !important; }
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"], [data-dock="ink"]) .todo-item { border-radius: 8px; transition: background-color 120ms ease-out; }
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"], [data-dock="ink"]) .todo-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+html:is([data-dock="cinema"], [data-dock="tonal"], [data-dock="lagoon"], [data-dock="studio"], [data-dock="ink"]) .task-check { border-width: 1.5px !important; }
+
+/* Cinema: light, precise figures; small rounded events; square-ish checks. */
+html[data-dock="cinema"] [data-testid="pomo-timer-clock"] > * { font-weight: 300 !important; letter-spacing: -0.035em !important; }
+html[data-dock="cinema"] :is(.cal-event, .cal-block) { border-radius: 6px !important; }
+html[data-dock="cinema"] .task-check { border-radius: 4px !important; }
+html[data-dock="cinema"] .todo-item { border-radius: 6px; }
+
+/* Tonal and Lagoon: round checks, soft events, a wide expressive timer. */
+html:is([data-dock="tonal"], [data-dock="lagoon"]) [data-testid="pomo-timer-clock"] > * { font-weight: 420 !important; font-variation-settings: 'wdth' 118; letter-spacing: -0.02em !important; }
+html:is([data-dock="tonal"], [data-dock="lagoon"]) :is(.cal-event, .cal-block) { border-radius: 12px !important; }
+html:is([data-dock="tonal"], [data-dock="lagoon"]) .task-check { border-radius: 999px !important; }
+html:is([data-dock="tonal"], [data-dock="lagoon"]) .todo-item { border-radius: 14px; }
+
+/* Studio: heavy tight figures, square checks, events squared like labels. */
+html[data-dock="studio"] [data-testid="pomo-timer-clock"] > * { font-weight: 560 !important; letter-spacing: -0.05em !important; }
+html[data-dock="studio"] :is(.cal-event, .cal-block) { border-radius: 4px !important; }
+html[data-dock="studio"] .task-check { border-radius: 2px !important; }
+html[data-dock="studio"] .todo-item { border-radius: 4px; }
+
+/* Ink: rows ruled like a notebook, thin figures, hairline events. */
+html[data-dock="ink"] [data-testid="pomo-timer-clock"] > * { font-weight: 300 !important; letter-spacing: -0.03em !important; }
+html[data-dock="ink"] :is(.cal-event, .cal-block) { border-radius: 3px !important; }
+html[data-dock="ink"] .task-check { border-radius: 3px !important; }
+html[data-dock="ink"] .todo-item { border-radius: 0; }
+html[data-dock="ink"] .todo-item + .todo-item { box-shadow: inset 0 1px 0 rgba(232, 233, 236, 0.05); }

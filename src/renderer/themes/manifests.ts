@@ -324,7 +324,7 @@ const ramp = (g: string, raised: string, control: string, win: string, ink: [str
   '--paper': g, '--paper-2': raised, '--paper-3': control, '--node-bg': win,
   '--ink': ink[0], '--ink-2': ink[1], '--ink-3': ink[2], '--ink-4': ink[3],
 });
-const font = (f: string): TokenMap => ({ '--font-sans': f, '--font-read': f, '--font-mono': f, '--k-clock-font': f });
+const font = (f: string): TokenMap => ({ '--font-sans': f, '--font-read': f, '--font-mono': f, '--k-clock-font': f, '--font-clock': f });
 const accent = (hex: string, on: string): TokenMap => ({
   '--acid': hex, '--acid-glow': `color-mix(in srgb, ${hex} 80%, white)`, '--acid-ink': hex,
   '--acid-faint': `color-mix(in srgb, ${hex} 6%, transparent)`, '--spine': hex, '--spine-hot': `color-mix(in srgb, ${hex} 80%, white)`,
@@ -384,23 +384,23 @@ const TONAL_DARK: TokenMap = {
 };
 
 /**
- * Studio — black and signal orange, like a well-made instrument: pure black
+ * Studio — black and white, like a well-made instrument: pure black
  * ground, soft black windows, switches that behave like hardware keys (the
- * pressed one inverts to white), round icon keys with a fine ring, one signal
- * orange on the main action, today and the running state. Instrument Sans.
+ * pressed one inverts to white), round icon keys with a fine ring; no colour in
+ * the chrome at all: white is the accent (the main action, today, now). Instrument Sans.
  */
 const STUDIO_DARK: TokenMap = {
   ...AN_THEMED, ...QUIET,
   ...ramp('#000000', '#1a1a1a', '#262626', '#0f0f0f', ['#f5f5f3', '#deded9', '#b3b3ae', '#93938e']),
   ...font("'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif"),
-  ...accent('#ff6a1a', '#0b0b0c'),
-  '--rust': '#ff6a1a', '--rust-deep': '#ff4d4d', '--cyan': '#8fd3e8', '--cyan-glow': '#b0e2f0', '--purple': '#c9b8ff',
+  ...accent('#f5f5f3', '#000000'),
+  '--rust': '#e8a28a', '--rust-deep': '#ff4d4d', '--cyan': '#8fd3e8', '--cyan-glow': '#b0e2f0', '--purple': '#c9b8ff',
   '--term-bg': '#050505', '--term-bg-2': '#0f0f0f', '--term-fg': '#deded9', '--term-dim': '#93938e',
   '--grid': 'rgba(255, 255, 255, 0.05)', '--grid-strong': 'rgba(255, 255, 255, 0.10)',
   '--frame-edge': 'rgba(255, 255, 255, 0.24)',
   '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'var(--acid-glow)', '--btn-primary-fg': 'var(--on-acid)',
-  '--k-status-bg': '#000000', '--k-now': '#ff6a1a',
-  '--k-cal-grid': '#1c1c1c', '--k-cal-today': 'rgba(255, 106, 26, 0.04)',
+  '--k-status-bg': '#000000', '--k-now': '#f5f5f3',
+  '--k-cal-grid': '#1c1c1c', '--k-cal-today': 'rgba(255, 255, 255, 0.025)',
   '--k-mother-radius': '16px',
   '--k-clock-face': '#141414', '--k-clock-track': '#1f1f1f', '--k-clock-tick-major': '#f5f5f3', '--k-clock-tick-minor': '#333333',
   '--k-clock-num': '#b3b3ae', '--k-clock-hand': '#f5f5f3', '--k-clock-readout': '#b3b3ae',
@@ -413,17 +413,17 @@ const STUDIO_DARK: TokenMap = {
  */
 const LAGOON_DARK: TokenMap = {
   ...AN_THEMED, ...QUIET,
-  ...ramp('#0e1312', '#222a28', '#2d3634', '#171e1c', ['#e9f2ef', '#d2ddd9', '#a9b8b3', '#8fa09a']),
+  ...ramp('#0f1211', '#232827', '#2e3432', '#181c1b', ['#eaf0ee', '#d3dbd8', '#aeb8b4', '#93a09b']),
   ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
-  ...accent('#3ee6a8', '#04291c'),
+  ...accent('#2dd4bf', '#042f2b'),
   '--spine': '#22c55e', '--spine-hot': '#4ade80',
   '--rust': '#ffb4a0', '--rust-deep': '#ff8f8f', '--cyan': '#2dd4bf', '--cyan-glow': '#5eead4', '--purple': '#67e8f9',
   '--k-teal': '#2dd4bf', '--k-aqua': '#67e8f9', '--k-green': '#22c55e',
   '--term-bg': '#0a0e0d', '--term-bg-2': '#171e1c', '--term-fg': '#d2ddd9', '--term-dim': '#8fa09a',
   '--grid': 'rgba(233, 242, 239, 0.045)', '--grid-strong': 'rgba(233, 242, 239, 0.09)',
   '--frame-edge': 'rgba(45, 212, 191, 0.35)',
-  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'var(--acid-glow)', '--btn-primary-fg': 'var(--on-acid)',
-  '--k-status-bg': '#0e1312', '--k-now': '#2dd4bf',
+  '--btn-primary-bg': '#0f766e', '--btn-primary-bg-hover': '#13887f', '--btn-primary-fg': '#effdfa',
+  '--k-status-bg': '#0f1211', '--k-now': '#2dd4bf',
   '--k-cal-grid': '#232b29', '--k-cal-today': 'rgba(45, 212, 191, 0.045)',
   '--k-mother-radius': '24px',
   '--k-clock-face': '#222a28', '--k-clock-track': '#2d3634', '--k-clock-tick-major': '#d2ddd9', '--k-clock-tick-minor': '#3f4a47',
@@ -459,7 +459,7 @@ const plainClock: ClockSkin = { bezel: 'none', hand: 'line', readoutWindow: fals
 const xtermOf = (bg: string, fg: string, cursor: string): XtermColors => ({ background: bg, foreground: fg, cursor, cursorAccent: bg });
 const CINEMA: ThemeManifest = { tokens: { dark: CINEMA_DARK }, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#121214', '#d6d6da', '#0a84ff') } } }, slots: { panelToggles: 'topbar' } };
 const TONAL: ThemeManifest = { tokens: { dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0c0d0f', '#d7d9de', '#9ecaff') } } }, slots: { panelToggles: 'topbar' } };
-const STUDIO: ThemeManifest = { tokens: { dark: STUDIO_DARK }, loadFonts: themeFonts.studio, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#050505', '#deded9', '#ff6a1a') } } }, slots: { panelToggles: 'topbar' } };
+const STUDIO: ThemeManifest = { tokens: { dark: STUDIO_DARK }, loadFonts: themeFonts.studio, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#050505', '#deded9', '#f5f5f3') } } }, slots: { panelToggles: 'topbar' } };
 const INK: ThemeManifest = { tokens: { dark: INK_DARK }, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0b0c0e', '#cfd1d6', '#6fd0de') } } }, slots: { panelToggles: 'topbar' } };
 const LAGOON: ThemeManifest = { tokens: { dark: LAGOON_DARK }, loadFonts: themeFonts.tonal, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0a0e0d', '#d2ddd9', '#3ee6a8') } } }, slots: { panelToggles: 'topbar' } };
 

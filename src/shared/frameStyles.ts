@@ -29,7 +29,7 @@ export const FRAME_STYLES = [
   { id: 'cinema', label: 'Cinema', sublabel: 'Pro app graphite', modes: ['dark'] },
   { id: 'tonal', label: 'Tonal', sublabel: 'Soft shapes, one blue', modes: ['dark'] },
   { id: 'lagoon', label: 'Lagoon', sublabel: 'Soft shapes in greens and teals', modes: ['dark'] },
-  { id: 'studio', label: 'Studio', sublabel: 'Black and signal orange', modes: ['dark'] },
+  { id: 'studio', label: 'Studio', sublabel: 'Black and white', modes: ['dark'] },
   { id: 'ink', label: 'Ink', sublabel: 'Ruled sheets, ink cyan', modes: ['dark'] },
 ] as const satisfies readonly FrameStyleInfo[];
 
