@@ -272,24 +272,22 @@ export const DOCK_REGISTRY = defineRegistry({
     stationPadding: { top: 120, bottom: 116 },
     theme: 'dark-only',
   },
-  // The 2026 themes (owner, 2026-12-09). Chromeless and dark only.
+  // The 2026 themes (owner, 2026-12-09). Chromeless, light and dark. Cinema is shown as "Digital"; its id stays.
   cinema: {
     id: 'cinema',
     manifest: MANIFESTS.cinema,
-    label: 'Cinema',
-    sublabel: 'Dense pro studio',
+    label: 'Digital',
+    sublabel: 'Sharp pro studio',
     glyph: CINEMA_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
-    theme: 'dark-only',
   },
   tonal: {
     id: 'tonal',
     manifest: MANIFESTS.tonal,
     label: 'Tonal',
-    sublabel: 'Soft shapes, calm dark',
+    sublabel: 'Soft shapes, calm',
     glyph: TONAL_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
-    theme: 'dark-only',
   },
 });
 

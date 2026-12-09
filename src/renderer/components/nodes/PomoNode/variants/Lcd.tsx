@@ -11,7 +11,8 @@
 import type { TimerFaceProps } from './types';
 
 export function Lcd({ m, s, running, total = 25 }: TimerFaceProps) {
-  const colonAnimation = running ? 'pomo-blink 1s steps(2) infinite' : 'none';
+  // The colon stays still in every face (owner, 2026-12-09: the blinking dots were too much).
+  const colonAnimation = 'none';
   const ledAnimation = running ? 'pomo-blink 1.4s ease infinite' : 'none';
 
   return (

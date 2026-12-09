@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Calendar's half-hour line is back, fainter; in a small Calendar a plan can always be dropped on the half hour (it steps by 15 or 30 minutes where 5 cannot be aimed at).
 - Settings › Sounds: "Hear each sound" opens a tidy list instead of a wall of buttons.
 - My layout: the line between windows no longer flashes as the pointer passes; it and the resize cursor show once you rest on the gap, or at once when you press.
-- Two new dark themes in Settings › Appearance: Tonal (now the default), soft shapes on a calm dark, and Cinema, a dense pro studio. The colours you give tasks, events, habits and tags stay the same in every theme; new events get different colours; the Calendar's any-time strip shows an icon.
+- Two new dark themes in Settings › Appearance: Tonal (now the default), soft shapes, and Digital, a sharp pro studio, each in light and dark, each with its own Timer (round figures; a seven-segment display). The colours you give tasks, events, habits and tags stay the same in every theme; new events get different colours; the Calendar's any-time strip shows an icon.
 - The Clock dial is bigger in the same window; in a wide window its plan list sits beside it.
 - Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
 - No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.

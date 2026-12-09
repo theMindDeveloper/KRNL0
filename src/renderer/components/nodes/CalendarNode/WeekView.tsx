@@ -3402,7 +3402,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 position: 'absolute', right: 5, top: rh(nowMin / 60, -8), height: 16, padding: '0 4px', boxSizing: 'border-box',
                 display: 'inline-flex', alignItems: 'center', borderRadius: 4, zIndex: 2,
                 fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
-                color: '#fff', background: 'color-mix(in srgb, var(--k-now, #ef4444) 84%, #000)', pointerEvents: 'none',
+                // Its text colour comes from the theme: white on a light now-line was unreadable (owner, 2026-12-09).
+                color: 'var(--k-now-ink, #fff)', background: 'color-mix(in srgb, var(--k-now, #ef4444) 84%, #000)', pointerEvents: 'none',
               }}
             >
               {fmtMinOfDay(nowMin)}

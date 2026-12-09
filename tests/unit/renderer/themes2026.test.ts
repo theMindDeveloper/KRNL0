@@ -16,11 +16,13 @@ const css = readFileSync(join(process.cwd(), 'src/renderer/styles/themes-2026.cs
 const tokensCss = readFileSync(join(process.cwd(), 'src/renderer/styles/tokens.css'), 'utf8');
 
 describe('the 2026 themes', () => {
-  it('are frame styles, offered in Settings, dark only; Tonal is the default', () => {
+  it('are frame styles, offered in Settings, in light and dark; Tonal is the default', () => {
     for (const id of IDS) {
       expect(FRAME_STYLES.some((f) => f.id === id)).toBe(true);
       expect(VISIBLE_DOCK_STYLES).toContain(id);
-      expect(isDarkOnly(id)).toBe(true);
+      expect(isDarkOnly(id)).toBe(false);
+      expect(MANIFESTS[id].tokens.light).toBeDefined();
+      expect(MANIFESTS[id].tokens.dark).toBeDefined();
     }
     expect(DEFAULT_DOCK_STYLE).toBe('tonal');
   });
@@ -31,8 +33,8 @@ describe('the 2026 themes', () => {
     }
   });
   it('quiet chrome: no wash on the windows, no code font in the UI', () => {
-    for (const id of IDS) {
-      const t = MANIFESTS[id].tokens.dark!;
+    for (const id of IDS) for (const mode of ['light', 'dark'] as const) {
+      const t = MANIFESTS[id].tokens[mode]!;
       expect(t['--k-mother-wash']).toBe('none');
       expect(t['--font-mono']).toBe(t['--font-sans']);
     }
@@ -76,5 +78,34 @@ describe('colours you pick stay the same in every theme', () => {
     expect(nextColor([{ color: 'acid' }])).toBe('lilac');
     expect(nextColor([{ color: 'acid' }, { color: 'lilac' }])).toBe('amber');
     expect(nextColor([{ color: 'acid', archived: true }])).toBe('acid');
+  });
+});
+
+describe('light and dark, nothing fixed to one mode (owner, 2026-12-09: "white on white")', () => {
+  it('the theme stylesheet uses tokens for its colours, not fixed greys', () => {
+    expect(css).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+  it('every token the stylesheet reads exists in both modes', () => {
+    // Each rule names the theme(s) it is for; a token it reads must exist in that theme's light and dark.
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}');
+    for (const rule of rules) {
+      const ids = IDS.filter((id) => rule.includes(`data-dock="${id}"`));
+      for (const m of rule.matchAll(/var\((--k-[a-z0-9-]+)\)/g)) {
+        for (const id of ids) for (const mode of ['light', 'dark'] as const) {
+          expect(MANIFESTS[id].tokens[mode]![m[1] as `--${string}`], `${id} ${mode} ${m[1]}`).toBeDefined();
+        }
+      }
+    }
+  });
+  it('the time-now label has its own text colour in each mode', () => {
+    for (const id of IDS) for (const mode of ['light', 'dark'] as const) expect(MANIFESTS[id].tokens[mode]!['--k-now-ink']).toBeDefined();
+  });
+  it('Cinema is shown as Digital, every corner square', () => {
+    expect(FRAME_STYLES.find((f) => f.id === 'cinema')!.label).toBe('Digital');
+    expect(css).toMatch(/data-dock="cinema"\][^{]*\.mother-frame,[^{]*\{ border-radius: 0 !important/);
+  });
+  it('each theme has its own Timer', () => {
+    expect(MANIFESTS.tonal.components.pomo.digits).toBe('pill');
+    expect(MANIFESTS.cinema.components.pomo.digits).toBe('segments');
   });
 });

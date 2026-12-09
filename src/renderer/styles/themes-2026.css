@@ -1,27 +1,34 @@
-/* The 2026 themes (owner, 2026-12-09): Tonal and Cinema.
+/* The 2026 themes (owner, 2026-12-09): Tonal and Digital (id `cinema`).
    Each is a whole look, not a recolour: its own window structure, controls,
-   type, density and one signature, while every control stays the one you
-   know. The accent is yours and stays on the few things that need it (the
-   main action, today, now, the selection); everything you colour (tasks,
-   events, habits, tags) keeps your colour, and each window has a colour of its
-   own so the screen is never one colour on grey. Tokens are in
-   themes/manifests.ts. theme-engine.md F20–F27. */
+   type, density, Timer and one signature, while every control stays the one
+   you know. Both have a light and a dark mode: every colour here is a token
+   (themes/manifests.ts, one value per mode), never a fixed dark grey, so no
+   text can end up on its own colour. The accent is yours and stays on the
+   few things that need it (the main action, today, now, the selection);
+   everything you colour keeps your colour, and each window has a colour of
+   its own. theme-engine.md F20–F30. */
 
 html:is([data-dock="tonal"], [data-dock="cinema"]) body { font-variant-numeric: tabular-nums; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) [data-testid="statusbar"] { font-family: var(--font-read) !important; letter-spacing: 0 !important; text-transform: none !important; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) ::selection { background: color-mix(in srgb, var(--acid) 30%, transparent); color: var(--ink); }
-html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid); }
-html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid); }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid-ink, var(--acid)); }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid-ink, var(--acid)); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0.3; transition: opacity 140ms ease-out; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { opacity: 0.9; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame { border-color: transparent !important; }
+/* Each window its own colour (owner: "the app should have multiple colours"). */
+html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-clock"] .kw-dot { background: var(--k-dot-1) !important; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-pomo"] .kw-dot { background: var(--k-dot-2) !important; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-todo"] .kw-dot { background: var(--k-dot-3) !important; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-calendar"] .kw-dot { background: var(--k-dot-4) !important; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-habit"] .kw-dot { background: var(--k-dot-5) !important; }
 
-/* ═══ Tonal — soft shapes on a calm dark ═════════════════════════════════════
-   A near-black ground with the windows a clearly lighter grey on it. Big soft
-   windows, full pills, controls that sit in tone steps, a light pill for the
-   main action, the input as a pill of its own. Signature: everything is
-   a soft container, your colours included: an event is a tonal container of
-   its colour; a window's dot is its own colour. */
+/* ═══ Tonal — soft shapes on a calm ground ═══════════════════════════════════
+   Big soft windows, full pills, controls that sit in tone steps, a neutral
+   pill for the main action, the input as a pill of its own, round figures in
+   a minute ring for the Timer (PillTime). Signature: everything is a soft
+   container, your colours included: an event is a tonal container of its
+   colour; a window's dot is its own colour. */
 html[data-dock="tonal"] .kw-head { height: 52px; padding: 0 12px 0 22px; border-bottom: 0; }
 html[data-dock="tonal"] .kw-title { font-size: 15px; font-weight: 580; letter-spacing: 0; }
 html[data-dock="tonal"] .kw-dot { width: 9px; height: 9px; }
@@ -29,15 +36,20 @@ html[data-dock="tonal"] .kw-views { height: 36px; padding: 3px; gap: 2px; border
 html[data-dock="tonal"] .kw-views > button { height: 30px; line-height: 30px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-views > button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 html[data-dock="tonal"] .kw-views > button[aria-pressed='true'],
-html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: #41434a; color: var(--ink); font-weight: 600; }
+html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: var(--k-sel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 /* Round icon keys; a key with words (Today) grows to fit them. */
 html[data-dock="tonal"] .kw-btn { width: auto; height: 34px; min-width: 34px; border-radius: 999px; background: var(--paper-2); transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-btn:hover { background: var(--paper-3); }
 html[data-dock="tonal"] .kw-btn:active { border-radius: 12px; }
 html[data-dock="tonal"] .kw-btn:not(:has(> svg:only-child)) { padding: 0 14px; }
-html[data-dock="tonal"] :is(.kw-range .kw-btn, .kw-kbd) { background: var(--paper-2); }
-/* The week and day arrows fit their row (a 34 px key overlapped the day names). */
-html[data-dock="tonal"] .kw-range .kw-btn { height: 28px; min-width: 28px; }
+html[data-dock="tonal"] .kw-kbd { background: var(--paper-2); }
+/* A slim row of controls (the Calendar's week arrows, the Clock's day and AM/PM)
+   keeps its own height: its keys and switches shrink to fit it instead of
+   being cut at the top and bottom (owner, 2026-12-09: "clipping on tonal"). */
+html[data-dock="tonal"] .kw-range .kw-btn { height: 26px; min-width: 26px; background: var(--paper-2); }
+html[data-dock="tonal"] .kw-range .kw-btn:not(:has(> svg:only-child)) { padding: 0 11px; }
+html[data-dock="tonal"] .kw-range .kw-views { height: 28px; padding: 2px; }
+html[data-dock="tonal"] .kw-range .kw-views > button { height: 24px; line-height: 24px; padding: 0 11px; }
 html[data-dock="tonal"] .kw-action { height: 42px; padding: 0 22px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-weight: 540; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-action:hover { background: var(--paper-3); }
 html[data-dock="tonal"] .kw-action:active { border-radius: 16px; }
@@ -45,108 +57,77 @@ html[data-dock="tonal"] .kw-action--primary { background: var(--btn-primary-bg);
 html[data-dock="tonal"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
 /* The input at the foot is a pill field of its own, inset from the window's edge. */
 html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { border-top: 0; margin: 0 12px 12px; border-radius: 999px; background: var(--paper-2); }
+/* The Timer's buttons sit on the window, not on a bar. */
+html[data-dock="tonal"] .pomo-foot { border-top: 0; background: transparent; }
 html[data-dock="tonal"] [data-testid="topbar"] { background: var(--paper) !important; border-bottom: 0 !important; }
 html[data-dock="tonal"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 999px !important; background: var(--node-bg) !important; }
 html[data-dock="tonal"] [data-testid="topbar-panel-toggles"] [data-testid="station-toolbar"] { height: 36px !important; padding: 0 4px !important; gap: 2px !important; border-radius: 999px; background: var(--node-bg) !important; }
 html[data-dock="tonal"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 999px !important; }
 html[data-dock="tonal"] [data-testid="statusbar"] { background: var(--paper) !important; border-top: 0 !important; font-size: 12px !important; }
-
-/* Each window its own soft colour (owner: "the app should have multiple colours"). */
-html[data-dock="tonal"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #8cb8ff !important; }
-html[data-dock="tonal"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #f29a84 !important; }
-html[data-dock="tonal"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #7fd3a8 !important; }
-html[data-dock="tonal"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #c2acf5 !important; }
-html[data-dock="tonal"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #f1cd73 !important; }
-
 /* Inside the windows. */
-html[data-dock="tonal"] [data-testid="pomo-observe-clock"] { font-weight: 420 !important; font-variation-settings: 'wdth' 120; letter-spacing: -0.02em !important; }
 html[data-dock="tonal"] .todo-item { border-radius: 16px; transition: background-color 140ms ease-out; }
 html[data-dock="tonal"] .todo-item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 html[data-dock="tonal"] .task-check { border-radius: 999px !important; border-width: 1.5px !important; }
 /* Events and plans: tonal containers of their own colour. */
-html[data-dock="tonal"] .cal-event:not(.cal-linked):not([data-skipped]) { border: 0 !important; border-radius: 9px !important; background: color-mix(in srgb, var(--tone) 26%, #121316) !important; }
-html[data-dock="tonal"] .cal-block:not([data-time-open]) { border: 0 !important; border-radius: 9px !important; background: color-mix(in srgb, var(--tone) 36%, #121316) !important; box-shadow: 0 0 0 2px var(--node-bg) !important; }
+html[data-dock="tonal"] .cal-event:not(.cal-linked):not([data-skipped]) { border: 0 !important; border-radius: 9px !important; background: color-mix(in srgb, var(--tone) 26%, var(--k-ev-base)) !important; }
+html[data-dock="tonal"] .cal-block:not([data-time-open]) { border: 0 !important; border-radius: 9px !important; background: color-mix(in srgb, var(--tone) 36%, var(--k-ev-base)) !important; box-shadow: 0 0 0 2px var(--node-bg) !important; }
 html[data-dock="tonal"] .cal-block[data-plan-state='done']:not([data-time-open]),
-html[data-dock="tonal"] .cal-block[data-plan-state='missed']:not([data-time-open]) { background: color-mix(in srgb, var(--tone) 14%, #16171a) !important; }
+html[data-dock="tonal"] .cal-block[data-plan-state='missed']:not([data-time-open]) { background: color-mix(in srgb, var(--tone) 14%, var(--k-ev-base)) !important; }
 html[data-dock="tonal"] .cal-linked { border-radius: 9px !important; }
-/* The Timer's buttons sit on the window, not on a bar. */
-html[data-dock="tonal"] .pomo-foot { border-top: 0; background: transparent; }
-
-/* ═══ Cinema — a pro music studio at night ═══════════════════════════════════
-   Logic Pro's feel, not its faders: charcoal panels set edge to edge on a
-   black seam, slim header strips, small dense type, square-ish keys, a lit key
-   for the main action. Signature: your colours carry the work the way regions
-   carry a song (each block filled with its colour, each window a track colour), and the Timer and the time sit in a recessed display. */
-html[data-dock="cinema"] .mother-frame { box-shadow: 0 0 0 1px #000000 !important; }
-html[data-dock="cinema"] .kw-head { height: 32px; padding: 0 6px 0 10px; background: #2a2a2a; border-bottom: 1px solid #171717; }
-html[data-dock="cinema"] .kw-title { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink-2); }
-html[data-dock="cinema"] .kw-dot { width: 8px; height: 8px; border-radius: 2px !important; }
-html[data-dock="cinema"] .kw-views { height: 24px; padding: 2px; gap: 1px; border-radius: 6px; background: #1a1a1a; }
-html[data-dock="cinema"] .kw-views > button { height: 20px; line-height: 20px; padding: 0 9px; border-radius: 3px; font-size: 11.5px; color: var(--ink-3); }
-html[data-dock="cinema"] .kw-views > button:hover { color: var(--ink); }
-html[data-dock="cinema"] .kw-views > button[aria-pressed='true'],
-html[data-dock="cinema"] .kw-views > button[aria-selected='true'] { background: #4a4a4a; color: #ffffff; font-weight: 600; }
-html[data-dock="cinema"] .kw-btn { width: auto; height: 24px; min-width: 24px; border-radius: 4px; }
-html[data-dock="cinema"] .kw-btn:not(:has(> svg:only-child)) { padding: 0 9px; }
-html[data-dock="cinema"] .kw-btn:hover { background: #3c3c3c; }
-html[data-dock="cinema"] .kw-kbd { background: #353535; border-radius: 4px; }
-/* The week arrows and Today: plain keys that light on hover, like a toolbar. */
-html[data-dock="cinema"] .kw-range .kw-btn { background: transparent; border-radius: 4px; }
-html[data-dock="cinema"] .kw-range .kw-btn:hover { background: #3c3c3c; }
-html[data-dock="cinema"] .kw-action { height: 30px; border-radius: 6px; background: #383838; color: var(--ink); font-size: 12.5px; }
-html[data-dock="cinema"] .kw-action:hover { background: #444444; }
-html[data-dock="cinema"] .kw-action:active { background: #303030; }
-html[data-dock="cinema"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 600; }
-/* Only the key's icon is lit in your accent, like a Play key. */
-html[data-dock="cinema"] .kw-action--primary svg { color: var(--acid); }
-html[data-dock="cinema"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
-html[data-dock="cinema"] .kw-foot { background: #1d1d1d; border-top: 1px solid #111111; }
-/* The control bar: charcoal, a black line under it, the window switches in a recessed display. */
-html[data-dock="cinema"] [data-testid="topbar"] { background: #262626 !important; border-bottom: 1px solid #000000 !important; }
-html[data-dock="cinema"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 5px !important; background: transparent !important; }
-html[data-dock="cinema"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: #3a3a3a !important; }
-html[data-dock="cinema"] [data-testid="topbar-panel-toggles"] [data-testid="station-toolbar"] { height: 30px !important; padding: 0 4px !important; border-radius: 8px; background: #161718 !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
-html[data-dock="cinema"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 4px !important; }
-html[data-dock="cinema"] [data-testid="statusbar"] { background: #1a1a1a !important; border-top: 1px solid #000000 !important; font-size: 11px !important; }
-
-/* Track colours: each window its own. */
-html[data-dock="cinema"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #5aa9f0 !important; }
-html[data-dock="cinema"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #f2a33a !important; }
-html[data-dock="cinema"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #6cc77a !important; }
-html[data-dock="cinema"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #b28cf5 !important; }
-html[data-dock="cinema"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #e8cb4a !important; }
-
-/* The recessed display: the Timer's figures sit in a dark well, lit cool white. */
-html[data-dock="cinema"] [data-testid="pomo-observe-clock"] {
-  /* Drawn with a spread shadow, not padding: the face keeps its size, so the
-     Timer is not shrunk to fit (FaceFit measures the layout box). */
-  border-radius: 0.06em; background: #161718;
-  box-shadow: 0 0 0 0.16em #161718, 0 0 0 calc(0.16em + 1px) rgba(255, 255, 255, 0.07);
-  color: #d9e4ee !important; font-weight: 300 !important; letter-spacing: -0.03em !important;
-}
-/* Rows: compact, square-ish, a quiet lift on hover. */
-html[data-dock="cinema"] .todo-item { border-radius: 4px; transition: background-color 100ms ease-out; }
-html[data-dock="cinema"] .todo-item:hover { background: #2c2c2c; }
-html[data-dock="cinema"] .task-check { border-radius: 3px !important; border-width: 1.5px !important; }
-/* Regions: each block filled with its own colour, a bright top edge, no outline. */
-html[data-dock="cinema"] .cal-event:not(.cal-linked):not([data-skipped]) { border: 0 !important; border-radius: 4px !important; background: color-mix(in srgb, var(--tone) 30%, #1e1e1e) !important; box-shadow: none !important; }
-html[data-dock="cinema"] .cal-block:not([data-time-open]) { border: 0 !important; border-radius: 4px !important; background: color-mix(in srgb, var(--tone) 40%, #1e1e1e) !important; box-shadow: 0 0 0 1px #111111 !important; }
-html[data-dock="cinema"] .cal-block[data-plan-state='done']:not([data-time-open]),
-html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-open]) { background: color-mix(in srgb, var(--tone) 18%, #1e1e1e) !important; }
-html[data-dock="cinema"] .cal-linked { border-radius: 4px !important; }
-
-/* ═══ One family of corners (owner, 2026-12-09: "different kinds of angles";
-   apple-design: an inner corner is the outer one minus the gap, never a
-   random size). Tonal: windows, cards and frames share one curve and every
-   control inside is a pill or a circle. Cinema: everything a few pixels. */
+/* One family of corners (apple-design: an inner corner is the outer one minus
+   the gap). Windows, cards and frames share one curve; every control inside is
+   a pill or a circle; a tile inside a card is the card's curve minus its gap. */
 html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"]) { border-radius: 22px !important; }
-/* A tile inside a card is the card's curve minus the 10 px gap (22 - 10). */
 html[data-dock="tonal"] [data-testid="event-card-date"] { border-radius: 12px !important; }
 html[data-dock="tonal"] .krnl-frame-node { border-radius: 26px !important; }
 html[data-dock="tonal"] :is(.pomo-btn, [data-testid="pomo-discard"], .task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"], .kw-kbd) { border-radius: 999px !important; }
-html[data-dock="cinema"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"], .krnl-frame-node) { border-radius: 5px !important; }
-html[data-dock="cinema"] [data-testid="event-card-date"] { border-radius: 4px !important; }
-html[data-dock="cinema"] :is(.pomo-btn, [data-testid="pomo-discard"]) { border-radius: 6px !important; }
-html[data-dock="cinema"] :is(.task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"]) { border-radius: 4px !important; }
-/* The Timer display's colon: two small dots that match the light figures. */
-html[data-dock="cinema"] [data-testid="pomo-colon"] > * { transform: scale(0.7); background: #d9e4ee !important; opacity: 0.75; }
+
+/* ═══ Digital (id `cinema`) — a sharp pro studio ═════════════════════════════
+   Logic Pro's feel, not its faders, with every corner square (owner: "call it
+   Digital and make it with sharp edges, on all nodes, tasks, all corners"):
+   panels set close on a seam, slim header strips, small dense type, flat keys,
+   a main key whose icon is lit in your accent, the window switches in a
+   display in the top bar. Signature: the Timer is a seven-segment display on a
+   reflective panel (SegmentTime), and your colours fill the calendar blocks
+   like regions in a song. */
+html[data-dock="cinema"] :is(.mother-frame, .mother-frame *, .react-flow__node, .react-flow__node *, [data-testid="topbar"] :is(button, [data-testid="station-toolbar"]), .krnl-frame-node) { border-radius: 0 !important; }
+html[data-dock="cinema"] .mother-frame { box-shadow: 0 0 0 1px var(--k-cin-seam) !important; }
+html[data-dock="cinema"] .kw-head { height: 32px; padding: 0 6px 0 10px; background: var(--k-cin-head); border-bottom: 1px solid var(--k-cin-headline); }
+html[data-dock="cinema"] .kw-title { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink-2); }
+html[data-dock="cinema"] .kw-dot { width: 8px; height: 8px; }
+html[data-dock="cinema"] .kw-views { height: 24px; padding: 2px; gap: 1px; background: var(--k-cin-well); }
+html[data-dock="cinema"] .kw-views > button { height: 20px; line-height: 20px; padding: 0 9px; font-size: 11.5px; color: var(--ink-3); }
+html[data-dock="cinema"] .kw-views > button:hover { color: var(--ink); }
+html[data-dock="cinema"] .kw-views > button[aria-pressed='true'],
+html[data-dock="cinema"] .kw-views > button[aria-selected='true'] { background: var(--k-cin-sel); color: var(--k-cin-sel-ink); font-weight: 600; }
+html[data-dock="cinema"] .kw-btn { width: auto; height: 24px; min-width: 24px; }
+html[data-dock="cinema"] .kw-btn:not(:has(> svg:only-child)) { padding: 0 9px; }
+html[data-dock="cinema"] .kw-btn:hover { background: var(--k-cin-hover); }
+html[data-dock="cinema"] .kw-kbd { background: var(--k-cin-kbd); }
+/* The week arrows and Today: plain keys that light on hover, like a toolbar. */
+html[data-dock="cinema"] .kw-range .kw-btn { background: transparent; }
+html[data-dock="cinema"] .kw-range .kw-btn:hover { background: var(--k-cin-hover); }
+html[data-dock="cinema"] .kw-action { height: 30px; background: var(--k-cin-key); color: var(--ink); font-size: 12.5px; }
+html[data-dock="cinema"] .kw-action:hover { background: var(--k-cin-key-hover); }
+html[data-dock="cinema"] .kw-action:active { background: var(--k-cin-key-down); }
+html[data-dock="cinema"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 600; }
+/* Only the key's icon is lit in your accent, like a Play key. */
+html[data-dock="cinema"] .kw-action--primary svg { color: var(--acid-ink, var(--acid)); }
+html[data-dock="cinema"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
+html[data-dock="cinema"] .kw-foot { background: var(--k-cin-foot); border-top: 1px solid var(--k-cin-footline); }
+/* The control bar, a line under it, the window switches in a display. */
+html[data-dock="cinema"] [data-testid="topbar"] { background: var(--k-cin-bar) !important; border-bottom: 1px solid var(--k-cin-seam) !important; }
+html[data-dock="cinema"] [data-testid="topbar"] .krnl-topbar-btn { background: transparent !important; }
+html[data-dock="cinema"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: var(--k-cin-hover) !important; }
+html[data-dock="cinema"] [data-testid="topbar-panel-toggles"] [data-testid="station-toolbar"] { height: 30px !important; padding: 0 4px !important; background: var(--k-cin-toggles) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); }
+html[data-dock="cinema"] [data-testid="statusbar"] { background: var(--k-cin-status) !important; border-top: 1px solid var(--k-cin-seam) !important; font-size: 11px !important; }
+/* The Timer is a seven-segment display (SegmentTime) straight on the window: no panel behind it. */
+/* Rows: compact, a quiet lift on hover. */
+html[data-dock="cinema"] .todo-item { transition: background-color 100ms ease-out; }
+html[data-dock="cinema"] .todo-item:hover { background: var(--k-cin-row-hover); }
+html[data-dock="cinema"] .task-check { border-width: 1.5px !important; }
+/* Regions: each block filled with its own colour, no outline. */
+html[data-dock="cinema"] .cal-event:not(.cal-linked):not([data-skipped]) { border: 0 !important; background: color-mix(in srgb, var(--tone) 30%, var(--k-ev-base)) !important; box-shadow: none !important; }
+html[data-dock="cinema"] .cal-block:not([data-time-open]) { border: 0 !important; background: color-mix(in srgb, var(--tone) 40%, var(--k-ev-base)) !important; box-shadow: 0 0 0 1px var(--k-cin-blockline) !important; }
+html[data-dock="cinema"] .cal-block[data-plan-state='done']:not([data-time-open]),
+html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-open]) { background: color-mix(in srgb, var(--tone) 18%, var(--k-ev-base)) !important; }

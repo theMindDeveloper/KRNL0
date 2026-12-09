@@ -7,6 +7,9 @@
 import type { PomoState } from './types';
 import type { TagDef } from '../../../../shared/tags/classify';
 import { fmtMin, todaySpans } from './daySpans';
+import { SegmentTime } from './SegmentTime';
+import { PillTime } from './PillTime';
+import { useFrameTheme } from '../../../themes/useFrameTheme';
 
 export interface ObserveDashProps {
   state: PomoState;
@@ -28,9 +31,21 @@ export interface ObserveDashProps {
 export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { text: string; /** The colon blinks while time is being recorded; it is still when paused or idle. */ blink?: boolean; testId?: string }): JSX.Element {
   // Every colon is the drawn one (owner, 2026-11-21: with hours, the first was
   // a typed ":" squeezed between "1" and "53" while the second was dots).
+  // A theme may draw the figures as a seven-segment display (Cinema; theme-engine F28).
+  const digits = useFrameTheme().manifest.components.pomo.digits;
+  const segments = digits === 'segments';
+  if (digits === 'pill') {
+    return (
+      <div data-testid="pomo-timer-clock" style={{ display: 'flex', justifyContent: 'center', width: '100%', containerType: 'inline-size' }}>
+        <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1, fontSize: text.length > 5 ? 'clamp(40px, 12cqw, 100px)' : 'clamp(52px, 17cqw, 136px)', color: 'var(--ink)' }}>
+          <PillTime text={text} />
+        </div>
+      </div>
+    );
+  }
   const parts = text.split(':');
   const colon = (k: number) => (
-    <span key={`c${k}`} data-testid={k === parts.length - 2 ? 'pomo-colon' : 'pomo-colon-h'} role="presentation" style={{ display: 'inline-flex', flexDirection: 'column', justifyContent: 'center', gap: '0.24em', margin: '0 0.13em', animation: blink ? 'pomo-blink 1s steps(1) infinite' : 'none' }}>
+    <span key={`c${k}`} data-testid={k === parts.length - 2 ? 'pomo-colon' : 'pomo-colon-h'} role="presentation" style={{ display: 'inline-flex', flexDirection: 'column', justifyContent: 'center', gap: '0.24em', margin: '0 0.13em' }}>
       <span style={{ width: '0.13em', height: '0.13em', borderRadius: '50%', background: 'var(--ink-4)' }} />
       <span style={{ width: '0.13em', height: '0.13em', borderRadius: '50%', background: 'var(--ink-4)' }} />
     </span>
@@ -43,7 +58,7 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
       <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontFamily: 'var(--font-clock)', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1,
         // Grows with the window, so a large window is not mostly empty; smaller once it shows hours.
         fontSize: text.length > 5 ? 'clamp(44px, 14cqw, 112px)' : 'clamp(60px, 20cqw, 152px)', fontWeight: 500, letterSpacing: '-0.05em', color: 'var(--ink)' }}>
-        {parts.flatMap((p, k) => (k === 0 ? [<span key={`p${k}`}>{p}</span>] : [colon(k - 1), <span key={`p${k}`}>{p}</span>]))}
+        {segments ? <SegmentTime text={text} /> : parts.flatMap((p, k) => (k === 0 ? [<span key={`p${k}`}>{p}</span>] : [colon(k - 1), <span key={`p${k}`}>{p}</span>]))}
       </div>
     </div>
   );

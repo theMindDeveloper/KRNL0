@@ -219,7 +219,8 @@ describe('A4 — Clock displays the paused-elapsed value when status is paused',
       pausedAt: new Date().toISOString(),
     }));
     const colon = screen.getByTestId('pomo-colon');
-    expect(colon.style.animation).toBe('none');
+    // The colon never animates now, paused or running (owner, 2026-12-09).
+    expect(['', 'none']).toContain(colon.style.animation);
   });
 });
 
