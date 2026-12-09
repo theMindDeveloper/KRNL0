@@ -15,10 +15,12 @@ import { ServerUpdateCard } from '../Sync/ServerUpdate';
 import { useSyncStore } from '../../store/syncStore';
 import { PocketSection } from './PocketSection';
 import { ServicesSection } from './ServicesSection';
-import { BackupsSection, CelebrationsSection } from './LaunchSettings';
+import { CelebrationsSection, RecentVersions } from './LaunchSettings';
+import { BackupsPage } from './BackupsPage';
 import { SoundSection } from './SoundSection';
 import { FinishedSection } from './FinishedSection';
 import { AccentPicker } from './AccentPicker';
+import { FontPicker } from './FontPicker';
 import { Switch } from '../ui/Switch';
 import { gridScopeOf } from '../Canvas/alignGrid';
 import { SettingsIcon, type SettingsIconName } from '../ui/SettingsIcons';
@@ -27,7 +29,7 @@ import { CalendarsEmbedded, OtherCalendarsCard } from '../nodes/CalendarNode/Oth
 import { useDockStyle, VISIBLE_DOCK_STYLES } from '../ChassisLayer/useDockStyle';
 import { DOCK_REGISTRY } from '../ChassisLayer/dockRegistry';
 export type Theme = 'light' | 'dark';
-export type SettingsSection = 'general' | 'calendars' | 'services' | 'timer' | 'sounds' | 'finished' | 'celebrations' | 'updates' | 'reset';
+export type SettingsSection = 'general' | 'calendars' | 'services' | 'timer' | 'sounds' | 'finished' | 'celebrations' | 'backups' | 'updates' | 'reset';
 
 const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; label: string; title: string; blurb: string }> = [
   { id: 'general', icon: 'general', label: 'General', title: 'General', blurb: 'How KRNL0 looks, and how much of it you see.' },
@@ -36,9 +38,11 @@ const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; lab
   { id: 'services', icon: 'services', label: 'Connected services', title: 'Connected services', blurb: 'Let other apps and screens read your day. They can never change it.' },
   { id: 'timer', icon: 'timer', label: 'Floating timer', title: 'Floating timer', blurb: 'Keep the Timer in sight while you work in other apps.' },
   { id: 'sounds', icon: 'sound', label: 'Sounds', title: 'Sounds', blurb: 'Small sounds that confirm what you just did.' },
-  { id: 'finished', icon: 'finished', label: 'Finished cards', title: 'Finished cards', blurb: 'Done tasks clear off the board so today stays in focus.' },
+  { id: 'finished', icon: 'finished', label: 'Finished cards', title: 'Finished cards', blurb: 'Done tasks and past events clear off the board so today stays in focus.' },
   { id: 'celebrations', icon: 'celebrations', label: 'Celebrations', title: 'Celebrations', blurb: 'A card to keep or share when you hit a milestone.' },
-  { id: 'updates', icon: 'updates', label: 'Updates', title: 'Updates & backups', blurb: 'New versions arrive by themselves. Your board is copied first.' },
+  // Owner, 2026-12-08: a page of its own for backups (see, make and load them).
+  { id: 'backups', icon: 'backups', label: 'Backups', title: 'Backups', blurb: 'Copies of this board you can go back to, on this computer and on your server.' },
+  { id: 'updates', icon: 'updates', label: 'Updates', title: 'Updates', blurb: 'New versions arrive by themselves. Your board is copied first.' },
   { id: 'reset', icon: 'reset', label: 'Reset', title: 'Start over', blurb: 'Wipe the board and begin from the default workspace.' },
 ];
 
@@ -46,7 +50,7 @@ const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; lab
 const TARGET_SECTION: ReadonlyArray<[string, SettingsSection]> = [
   ['settings-sound', 'sounds'], ['settings-finished', 'finished'], ['settings-show-finished', 'finished'],
   ['settings-pocket', 'timer'], ['settings-celebrations', 'celebrations'], ['settings-updates', 'updates'],
-  ['settings-backups', 'updates'], ['settings-factory-reset', 'reset'], ['settings-theme', 'general'],
+  ['settings-backups', 'backups'], ['settings-tab-backups', 'backups'], ['backups-', 'backups'], ['backup-', 'backups'], ['settings-factory-reset', 'reset'], ['settings-theme', 'general'],
   ['settings-mode', 'general'], ['Easy or Advanced', 'general'], ['Light or dark', 'general'],
   ['settings-services', 'services'], ['settings-tab-services', 'services'], ['services-', 'services'],
 ];
@@ -93,7 +97,7 @@ export function SettingsModal({ onClose, theme, onTheme, initial = 'general' }: 
         <nav className="st-nav" aria-label="Settings sections">
           <div className="st-nav__title"><SettingsIcon name="settings" />Settings</div>
           {/* easy-mode D25 — Finished cards (how done cards clear off the canvas) is Advanced. */}
-          {SECTIONS.filter((s) => !(easyMode && s.id === 'finished') && !(IS_WEB && s.id === 'timer') && !(IS_WEB && s.id === 'updates' && !serverConnected) && !(s.id === 'services' && !IS_WEB && !serverConnected)).map((s) => (
+          {SECTIONS.filter((s) => !(easyMode && s.id === 'finished') && !(IS_WEB && s.id === 'timer') && !(IS_WEB && s.id === 'backups') && !(IS_WEB && s.id === 'updates' && !serverConnected) && !(s.id === 'services' && !IS_WEB && !serverConnected)).map((s) => (
             <button
               key={s.id}
               type="button"
@@ -125,11 +129,12 @@ export function SettingsModal({ onClose, theme, onTheme, initial = 'general' }: 
             {section === 'sounds' && <SoundSection />}
             {section === 'finished' && <FinishedSection />}
             {section === 'celebrations' && <Card><CelebrationsSection /></Card>}
+            {section === 'backups' && <BackupsPage serverConnected={serverConnected} />}
             {section === 'updates' && (
               <>
                 {!IS_WEB && <Card><UpdatesSection /></Card>}
                 {serverConnected && <Card><ServerUpdateCard /></Card>}
-                {!IS_WEB && <Card><BackupsSection /></Card>}
+                {!IS_WEB && <Card><RecentVersions /></Card>}
               </>
             )}
             {section === 'reset' && <Reset onClose={onClose} />}
@@ -153,6 +158,8 @@ function Card({ title, icon, children }: { title?: string; icon?: SettingsIconNa
 function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
   const alignGrid = useBoardStore((s) => gridScopeOf(s.board?.alignGrid));
   const setAlignGrid = useBoardStore((s) => s.setAlignGrid);
+  const clockSeconds = useBoardStore((s) => (s.board?.clockSeconds === 'sweep' ? 'sweep' : 'tick'));
+  const setClockSeconds = useBoardStore((s) => s.setClockSeconds);
   const [dockStyle, setDockStyle] = useDockStyle();
   return (
     <>
@@ -177,6 +184,7 @@ function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void
           ))}
         </div>
         <AccentPicker />
+        <FontPicker />
       </Card>
       {/* Mode: Easy is retired (2026-11-25); KRNL0 has one mode, so there is nothing to pick. */}
       <Card title="Canvas" icon="box">
@@ -202,6 +210,21 @@ function General({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void
             ))}
           </div>
         )}
+      </Card>
+      {/* Owner, 2026-12-08 — the Clock's second hand: a tick each second, or a smooth sweep. */}
+      <Card title="Clock" icon="clock">
+        <div className="st-row__title" style={{ marginBottom: 8 }}>Second hand</div>
+        <div role="radiogroup" aria-label="Second hand" className="st-choices">
+          {([
+            ['tick', 'Tick', 'Jumps once a second'],
+            ['sweep', 'Sweep', 'Moves smoothly'],
+          ] as const).map(([v, label, hint]) => (
+            <button key={v} type="button" role="radio" aria-checked={clockSeconds === v} data-testid={`settings-clock-seconds-${v}`} onClick={() => setClockSeconds(v)} className="st-choice st-choice--text">
+              <span className="st-choice__label">{label}</span>
+              <span className="st-choice__hint">{hint}</span>
+            </button>
+          ))}
+        </div>
       </Card>
     </>
   );

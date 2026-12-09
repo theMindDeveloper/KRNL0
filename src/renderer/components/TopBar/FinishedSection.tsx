@@ -40,7 +40,7 @@ export function FinishedSection() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="st-row__title">Show finished cards on the board</div>
             <div className="st-row__hint">
-              Finished tasks stay in the Todo list under Done and in Analytics. A chain, or a task with subtasks, leaves together once all of it is done.
+              Finished tasks stay in the Todo list under Done and in Analytics. A chain, or a task with subtasks, leaves together once all of it is done. Events that are over leave the same way, timed from their end; they stay on the Calendar and under Past in the Events list.
             </div>
           </div>
           <Switch checked={showFinished} onChange={setShowFinished} testId="settings-show-finished" title="Show finished cards on the board" />

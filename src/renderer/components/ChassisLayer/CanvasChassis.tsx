@@ -5,7 +5,7 @@
  */
 
 import { useMemo } from 'react';
-import { ViewportPortal } from '@xyflow/react';
+import { StableViewportPortal as ViewportPortal } from '../Canvas/StableViewportPortal';
 import type { DockStyle } from './useDockStyle';
 import { DOCK_REGISTRY } from './dockRegistry';
 import { useBoardStore } from '../../store/boardStore';

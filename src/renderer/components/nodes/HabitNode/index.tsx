@@ -64,6 +64,7 @@ import { HabitIcon } from './HabitIcon';
 import { Z } from '../../ui/layers';
 import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 function getISOWeek(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -526,8 +527,8 @@ export function HabitNode({
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'fixed', left: Math.min(editRepeat.x, window.innerWidth - 340), top: Math.min(editRepeat.y, window.innerHeight - 460),
-            width: 320, zIndex: Z.popover, padding: 14, borderRadius: 12, background: 'var(--node-bg)',
-            border: '1px solid var(--paper-3)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 12,
+            width: 320, zIndex: Z.popover, padding: 14,
+            ...floatingSurface(popRadiusSm(12)), display: 'flex', flexDirection: 'column', gap: 12,
           }}
         >
           <RepeatEditor value={editRepeat.value} onChange={(v) => setEditRepeat((cur) => (cur ? { ...cur, value: v } : cur))} testIdPrefix="habit-edit" />
@@ -700,7 +701,7 @@ const WeekRow = memo(function WeekRow({
       if (e.button !== 0) return;
       if ((e.target as HTMLElement).closest('button, input, textarea, select, a, [contenteditable="true"]')) return;
       const len = habit.schedule?.durationMin && habit.schedule.durationMin > 0 ? habit.schedule.durationMin : 30;
-      beginCalendarDrag(e, { item: { kind: 'habit', id: habit.id, name: habit.name, tone: `var(--${habitColor(habit.color)})`, lenMin: len, choose: true } });
+      beginCalendarDrag(e, { item: { kind: 'habit', id: habit.id, name: habit.name, tone: `var(--pick-${habitColor(habit.color)})`, lenMin: len, choose: true } });
     },
     [habit.id, habit.name, habit.color, habit.schedule],
   );
@@ -716,7 +717,7 @@ const WeekRow = memo(function WeekRow({
         paddingTop: habitIdx === 0 ? 0 : 8,
         borderBottom: isLast ? 'none' : '1px dashed var(--paper-2)',
         // expose habit color to CSS classes
-        ['--habit-color' as string]: `var(--${color})`,
+        ['--habit-color' as string]: `var(--pick-${color})`,
         cursor: 'grab',
       } as React.CSSProperties}
     >
@@ -727,7 +728,7 @@ const WeekRow = memo(function WeekRow({
             textAlign: 'center',
             fontFamily: 'var(--font-mono)',
             fontSize: 13,
-            color: `var(--${color})`,
+            color: `var(--pick-${color})`,
             flexShrink: 0,
             lineHeight: 1,
           }}
@@ -1049,7 +1050,7 @@ const MonthRow = memo(function MonthRow({
       if (e.button !== 0) return;
       if ((e.target as HTMLElement).closest('button, input, textarea, select, a, [contenteditable="true"]')) return;
       const len = habit.schedule?.durationMin && habit.schedule.durationMin > 0 ? habit.schedule.durationMin : 30;
-      beginCalendarDrag(e, { item: { kind: 'habit', id: habit.id, name: habit.name, tone: `var(--${habitColor(habit.color)})`, lenMin: len, choose: true } });
+      beginCalendarDrag(e, { item: { kind: 'habit', id: habit.id, name: habit.name, tone: `var(--pick-${habitColor(habit.color)})`, lenMin: len, choose: true } });
     },
     [habit.id, habit.name, habit.color, habit.schedule],
   );
@@ -1079,7 +1080,7 @@ const MonthRow = memo(function MonthRow({
         paddingBottom: 10,
         paddingTop: habitIdx === 0 ? 0 : 10,
         borderBottom: isLast ? 'none' : '1px dashed var(--paper-2)',
-        ['--habit-color' as string]: `var(--${color})`,
+        ['--habit-color' as string]: `var(--pick-${color})`,
         cursor: 'grab',
       } as React.CSSProperties}
     >
@@ -1090,7 +1091,7 @@ const MonthRow = memo(function MonthRow({
             textAlign: 'center',
             fontFamily: 'var(--font-mono)',
             fontSize: 13,
-            color: `var(--${color})`,
+            color: `var(--pick-${color})`,
             flexShrink: 0,
             lineHeight: 1,
           }}
@@ -1323,7 +1324,7 @@ const YearRow = memo(function YearRow({
         paddingBottom: 10,
         paddingTop: habitIdx === 0 ? 0 : 10,
         borderBottom: isLast ? 'none' : '1px dashed var(--paper-2)',
-        ['--habit-color' as string]: `var(--${color})`,
+        ['--habit-color' as string]: `var(--pick-${color})`,
       } as React.CSSProperties}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
@@ -1333,7 +1334,7 @@ const YearRow = memo(function YearRow({
             textAlign: 'center',
             fontFamily: 'var(--font-mono)',
             fontSize: 13,
-            color: `var(--${color})`,
+            color: `var(--pick-${color})`,
             flexShrink: 0,
             lineHeight: 1,
           }}

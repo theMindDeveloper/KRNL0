@@ -26,6 +26,7 @@
  */
 
 import { useBoardStore, pushHistory } from '../../store/boardStore';
+import { isBlockColor } from '../../utils/taskColor';
 import { blockedByOtherBoard } from '../../store/boardsInfo';
 import { emit, saveBoard } from '../../store/eventLog';
 import { commandCanSound, momentFromChange, soundSnapshot } from '../../sfx/soundMoments';
@@ -420,6 +421,13 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         // ADR 0001 — calendar integration: set/clear schedule on a task.
         case 'task.setSchedule':       return { state: taskSetSchedule(s as never, args as never) };
         case 'task.setRemind':         return { state: taskSetRemind(s as never, args as never) };
+        // Owner, 2026-12-08 — a task's own colour (null = automatic again).
+        case 'task.setColor': {
+          const color = (args as { color?: unknown } | undefined)?.color;
+          const next = { ...(s as Record<string, unknown>) };
+          if (isBlockColor(color)) next['color'] = color; else delete next['color'];
+          return { state: next as never };
+        }
       }
       break;
     }

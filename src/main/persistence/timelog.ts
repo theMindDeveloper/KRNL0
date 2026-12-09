@@ -5,7 +5,7 @@
 // KRNL0_BOARD_DIR (scripts/dev.mjs) gets its own log. Pure fs: no Electron,
 // safe to import from the sys CLI and from tests.
 
-import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'fs';
+import { closeSync, existsSync, fstatSync, fsyncSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync, writeSync } from 'fs';
 import { join } from 'path';
 import {
   backfillEntries,
@@ -65,6 +65,17 @@ function endsTorn(path: string): boolean {
   }
 }
 
+/** Append and flush to disk (Decision 71): a power cut must not leave zeros where lines were. */
+function appendDurable(path: string, text: string): void {
+  const fd = openSync(path, 'a');
+  try {
+    writeSync(fd, text, null, 'utf-8');
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Append already-stamped entries. One `appendFileSync` per month file with
  * every line complete (NF2). A file whose last line was torn by a crash gets
@@ -84,7 +95,7 @@ export function appendTimeLogEntries(boardDir: string, entries: readonly TimeLog
   for (const [key, list] of byMonth) {
     const path = monthFilePath(boardDir, key);
     const lead = endsTorn(path) ? '\n' : '';
-    appendFileSync(path, lead + list.map(serializeEntry).join('\n') + '\n', 'utf-8');
+    appendDurable(path, lead + list.map(serializeEntry).join('\n') + '\n');
   }
   timelogAppended(boardDir, entries); // Decision 51
 }

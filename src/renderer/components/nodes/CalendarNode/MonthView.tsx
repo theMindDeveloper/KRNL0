@@ -763,7 +763,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
                         width: 6,
                         height: 6,
                         borderRadius: '50%',
-                        background: `var(--${h.color})`,
+                        background: `var(--pick-${h.color})`,
                         opacity: 0.85,
                         flexShrink: 0,
                       }}

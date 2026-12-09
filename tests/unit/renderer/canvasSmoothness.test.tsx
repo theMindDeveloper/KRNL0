@@ -35,7 +35,8 @@ describe('F1 — the viewport is one layer all the time', () => {
     expect(css).not.toContain('is-canvas-moving');
   });
   it('the hint is never transform (that layer keeps its old scale: soft while zooming, then a sharp snap)', () => {
-    expect(css).not.toMatch(/react-flow__viewport[^{]*\{[^}]*will-change:\s*transform/);
+    // The viewport itself (not the overlay portal inside it, F14) never gets a transform hint.
+    expect(css).not.toMatch(/react-flow__viewport(?![-\w])[^{,]*\{[^}]*will-change:\s*transform/);
     expect(css).not.toContain('is-canvas-resharpen');
   });
   it('the canvas container carries the class; no class is toggled while it pans', () => {

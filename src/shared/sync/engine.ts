@@ -7,7 +7,9 @@
 import { mergeBoards, type MergeOptions } from '../boardMerge';
 import { restoreDevice, sameContent, stripDevice, withDeviceNodeKeys } from './shape';
 import { latestWins, noteEdits, splitStamps, stampsFor, withStamps } from './stamps';
+import { isBlankBoard } from './blank';
 import {
+  DocUnreadableError,
   SyncError,
   type DocBase,
   type Json,
@@ -230,6 +232,12 @@ export class SyncEngine {
   }
 
   private onJobError(key: string, err: unknown): void {
+    if (err instanceof DocUnreadableError) {
+      // Decision 71 F6: damaged or locked here is not deleted. Leave it, look again later.
+      this.opts.log?.('sync skipped an unreadable document', { key, error: err.message });
+      this.scheduleRetry();
+      return;
+    }
     if (err instanceof SyncError && err.kind === 'certificate') {
       this.stop();
       this.setState('signed-out', err.message);
@@ -331,6 +339,14 @@ export class SyncEngine {
       const base = this.store.getBase(name);
       const local = localFull === null ? null : this.fromHost(name, localFull);
 
+      // Decision 71 F4: this device recovered the board after it was damaged.
+      // The recovered copy is not an edit: take the server's board and keep
+      // only what changed here since the recovery.
+      const recovered = local !== null ? this.host.recovered?.(name) ?? null : null;
+      if (recovered !== null && local !== null) {
+        if (await this.mergeRecovered(name, local, recovered)) continue;
+      }
+
       // Deleted on this device since the last agreement.
       if (local === null) {
         if (base && base.body !== null) {
@@ -361,11 +377,20 @@ export class SyncEngine {
       // What changed here gets its time, and travels with the upload (F21).
       const stamps = stampsFor(local, this.serverNow().at, this.noteEdits(name, local, base));
       this.store.setStamps(name, stamps);
+      // Decision 71 F7: an empty board from this device is meant (a reset, or
+      // every item removed by hand); a recovered one never gets here.
+      const intent = name.startsWith('board:') && isBlankBoard(local) ? { intent: 'empty' as const } : undefined;
       // Decision 61 — the upload keeps this device's window places for older versions.
-      const r = await this.t.putDoc(name, base?.rev ?? 0, withStamps(withDeviceNodeKeys(name, local, this.host.read(name)), stamps));
+      const r = await this.t.putDoc(name, base?.rev ?? 0, withStamps(withDeviceNodeKeys(name, local, this.host.read(name)), stamps), intent);
       if (r.ok) {
         this.store.setBase(name, { rev: r.rev, body: local });
         this.conflictsInRow.delete(name);
+        return;
+      }
+      if (r.reason === 'wipe') {
+        // The server would not let an empty board replace its board: take its copy.
+        this.opts.log?.('server kept its board over an empty one', { doc: name, rev: r.rev });
+        if (r.body !== null) this.adopt(name, r.rev, r.body);
         return;
       }
       if (r.reason === 'schema') {
@@ -399,6 +424,45 @@ export class SyncEngine {
       if (n > this.maxConflicts) return this.pause(name);
       // Loop: upload the merge on top of the server's revision.
     }
+  }
+
+  /** Take the server's body as this device's board and agreed base. */
+  private adopt(name: string, rev: number, body: Json): void {
+    const server = this.fromServer(name, body);
+    const current = this.host.read(name);
+    const currentSynced = current === null ? null : this.fromHost(name, current);
+    if (currentSynced === null || !sameContent(server.body, currentSynced)) this.host.write(name, restoreDevice(name, server.body, current));
+    this.store.setBase(name, { rev, body: server.body });
+    this.store.setStamps(name, stampsFor(server.body, this.serverNow().at, this.store.getStamps(name) ?? {}, server.stamps));
+  }
+
+  /**
+   * Decision 71 F4 — merge the server's board into a board recovered from a
+   * copy: mergeBoards(recovered, local, server). True when it merged (the
+   * caller loops to upload what changed here since the recovery); false when
+   * the server has no copy (the recovered board uploads as usual).
+   */
+  private async mergeRecovered(name: string, local: Json, recoveredFull: Json): Promise<boolean> {
+    const r = await this.t.getDoc(name);
+    if (r.deleted || r.body === null) {
+      this.host.clearRecovered?.(name);
+      return false;
+    }
+    const sv = schemaOf(r.body);
+    if (sv !== null && sv > this.host.schemaVersion) {
+      this.host.clearRecovered?.(name);
+      return false; // the normal path makes it read-only
+    }
+    const server = this.fromServer(name, r.body);
+    const recovered = this.fromHost(name, recoveredFull);
+    const stamps = this.noteEdits(name, local, { rev: r.rev, body: recovered });
+    const merged = mergeBoards(recovered as Record<string, Json>, local as Record<string, Json>, server.body as Record<string, Json>, this.mergeOptions({ stamps, body: local }, server));
+    this.store.setBase(name, { rev: r.rev, body: server.body });
+    this.store.setStamps(name, stampsFor(merged, this.serverNow().at, stamps, server.stamps));
+    if (!sameContent(merged, local)) this.host.write(name, restoreDevice(name, merged, this.host.read(name)));
+    this.host.clearRecovered?.(name);
+    this.opts.log?.('recovered board merged with the server', { doc: name, rev: r.rev });
+    return true;
   }
 
   private async download(name: string, localFull: Json | null): Promise<void> {

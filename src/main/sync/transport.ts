@@ -12,6 +12,8 @@ import {
   type ConnectHandlers,
   type DeleteResult,
   type DocListing,
+  type DocRevision,
+  type PutOptions,
   type Json,
   type Notice,
   type PutResult,
@@ -95,10 +97,10 @@ export class NodeTransport implements SyncTransport {
 
   setConnectionId(id: string | null): void { this.connectionId = id; }
 
-  private async call(method: string, path: string, opts: { json?: unknown; raw?: Uint8Array } = {}): Promise<Reply> {
-    const headers: Record<string, string> = {};
+  private async call(method: string, path: string, opts: { json?: unknown; raw?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Reply> {
+    const headers: Record<string, string> = { ...(opts.headers ?? {}) };
     if (this.connectionId && method !== 'GET') headers['X-KRNL0-Connection'] = this.connectionId;
-    const r = await request(this.link.origin, method, path, { caPem: this.link.caPem, token: this.link.token, headers, ...opts });
+    const r = await request(this.link.origin, method, path, { caPem: this.link.caPem, token: this.link.token, ...opts, headers });
     if (r.status === 401) throw new SyncError('auth', 'This device is no longer paired.');
     if (r.status >= 500 || r.status === 429) throw new SyncError('network', `server answered ${r.status}`);
     return r;
@@ -120,15 +122,36 @@ export class NodeTransport implements SyncTransport {
     return { rev: j.rev as number, body: j.body as Json, deleted: false };
   }
 
-  async putDoc(name: string, baseRev: number, body: Json): Promise<PutResult> {
-    const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body } });
+  async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult> {
+    // Decision 71: an older server ignores the header; a newer one needs it to accept an empty board.
+    const headers: Record<string, string> = opts?.intent ? { 'X-KRNL0-Intent': opts.intent } : {};
+    const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body }, headers });
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean; storedSchemaVersion?: number; message?: string };
     if (r.status === 413 || (r.status === 400 && err.code === 'invalid')) throw new SyncError('refused', `This board is too large for the server (20 MB). It stays on this device; everything else keeps syncing.`);
     if (r.status === 409 && err.code === 'schema') return { ok: false, reason: 'schema', storedSchemaVersion: err.storedSchemaVersion ?? 0 };
+    if (r.status === 409 && err.code === 'wipe') return { ok: false, reason: 'wipe', rev: err.rev ?? 0, body: err.body ?? null };
     if (r.status === 409) return { ok: false, reason: 'conflict', rev: err.rev ?? 0, body: err.body ?? null, deleted: !!err.deleted };
     throw new SyncError('server', `put ${name}: ${r.status} ${err.message ?? ''}`);
+  }
+
+  /** Decision 71 F9: the server's stored revisions of a document, newest first. */
+  async history(name: string): Promise<DocRevision[]> {
+    const r = await this.call('GET', `/api/v1/docs/${encodeURIComponent(name)}/history`);
+    if (r.status === 404) throw new SyncError('refused', 'This server keeps no history yet. Update the server.');
+    if (r.status !== 200) throw new SyncError('server', `history ${name}: ${r.status}`);
+    return ((jsonOf(r).revisions as DocRevision[] | undefined) ?? []);
+  }
+
+  /** Decision 71 F9: bring revision `rev` back as a new revision. */
+  async restore(name: string, rev: number): Promise<{ rev: number }> {
+    const r = await this.call('POST', `/api/v1/docs/${encodeURIComponent(name)}/restore`, { json: { rev } });
+    const j = jsonOf(r);
+    if (r.status === 200) return { rev: j.rev as number };
+    const err = (j.error ?? {}) as { message?: string };
+    if (r.status === 404) throw new SyncError('refused', err.message ?? 'That revision is not on the server (or the server keeps no history yet).');
+    throw new SyncError('server', err.message ?? `restore ${name}: ${r.status}`);
   }
 
   async deleteDoc(name: string, baseRev: number): Promise<DeleteResult> {
@@ -136,6 +159,7 @@ export class NodeTransport implements SyncTransport {
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean };
+    if (r.status === 409 && (err.code as string | undefined) === 'protected') throw new SyncError('refused', 'The server keeps its list of boards.');
     if (r.status === 409) return { ok: false, reason: 'conflict', rev: err.rev ?? 0, body: err.body ?? null, deleted: !!err.deleted };
     if (r.status === 404) return { ok: false, reason: 'missing' };
     throw new SyncError('server', `delete ${name}: ${r.status}`);

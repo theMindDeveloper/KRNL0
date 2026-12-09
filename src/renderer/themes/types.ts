@@ -42,7 +42,11 @@ export interface ThemeManifest {
   loadFonts?: () => Promise<unknown>;
   components: {
     /** Default Timer face; only used when the node has no face of its own (F7). */
-    pomo: { face?: PomoFace };
+    pomo: {
+      face?: PomoFace;
+      /** How the Timer's figures are drawn: typed (default), a seven-segment display (Cinema) or round figures in a minute ring (Tonal). */
+      digits?: 'type' | 'segments' | 'pill';
+    };
     /** Clock dial appearance (F6). */
     clock: ClockSkin;
     /** xterm colours, applied live (F8). */

@@ -3019,6 +3019,8 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** Text on the canvas keeps one kind of smoothing at all times (the layer's), also at rest. A rested zoom costs one redraw. The viewport bus (`rfToScreen`) and drag geometry are unaffected (the pixel correction is under half a pixel).
 
+**Amended 2026-12-08 (canvas-smoothness F13–F14).** Wheel notches glide (~60 ms, the first step inside the wheel event). Tried and taken out the same day: scaling every window as drawn while the zoom moves (`will-change: transform` on each window, sharp 200 ms after). It made zooming far cheaper (GPU raster ~7 → ~1 ms a frame, 4.2 ms frames on a 240 Hz screen: Chromium keeps far-apart windows on layers of their own, so only a hint on each window reaches them), but the owner saw blurred windows and asked to remove the blur. Sharp text stands (F2); nothing inside the canvas carries a transform hint (F14).
+
 ---
 
 ## Decision 66 — New cards find a free spot; Easy mode is retired (2026-11-25)
@@ -3102,3 +3104,42 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 **Not chosen.** (1) More fixed presets (drafts A, B, C as three more slot layouts): exactly what the owner did not want ("however he wants"), and Decision 60 retired presets for that reason. (2) A free grid (windows at x/y/w/h on a 12-column grid): overlaps and gaps need rules of their own, and resizing one window would not resize its neighbour. (3) A docking library (rc-dock, golden-layout, FlexLayout): tabs, floating panels and their own look and drag we would have to fight; `react-resizable-panels` is already in the app and nests.
 
 **Consequences.** `SlotResolver`, the classic and the rows Station components and `stationSlot` go once the tree draws everything; `krnl window swap|show|hide|size` move onto the model; `krnl window move` and the tree print are new. The layout tour gains the edge drop. Free canvas, the phone shell and the window frames are unchanged.
+
+## Decision 71 — Damaged, deleted and new are three different things; saves are durable; the server keeps history (2026-12-08)
+
+**Status:** Accepted (owner, 2026-12-08: "make sure this never happens again ... we have a server, a local app and the terminal"). Requirements: [data-safety.md](../06-requirements/data-safety.md). Server side: krnl0-server Decision S15.
+
+**Context.** A power cut right after a save left `board.json` as zero bytes (rename without `fsync`). The next start replaced the unreadable board with the seed, sync uploaded the seed as an edit, and the server, which keeps only the current revision and trusts every upload, handed the empty board to the phone. Reading the code for the fix found two worse paths of the same kind: an unreadable `board.json` or `boards.json` reads as `null` in the sync host, which the engine treats as "deleted here" and turns into a delete on the server.
+
+**Decision.**
+1. **Durable writes.** `writeFileAtomic` (and every other temp-and-rename in the app) flushes the temp file before the rename and the folder after it (best effort; Windows has no folder flush). Time log appends are flushed.
+2. **Three states in every reader.** A board or list file is *missing* (ENOENT), *unreadable* (locked, damaged) or *a board*. Only *missing* may mean "deleted" or "new". The sync host throws `DocUnreadableError` for an unreadable document; the engine skips that document for the round and never deletes it.
+3. **Recover, don't seed.** `loadBoardFrom` keeps a damaged file aside and loads the newest good candidate: `<board>.bak` (durable copy of the previous good file, at most every 10 min), `backups/daily/` (14 days), `backups/board-v*.json`, and for the open board the sync base. The result is written back and a `recovered` marker (`<board dir>/sync/recovered/<doc>.json` holding the recovered body) is left for sync. Only with no candidate is the seed used, and it is marked the same way.
+4. **A recovered board merges, it does not upload.** When the engine finds a `recovered` marker it downloads the server's copy and merges with the recovered body as the base (`mergeBoards(recovered, local, server)`), so the server's newer content wins and only edits made after the recovery travel. Then the marker is removed.
+5. **The server refuses a silent wipe.** A board upload that replaces a board with content by an empty board (only mother windows, nothing in them, no edges) is refused (`409 wipe`) unless the request says `X-KRNL0-Intent: reset` (Settings › Reset board, `krnl board reset`). Deleting the `boards` list is refused. New clients treat `wipe` like a recovered board (take the server's copy and merge); older clients see a conflict, merge, are refused again and pause, so they never apply it.
+6. **The server keeps history.** Each document keeps its last 50 revisions (bodies `<doc>.r<rev>.json`; a delete keeps them too). `GET /api/v1/docs/<name>/history` and `POST /api/v1/docs/<name>/restore { rev }` (restore writes the old body as a **new** revision, so every device pulls it), `krnl0 docs history|restore` on the server and `krnl sync history|restore` in the app.
+
+**Not chosen.** (1) A journal / write-ahead log for board.json: more moving parts for the same guarantee that `fsync` + `.bak` already give. (2) Refusing any upload that removes "a lot": a real clean-up would be refused; only the empty board is unambiguous. (3) Telling the user about the recovery (owner rule: no technical notices); `krnl board info` and the log say which copy was used. (4) Restoring a server backup with `krnl0 restore` for single-board mistakes: it moves every document's revision backwards, which clients ignore (`base.rev >= rev`).
+
+**Consequences.** Sync engine gains the `recovered` path and the `wipe` reason; `SyncHost` gains `recovered(name)` / `clearRecovered(name)`; `DesktopHost.read` throws for unreadable files; the transport sends the reset intent. The server's `sweep()` keeps history bodies and removes only bodies newer than the meta (crash leftovers). Server backups grow by the history (about 50 × board size per board).
+
+## Decision 72 — Analytics as posters: one big figure, one big chart, a colour per measure (2026-12-09)
+
+**Status:** Accepted (owner, 2026-12-09: "complete overhaul of the UI, minimize the text and exaggerate the visuals … keep the same categories"; picked draft A "Poster" of four on the canvas "KRNL0 Analytics redesign — drafts", with "use more colors in it"). Requirements: [analytics-window.md](../06-requirements/analytics-window.md) F16–F21. Supersedes the composition parts of Decisions 57–58 (summary sentences, title rows, one hue per chart); the frame of Decision 59 stands.
+
+**Context.** The Analytics pages were a grid of equal cards, each with a title row, and the Summary was a headline and a list of sentences. The owner found it outdated, wordy and out of place in the app.
+
+**Decision.**
+1. **A page is one element** (`[data-page-item][data-page-id]`, `Pages.tsx`), one per page in PagedView, so pages snap whole and a dropped page (Easy) or a hidden card leaves no gap. `guide.ts` gives each card a page and a role: lead, main or tile.
+2. **Poster layout** (`analytics.css`, container queries on the page): the big figure (`Hero`) and its figures, the main chart filling the rest, small charts in tiles. Wide: a left column (figure, tiles) beside the main chart.
+3. **Plain HTML charts** (`PosterCharts.tsx`): columns with round gridlines and a dashed average, a weekday × hour grid, a year of days, labelled rows, a band, bullet rows (plan outline, spent fill, over in rust), plan columns, stacked tag columns, now-and-before bars, habit days. No SVG sizing loops; every chart fills its box.
+4. **A hue per measure** from theme colours pulled toward the theme's ink (`--an-focus`, `--an-tasks`, `--an-habits`, `--an-sessions`, `--an-plan`, `--an-over`, `--an-break`). No colour literals in the Analytics files, so the app-wide theme being designed elsewhere carries over.
+5. **Lists never hide items.** A list that does not fit flips in pages of whole rows (an inner PagedView); no "+N more".
+6. Same card ids, view names, commands, CLI and data; `summarizeAnalytics` also returns the facts behind its sentences (`best`).
+
+**Not chosen.** B "Bento" (tiles of numbers, the Summary showing only shapes), C "Tracks" (one shared day axis for every metric), D "Instrument" (clock-face figures, counted blocks): the owner picked A. Donuts and radar stay out (Decision 57).
+
+**Amended (owner, 2026-12-09, "there is no rule, no design").** One layout standard for every page (analytics-window F22): row 1 the answer with its figures, row 2 the main chart with the small charts at its right; one left edge; four text styles; figures in a band of equal cells, label above number; a chart's switch in its title row; nothing centred; a quiet sentence when there is no answer yet.
+
+**Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
+

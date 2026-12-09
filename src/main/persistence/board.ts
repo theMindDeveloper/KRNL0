@@ -2,10 +2,11 @@
 // Both the Electron main process (handlers.ts) and the sys CLI
 // (sys/commands/*.ts) read/write through this module.
 
-import { copyFileSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'fs';
+import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { fileWritten } from '../sync/observers';
 import { migrateBoard, seedBoard } from '../../shared/boardMigrate';
+import { keepLastGood, markRecovered, noteRecovery, recoverBoard } from './recovery';
 
 // The migrations live in shared/ so the web app runs the very same code.
 export { migrateBoard, migrateCanvases, migrateWhenModel, seedBoard } from '../../shared/boardMigrate';
@@ -85,8 +86,28 @@ export function loadBoardFrom(boardPath: string, opts: { seedIfCorrupt?: boolean
     // Callers that would merge with or write over this file get an error, not
     // an empty board: merging against the seed reads as "everything deleted".
     if (opts.seedIfCorrupt === false) throw new BoardCorruptError('board.json is damaged (a copy was kept as board.json.corrupt-…)', err);
+    // Decision 71 F3: the newest good copy, never a fresh board while one exists.
+    return recoverInPlace(boardPath);
   }
   return seedBoard();
+}
+
+/**
+ * F3/F4 — replace a damaged board file by its newest good copy: tell sync it
+ * was recovered (marker first, so the write below is never taken for an
+ * edit), write it back so the next start is normal, and note it for this run.
+ */
+export function recoverInPlace(boardPath: string): unknown {
+  const rec = recoverBoard(boardPath);
+  markRecovered(boardPath, rec.board, rec.source);
+  try {
+    saveBoardTo(boardPath, rec.board, { keepCopy: false });
+  } catch (err) {
+    console.error('[board] recovered board not written back', err);
+  }
+  noteRecovery({ path: boardPath, source: rec.source, at: new Date().toISOString() });
+  console.warn(`[board] ${boardPath} was damaged; recovered from ${rec.source}`);
+  return rec.board;
 }
 
 /**
@@ -119,19 +140,52 @@ export function sleepSync(ms: number): void {
 }
 
 /**
- * Write `text` to `path` atomically: write a sibling temp file, then rename it
- * over the target. A crash mid-write leaves the old file intact instead of a
- * truncated one. On Windows, rename can fail transiently (EPERM/EBUSY) while
- * antivirus or another reader holds the file, so it is retried briefly.
+ * Write `data` to `file` and flush it to the disk before returning (Decision 71).
+ * Without the flush, a power cut can leave a file whose size was recorded but
+ * whose bytes never reached the disk: all zeros.
  */
-export function writeFileAtomic(path: string, text: string): void {
+export function writeFileDurable(file: string, data: string | Uint8Array): void {
+  const fd = openSync(file, 'w');
+  try {
+    if (typeof data === 'string') writeSync(fd, data, null, 'utf-8');
+    else writeSync(fd, data);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Flush a folder's entries (the rename) where the OS allows it; Windows does not. */
+export function fsyncDir(dir: string): void {
+  if (process.platform === 'win32') return;
+  let fd: number | null = null;
+  try {
+    fd = openSync(dir, 'r');
+    fsyncSync(fd);
+  } catch { /* not supported on this file system */ } finally {
+    if (fd !== null) try { closeSync(fd); } catch { /* ignore */ }
+  }
+}
+
+/** Test hook: counts flushes, so tests can prove a write was durable. */
+export const durability = { flushes: 0 };
+
+/**
+ * Write `text` to `path` atomically and durably: write a sibling temp file,
+ * flush it to disk, then rename it over the target. A crash mid-write leaves
+ * the old file intact instead of a truncated or zero-filled one. On Windows,
+ * rename can fail transiently (EPERM/EBUSY) while antivirus or another reader
+ * holds the file, so it is retried briefly.
+ */
+export function writeFileAtomic(path: string, text: string | Uint8Array, opts: { notify?: boolean } = {}): void {
   const dir = dirname(path);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   // Unique per writer: two processes (a second app instance, a CLI) must
   // never truncate each other's half-written temp file.
   const tmp = `${path}.${process.pid}-${Math.random().toString(36).slice(2, 8)}.tmp`;
   try {
-    writeFileSync(tmp, text, 'utf-8');
+    writeFileDurable(tmp, text);
+    durability.flushes++;
   } catch (err) {
     try { unlinkSync(tmp); } catch { /* never created */ }
     throw err;
@@ -139,7 +193,8 @@ export function writeFileAtomic(path: string, text: string): void {
   for (let attempt = 0; ; attempt++) {
     try {
       renameSync(tmp, path);
-      fileWritten(path); // Decision 51: the sync service learns about every board / board-list write
+      fsyncDir(dir);
+      if (opts.notify !== false) fileWritten(path); // Decision 51: the sync service learns about every board / board-list write
       return;
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
@@ -185,7 +240,8 @@ export class RendererRevGuard {
 }
 
 /** Throws when the write fails, so callers never report a save that didn't happen. */
-export function saveBoardTo(boardPath: string, data: unknown): void {
+export function saveBoardTo(boardPath: string, data: unknown, opts: { keepCopy?: boolean } = {}): void {
+  if (opts.keepCopy !== false) keepLastGood(boardPath);
   try {
     writeFileAtomic(boardPath, JSON.stringify(data, null, 2));
   } catch (err) {

@@ -156,7 +156,7 @@ export function HabitContextMenu({
             textAlign: 'center',
             fontFamily: 'var(--font-mono)',
             fontSize: 13,
-            color: `var(--${habit.color ?? 'acid'})`,
+            color: `var(--pick-${habit.color ?? 'acid'})`,
           }}
         >
           <HabitIcon icon={habit.icon} size={13} fallback="●" />
@@ -242,7 +242,7 @@ export function HabitContextMenu({
               width: 12,
               height: 12,
               borderRadius: 3,
-              background: `var(--${habit.color ?? 'acid'})`,
+              background: `var(--pick-${habit.color ?? 'acid'})`,
               border: '1px solid var(--paper-3)',
             }}
           />
@@ -275,7 +275,7 @@ export function HabitContextMenu({
                   width: 18,
                   height: 18,
                   borderRadius: 3,
-                  background: `var(--${c})`,
+                  background: `var(--pick-${c})`,
                   border: selected ? '2px solid var(--paper)' : '1px solid var(--paper-3)',
                   outline: selected ? '1px solid var(--ink-3)' : 'none',
                   padding: 0,

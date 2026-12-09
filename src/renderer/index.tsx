@@ -11,10 +11,12 @@ import './styles/tokens.css';
 import './styles/reactflow-theme.css';
 import './styles/chassis.css';
 import './styles/window-frame.css';
+import './styles/themes-2026.css';
 import './styles/launch.css';
 import '@xterm/xterm/css/xterm.css';
 import { installDockThemes } from './styles/dock-themes';
 import { accentTokens, installAccentSync, loadAccent, onAccentChange } from './themes/accent';
+import { installAppFont } from './themes/appFont';
 import { installTaskColors } from './store/taskColors';
 import { installFrameBudget } from './utils/frameBudget';
 
@@ -36,6 +38,7 @@ installDockThemes();
 // frame style (applyFrameTheme); the floating timer has no style, so it writes
 // it here. Either window follows a change made in the other.
 installAccentSync();
+installAppFont();
 if (isPocket) {
   const applyPocketAccent = (): void => {
     const el = document.documentElement;

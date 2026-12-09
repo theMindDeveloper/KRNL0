@@ -46,7 +46,9 @@ describe('board persistence safety', () => {
     saveBoardTo(boardPath, { nodes: [{ id: 'a' }], edges: [] });
     saveBoardTo(boardPath, { nodes: [{ id: 'b' }], edges: [] });
     expect(JSON.parse(readFileSync(boardPath, 'utf-8')).nodes[0].id).toBe('b');
-    expect(readdirSync(tmpDir)).toEqual(['board.json']);
+    // No temp file; the previous board is kept as its last good copy (Decision 71 F2).
+    expect(readdirSync(tmpDir).sort()).toEqual(['backups', 'board.json']);
+    expect(JSON.parse(readFileSync(join(tmpDir, 'backups', 'boards', 'main', 'last.json'), 'utf-8')).nodes[0].id).toBe('a');
   });
 
   it('refuses to hand back the seed when board.json exists but cannot be read', () => {

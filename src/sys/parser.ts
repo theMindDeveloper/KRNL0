@@ -49,6 +49,7 @@ export type SysCommand =
   | { kind: 'task'; sub: 'schedule'; id: string | undefined; at: string | undefined; durationMin: number | undefined }
   | { kind: 'task'; sub: 'unschedule'; id: string | undefined }
   | { kind: 'task'; sub: 'remind'; ref: string | undefined; value: string | undefined }
+  | { kind: 'task'; sub: 'color'; ref: string | undefined; value: string | undefined }
   | { kind: 'task'; sub: 'addNext'; sourceRef: string | undefined; text: string | undefined; durationMin: number | undefined }
   | { kind: 'cal'; sub: 'show'; from: string | undefined; to: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'view'; view: string | undefined; date: string | undefined }
@@ -104,11 +105,16 @@ export type SysCommand =
   | { kind: 'info'; json: boolean }
   | { kind: 'update'; sub: 'status' | 'check'; json: boolean }
   | { kind: 'update'; sub: 'install' | 'open' }
+  | { kind: 'backup'; sub: 'list'; json: boolean }
+  | { kind: 'backup'; sub: 'now' }
+  | { kind: 'backup'; sub: 'restore'; id: string | undefined }
   | { kind: 'sync'; sub: 'status'; json: boolean }
   | { kind: 'sync'; sub: 'connect'; address: string | undefined }
   | { kind: 'sync'; sub: 'pair'; password: string | undefined; code: string | undefined }
   | { kind: 'sync'; sub: 'disconnect' | 'retry' }
   | { kind: 'sync'; sub: 'server'; json: boolean }
+  | { kind: 'sync'; sub: 'history'; board: string | undefined; json: boolean }
+  | { kind: 'sync'; sub: 'restore'; rev: number | undefined; board: string | undefined }
   // Decision 69 — the Views API
   | { kind: 'view'; view: string | undefined; board: string | undefined; json: boolean }
   | { kind: 'service-key'; sub: 'list'; json: boolean }
@@ -133,6 +139,7 @@ export type SysCommand =
   | { kind: 'settings'; sub: 'layout'; layout: string | undefined }
   | { kind: 'settings'; sub: 'station-layout'; preset: string | undefined }
   | { kind: 'settings'; sub: 'grid'; value: string | undefined }
+  | { kind: 'settings'; sub: 'clock-seconds'; value: string | undefined }
   | { kind: 'text'; sub: 'add'; text: string | undefined; at: { x: number; y: number } | undefined; near: string | undefined; look: { kind: string; color?: string } | undefined }
   | { kind: 'text'; sub: 'set'; id: string | undefined; text: string | undefined }
   | { kind: 'text'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
@@ -243,6 +250,7 @@ export type SysCommand =
   | { kind: 'theme'; sub: 'frames'; json: boolean }
   | { kind: 'theme'; sub: 'frame'; value: string | undefined }
   | { kind: 'theme'; sub: 'accent'; value: string | undefined }
+  | { kind: 'theme'; sub: 'font'; value: string | undefined }
   | { kind: 'invalid'; message: string }
 ;
 
@@ -426,6 +434,14 @@ export class SysParser {
     }
 
     // Decision 51 — sync with the owner's KRNL0 server. Bare `sync` = status.
+    // Settings › Backups (owner, 2026-12-08) — copies of the open board on this computer.
+    if (cmd === 'backup' || cmd === 'backups') {
+      if (sub === undefined || sub === 'list' || sub.startsWith('--')) return { kind: 'backup', sub: 'list', json: hasFlag([sub ?? '', ...rest], 'json') };
+      if (sub === 'now') return { kind: 'backup', sub: 'now' };
+      if (sub === 'restore' || sub === 'load') return { kind: 'backup', sub: 'restore', id: rest.find((a) => !a.startsWith('--')) };
+      return { kind: 'invalid', message: `Unknown subcommand: backup ${sub}. Try: backup list | now | restore <id>` };
+    }
+
     if (cmd === 'sync') {
       if (sub === undefined || sub.startsWith('--')) return { kind: 'sync', sub: 'status', json: hasFlag([sub ?? '', ...rest], 'json') };
       if (sub === 'status') return { kind: 'sync', sub: 'status', json: hasFlag(rest, 'json') };
@@ -438,7 +454,14 @@ export class SysParser {
       }
       if (sub === 'disconnect' || sub === 'retry') return { kind: 'sync', sub };
       if (sub === 'server') return { kind: 'sync', sub: 'server', json: hasFlag(rest, 'json') };
-      return { kind: 'invalid', message: `Unknown subcommand: sync ${sub}. Try: sync status | connect <address> | pair --password-stdin | disconnect | retry | server` };
+      // Decision 71 F9 — the server's earlier versions of a board.
+      if (sub === 'history') return { kind: 'sync', sub: 'history', board: rest.find((a) => !a.startsWith('--')), json: hasFlag(rest, 'json') };
+      if (sub === 'restore') {
+        const args = rest.filter((a) => !a.startsWith('--'));
+        const rev = args[0] !== undefined && /^\d+$/.test(args[0]) ? Number(args[0]) : undefined;
+        return { kind: 'sync', sub: 'restore', rev, board: args[1] };
+      }
+      return { kind: 'invalid', message: `Unknown subcommand: sync ${sub}. Try: sync status | connect <address> | pair --password-stdin | disconnect | retry | server | history [board] | restore <rev> [board]` };
     }
 
     // Decision 69 — what other services read (the server's Views API).
@@ -519,6 +542,7 @@ export class SysParser {
       if (sub === 'layout') return { kind: 'settings', sub: 'layout', layout: rest[0] };
       if (sub === 'station-layout') return { kind: 'settings', sub: 'station-layout', preset: rest[0] };
       if (sub === 'grid') return { kind: 'settings', sub: 'grid', value: rest[0] };
+      if (sub === 'clock-seconds') return { kind: 'settings', sub: 'clock-seconds', value: rest[0] };
     }
 
     if (cmd === 'pomo') {
@@ -668,6 +692,9 @@ export class SysParser {
       }
       if (sub === 'unschedule') {
         return { kind: 'task', sub: 'unschedule', id: rest[0] };
+      }
+      if (sub === 'color' || sub === 'colour') {
+        return { kind: 'task', sub: 'color', ref: rest[0], value: rest[1] };
       }
       if (sub === 'remind') {
         return { kind: 'task', sub: 'remind', ref: rest[0], value: rest[1] };
@@ -1067,6 +1094,10 @@ export class SysParser {
         return { kind: 'theme', sub: 'frame', value: rest[0] };
       }
       // The accent colour (Settings → Appearance): #rrggbb, a preset name, or reset.
+      if (sub === 'font') {
+        // A name can have spaces: everything after "font" is the name.
+        return { kind: 'theme', sub: 'font', value: rest.length ? rest.join(' ') : undefined };
+      }
       if (sub === 'accent') {
         return { kind: 'theme', sub: 'accent', value: rest[0] };
       }

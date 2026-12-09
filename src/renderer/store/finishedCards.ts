@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import type { Board } from '../../shared/types';
 import { droppedTaskIds } from '../../shared/droppedPlans';
+import { isRoutine, lastRoutineDate, routineOccurrence, type Habit } from '../components/nodes/HabitNode/types';
 
 export const FINISHED_POLICIES = ['overnight', 'hour', 'keep'] as const;
 export type FinishedPolicy = (typeof FINISHED_POLICIES)[number];
@@ -65,6 +66,55 @@ export function hasLeft(policy: FinishedPolicy, doneMs: number, nowMs: number): 
 }
 
 type Loose = Record<string, unknown>;
+
+/**
+ * When an event is over for good (owner, 2026-12-09: past events stayed on the
+ * board as "ENDED" cards): it has a last day (a one-time event, or a series
+ * ended with "End after this day"), that day has come, and its last
+ * occurrence has finished. The time it finished, or null while any date is
+ * still ahead (a series with no last day never ends).
+ */
+export function eventEndedAt(h: Habit, nowMs: number): number | null {
+  if (!isRoutine(h) || !h.endsOn) return null;
+  if (h.endsOn > localYMD(nowMs)) return null;
+  const last = lastRoutineDate(h, h.endsOn);
+  const day = last ?? h.endsOn;
+  const occ = last ? routineOccurrence(h, last) : null;
+  const endMs = new Date(`${day}T00:00:00`).getTime() + (occ ? occ.endMin : 1440) * 60_000;
+  return endMs > nowMs ? null : endMs;
+}
+
+/**
+ * Ids of event cards (`habit.lane` on an event) to take off the board: the
+ * event is over and the Finished cards rule says it has left (overnight by
+ * default, after an hour, or never with "keep"), timed from its end. The
+ * event itself stays on the Calendar, in the Events list (under Past) and in
+ * history; Show finished brings the cards back.
+ */
+export function finishedEventCardIds(board: Pick<Board, 'nodes'> | null | undefined, policy: FinishedPolicy, nowMs: number): Set<string> {
+  const out = new Set<string>();
+  if (!board || policy === 'keep') return out;
+  const mother = board.nodes.find((n) => n.kind === 'habit' && n.isMother);
+  const habits = ((mother?.state as { habits?: Habit[] } | undefined)?.habits ?? []);
+  if (habits.length === 0) return out;
+  const byId = new Map(habits.map((h) => [h.id, h]));
+  for (const n of board.nodes) {
+    if (n.kind !== 'habit.lane') continue;
+    const h = byId.get(String((n.state as Loose)['habitId'] ?? ''));
+    if (!h) continue;
+    const ended = eventEndedAt(h, nowMs);
+    if (ended !== null && hasLeft(policy, ended, nowMs)) out.add(n.id);
+  }
+  return out;
+}
+
+/** Every card off the board now: finished plans and past events. */
+export function finishedCardIds(board: Pick<Board, 'nodes' | 'edges'> | null | undefined, policy: FinishedPolicy, nowMs: number): Set<string> {
+  const out = finishedTaskIds(board, policy, nowMs);
+  for (const id of finishedEventCardIds(board, policy, nowMs)) out.add(id);
+  return out;
+}
+
 
 /**
  * Ids of done task cards to hide now. Tasks are grouped by subtask links

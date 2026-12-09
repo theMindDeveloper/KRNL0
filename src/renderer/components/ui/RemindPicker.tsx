@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
+import { floatingSurface, popRadiusSm } from './surface';
 
 const LEADS: Array<[number, string]> = [[0, 'At the start'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 h before']];
 
@@ -31,8 +32,8 @@ export function RemindPicker({ x, y, value, onPick, onClose }: Props) {
         onMouseDown={(e) => e.stopPropagation()}
         style={{
           position: 'fixed', left: Math.max(8, Math.min(x, window.innerWidth - W - 8)), top: Math.max(8, Math.min(y, window.innerHeight - 220)),
-          width: W, zIndex: Z.popover, boxSizing: 'border-box', padding: 12, borderRadius: 12, background: 'var(--paper)',
-          border: '1px solid var(--paper-3)', boxShadow: '0 12px 32px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'var(--font-sans)',
+          width: W, zIndex: Z.popover, boxSizing: 'border-box', padding: 12,
+          ...floatingSurface(popRadiusSm(12)), display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'var(--font-sans)',
         }}
       >
         <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>Remind me when it is on the Calendar</div>

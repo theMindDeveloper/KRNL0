@@ -12,6 +12,8 @@ import { getUpdater } from '../updater';
 import { getSync } from '../sync';
 import { getCalendars } from '../calendars/registry';
 import { loadBoardFrom, saveBoardTo, seedBoard, migrateBoard, RendererRevGuard, BoardCorruptError } from '../persistence/board';
+import { recoveriesThisRun } from '../persistence/recovery';
+import { backupNow, listBoardBackups, restoreBoardBackup } from '../persistence/backups';
 import { notifyBoardChanged, windowViewSize } from '../boardIo';
 import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
 import { mergeBoards } from '../../shared/boardMerge';
@@ -262,6 +264,21 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     getCalendars()?.nudge();
   });
 
+  // Settings › Backups (owner, 2026-12-08): see, make and load copies of the open board.
+  ipcMain.handle('backups:list', async () => ({ ok: true, backups: listBoardBackups(BOARD_PATH) }));
+  ipcMain.handle('backups:now', async () => {
+    const r = backupNow(BOARD_PATH);
+    return typeof r === 'string' ? { ok: false, message: r } : { ok: true, entry: r };
+  });
+  ipcMain.handle('backups:restore', async (_e, id: unknown) => {
+    const r = restoreBoardBackup(BOARD_PATH, String(id ?? ''));
+    if (r.ok) notifyBoardChanged(); // the window loads the copy (its stale-save merge keeps the file's board)
+    return r;
+  });
+
+  // Decision 71 F5 — the open board was recovered from a copy during this run.
+  ipcMain.handle('board:recovered', async () => recoveriesThisRun().some((r) => r.path === BOARD_PATH));
+
   // Factory reset — overwrite board.json with a fresh canonical seed and return
   // the loaded (migrated/validated) board so the renderer can adopt it directly.
   // Destructive and intentional: the renderer gates this behind a hold-to-confirm.
@@ -453,9 +470,10 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const env: Record<string, string> = Object.fromEntries(
       Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
     );
-    const pathKey = process.platform === 'win32' ? 'Path' : 'PATH';
+    // The PATH variable as this process spells it ("Path" from Explorer, "PATH" from a shell): two spellings in one environment and the wrong one wins on Windows.
+    const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? (process.platform === 'win32' ? 'Path' : 'PATH');
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
-    if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${process.env[pathKey] ?? process.env['PATH'] ?? ''}`;
+    if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${env[pathKey] ?? ''}`;
     if (rpcServer) {
       env['KRNL0_RPC_SOCKET'] = rpcServer.socketPath;
       env['KRNL0_RPC_TOKEN'] = rpcServer.token;
@@ -576,8 +594,9 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     // Build child environment: inherit process.env, then prepend KRNL0_CLI_DIR
     // to PATH so the krnl binary is reachable (T7), and inject RPC credentials.
     const isWin32 = process.platform === 'win32';
-    const pathKey = isWin32 ? 'Path' : 'PATH';
-    const existingPath = (process.env[pathKey] ?? process.env['PATH'] ?? '');
+    // The PATH variable as this process spells it ("Path" from Explorer, "PATH" when started from a shell).
+    const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? (isWin32 ? 'Path' : 'PATH');
+    const existingPath = process.env[pathKey] ?? '';
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
     const newPath = cliDir ? `${cliDir}${isWin32 ? ';' : ':'}${existingPath}` : existingPath;
     const childEnv: Record<string, string> = Object.fromEntries(

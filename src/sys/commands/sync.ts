@@ -98,3 +98,34 @@ export async function syncServer(port: SyncPort, json: boolean): Promise<SysResu
   if (u.minApp) lines.push(`needs KRNL0 ${u.minApp} or newer on your computers`);
   return { ok: true, message: lines.join('\n'), data: u };
 }
+
+/** `krnl sync history [board]` (Decision 71 F9): the server's earlier versions of a board. */
+export async function syncHistory(port: SyncPort, board: string | undefined, json: boolean): Promise<SysResult> {
+  if (!port.info().configured) return { ok: false, message: 'Sync is off: no server keeps a history. Connect one: krnl sync connect <address>' };
+  try {
+    const h = await port.history(board);
+    if (json) return { ok: true, message: JSON.stringify(h, null, 2), data: h };
+    if (h.revisions.length === 0) return { ok: true, message: `The server has no versions of "${h.board.name}" yet.`, data: h };
+    const lines = [`Versions of "${h.board.name}" on the server (newest first):`];
+    for (const r of h.revisions) {
+      const what = r.deleted ? 'deleted' : r.summary ? `${r.summary.nodes} windows, ${r.summary.items} items` : `${Math.round(r.size / 1024)} KB`;
+      lines.push(`  ${String(r.rev).padStart(5)}  ${new Date(r.updatedAt).toLocaleString()}  ${what}`);
+    }
+    lines.push('Bring one back: krnl sync restore <rev>' + (board ? ` ${board}` : ''));
+    return { ok: true, message: lines.join('\n'), data: h };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** `krnl sync restore <rev> [board]` (Decision 71 F9): an earlier version becomes the newest, on every device. */
+export async function syncRestore(port: SyncPort, rev: number | undefined, board: string | undefined): Promise<SysResult> {
+  if (rev === undefined) return { ok: false, message: 'Usage: krnl sync restore <rev> [board]   (see: krnl sync history)' };
+  if (!port.info().configured) return { ok: false, message: 'Sync is off. Connect a server first: krnl sync connect <address>' };
+  try {
+    const r = await port.restore(rev, board);
+    return { ok: true, message: `Version ${rev} of "${r.board.name}" is back (saved as version ${r.rev}). Every device receives it.`, data: r };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}

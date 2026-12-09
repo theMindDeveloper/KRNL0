@@ -25,6 +25,10 @@ export const FRAME_STYLES = [
   { id: 'blueprint', label: 'Blueprint', sublabel: 'Drafting table', modes: ['light', 'dark'] },
   { id: 'macintosh', label: 'Macintosh', sublabel: '1984 hardware', modes: ['light', 'dark'] },
   { id: 'submarine', label: 'Submarine', sublabel: 'Periscope console', modes: ['dark'] },
+  // The 2026 themes (owner, 2026-12-09), light and dark.
+  { id: 'tonal', label: 'Tonal', sublabel: 'Soft shapes, calm', modes: ['light', 'dark'] },
+  // Shown as "Digital" (owner, 2026-12-09); the id stays 'cinema' so saved choices keep working.
+  { id: 'cinema', label: 'Digital', sublabel: 'Sharp pro studio', modes: ['light', 'dark'] },
 ] as const satisfies readonly FrameStyleInfo[];
 
 export type FrameStyleId = (typeof FRAME_STYLES)[number]['id'];

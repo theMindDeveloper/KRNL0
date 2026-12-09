@@ -337,16 +337,11 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-unsched__text span { font-size: 11px; color: var(--ink-2); }
 .cal-unsched > svg { pointer-events: none; flex-shrink: 0; }
 
-/* A tracked span still running: its stripes crawl while it grows. */
-/* 8px stripes at 135deg repeat every 8 * sqrt(2) = 11.31px down the bar. */
 /* The Clock rail's track (calendar F29): the Clock's ring track, one shade
    lighter than the day; on light paper that shade is halved so the empty
    track stays a quiet line, not a bar. */
 .cal-rail { background: var(--paper-3); }
 [data-theme="light"] .cal-rail { background: color-mix(in srgb, var(--paper-3) 45%, transparent); }
-.cal-live-seg { animation: cal-live-crawl 1.4s linear infinite; }
-@keyframes cal-live-crawl { to { background-position: 0 11.31px; } }
-@media (prefers-reduced-motion: reduce) { .cal-live-seg { animation: none; } }
 
 /* Analytics header: chips give way to the window's width (the gear stays). */
 .an-head { container-type: inline-size; }
@@ -454,6 +449,9 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    transform` layer keeps the scale it was drawn at, so zooming stretched a
    soft picture and it snapped sharp after (the owner: "blur flickering when
    zooming"). This layer is drawn again at each zoom step: sharp throughout.
+   Never give a window (or anything inside the canvas) a transform hint: it
+   keeps the scale it was drawn at and stays soft after a zoom (owner,
+   2026-12-08, twice). canvas-smoothness F14.
    Measured on the owner's board: pan p95 4.3 ms, sharpness mid-zoom as at rest. */
 .krnl-canvas .react-flow__viewport { will-change: opacity; }
 .react-flow__node[data-over-calendar] > * { transform: scale(0.04); opacity: 0 !important; transform-origin: var(--grab-x, 50%) var(--grab-y, 50%); }

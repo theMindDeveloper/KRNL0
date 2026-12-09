@@ -126,7 +126,9 @@ export function dragTarget(a: {
     let best: number | null = null;
     let bd = Infinity;
     const consider = (start: number, dist: number) => { if (dist < bd) { bd = dist; best = start; } };
-    if (withNow && a.nowMark && a.nowMark.day === day && Math.abs(rawS - a.nowMark.min) <= SNAP_NOW_MIN) consider(a.nowMark.min, Math.abs(rawS - a.nowMark.min));
+    // The now line reaches SNAP_NOW_PX on screen (twice the edge reach, which is SNAP_EDGE_PX), and wins over an edge.
+    const nowRange = Math.max(SNAP_NOW_MIN, r * (SNAP_NOW_PX / SNAP_EDGE_PX));
+    if (withNow && a.nowMark && a.nowMark.day === day && Math.abs(rawS - a.nowMark.min) <= nowRange) return a.nowMark.min;
     if (r > 0 && a.edgesOn) {
       for (const e of a.edgesOn(day)) {
         if (Math.abs(rawS - e) <= r) consider(e, Math.abs(rawS - e));
@@ -154,11 +156,39 @@ export function dragTarget(a: {
   return { day, startMin: s, endMin: s + len };
 }
 
+/**
+ * The step (minutes) a drag moves in, from how tall an hour is drawn (screen
+ * px). 5 minutes wherever 5 minutes can be aimed at (owner, 2026-11-24: "15
+ * was too coarse"); in a small Calendar, where 5 minutes is under 4 px, it
+ * steps by 15, then 30, so a half hour can always be hit (owner, 2026-12-09:
+ * "I'm trying to start it at 8:30 but it's not snapping to 8:30").
+ */
+export const MIN_STEP_PX = 4;
+export function dragStepFor(hourScreenPx: number): 5 | 15 | 30 {
+  // A size that could not be measured (a hidden window): the usual 5 minutes.
+  if (!Number.isFinite(hourScreenPx) || hourScreenPx <= 0) return 5;
+  const pxPerMin = hourScreenPx / 60;
+  for (const s of [5, 15] as const) if (s * pxPerMin >= MIN_STEP_PX) return s;
+  return 30;
+}
+
 /** How far (screen px) an edge reaches for another block's edge. */
 export const SNAP_EDGE_PX = 6;
 
-/** How close (minutes) a start must be to the time now to snap onto it. */
+/** How close (minutes) a start must be to the time now to snap onto it — at least. */
 export const SNAP_NOW_MIN = 4;
+
+/**
+ * Owner, 2026-12-08: "when I point at the red line it should start from the
+ * now line". The now line reaches this far on screen (px) at any zoom, so it
+ * can be hit by pointing at it, not only within a few minutes.
+ */
+export const SNAP_NOW_PX = 12;
+
+/** How many minutes the now line reaches, given how many screen px one minute takes. */
+export function nowReachMin(pxPerMin: number, minMin: number = SNAP_NOW_MIN): number {
+  return pxPerMin > 0 ? Math.max(minMin, SNAP_NOW_PX / pxPerMin) : minMin;
+}
 
 /** The real time now as a day and a minute (local). */
 export function nowMark(date: Date = new Date()): { day: string; min: number } {

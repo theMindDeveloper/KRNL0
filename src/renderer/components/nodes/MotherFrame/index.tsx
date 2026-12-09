@@ -122,7 +122,8 @@ export function MotherFrame({
   // Dependency on position.x/y: re-registers when node is swapped so the
   // closure captures the new flow coordinates.
   useLayoutEffect(() => {
-    if (variant === 'station') return;
+    // No badge drawn (SHOW_SLOT_BADGE): nothing to track, so no frame loop either.
+    if (variant === 'station' || !SHOW_SLOT_BADGE) return;
 
     let cachedX = NaN;
     let cachedY = NaN;

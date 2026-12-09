@@ -7,18 +7,19 @@
  */
 
 import { useMemo, useCallback, useState, useEffect, useLayoutEffect, useRef, createContext, useContext, memo, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createSmoothZoom } from './smoothZoom';
 import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes/CalendarNode/calendarDrag';
 import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
 import { afterPaint } from '../../utils/afterPaint';
 import { toneVarForTask } from '../../utils/taskColor';
 import { createPortal } from 'react-dom';
 import { scheduleBatch } from '../../utils/rafBatcher';
+import { CanvasMiniMap } from './CanvasMiniMap';
 import { rfToScreen, updateViewport, updateCanvasRect } from '../../utils/viewportBus';
 import { useCameraEnsureVisible } from '../../utils/cameraEnsureVisible';
 import {
   ReactFlow,
   Controls,
-  MiniMap,
   Panel,
   BaseEdge,
   getBezierPath,
@@ -56,10 +57,10 @@ import { useDrawStore } from '../../store/drawStore';
 import type { TextLook } from '../nodes/TextNode/types';
 import { ChassisLayer } from '../ChassisLayer';
 import { CanvasGrid } from './CanvasGrid';
-import { createCanvasLayer, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
+import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
 import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
-import { finishedClockKey, finishedTaskIds, useFinishedCards } from '../../store/finishedCards';
+import { finishedCardIds, finishedClockKey, useFinishedCards } from '../../store/finishedCards';
 import { ContextMenu } from '../ContextMenu';
 import { ingestImageFile, imageRejectReason, initialDisplaySize } from './dropImage';
 import { classifyFile, classifyUrl } from './dropMedia';
@@ -224,6 +225,7 @@ const SwapButtonNode = memo(function SwapButtonNode({
     let cursorY = 0;
     let btnCX = 0;
     let btnCY = 0;
+    let wasNear: boolean | null = null;
 
     const onPointerMove = (e: PointerEvent) => {
       cursorX = e.clientX;
@@ -245,6 +247,8 @@ const SwapButtonNode = memo(function SwapButtonNode({
         const dx = cursorX - btnCX;
         const dy = cursorY - btnCY;
         const near = (dx * dx + dy * dy) < PROXIMITY_SQ;
+        if (near === wasNear) return; // nothing changed: no style write
+        wasNear = near;
         btn.style.opacity = near ? '1' : '0';
         btn.style.pointerEvents = near ? 'all' : 'none';
       },
@@ -450,6 +454,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const updateNodeInternals = useUpdateNodeInternals();
   // React Flow's own store (the edge auto-pan switch, Decision 63).
   const rfStore = useStoreApi();
+  // canvas-smoothness F15 — every window on whole device pixels once the zoom rests
+  // (a window's own GPU layer between pixels was drawn blurred).
+  useEffect(() => installNodeSnap(rfStore as never, () => canvasContainerRef.current), [rfStore]);
 
   // Dock-frame variant (classic | synthesizer | telemetry | phosphor).
   // Hook applies `data-dock` to <html> and persists in localStorage.
@@ -592,8 +599,14 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   useEffect(() => {
     const el = canvasContainerRef.current;
     if (!el) return;
+    // canvas-smoothness F13 — a notch glides to its zoom instead of jumping.
+    const glide = createSmoothZoom(getViewport, (vp) => setRfViewport(vp));
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    // Grabbing the canvas (a pan or a drag) ends a glide at once.
+    const onDown = (): void => glide.stop();
+    el.addEventListener('pointerdown', onDown, { capture: true });
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) return; // pinch-zoom or explicit modifier — let RF handle
+      if (e.ctrlKey || e.metaKey) { glide.stop(); return; } // pinch-zoom or explicit modifier — let RF handle
       // Mouse-wheel heuristic: large integer deltaY, no horizontal component,
       // or non-pixel deltaMode (lines/pages). Trackpads emit small fractional
       // values, often with a deltaX component during inertia.
@@ -606,23 +619,19 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       if (e.target instanceof Element && e.target.closest('.nowheel, .krnl-popover')) return;
       e.preventDefault();
       e.stopPropagation();
-      const vp = getViewport();
       const rect = el.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      // Exponential zoom feels right across delta magnitudes; 0.0015 per delta
-      // unit gives ~17% per notch on a typical 120-unit wheel tick.
-      const factor = Math.exp(-e.deltaY * 0.0015);
-      const nextZoom = Math.min(4, Math.max(0.25, vp.zoom * factor));
-      if (nextZoom === vp.zoom) return;
-      const k = nextZoom / vp.zoom;
-      const nextX = cx - (cx - vp.x) * k;
-      const nextY = cy - (cy - vp.y) * k;
-      setRfViewport({ x: nextX, y: nextY, zoom: nextZoom });
+      // Exponential zoom (~17% per 120-unit notch), eased over ~150 ms around the pointer.
+      // deltaMode 1 (lines) is ~40 px a line.
+      const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      glide.wheel(dy, e.clientX - rect.left, e.clientY - rect.top, reduce?.matches ?? false);
     };
     // Capture + non-passive so we beat RF's listener and can preventDefault.
     el.addEventListener('wheel', onWheel, { capture: true, passive: false });
-    return () => el.removeEventListener('wheel', onWheel, { capture: true });
+    return () => {
+      glide.stop();
+      el.removeEventListener('wheel', onWheel, { capture: true });
+      el.removeEventListener('pointerdown', onDown, { capture: true });
+    };
   }, [getViewport, setRfViewport]);
 
   // ── Fit-view on first launch (Architect Amendment B) ──────────────────────
@@ -1478,7 +1487,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // whose kind has a registered layer (tasks / texts / images) are affected;
     // mothers + frames + habits stay visible regardless. Spread-clone only the
     // ones that need `hidden:true` so identity is preserved for unaffected nodes.
-    const leftBoard = showFinished ? new Set<string>() : finishedTaskIds(board, finishedPolicy, Date.now());
+    // Finished plans and past events (finishedCards.ts) leave by the same rule.
+    const leftBoard = showFinished ? new Set<string>() : finishedCardIds(board, finishedPolicy, Date.now());
     const filteredBase = baseNodes.map((rf, idx) => {
       const node = sourceNodes[idx];
       if (!node) return rf;
@@ -1603,7 +1613,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     });
   }, []);
 
-  const onNodesChange = useCallback(
+  const applyNodeChangesNow = useCallback(
     (allChanges: NodeChange<KrnlRFNode>[]) => {
       // Decision 63 (performance) — a card carried over a Calendar is in the
       // box, unseen: the canvas does not redraw it on every move (it is drawn
@@ -1733,6 +1743,37 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // commitDragEnd is stable (declared just below via useCallback)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [updateNode, triggerBump]
+  );
+
+  // canvas-smoothness F11 (owner, 2026-12-08: dragging windows was laggy) — a
+  // mouse can report up to 1000 moves a second, and each one re-rendered the
+  // whole canvas (up to four renders per frame on a 240 Hz screen). Moves
+  // while dragging are gathered and applied once per frame, the latest place
+  // per window; anything else (the drop, a select, a resize) applies at once,
+  // after the gathered moves, so the order is kept.
+  const pendingMoves = useRef<Map<string, NodeChange<KrnlRFNode>> | null>(null);
+  const movesFrame = useRef<number | null>(null);
+  const flushMoves = useCallback(() => {
+    if (movesFrame.current !== null) { cancelAnimationFrame(movesFrame.current); movesFrame.current = null; }
+    const moves = pendingMoves.current;
+    pendingMoves.current = null;
+    if (moves && moves.size > 0) applyNodeChangesNow([...moves.values()]);
+  }, [applyNodeChangesNow]);
+  useEffect(() => () => { if (movesFrame.current !== null) cancelAnimationFrame(movesFrame.current); }, []);
+  const onNodesChange = useCallback(
+    (allChanges: NodeChange<KrnlRFNode>[]) => {
+      const dragMoves = allChanges.length > 0 && allChanges.every((c) => c.type === 'position' && c.dragging === true);
+      if (dragMoves) {
+        const moves = pendingMoves.current ?? new Map<string, NodeChange<KrnlRFNode>>();
+        for (const c of allChanges) if (c.type === 'position') moves.set(c.id, c);
+        pendingMoves.current = moves;
+        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushMoves(); });
+        return;
+      }
+      flushMoves();
+      applyNodeChangesNow(allChanges);
+    },
+    [applyNodeChangesNow, flushMoves],
   );
 
   // ── commitDragEnd ─────────────────────────────────────────────────────────
@@ -2091,18 +2132,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           colored rect so the user can see the board layout at a glance and
           click-to-pan to a region. nodeColor is a module-level function so
           the browser doesn't allocate a new closure per paint. */}
-      <MiniMap
-        position="bottom-right"
-        pannable
-        zoomable
-        nodeColor={miniMapNodeColor}
-        nodeStrokeWidth={2}
-        maskColor="rgba(14, 13, 11, 0.55)"
-        style={{
-          width: 160,
-          height: 120,
-        }}
-      />
+      {/* canvas-smoothness F9 — our own minimap: React Flow's repainted every window on every pan frame. */}
+      <CanvasMiniMap nodeColor={miniMapNodeColor} />
 
       {/* Mother-row chassis (synthesizer / telemetry variants).
           Renders in flow coordinates behind the 6 fixed mother nodes via

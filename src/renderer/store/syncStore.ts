@@ -10,9 +10,16 @@ import { readServerUpdate, type ServerUpdate, type ServerUpdateResult } from '..
 
 interface SyncStore {
   info: SyncInfo | null;
+  /** Decision 71 F10: the last board save failed (the board is still in this window; the next change tries again). */
+  saveFailed: boolean;
 }
 
-export const useSyncStore = create<SyncStore>(() => ({ info: null }));
+export const useSyncStore = create<SyncStore>(() => ({ info: null, saveFailed: false }));
+
+/** Called after every board save attempt. */
+export function noteSaveResult(ok: boolean): void {
+  if (useSyncStore.getState().saveFailed !== !ok) useSyncStore.setState({ saveFailed: !ok });
+}
 
 const STATES = new Set(['off', 'connecting', 'synced', 'syncing', 'offline', 'paused', 'update', 'signed-out']);
 
@@ -40,7 +47,9 @@ export function useSyncBridge(): void {
 export interface ChipLook { label: string; tone: 'acid' | 'cyan' | 'amber' | 'rust' | 'quiet' }
 
 /** The saved badge's words and colour for each state (server-sync.md F6). */
-export function chipLook(info: SyncInfo | null): ChipLook {
+export function chipLook(info: SyncInfo | null, saveFailed = false): ChipLook {
+  // The one thing the badge must never say wrongly is "saved" (Decision 71 F10).
+  if (saveFailed) return { label: 'not saved', tone: 'rust' };
   if (!info || !info.configured) return { label: 'saved', tone: 'acid' };
   switch (info.state) {
     case 'synced': return { label: 'saved · synced', tone: 'acid' };

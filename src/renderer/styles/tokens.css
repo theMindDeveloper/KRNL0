@@ -309,43 +309,11 @@
   100% { transform: translateY(0);    }
 }
 
-/* ClockNode — active-task arc breathes via drop-shadow blur (PR5). */
-@keyframes clock-arc-pulse {
-  0%, 100% { filter: drop-shadow(0 0 4px  currentColor); }
-  50%      { filter: drop-shadow(0 0 10px currentColor); }
-}
-
-/* ClockNode — now-pointer centre dot does a small breathe so it reads
-   as alive without bleeding glow past the node's clip box.
-   transform-box: fill-box keeps the scale centred on the SVG circle
-   rather than the page origin. */
-@keyframes clock-now-pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.12);
-    opacity: 0.85;
-  }
-}
-
 /* HabitSwapModal — time picker mount-in animation. Small fade + slide up so
    the picker doesn't pop into place when the modal opens or re-renders. */
 @keyframes krnl-time-picker-in {
   0%   { opacity: 0; transform: translateY(4px) scale(0.98); }
   100% { opacity: 1; transform: translateY(0)   scale(1);    }
-}
-
-/* ClockNode — continuous 60s sweep for the second hand. CSS-driven so the
-   hand glides smoothly without forcing a 1Hz React re-render of the whole
-   clock SVG (the Wave C+ stutter fix). The wrapping <g> sets
-   transform-origin to the clock center (120px,120px) and uses
-   `animation-delay: -${initialSecs}s` so the starting angle matches the
-   current wall-clock seconds at mount. */
-@keyframes clock-sec-sweep {
-  from { transform: rotate(-90deg); }
-  to   { transform: rotate(270deg); }
 }
 
 /* CalendarNode — habit-drop confirmation pulses an acid ring outward (PR7). */
@@ -879,6 +847,41 @@ select option { background: var(--paper); color: var(--ink); }
   --task-16: oklch(0.75 0.13 312);
   --task-17: oklch(0.75 0.13 92);
   --task-18: oklch(0.75 0.13 232);
+}
+
+/* ── Colours you pick (owner, 2026-12-09) ────────────────────────────────
+   A colour picked for a task, event, habit, tag or linked calendar is saved
+   as a name ("rust", "teal"…). It used to be looked up in the theme's own
+   tokens, so changing the theme (or the accent) changed your colours: Studio
+   turned "rust" white, Tonal turned "Green" blue. These stay the same in every
+   theme and with every accent; only light and dark differ. Themes never set
+   --pick-*. */
+:root {
+  --pick-acid:  #6f9a1c;
+  --pick-moss:  #7a8f5a;
+  --pick-teal:  #5fa3a8;
+  --pick-cyan:  #1aa9c2;
+  --pick-lilac: #9c8ec4;
+  --pick-plum:  #6b4ea8;
+  --pick-rose:  #c87080;
+  --pick-rust:  #c8553d;
+  --pick-amber: #d9a55a;
+  --pick-spine: #5e7d1d;
+  --pick-sand:  #b8a17a;
+  --pick-ink:   var(--ink);
+}
+[data-theme="dark"] {
+  --pick-acid:  #c9f158;
+  --pick-moss:  #8fa66a;
+  --pick-teal:  #5fa3a8;
+  --pick-cyan:  #22d3ee;
+  --pick-lilac: #9c8ec4;
+  --pick-plum:  #9277d6;
+  --pick-rose:  #c87080;
+  --pick-rust:  #ee8466;
+  --pick-amber: #d9a55a;
+  --pick-spine: #7ea22b;
+  --pick-sand:  #b8a17a;
 }
 
 /* Placeholders follow the theme (the browser's grey was 3.9:1 on dark windows). */

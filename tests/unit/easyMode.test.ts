@@ -8,7 +8,7 @@ import { BoardSchema } from '../../src/shared/schemas/board.schema';
 import { isEasyBoard } from '../../src/renderer/store/uiMode';
 import { spanTone } from '../../src/renderer/store/spanTags';
 import { segmentMenuItems, taskMenuItems } from '../../src/renderer/components/ContextMenu/scheduleMenus';
-import { cardPlacement, pagesFor } from '../../src/renderer/components/nodes/AnalyticsNode/guide';
+import { pagesFor } from '../../src/renderer/components/nodes/AnalyticsNode/guide';
 
 vi.mock('electron', () => ({ app: { getName: vi.fn(() => 'krnl0-test') }, BrowserWindow: { getAllWindows: vi.fn(() => []) } }));
 
@@ -65,8 +65,7 @@ describe('Easy mode UI rules', () => {
     // task, so the page showed one "untagged" row — and tags, which Easy hides.
     expect(ids).not.toContain('log');
     expect(pagesFor(false).length - ids.length).toBe(3);
-    expect(cardPlacement('estimates.kpis', true)).toEqual({ display: 'none' });
-    // summary, activity, year, hours, insights → 'insights' is page index 4 → grid row 9
-    expect(cardPlacement('insights.radar', true).gridRow).toBe('9 / span 1');
+    // Decision 72: pages are whole elements, so a dropped page leaves no gap behind.
+    expect(ids).toEqual(['summary', 'activity', 'year', 'hours', 'insights', 'spread', 'habits']);
   });
 });

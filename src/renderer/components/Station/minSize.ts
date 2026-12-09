@@ -7,7 +7,10 @@
  * more than a fair share of its row, so a full row always still fits.
  */
 
-export const MIN_WINDOW = { width: 240, height: 150 } as const;
+// Owner, 2026-12-09 ("make everything have a minimal size so these bugs
+// don't happen"): 240 px tall leaves the Timer room for its digits and its
+// row of buttons (at 219 px the face had 45 px).
+export const MIN_WINDOW = { width: 240, height: 240 } as const;
 
 /** The minimum as a percent string for a panel among `count` in a row `containerPx` long. */
 export function minSizeOf(px: number, containerPx: number, count: number): string {

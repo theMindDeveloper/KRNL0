@@ -59,7 +59,7 @@ describe('canvas cards as the engine carries them', () => {
     seed([habitMother]);
     const taskNode = { id: 't-1', kind: 'todo.task', isMother: false, position: { x: 0, y: 0 }, config: {}, state: { text: 'Write', plannedMin: 50 } } as unknown as Node;
     expect(canvasDragItem(taskNode)).toMatchObject({ kind: 'task', id: 't-1', lenMin: 50, plannedMin: 50 });
-    expect(canvasDragItem(lane('h-run'))).toMatchObject({ kind: 'habit', id: 'h-run', name: 'Run', lenMin: 30, tone: 'var(--rust)' });
+    expect(canvasDragItem(lane('h-run'))).toMatchObject({ kind: 'habit', id: 'h-run', name: 'Run', lenMin: 30, tone: 'var(--pick-rust)' });
     expect(canvasDragItem(lane('ev-lecture'))).toMatchObject({ kind: 'event', repeat: 'weekly', lenMin: 90 });
     expect(canvasDragItem(lane('ev-standup'))).toMatchObject({ kind: 'event', repeat: 'daily' });
     expect(canvasDragItem(lane('ev-dentist'))).toMatchObject({ kind: 'event', repeat: 'once' });

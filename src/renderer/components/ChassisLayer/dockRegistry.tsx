@@ -166,6 +166,23 @@ const SUBMARINE_GLYPH = (
   </svg>
 );
 
+const CINEMA_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="1.5" />
+    <path d="M3 8.5h18M8 8.5V20" opacity="0.6" />
+    <rect x="10" y="11" width="6" height="2.5" rx="0.5" />
+    <rect x="12.5" y="15.5" width="6" height="2.5" rx="0.5" />
+  </svg>
+);
+
+const TONAL_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="6" />
+    <rect x="7" y="14" width="10" height="3" rx="1.5" />
+    <path d="M7 9h6" opacity="0.7" />
+  </svg>
+);
+
 // ── Registry ─────────────────────────────────────────────────────────────────
 
 // Helper preserves literal keys (so DockStyle is a narrow union) while typing
@@ -255,17 +272,35 @@ export const DOCK_REGISTRY = defineRegistry({
     stationPadding: { top: 120, bottom: 116 },
     theme: 'dark-only',
   },
+  // The 2026 themes (owner, 2026-12-09). Chromeless, light and dark. Cinema is shown as "Digital"; its id stays.
+  cinema: {
+    id: 'cinema',
+    manifest: MANIFESTS.cinema,
+    label: 'Digital',
+    sublabel: 'Sharp pro studio',
+    glyph: CINEMA_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+  },
+  tonal: {
+    id: 'tonal',
+    manifest: MANIFESTS.tonal,
+    label: 'Tonal',
+    sublabel: 'Soft shapes, calm',
+    glyph: TONAL_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+  },
 });
 
 // ── Derived ──────────────────────────────────────────────────────────────────
 
 export type DockStyle = keyof typeof DOCK_REGISTRY;
 export const DOCK_STYLES = Object.keys(DOCK_REGISTRY) as DockStyle[];
-export const DEFAULT_DOCK_STYLE: DockStyle = 'pro';
+// Tonal is the default look (owner, 2026-12-09: "I would even pick it as the default").
+export const DEFAULT_DOCK_STYLE: DockStyle = 'tonal';
 /** The styles a person can pick (Settings → General → Appearance). The others
- *  stay in the code but are not offered, and a saved one falls back to Pro
+ *  stay in the code but are not offered, and a saved one falls back to the default
  *  (owner, 2026-11-20: "keep just Paper and Pro"). */
-export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro'];
+export const VISIBLE_DOCK_STYLES: DockStyle[] = ['tonal', 'cinema', 'pro', 'classic'];
 
 /** Convenience: read theme constraint for a given style (TopBar dark-only). */
 export function isDarkOnly(style: DockStyle): boolean {

@@ -31,6 +31,62 @@ export interface ContextMenuItem {
   /** A row the menu wants you to find (Decision 64: Add your calendars): an acid-tinted pill. */
   accent?: boolean;
   testId?: string;
+  /** The colour dots of a "Colour" row (owner, 2026-12-08), shown in place of
+   *  the menu once that row is chosen. */
+  swatches?: MenuSwatches;
+  /** A small dot at the right: the current colour (a CSS colour). */
+  dot?: string;
+}
+
+export interface MenuSwatches {
+  options: ReadonlyArray<{ id: string; label: string }>;
+  /** The chosen colour id, or null when automatic / none. */
+  value: string | null;
+  /** Offer "Auto" (back to the automatic colour); null is passed to onPick. */
+  auto?: boolean;
+  onPick: (id: string | null) => void;
+}
+
+/** The dots of a Colour row (shown once the row is chosen): five a line, and
+ *  for plans one quiet "Automatic" line under them. */
+function SwatchRow({ item, onDone }: { item: ContextMenuItem; onDone: () => void }) {
+  const sw = item.swatches!;
+  const pick = (id: string | null): void => { sw.onPick(id); onDone(); };
+  return (
+    <div role="group" aria-label={item.label} data-testid={item.testId} style={{ padding: '6px 12px 6px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 18px)', gap: 8, justifyContent: 'space-between' }}>
+        {sw.options.map((o) => {
+          const on = o.id === sw.value;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              title={o.label}
+              aria-label={o.label}
+              aria-pressed={on}
+              data-testid={`swatch-${o.id}`}
+              className="cm-swatch"
+              onClick={() => pick(o.id)}
+              style={{ width: 18, height: 18, borderRadius: '50%', padding: 0, cursor: 'pointer', border: 'none', background: `var(--pick-${o.id})`, boxShadow: on ? '0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent)' }}
+            />
+          );
+        })}
+      </div>
+      {sw.auto && (
+        <button
+          type="button"
+          data-testid="swatch-auto"
+          aria-pressed={sw.value === null}
+          onClick={() => pick(null)}
+          className="cm-swatch-auto"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginTop: 8, padding: '5px 0 1px', border: 'none', borderTop: '1px solid var(--paper-3)', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, color: sw.value === null ? 'var(--ink)' : 'var(--ink-2)' }}
+        >
+          <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', boxShadow: sw.value === null ? 'inset 0 0 0 3px var(--ink)' : 'inset 0 0 0 1.5px var(--ink-3)' }} />
+          Automatic
+        </button>
+      )}
+    </div>
+  );
 }
 
 export interface ContextMenuProps {
@@ -116,7 +172,12 @@ export function ContextMenu({ x, y, items, onDismiss }: ContextMenuProps) {
           {sub.label}
         </button>
       )}
-      {shown.map((item, i) => item.header ? (
+      {shown.map((item, i) => item.swatches ? (
+        <Fragment key={i}>
+          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: 'var(--paper-3)', margin: '4px 0' }} />}
+          <SwatchRow item={item} onDone={onDismiss} />
+        </Fragment>
+      ) : item.header ? (
         <div
           key={i}
           role="presentation"
@@ -188,6 +249,7 @@ export function ContextMenu({ x, y, items, onDismiss }: ContextMenuProps) {
             )}
             <span style={{ flex: 1 }}>{item.label}</span>
             {item.hint && <span style={{ marginLeft: 16, fontSize: 11, fontWeight: 400, color: item.accent ? 'var(--ink-2)' : 'var(--ink-3)' }}>{item.hint}</span>}
+            {item.dot && <span aria-hidden data-testid="menu-dot" style={{ marginLeft: 16, width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: item.dot, boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent)' }} />}
             {item.children && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ marginLeft: 12, color: 'var(--ink-3)' }}><path d="M9 6l6 6-6 6" /></svg>}
           </button>
         </Fragment>

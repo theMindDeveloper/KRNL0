@@ -5,6 +5,47 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] — 2026-12-09
+
+### Added
+- Data safety (Decision 71, #328): saves are flushed to disk before they replace the board; a damaged board is recovered from its newest good copy (kept per board, last good + 14 daily) instead of a fresh board; sync never treats an unreadable board or board list as deleted, merges a recovered board with the server instead of overwriting it, and sends an empty board only with an explicit intent. Server side in KRNL0 server 0.4.0 (Decision S15): refuses a silent wipe and keeps 50 versions per board.
+- Settings › Backups: every copy of the open board (made by you, daily, last good, before an update) and the server's last versions; Back up now; hold to load (the board as it is now is kept first); a tour.
+- `krnl backup list|now|restore`; `krnl sync history|restore`.
+- Block colour: right-click a plan (Calendar or Clock) or an event (Calendar) › Colour (one row; the dots open from it), ten app colours (and Automatic for plans); `krnl task color <ref> <colour|auto>`.
+- Adding on the Calendar or Clock: pointing near the red now line starts the new plan or event exactly at now.
+- The mouse wheel zooms smoothly: each notch glides to its zoom around the pointer, starting in the next frame (canvas-smoothness F13).
+- In My layout the canvas has the same grip as every window, so it can change places.
+- Settings › Clock › Second hand: Tick (once a second) or Sweep (smooth); `krnl settings clock-seconds tick|sweep`.
+- The Clock has new hands: rounded bars, the hour short and broad, the minute long and slim, and a thin red seconds hand.
+- Settings › Appearance › Font: use any font installed on your computer for the app's words; `krnl theme font <name|default>`.
+
+### Changed
+- Accent colour: a full app-styled colour picker opens on the colour; too-dark colours are lightened just enough.
+- Settings › Connected services: plain rows, no preview; the section icon matches the others.
+- The day recap, week recap, morning card and milestone card are redesigned in the window frame.
+- Canvas smoothness (canvas-smoothness F8–F12): no endless animation inside SVGs (the Clock's second hand ticks once a second), an own minimap that does not redraw while the camera moves, the shared frame loop runs only on demand, a window drag re-renders at most once a frame, and a zoom step redraws less (grid scaled between redraws, resize handles mounted only when needed).
+
+### Fixed
+- The minimap shows your windows again, and no longer grows and snaps back while you move.
+- The dot grid no longer jumps for a frame while you zoom.
+- Windows on the canvas are no longer blurred at some zoom levels (a window resting between screen pixels was smoothed; it now lands on whole pixels).
+- The accent colour picker no longer jumps: the too-dark area is shaded, the knob stops at its edge while you drag, and stays where you let go.
+- Carrying a window in My layout no longer stutters over other windows (the held window only moves and scales; the drop preview slides on the GPU), and Sweep turns the second hand on the GPU with no per-frame work.
+- The Calendar's dashed half-hour line is gone: only the hours are lined.
+- Past events leave the board by the Finished cards rule (overnight by default), and the Events list folds them into a closed Past group; nothing is deleted.
+- Settings › Font: rows no longer squeeze into each other; names are always readable, with a small sample of each font.
+- The Timer's digits are never cut off: the face scales to whatever room it has, and a window in My layout is at least 240 px tall.
+- The Calendar's half-hour line is back, fainter; in a small Calendar a plan can always be dropped on the half hour (it steps by 15 or 30 minutes where 5 cannot be aimed at).
+- Settings › Sounds: "Hear each sound" opens a tidy list instead of a wall of buttons.
+- My layout: the line between windows no longer flashes as the pointer passes; it and the resize cursor show once you rest on the gap, or at once when you press.
+- Two new dark themes in Settings › Appearance: Tonal (now the default), soft shapes, and Digital, a sharp pro studio, each in light and dark, each with its own Timer (round figures; a seven-segment display). The colours you give tasks, events, habits and tags stay the same in every theme; new events get different colours; the Calendar's any-time strip shows an icon.
+- The Clock dial is bigger in the same window; in a wide window its plan list sits beside it.
+- Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
+- No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.
+- The Timer face fits short windows on the Free canvas (the digits were clipped).
+- The saved badge says "not saved" when a save fails.
+- The first-day tour no longer starts after a damaged board was recovered.
+
 ## [0.19.0] — 2026-12-03
 
 ### Added

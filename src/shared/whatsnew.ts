@@ -41,6 +41,57 @@ export interface WhatsNewRelease {
 
 export const RELEASES: readonly WhatsNewRelease[] = [
   {
+    // 0.20: data safety (Decision 71), Backups, a smoother canvas. Pictures reuse earlier plates until the owner approves new art.
+    minor: '0.20',
+    date: 'Dec 2026',
+    summary: 'Your board survives a power cut, backups you can see, a smoother canvas',
+    items: [
+      {
+        label: 'Your board survives anything',
+        kicker: 'New · saves and sync',
+        caption: 'A power cut can no longer empty your board.',
+        title: 'Your board\nsurvives anything.',
+        body: 'Every save now reaches the disk before it replaces the old one. If a board file is ever damaged, KRNL0 opens your newest good copy instead of a fresh board. And one broken computer can no longer empty your phone or your other computers: your KRNL0 server keeps its board, and its last 50 versions.',
+        art: 'sync',
+        action: 'none',
+      },
+      {
+        label: 'Backups you can see',
+        kicker: 'New · Settings › Backups',
+        caption: 'Every copy of your board, one hold away.',
+        title: 'Backups you\ncan see.',
+        body: 'Settings › Backups lists every copy of your board: one while you work, one a day, one before every update, and the ones you make with Back up now. Hold to load one, and the board as it is now is kept as a copy first. With your server, its last versions are there too.',
+        art: 'update',
+        action: 'tour',
+        tour: 'backups',
+      },
+      {
+        label: 'A smoother canvas',
+        kicker: 'Faster · the canvas',
+        caption: 'Less work on every frame you pan or zoom.',
+        title: 'A smoother\ncanvas.',
+        body: 'Zooming, panning and dragging windows do far less work on every frame, and nothing repaints on its own while the canvas sits still. You feel it most on fast screens.',
+        art: 'calmcanvas',
+        action: 'none',
+      },
+    ],
+    more: [
+      'Right-click a plan (Calendar or Clock) or an event (Calendar) to give it one of ten colours.',
+      'Point at the red now line to start a new plan or event exactly at now.',
+      'In My layout the canvas has a grip like every window: drag it to change places.',
+      'The minimap shows your windows again.',
+      'Past events leave the board like finished tasks and fold into Past in the Events list.',
+      'The Clock has new hands, and Settings › Clock lets the second hand tick or sweep.',
+      'Settings › Appearance › Font: any font on your computer for the words in KRNL0.',
+      'No blur anywhere: panels are solid and stay sharp.',
+      'Accent colour: click your colour to pick any colour from a full picker.',
+      'Connected services is a plain list: one row per key, no preview.',
+      'The day and week recaps, the good-morning card and the milestone card are redesigned.',
+      'The Timer\'s digits shrink to fit a short window instead of being cut off.',
+      'Commands: krnl backup list, now and restore; krnl sync history and restore.',
+    ],
+  },
+  {
     // 0.19: the Views API (Decision 69) with the frame fix; pictures in the 0.18 style.
     minor: '0.19',
     date: 'Dec 2026',

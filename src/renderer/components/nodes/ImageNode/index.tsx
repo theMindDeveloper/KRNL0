@@ -99,6 +99,8 @@ export function ImageNode({
   // cursor is within ~48px of the bottom-right corner.
   const corner = useCornerProximity({ threshold: 48 });
   const showHandle = corner.near || selected === true;
+  // Kept mounted for a whole resize, even when the pointer leaves the corner.
+  const [resizing, setResizing] = useState(false);
 
   return (
     <div
@@ -127,42 +129,47 @@ export function ImageNode({
       {/* Resize handle — single bottom-right control with the same
           diagonal-stripe glyph AnalyticsNode uses. Shift held during drag
           keeps the aspect ratio locked. */}
-      <NodeResizeControl
-        position="bottom-right"
-        minWidth={120}
-        minHeight={80}
-        maxWidth={1600}
-        maxHeight={1600}
-        keepAspectRatio={shiftHeld}
-        onResizeEnd={onResizeEnd}
-        style={{
-          background: 'transparent',
-          border: 'none',
-          width: 18,
-          height: 18,
-          right: 2,
-          bottom: 2,
-        }}
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 14 14"
+      {/* canvas-smoothness F11: mounted only while the corner is near or the card selected — React Flow
+          re-scales every mounted handle on each zoom step, and an idle one is a GPU layer of its own. */}
+      {(showHandle || resizing) && (
+        <NodeResizeControl
+          position="bottom-right"
+          minWidth={120}
+          minHeight={80}
+          maxWidth={1600}
+          maxHeight={1600}
+          keepAspectRatio={shiftHeld}
+          onResizeStart={() => setResizing(true)}
+          onResizeEnd={(e, params) => { setResizing(false); onResizeEnd(e, params); }}
           style={{
-            position: 'absolute',
+            background: 'transparent',
+            border: 'none',
+            width: 18,
+            height: 18,
             right: 2,
             bottom: 2,
-            cursor: 'nwse-resize',
-            color: 'var(--ink-4)',
-            pointerEvents: 'none',
-            opacity: showHandle ? 1 : 0,
-            transition: 'opacity 140ms ease',
           }}
-          aria-hidden
         >
-          <path d="M13 5L5 13M13 9L9 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      </NodeResizeControl>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            style={{
+              position: 'absolute',
+              right: 2,
+              bottom: 2,
+              cursor: 'nwse-resize',
+              color: 'var(--ink-4)',
+              pointerEvents: 'none',
+              opacity: showHandle ? 1 : 0,
+              transition: 'opacity 140ms ease',
+            }}
+            aria-hidden
+          >
+            <path d="M13 5L5 13M13 9L9 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </NodeResizeControl>
+      )}
 
       <input
         ref={fileInputRef}

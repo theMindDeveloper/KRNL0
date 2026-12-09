@@ -21,6 +21,7 @@ import { isOneTimeEvent, todayLocal, type HabitState } from '../nodes/HabitNode/
 import { CategoryIcon } from '../nodes/PomoNode/CategoryIcon';
 import { useEasyMode } from '../../store/uiMode';
 import { Z } from './layers';
+import { floatingSurface, popRadius } from './surface';
 
 export interface TaskInfoPopupProps {
   /** A task node id, or `habit-<habitId>` for a habit on the dial. */
@@ -80,14 +81,10 @@ function Shell({ x, y, onClose, children }: { x: number; y: number; onClose: () 
           zIndex: Z.popup,
           width: 300,
           boxSizing: 'border-box',
-          background: 'var(--paper)',
-          border: '1px solid var(--paper-3)',
-          borderRadius: 14,
+          ...floatingSurface(popRadius(14)),
           padding: 16,
           fontFamily: 'var(--font-read)',
           fontSize: 13,
-          color: 'var(--ink)',
-          boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
         }}
       >
         {children}
@@ -198,7 +195,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
     return (
       <Shell x={x} y={y} onClose={onClose}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--${info.color})` }} />
+          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--pick-${info.color})` }} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.name}</span>
           <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{info.once ? 'Event' : 'Repeats'}</span>
         </div>
@@ -221,7 +218,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
   return (
     <Shell x={x} y={y} onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--${info.color})` }} />
+        <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--pick-${info.color})` }} />
         <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.name}</span>
         <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>Habit</span>
       </div>

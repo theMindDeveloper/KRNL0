@@ -19,6 +19,10 @@ import type { Board } from '../../../src/shared/types';
 // EmbeddedCanvasCell pulls in CanvasFlow which imports xyflow CSS; stub it for
 // this DOM test so we exercise the StationLayout wrapper without the full
 // canvas tree.
+// The canvas portal (StableViewportPortal) draws inline here, like React Flow's stubbed ViewportPortal.
+vi.mock('../../../src/renderer/components/Canvas/StableViewportPortal', () => ({
+  StableViewportPortal: ({ children }: { children?: React.ReactNode }) => React.createElement('div', { 'data-testid': 'viewport-portal' }, children),
+}));
 vi.mock('../../../src/renderer/components/Station/EmbeddedCanvasCell', () => ({
   EmbeddedCanvasCell: () => React.createElement('div', { 'data-testid': 'embedded-canvas-cell-stub' }),
 }));

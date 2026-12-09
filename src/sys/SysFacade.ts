@@ -29,6 +29,7 @@ import * as updateCmd from './commands/update';
 import type { UpdaterPort } from '../shared/update';
 import type { SyncPort } from '../shared/sync/port';
 import * as syncCmd from './commands/sync';
+import * as backupCmd from './commands/backup';
 import * as viewsCmd from './commands/views';
 import { textAdd, textSet, textResize, textLook } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
@@ -214,14 +215,19 @@ export class SysFacade {
    * synchronously, so a renderer save cannot slip in between.
    */
   async run(argv: string[]): Promise<SysResult> {
-    // A damaged board.json is never written over by a command (it would start
-    // from an empty board); the open window rewrites it from its own copy.
+    // A damaged board.json is never written over by a command with an empty
+    // board. With the window open, the window rewrites it from its own (newest)
+    // copy; without one, the command recovers it exactly as the app would
+    // (Decision 71 F8) and then runs on the recovered board.
     if (argv.length > 0 && argv[0] !== 'help' && boardFileIsCorrupt(this.deps.boardPath)) {
-      loadBoardFrom(this.deps.boardPath); // keeps a copy aside (once per version)
-      return {
-        ok: false,
-        message: 'board.json is damaged, so nothing was changed (a copy was kept as board.json.corrupt-…). Make any change in the KRNL0 window to write the board back from the open window, then run the command again.',
-      };
+      if (this.deps.hasOpenRenderer()) {
+        try { loadBoardFrom(this.deps.boardPath, { seedIfCorrupt: false }); } catch { /* kept aside (once per version) */ }
+        return {
+          ok: false,
+          message: 'board.json is damaged, so nothing was changed (a copy was kept as board.json.corrupt-…). Make any change in the KRNL0 window to write the board back from the open window, then run the command again.',
+        };
+      }
+      loadBoardFrom(this.deps.boardPath); // recovers in place from the newest good copy
     }
     const parsed = argv.length > 0 ? SysParser.parse(argv) : null;
     if (!parsed || !changesTime(parsed)) return this.runCommand(argv);
@@ -318,6 +324,12 @@ export class SysFacade {
         ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}),
       }, command.value);
     }
+    if (command.kind === 'settings' && command.sub === 'clock-seconds') {
+      return infoCmd.settingsClockSeconds({
+        boardPath: this.deps.boardPath,
+        ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}),
+      }, command.value);
+    }
     if (command.kind === 'settings' && command.sub === 'station-layout') {
       return infoCmd.settingsStationLayout({
         boardPath: this.deps.boardPath,
@@ -400,6 +412,12 @@ export class SysFacade {
       }
     }
 
+    if (command.kind === 'backup') {
+      const r = backupCmd.run(this.deps.boardPath, command);
+      if (r.ok && command.sub === 'restore') this.deps.onBoardChanged?.();
+      return r;
+    }
+
     if (command.kind === 'sync') {
       const sync = this.deps.sync;
       if (!sync) return { ok: false, message: 'Sync runs in the KRNL0 app — run this in its terminal.', data: { exitCode: 2 } };
@@ -410,6 +428,8 @@ export class SysFacade {
         case 'disconnect': return syncCmd.syncDisconnect(sync);
         case 'retry': return syncCmd.syncRetry(sync);
         case 'server': return syncCmd.syncServer(sync, command.json);
+        case 'history': return syncCmd.syncHistory(sync, command.board, command.json);
+        case 'restore': return syncCmd.syncRestore(sync, command.rev, command.board);
       }
     }
 
@@ -563,6 +583,12 @@ export class SysFacade {
       }
       if (command.sub === 'frames') {
         return themeFrames(command.json);
+      }
+      if (command.sub === 'font') {
+        // A per-device preference like the accent: the open window applies it.
+        if (!command.value) return { ok: false, message: 'theme font requires a font name installed on this computer, or default' };
+        if (!this.deps.cliDispatch) return { ok: false, message: 'theme font requires an open renderer window', data: { exitCode: 2 } };
+        return this.deps.cliDispatch('theme.font', { value: command.value });
       }
       if (command.sub === 'accent') {
         // A per-window preference like the frame style: the open window applies it.
@@ -944,6 +970,7 @@ export class SysFacade {
         case 'schedule':   return task.taskSchedule(ctx, command.id, command.at, command.durationMin);
         case 'unschedule': return task.taskUnschedule(ctx, command.id);
         case 'remind':     return task.taskRemind(ctx, command.ref, command.value);
+        case 'color':      return task.taskColor(ctx, command.ref, command.value);
         case 'addNext':    return task.taskAddNext(ctx, command.sourceRef, command.text, command.durationMin);
         // Decision 29 — kind + note
         case 'kind': return task.taskKind(ctx, command.ref, command.taskKind);

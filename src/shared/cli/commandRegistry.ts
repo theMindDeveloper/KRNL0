@@ -33,6 +33,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'schedule', usage: 'task schedule <ref> --at <YYYY-MM-DDTHH:MM> [--duration <min>]', summary: 'Schedule a task at a wall-clock time (cascade anchor)' },
       { name: 'unschedule', usage: 'task unschedule <ref>', summary: 'Clear the scheduled time from a task' },
       { name: 'remind', usage: 'task remind <ref> <minutes-before|off>', summary: 'A system notification before it starts (0 = at the start); works with the window closed' },
+      { name: 'color', usage: 'task color <ref> <acid|moss|teal|cyan|lilac|plum|rose|rust|amber|spine|auto>', summary: 'Its own colour on the Calendar, Clock and Todo (auto = its automatic colour)' },
       { name: 'addNext', usage: 'task addNext <sourceRef> "<text>" [--duration <min>]', summary: 'Add a task after source, at its own time where source ends' },
       { name: 'list', usage: 'task list [<todoId>] [--json]', summary: 'List tasks, optionally filtered by TodoNode. IDs/refs accept ≥4-char prefix or unique text.' },
       { name: 'kind', usage: 'task kind <ref> <focus|event>', summary: 'Task kind (event only since #180 — focus is refused). Kept for script compatibility.' },
@@ -306,6 +307,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     subcommands: [
       { name: 'show', usage: 'settings show [--json]', summary: 'theme + viewport + boardPath + version' },
       { name: 'mode', usage: 'settings mode', summary: 'Show the UI mode (always advanced: Easy mode is retired)' },
+      { name: 'clock-seconds', usage: 'settings clock-seconds [tick|sweep]', summary: 'Show or set how the Clock second hand moves: tick (once a second) or sweep (smoothly)' },
       { name: 'grid', usage: 'settings grid [off|cards|all]', summary: 'Show or set Align to grid: cards only, or everything (things you move settle on an invisible grid, never on top of each other)' },
       { name: 'layout', usage: 'settings layout [classic|free|reset]', summary: 'Show or pick the layout, as in the layout menu of the top bar: classic = My layout (yours to arrange, kept as you leave it), free = Free canvas. reset puts My layout back as it came (every window in its first place and size). "mine", "station" and "canvas" work too; Ctrl+Shift+L flips Station and Free' },
       { name: 'station-layout', usage: 'settings station-layout [classic]', summary: 'Show which arrangement the Station uses (My layout, classic; the Grid and Planner presets were retired)' },
@@ -376,6 +378,17 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'pair', usage: 'sync pair --password-stdin [--code <2FA>]', summary: 'Pair this computer after the fingerprint matched (password read from stdin)' },
       { name: 'disconnect', usage: 'sync disconnect', summary: 'Stop syncing; the boards on this computer stay' },
       { name: 'retry', usage: 'sync retry', summary: 'Sync everything again now (after "sync paused")' },
+      { name: 'history', usage: 'sync history [<board>] [--json]', summary: "The server's last 50 versions of a board (default: the open one)" },
+      { name: 'restore', usage: 'sync restore <version> [<board>]', summary: 'Bring a version back as the newest; every device receives it' },
+    ],
+  },
+  {
+    group: 'backup',
+    summary: 'Copies of the open board on this computer (same as Settings › Backups)',
+    subcommands: [
+      { name: 'list', usage: 'backup list [--json]', summary: 'Every copy, newest first: made by you, daily, last good, before an update (default)' },
+      { name: 'now', usage: 'backup now', summary: 'Copy the board as it is now' },
+      { name: 'restore', usage: 'backup restore <id>', summary: 'Load a copy; the board as it is now is kept as a copy first' },
     ],
   },
   {
@@ -512,6 +525,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'show', usage: 'theme show [--json]', summary: 'Read current theme from settings (headless-capable)' },
       { name: 'frames', usage: 'theme frames [--json]', summary: 'List the window frame styles' },
       { name: 'frame', usage: 'theme frame <style>', summary: 'Set the window frame style' },
+      { name: 'font', usage: 'theme font <font name|default>', summary: 'Set the app font from the fonts on this computer (default = the app fonts; requires open renderer)' },
       { name: 'accent', usage: 'theme accent <rrggbb|name|reset>', summary: 'Set the accent colour (reset = KRNL0 green; requires open renderer)' },
     ],
   },

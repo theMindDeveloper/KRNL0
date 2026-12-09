@@ -73,7 +73,8 @@ describe('F11/F12 — habit color schema', () => {
     s = habitAdd(s, { name: 'b' }, env(WED, 'h2'));
     const out = habitSetColor(s, { id: 'h1', color: 'plum' });
     expect(out.habits[0]?.color).toBe('plum');
-    expect(out.habits[1]?.color).toBe('acid');
+    // A second habit takes the colour used least (owner, 2026-12-09), and keeps it.
+    expect(out.habits[1]?.color).toBe('lilac');
   });
 
   it('HABIT_COLORS contains the 12 tokens (6 cyber + 6 extended)', () => {

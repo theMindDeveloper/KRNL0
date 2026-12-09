@@ -314,6 +314,156 @@ const fonts = {
   pixel: () => Promise.all([import('@fontsource/pixelify-sans/400.css'), import('@fontsource/pixelify-sans/700.css')]),
 };
 
+// ── The 2026 themes (owner, 2026-12-09) ──────────────────────────────────────
+// Two themes, each a whole look rather than a recolour (owner: "you're just
+// changing colours and calling them themes"): Tonal, soft shapes on a calm
+// dark (the default), and Cinema, a dense pro studio. Neither has a colour of
+// its own: the accent is yours (Settings → Appearance, KRNL0 green until you
+// pick one) and stays on the few things that need it: the main action, today,
+// now, the selection. Everything you colour (tasks, events, habits, tags)
+// keeps your colour in both (tokens.css --pick-*). Shapes, the window
+// structure and each theme's signature live in styles/themes-2026.css.
+
+/** A dark ramp: ground, raised, control, the window, then four text roles. */
+const ramp = (g: string, raised: string, control: string, win: string, ink: [string, string, string, string]): TokenMap => ({
+  '--paper': g, '--paper-2': raised, '--paper-3': control, '--node-bg': win,
+  '--ink': ink[0], '--ink-2': ink[1], '--ink-3': ink[2], '--ink-4': ink[3],
+});
+const font = (f: string): TokenMap => ({ '--font-sans': f, '--font-read': f, '--font-mono': f, '--k-clock-font': f, '--font-clock': f });
+/** The KRNL0 accent until you pick your own (accent.ts writes yours on top). */
+const YOUR_ACCENT: TokenMap = {
+  '--acid': '#c9f158', '--acid-glow': '#d8ff6e', '--acid-ink': '#c9f158', '--accent-on-dark': '#c9f158',
+  '--acid-faint': 'color-mix(in srgb, var(--acid) 7%, transparent)', '--spine': '#7ea22b', '--spine-hot': '#a8d244',
+  '--on-acid': '#10130a', '--ink-on-bright': '#10130a',
+};
+/** In light mode the accent stays a fill; where it is text or a line it is a deeper shade. */
+const YOUR_ACCENT_LIGHT: TokenMap = { ...YOUR_ACCENT, '--acid-ink': '#4a6a10', '--accent-on-dark': '#c9f158', '--acid-faint': 'color-mix(in srgb, var(--acid-ink) 8%, transparent)' };
+const QUIET: TokenMap = {
+  '--frame-bg': 'transparent', '--frame-shadow': 'none',
+  '--k-mother-wash': 'none', '--k-mother-shadow': 'none', '--k-term-border': 'transparent',
+  '--k-status-line': 'transparent', '--k-pointer-core': '#ffffff',
+  '--k-clock-bezel': 'transparent', '--k-clock-bezel-edge': 'transparent', '--k-clock-face-edge': 'transparent',
+  '--btn-primary-ring': 'color-mix(in srgb, var(--acid) 45%, transparent)',
+  // The status bar's labels and values follow the theme's text, so they read in light mode too.
+  '--k-status-label': 'var(--ink-3)', '--k-status-value': 'var(--ink-2)', '--k-status-ok': 'var(--acid-ink)', '--k-status-warn': 'var(--rust)',
+};
+
+/**
+ * Tonal — soft shapes on a calm ground: in dark a near-black ground with the
+ * windows a clearly lighter grey on it (owner: "the background a different
+ * dark, the windows a different grey"), in light a soft grey ground with white
+ * windows. Big soft corners, full pills, controls stepped by tone, Roboto
+ * Flex, round figures in a minute ring for the Timer. The main action is a
+ * neutral pill, not a colour.
+ */
+const TONAL_DARK: TokenMap = {
+  ...AN_THEMED, ...QUIET, ...YOUR_ACCENT,
+  ...ramp('#0b0c0e', '#27282d', '#33343a', '#1c1d21', ['#eceef2', '#cdd0d6', '#a7abb3', '#8f939c']),
+  ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
+  '--rust': '#ecb877', '--rust-deep': '#d9a160', '--cyan': '#86d3e0', '--cyan-glow': '#a9e2ec', '--purple': '#c3b8f5',
+  '--term-bg': '#0b0c0e', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
+  '--grid': 'rgba(236, 238, 242, 0.04)', '--grid-strong': 'rgba(236, 238, 242, 0.08)',
+  '--frame-edge': 'rgba(236, 238, 242, 0.20)',
+  '--btn-primary-bg': '#e8e9ed', '--btn-primary-bg-hover': '#ffffff', '--btn-primary-fg': '#16171b',
+  '--k-status-bg': '#0b0c0e', '--k-now': 'var(--acid)', '--k-now-ink': '#10130a',
+  '--k-cal-grid': '#2a2b30', '--k-cal-today': 'rgba(236, 238, 242, 0.03)',
+  '--k-mother-radius': '26px',
+  '--k-clock-face': '#24252a', '--k-clock-track': '#2e2f35', '--k-clock-tick-major': '#d4d6dc', '--k-clock-tick-minor': '#45474e',
+  '--k-clock-num': '#a7abb3', '--k-clock-hand': '#eceef2', '--k-clock-readout': '#a7abb3',
+  // themes-2026.css: the chosen pill, the ground events are mixed into, the Timer pill, each window's dot.
+  '--k-sel': '#41434a', '--k-ev-base': '#121316', '--k-pill-bg': '#27282d', '--k-pill-track': 'rgba(236, 238, 242, 0.08)',
+  '--k-dot-1': '#8cb8ff', '--k-dot-2': '#f29a84', '--k-dot-3': '#7fd3a8', '--k-dot-4': '#c2acf5', '--k-dot-5': '#f1cd73',
+  // Popups (ui/surface.ts): a raised soft surface, pills inside it.
+  '--k-pop-bg': '#232428', '--k-pop-line': 'rgba(236, 238, 242, 0.06)', '--k-pop-shadow': '0 18px 48px rgba(0, 0, 0, 0.55)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
+  '--k-pop-fill': '#2c2d32', '--k-pop-ctl': '#38393f', '--k-pop-sel': '#41434a', '--k-ctl-radius': '999px',
+};
+const TONAL_LIGHT: TokenMap = {
+  ...AN_THEMED, ...QUIET, ...YOUR_ACCENT_LIGHT,
+  ...ramp('#e4e5ea', '#eeeff2', '#dfe0e5', '#fbfbfc', ['#17181c', '#33353b', '#55585f', '#62656d']),
+  ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
+  '--rust': '#a8621c', '--rust-deep': '#8c4f14', '--cyan': '#0e7490', '--cyan-glow': '#0891b2', '--purple': '#6d4fd6',
+  '--term-bg': '#121316', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
+  '--grid': 'rgba(23, 24, 28, 0.05)', '--grid-strong': 'rgba(23, 24, 28, 0.10)',
+  '--frame-edge': 'rgba(23, 24, 28, 0.25)',
+  '--btn-primary-bg': '#1c1d21', '--btn-primary-bg-hover': '#33353b', '--btn-primary-fg': '#ffffff',
+  '--k-status-bg': '#e4e5ea', '--k-now': 'var(--acid-ink)', '--k-now-ink': '#ffffff',
+  '--k-cal-grid': '#e6e7ea', '--k-cal-today': 'rgba(23, 24, 28, 0.025)',
+  '--k-mother-radius': '26px',
+  '--k-clock-face': '#f1f2f4', '--k-clock-track': '#e4e5e9', '--k-clock-tick-major': '#33353b', '--k-clock-tick-minor': '#c4c6cc',
+  '--k-clock-num': '#55585f', '--k-clock-hand': '#17181c', '--k-clock-readout': '#55585f',
+  '--k-sel': '#ffffff', '--k-ev-base': '#ffffff', '--k-pill-bg': '#eeeff2', '--k-pill-track': 'rgba(23, 24, 28, 0.08)',
+  '--k-dot-1': '#3b7be0', '--k-dot-2': '#e0674c', '--k-dot-3': '#2f9a66', '--k-dot-4': '#8a63d9', '--k-dot-5': '#c99a1c',
+  '--k-pop-bg': '#ffffff', '--k-pop-line': 'rgba(23, 24, 28, 0.06)', '--k-pop-shadow': '0 18px 44px rgba(23, 24, 28, 0.16)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
+  '--k-pop-fill': '#f1f2f4', '--k-pop-ctl': '#e4e5e9', '--k-pop-sel': '#e8e9ed', '--k-ctl-radius': '999px',
+};
+
+/**
+ * Cinema — a pro music studio (the feel of Logic Pro, not its faders): panels
+ * set close on a seam, slim header strips, dense small type in the system
+ * face, square-ish keys, the window switches in a display in the top bar, the
+ * Timer as a seven-segment display on a reflective panel (owner's reference:
+ * dark segments on grey-green, readable from across the room), your colours
+ * carrying the work the way regions carry a song. Dark: charcoal on black;
+ * light: pale greys like a pro app in daylight.
+ */
+const CINEMA_SHARED: TokenMap = {
+  ...AN_THEMED, ...QUIET,
+  ...font("-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI Variable Text', 'Segoe UI', sans-serif"),
+  '--k-mother-radius': '5px',
+  // The Timer: segments straight on the window in the text colour (owner: no panel behind them), the unlit ones faintly behind.
+  '--k-seg-on': 'var(--ink)', '--k-seg-off': 'color-mix(in srgb, var(--ink) 3%, transparent)',
+  '--k-dot-1': '#4f9fe8', '--k-dot-2': '#ee9a2e', '--k-dot-3': '#4fb862', '--k-dot-4': '#a27ff0', '--k-dot-5': '#d9b92e',
+};
+const CINEMA_DARK: TokenMap = {
+  ...CINEMA_SHARED, ...YOUR_ACCENT,
+  ...ramp('#0d0d0d', '#2e2e2e', '#3b3b3b', '#232323', ['#ededed', '#cbcbcb', '#a8a8a8', '#979797']),
+  '--rust': '#f5b955', '--rust-deep': '#e3a23c', '--cyan': '#6fd4f0', '--cyan-glow': '#9ae2f5', '--purple': '#b99cff',
+  '--term-bg': '#141414', '--term-bg-2': '#232323', '--term-fg': '#d4d4d4', '--term-dim': '#979797',
+  '--grid': 'rgba(237, 237, 237, 0.04)', '--grid-strong': 'rgba(237, 237, 237, 0.08)',
+  '--frame-edge': 'rgba(237, 237, 237, 0.18)',
+  // A key with its icon lit in your accent (themes-2026.css): the rest stays grey.
+  '--btn-primary-bg': '#454545', '--btn-primary-bg-hover': '#505050', '--btn-primary-fg': '#ffffff',
+  '--k-status-bg': '#1a1a1a', '--k-now': '#f2f2f2', '--k-now-ink': '#111111',
+  '--k-cal-grid': '#2c2c2c', '--k-cal-today': 'rgba(237, 237, 237, 0.025)',
+  '--k-clock-face': '#1b1b1b', '--k-clock-track': '#292929', '--k-clock-tick-major': '#d9d9d9', '--k-clock-tick-minor': '#404040',
+  '--k-clock-num': '#a8a8a8', '--k-clock-hand': '#ededed', '--k-clock-readout': '#d6e2ec',
+  // themes-2026.css: header strip and its line, the switch well and its chosen key, keys, foot, bars, seam, row hover, the ground blocks are mixed into.
+  '--k-cin-head': '#2a2a2a', '--k-cin-headline': '#171717', '--k-cin-well': '#1a1a1a', '--k-cin-sel': '#4a4a4a', '--k-cin-sel-ink': '#ffffff',
+  '--k-cin-hover': '#3c3c3c', '--k-cin-key': '#383838', '--k-cin-key-hover': '#444444', '--k-cin-key-down': '#303030', '--k-cin-kbd': '#353535',
+  '--k-cin-foot': '#1d1d1d', '--k-cin-footline': '#111111', '--k-cin-bar': '#262626', '--k-cin-status': '#1a1a1a', '--k-cin-seam': '#000000',
+  '--k-cin-toggles': '#161718', '--k-cin-row-hover': '#2c2c2c', '--k-ev-base': '#1e1e1e', '--k-cin-blockline': '#111111',
+  // Popups (ui/surface.ts): a panel with square corners and a seam.
+  '--k-pop-bg': '#2a2a2a', '--k-pop-line': '#000000', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.5)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
+  '--k-pop-fill': '#222222', '--k-pop-ctl': '#383838', '--k-pop-sel': '#4a4a4a', '--k-ctl-radius': '0px',
+};
+const CINEMA_LIGHT: TokenMap = {
+  ...CINEMA_SHARED, ...YOUR_ACCENT_LIGHT,
+  ...ramp('#bdbdbd', '#e4e4e4', '#d2d2d2', '#f2f2f2', ['#161616', '#333333', '#545454', '#5e5e5e']),
+  '--rust': '#a9600f', '--rust-deep': '#8c4e0b', '--cyan': '#0e7490', '--cyan-glow': '#0891b2', '--purple': '#6d4fd6',
+  '--term-bg': '#141414', '--term-bg-2': '#232323', '--term-fg': '#d4d4d4', '--term-dim': '#979797',
+  '--grid': 'rgba(22, 22, 22, 0.05)', '--grid-strong': 'rgba(22, 22, 22, 0.10)',
+  '--frame-edge': 'rgba(22, 22, 22, 0.30)',
+  '--btn-primary-bg': '#d6d6d6', '--btn-primary-bg-hover': '#cbcbcb', '--btn-primary-fg': '#161616',
+  '--k-status-bg': '#dedede', '--k-now': '#d93a2b', '--k-now-ink': '#ffffff',
+  '--k-cal-grid': '#e0e0e0', '--k-cal-today': 'rgba(22, 22, 22, 0.025)',
+  '--k-clock-face': '#fafafa', '--k-clock-track': '#e8e8e8', '--k-clock-tick-major': '#2b2b2b', '--k-clock-tick-minor': '#c4c4c4',
+  '--k-clock-num': '#545454', '--k-clock-hand': '#161616', '--k-clock-readout': '#2b2f34',
+  '--k-cin-head': '#e3e3e3', '--k-cin-headline': '#c8c8c8', '--k-cin-well': '#d4d4d4', '--k-cin-sel': '#ffffff', '--k-cin-sel-ink': '#161616',
+  '--k-cin-hover': '#d8d8d8', '--k-cin-key': '#e2e2e2', '--k-cin-key-hover': '#d8d8d8', '--k-cin-key-down': '#cdcdcd', '--k-cin-kbd': '#dcdcdc',
+  '--k-cin-foot': '#e9e9e9', '--k-cin-footline': '#cfcfcf', '--k-cin-bar': '#dcdcdc', '--k-cin-status': '#dedede', '--k-cin-seam': '#a6a6a6',
+  '--k-cin-toggles': '#cfcfcf', '--k-cin-row-hover': '#e6e6e6', '--k-ev-base': '#fafafa', '--k-cin-blockline': '#c8c8c8',
+  '--k-pop-bg': '#f7f7f7', '--k-pop-line': '#a6a6a6', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.18)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
+  '--k-pop-fill': '#ececec', '--k-pop-ctl': '#dedede', '--k-pop-sel': '#ffffff', '--k-ctl-radius': '0px',
+};
+
+const themeFonts = {
+  tonal: () => Promise.all([import('@fontsource-variable/roboto-flex'), import('@fontsource-variable/nunito')]),
+};
+const plainClock: ClockSkin = { bezel: 'none', hand: 'line', readoutWindow: false };
+const xtermOf = (bg: string, fg: string, cursor: string): XtermColors => ({ background: bg, foreground: fg, cursor, cursorAccent: bg });
+const TONAL: ThemeManifest = { tokens: { light: TONAL_LIGHT, dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: { digits: 'pill' }, clock: plainClock, terminal: { xterm: { light: xtermOf('#121316', '#cdd0d6', '#c9f158'), dark: xtermOf('#0b0c0e', '#cdd0d6', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
+const CINEMA: ThemeManifest = { tokens: { light: CINEMA_LIGHT, dark: CINEMA_DARK }, components: { pomo: { digits: 'segments' }, clock: { bezel: 'none', hand: 'line', readoutWindow: true }, terminal: { xterm: { light: xtermOf('#141414', '#d4d4d4', '#c9f158'), dark: xtermOf('#141414', '#d4d4d4', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
+
 export const MANIFESTS: Record<FrameStyleId, ThemeManifest> = {
   classic: legacy(),
   pro: PRO,
@@ -375,4 +525,6 @@ export const MANIFESTS: Record<FrameStyleId, ThemeManifest> = {
     },
     slots: { panelToggles: 'topbar' },
   },
+  cinema: CINEMA,
+  tonal: TONAL,
 };

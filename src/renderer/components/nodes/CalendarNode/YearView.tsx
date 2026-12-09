@@ -161,7 +161,7 @@ export function YearView({ state, onCommand }: Props) {
                       onClick={() => openDay(day)}
                       style={{
                         position: 'relative', minHeight: 0, padding: 0, cursor: 'pointer', aspectRatio: '1 / 1',
-                        border: day === today ? '1px solid var(--acid)' : lk ? `1px solid color-mix(in srgb, var(--${lk.link.color}) 80%, transparent)` : '1px solid transparent',
+                        border: day === today ? '1px solid var(--acid)' : lk ? `1px solid color-mix(in srgb, var(--pick-${lk.link.color}) 80%, transparent)` : '1px solid transparent',
                         borderRadius: fit.cell >= 34 ? 6 : 2,
                         // An empty day is one clear shade above the window, so the month's shape reads.
                         background: pct > 0 ? `color-mix(in srgb, var(--acid) ${pct}%, var(--paper-3))` : 'var(--paper-3)',
@@ -174,7 +174,7 @@ export function YearView({ state, onCommand }: Props) {
                         <span aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', textAlign: 'center', fontFamily: 'var(--font-read, var(--font-sans))', fontSize: Math.round(Math.min(14, fit.cell * 0.36)), fontWeight: 500, fontVariantNumeric: 'tabular-nums', color: pct > 45 ? 'var(--ink-on-bright, #111)' : day < today ? 'var(--ink-3)' : 'var(--ink-2)', pointerEvents: 'none' }}>{Number(day.slice(8))}</span>
                       )}
                       {lk && (
-                        <span aria-hidden data-testid={`calendar-year-linked-${day}`} style={{ position: 'absolute', left: 2, bottom: 2, width: fit.cell >= 34 ? 5 : 3, height: fit.cell >= 34 ? 5 : 3, borderRadius: 999, background: `var(--${lk.link.color})` }} />
+                        <span aria-hidden data-testid={`calendar-year-linked-${day}`} style={{ position: 'absolute', left: 2, bottom: 2, width: fit.cell >= 34 ? 5 : 3, height: fit.cell >= 34 ? 5 : 3, borderRadius: 999, background: `var(--pick-${lk.link.color})` }} />
                       )}
                       {t > 0 && (
                         <span aria-hidden style={{ position: 'absolute', right: 2, top: 2, width: fit.cell >= 34 ? 5 : 3, height: fit.cell >= 34 ? 5 : 3, borderRadius: 999, background: 'var(--cyan)' }} />
@@ -193,7 +193,7 @@ export function YearView({ state, onCommand }: Props) {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden style={{ width: 9, height: 9, borderRadius: 2, background: 'color-mix(in srgb, var(--acid) 70%, var(--paper-3))' }} />time recorded</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden style={{ width: 5, height: 5, borderRadius: 999, background: 'var(--cyan)' }} />something planned</span>
         {linkedNames.length > 0 && (
-          <span data-testid="calendar-year-legend-linked" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden style={{ width: 9, height: 9, boxSizing: 'border-box', borderRadius: 2, border: `1px solid var(--${[...linked.values()][0]!.link.color})` }} />from {linkedNames.length === 1 ? linkedNames[0] : 'your other calendars'}</span>
+          <span data-testid="calendar-year-legend-linked" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden style={{ width: 9, height: 9, boxSizing: 'border-box', borderRadius: 2, border: `1px solid var(--pick-${[...linked.values()][0]!.link.color})` }} />from {linkedNames.length === 1 ? linkedNames[0] : 'your other calendars'}</span>
         )}
       </div>
     </div>

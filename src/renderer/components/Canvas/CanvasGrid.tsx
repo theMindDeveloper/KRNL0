@@ -10,7 +10,7 @@
 // Same look as the two <Background> layers it replaces: minor dots every 32,
 // major dots every 160 (flow units), the same sizes, colours and positions.
 
-import { memo, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 import { getCanvasOrigin } from '../../utils/viewportBus';
 import { useStoreApi } from '@xyflow/react';
 
@@ -35,31 +35,66 @@ export function gridOffset(x: number, y: number, zoom: number, dpr = 1, left = 0
   return { x: snap(mod(x) - tile, left), y: snap(mod(y) - tile, top) };
 }
 
+/** The drawn grid is redrawn once the zoom is this far from the zoom it was drawn at. */
+export const GRID_REDRAW_RATIO = 1.12;
+/** And once the zoom has rested this long (so the dots end at their exact size). */
+const GRID_SETTLE_MS = 150;
+
 function CanvasGridImpl() {
   const store = useStoreApi();
-  // The dot size follows the zoom through useSyncExternalStore, which renders
-  // in the same frame as React Flow's viewport (a state update from a wheel
-  // event could land a frame late: the dots would jump on every zoom step).
-  const zoom = useSyncExternalStore(store.subscribe, () => store.getState().transform[2]);
+  // canvas-smoothness F12 (owner, 2026-12-08: zoom was laggy) — the dots are
+  // drawn at one zoom and the GPU scales that layer while the zoom changes; it
+  // is drawn again only when the zoom moves past GRID_REDRAW_RATIO from it, or
+  // comes to rest. Redrawing the screen-sized pattern on every wheel step was
+  // part of each zoom frame.
+  const [drawnZoom, setDrawnZoom] = useState(() => store.getState().transform[2]);
+  // askedRef: the zoom a redraw was asked for; shownRef: the zoom the dots on
+  // screen were drawn at. The layer is always scaled against shownRef, which
+  // changes only once the redraw is on screen (owner, 2026-12-08: the grid
+  // jumped for a frame on each redraw, scaled against a drawing not there yet).
+  const askedRef = useRef(drawnZoom);
+  const shownRef = useRef(drawnZoom);
   const ref = useRef<SVGSVGElement>(null);
   // Pattern ids unique per grid: two canvases on screen never share one.
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-
-  // A pan only moves the layer: written straight to the element, no render.
+  // Pans and zooms only move and scale the layer: written straight to the element, no render.
   useLayoutEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const place = (t: readonly [number, number, number]): void => {
       const el = ref.current;
       if (!el) return;
       const origin = getCanvasOrigin();
       const o = gridOffset(t[0], t[1], t[2], window.devicePixelRatio || 1, origin.left, origin.top);
-      el.style.transform = `translate3d(${o.x}px, ${o.y}px, 0)`;
+      const scale = t[2] / shownRef.current;
+      el.style.transform = scale === 1 ? `translate3d(${o.x}px, ${o.y}px, 0)` : `translate3d(${o.x}px, ${o.y}px, 0) scale(${scale})`;
     };
     place(store.getState().transform);
-    return store.subscribe((s, prev) => {
-      if (s.transform !== prev.transform) place(s.transform);
+    const off = store.subscribe((st, prev) => {
+      if (st.transform === prev.transform) return;
+      const z = st.transform[2];
+      const ratio = z / askedRef.current;
+      if (ratio > GRID_REDRAW_RATIO || ratio < 1 / GRID_REDRAW_RATIO) { askedRef.current = z; setDrawnZoom(z); }
+      place(st.transform);
+      if (z !== prev.transform[2]) {
+        if (settle) clearTimeout(settle);
+        settle = setTimeout(() => { const now = store.getState().transform[2]; if (now !== askedRef.current) { askedRef.current = now; setDrawnZoom(now); } }, GRID_SETTLE_MS);
+      }
     });
+    return () => { off(); if (settle) clearTimeout(settle); };
   }, [store]);
+  // After a redraw at a new zoom, the layer's scale goes back to 1.
+  useLayoutEffect(() => {
+    shownRef.current = drawnZoom;
+    const el = ref.current;
+    if (!el) return;
+    const t = store.getState().transform;
+    const origin = getCanvasOrigin();
+    const o = gridOffset(t[0], t[1], t[2], window.devicePixelRatio || 1, origin.left, origin.top);
+    const scale = t[2] / drawnZoom;
+    el.style.transform = scale === 1 ? `translate3d(${o.x}px, ${o.y}px, 0)` : `translate3d(${o.x}px, ${o.y}px, 0) scale(${scale})`;
+  }, [drawnZoom, store]);
 
+  const zoom = drawnZoom;
   const tile = TILE * zoom;
   return (
     <svg
@@ -69,8 +104,9 @@ function CanvasGridImpl() {
       aria-hidden
       style={{
         position: 'absolute', left: 0, top: 0,
-        width: `calc(100% + ${2 * tile}px)`, height: `calc(100% + ${2 * tile}px)`,
-        pointerEvents: 'none', willChange: 'transform',
+        // Room for the layer to be scaled down by up to GRID_REDRAW_RATIO and still cover the canvas.
+        width: `calc(${Math.ceil(GRID_REDRAW_RATIO * 100)}% + ${2 * tile * GRID_REDRAW_RATIO}px)`, height: `calc(${Math.ceil(GRID_REDRAW_RATIO * 100)}% + ${2 * tile * GRID_REDRAW_RATIO}px)`,
+        pointerEvents: 'none', willChange: 'transform', transformOrigin: '0 0',
       }}
     >
       {GRID_LAYERS.map((l) => {

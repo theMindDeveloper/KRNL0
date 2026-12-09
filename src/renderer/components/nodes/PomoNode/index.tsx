@@ -518,7 +518,9 @@ export function PomoNode({
               the room it has (this and the footer share the free space). */}
           <div aria-hidden style={{ marginTop: 'auto' }} />
           <FaceWrap
-            fit={inStation}
+            // The face always fits the room it has (Station and Free canvas): a
+            // short window shrinks the digits instead of clipping them (owner, 2026-12-08).
+            fit
             grow={!(observe || oneFace)}
             compact={observe
               ? <CompactFace time={formatRemaining(observedMs)} label={state.status === 'break' ? 'On break' : state.status === 'running' ? 'Observing' : 'Ready to observe'} pct={null} />

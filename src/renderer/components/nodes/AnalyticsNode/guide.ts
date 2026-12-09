@@ -1,8 +1,8 @@
-// Analytics pages. Each page fills the window with a grid of related charts
-// (6 columns × 2 rows per page), so nothing scrolls and no space is wasted.
-// Navigation is a row of icon buttons in the toolbar (see PageIcon).
+// Analytics pages (Decision 72 — the Poster layout). Each page is one whole
+// screen: its finding as one big figure (the lead), one big chart (the main
+// card) and up to three small charts (the tiles). Pages snap whole
+// (PagedView); the page icons in the header jump between them.
 
-import type { CSSProperties } from 'react';
 import type { AnalyticsCardId } from './types';
 
 export type PageId = 'summary' | 'activity' | 'year' | 'hours' | 'estimates' | 'tags' | 'log' | 'insights' | 'spread' | 'habits';
@@ -25,38 +25,37 @@ export const PAGES: readonly AnalyticsPage[] = [
   { id: 'habits',    label: 'Habits' },
 ];
 
-/** Where a card sits: page, first sub-row (0/1), row span, first column (1–6), column span. */
-interface Slot { page: PageId; row: 0 | 1; rows: 1 | 2; col: number; cols: number }
+/** Where a card sits on its page: beside the big figure, as the big chart, or as a small tile. */
+export type CardRole = 'lead' | 'main' | 'tile';
 
-const LAYOUT: Partial<Record<AnalyticsCardId | 'summary', Slot>> = {
-  summary:                       { page: 'summary',   row: 0, rows: 2, col: 1, cols: 6 },
-  'overview.activity':           { page: 'activity',  row: 0, rows: 1, col: 1, cols: 6 },
-  'patterns.cumulative':         { page: 'activity',  row: 1, rows: 1, col: 1, cols: 3 },
-  'insights.stacked':            { page: 'activity',  row: 1, rows: 1, col: 4, cols: 3 },
-  'calendar.heatmap':            { page: 'year',      row: 0, rows: 1, col: 1, cols: 6 },
-  'patterns.month':              { page: 'year',      row: 1, rows: 1, col: 1, cols: 6 },
-  'overview.dowHour':            { page: 'hours',     row: 0, rows: 1, col: 1, cols: 6 },
-  'overview.dow':                { page: 'hours',     row: 1, rows: 1, col: 1, cols: 3 },
-  'overview.hour':               { page: 'hours',     row: 1, rows: 1, col: 4, cols: 3 },
-  'estimates.kpis':              { page: 'estimates', row: 0, rows: 1, col: 1, cols: 3 },
-  'estimates.mix':               { page: 'estimates', row: 0, rows: 1, col: 4, cols: 3 },
-  'estimates.perTask':           { page: 'estimates', row: 1, rows: 1, col: 1, cols: 3 },
-  'estimates.daily':             { page: 'estimates', row: 1, rows: 1, col: 4, cols: 3 },
-  // ADR 0016 — time by tag
-  'time.donut':                  { page: 'tags',      row: 0, rows: 1, col: 1, cols: 2 },
-  'time.list':                   { page: 'tags',      row: 0, rows: 1, col: 3, cols: 4 },
-  'time.daily':                  { page: 'tags',      row: 1, rows: 1, col: 1, cols: 6 },
-  'time.log':                    { page: 'log',       row: 0, rows: 2, col: 1, cols: 6 },
-  // Two cards a row at most: three across left each chart ~110 px in a
-  // station-sized window (cut titles, labels off the card).
-  'insights.radar':              { page: 'insights',  row: 0, rows: 1, col: 1, cols: 3 },
-  'insights.donutSources':       { page: 'insights',  row: 0, rows: 1, col: 4, cols: 3 },
-  'insights.scatterTasksFocus':  { page: 'insights',  row: 1, rows: 1, col: 1, cols: 3 },
-  'insights.donutSessionsByDay': { page: 'insights',  row: 1, rows: 1, col: 4, cols: 3 },
-  'insights.histogramFocus':     { page: 'spread',    row: 0, rows: 1, col: 1, cols: 6 },
-  'insights.histogramTasks':     { page: 'spread',    row: 1, rows: 1, col: 1, cols: 6 },
-  'sources.streaks':             { page: 'habits',    row: 0, rows: 2, col: 1, cols: 3 },
-  'sources.list':                { page: 'habits',    row: 0, rows: 2, col: 4, cols: 3 },
+interface Slot { page: PageId; role: CardRole }
+
+// Reading order within a page is the order here (lead, main, tiles).
+const LAYOUT: Partial<Record<AnalyticsCardId, Slot>> = {
+  'overview.activity':           { page: 'activity',  role: 'main' },
+  'patterns.cumulative':         { page: 'activity',  role: 'tile' },
+  'insights.stacked':            { page: 'activity',  role: 'tile' },
+  'calendar.heatmap':            { page: 'year',      role: 'main' },
+  'patterns.month':              { page: 'year',      role: 'tile' },
+  'overview.dowHour':            { page: 'hours',     role: 'main' },
+  'overview.dow':                { page: 'hours',     role: 'tile' },
+  'overview.hour':               { page: 'hours',     role: 'tile' },
+  'estimates.kpis':              { page: 'estimates', role: 'lead' },
+  'estimates.perTask':           { page: 'estimates', role: 'main' },
+  'estimates.daily':             { page: 'estimates', role: 'tile' },
+  'estimates.mix':               { page: 'estimates', role: 'tile' },
+  'time.donut':                  { page: 'tags',      role: 'lead' },
+  'time.list':                   { page: 'tags',      role: 'main' },
+  'time.daily':                  { page: 'tags',      role: 'tile' },
+  'time.log':                    { page: 'log',       role: 'main' },
+  'insights.radar':              { page: 'insights',  role: 'main' },
+  'insights.scatterTasksFocus':  { page: 'insights',  role: 'tile' },
+  'insights.donutSources':       { page: 'insights',  role: 'tile' },
+  'insights.donutSessionsByDay': { page: 'insights',  role: 'tile' },
+  'insights.histogramFocus':     { page: 'spread',    role: 'main' },
+  'insights.histogramTasks':     { page: 'spread',    role: 'tile' },
+  'sources.list':                { page: 'habits',    role: 'main' },
+  'sources.streaks':             { page: 'habits',    role: 'tile' },
 };
 
 /** Easy mode hides the pages built on links (per-task plan vs actual, time by tag, time per task). */
@@ -65,9 +64,6 @@ const LAYOUT: Partial<Record<AnalyticsCardId | 'summary', Slot>> = {
 export const EASY_HIDDEN_PAGES: ReadonlySet<PageId> = new Set<PageId>(['estimates', 'tags', 'log']);
 export const pagesFor = (easy: boolean): readonly AnalyticsPage[] =>
   easy ? PAGES.filter((p) => !EASY_HIDDEN_PAGES.has(p.id)) : PAGES;
-const pageIndex = (easy: boolean) => new Map<PageId, number>(pagesFor(easy).map((p, i) => [p.id, i]));
-const PAGE_INDEX = pageIndex(false);
-const EASY_PAGE_INDEX = pageIndex(true);
 
 export function isPagedCard(id: string): boolean {
   return id in LAYOUT;
@@ -77,32 +73,21 @@ export function pageOfCard(id: string): PageId | null {
   return LAYOUT[id as AnalyticsCardId]?.page ?? null;
 }
 
-/** CSS grid placement for a card (rows are 2 per page). */
-export function cardPlacement(id: string, easy = false): CSSProperties {
-  const s = LAYOUT[id as AnalyticsCardId | 'summary'];
-  const index = (easy ? EASY_PAGE_INDEX : PAGE_INDEX).get(s?.page ?? 'summary');
-  if (!s || index === undefined) return { display: 'none' };
-  const row = index * 2 + s.row + 1;
-  return { gridRow: `${row} / span ${s.rows}`, gridColumn: `${s.col} / span ${s.cols}` };
+export function roleOfCard(id: string): CardRole | null {
+  return LAYOUT[id as AnalyticsCardId]?.role ?? null;
 }
 
-/** Selector for the first card on a page (the page's jump target). */
+/** Selector for a page (the page icons' jump target). */
 export function pageSelector(page: PageId): string {
-  if (page === 'summary') return '[data-testid="analytics-summary"]';
-  const first = Object.entries(LAYOUT).find(([, s]) => s?.page === page && s.row === 0 && s.col === 1)?.[0];
-  return first ? `[data-card-id="${first}"]` : '';
+  return `[data-page-id="${page}"]`;
 }
 
-/** Cards shown on a page, in reading order (the Summary page has none). */
+/** Cards shown on a page, in reading order: lead, main, then the tiles (the Summary page has none). */
 export function cardsOfPage(page: PageId): AnalyticsCardId[] {
-  return (Object.entries(LAYOUT) as Array<[AnalyticsCardId | 'summary', Slot]>)
-    .filter(([id, slot]) => id !== 'summary' && slot.page === page)
-    .sort(([, a], [, b]) => a.row - b.row || a.col - b.col)
-    .map(([id]) => id as AnalyticsCardId);
-}
-
-/** The first card of a page (Decision 58): the pages scroll and settle on these. */
-export function isPageStart(id: string): boolean {
-  const s = LAYOUT[id as AnalyticsCardId];
-  return !!s && s.row === 0 && s.col === 1;
+  const rank: Record<CardRole, number> = { lead: 0, main: 1, tile: 2 };
+  return (Object.entries(LAYOUT) as Array<[AnalyticsCardId, Slot]>)
+    .map(([id, slot], i) => ({ id, slot, i }))
+    .filter(({ slot }) => slot.page === page)
+    .sort((a, b) => rank[a.slot.role] - rank[b.slot.role] || a.i - b.i)
+    .map(({ id }) => id);
 }

@@ -10,6 +10,7 @@ import { TimeField } from '../../ui/TimeField';
 import { CloseButton } from '../../ui/CloseButton';
 import { Z } from '../../ui/layers';
 import { LineGlyph } from '../../ui/LineGlyph';
+import { floatingSurface } from '../../ui/surface';
 
 export interface TaskPopupTask {
   id: string;
@@ -92,10 +93,8 @@ export function TaskPopup(p: Props) {
         onMouseDown={(e) => e.stopPropagation()}
         style={{
           position: 'fixed', left, top, width: W, zIndex: Z.popup, boxSizing: 'border-box',
-          background: 'var(--paper)', color: 'var(--ink)',
-          // Same shell as ui/Popover and the task info popup.
-          border: '1px solid var(--paper-3)', borderRadius: 'var(--radius-lg)',
-          boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
+          // Same shell as every floating surface (ui/surface.ts).
+          ...floatingSurface('var(--k-pop-radius, var(--radius-lg))'),
           overflow: 'hidden', fontFamily: 'var(--font-sans)',
           animation: 'krnl-pop-in 140ms ease-out',
         }}

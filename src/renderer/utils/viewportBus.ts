@@ -19,6 +19,8 @@
  * Badge and swap-button write callbacks call rfToScreen() — no DOM access.
  */
 
+import { wakeBatches } from './rafBatcher';
+
 let _vpX = 0;
 let _vpY = 0;
 let _zoom = 1;
@@ -30,12 +32,14 @@ export function updateViewport(x: number, y: number, zoom: number): void {
   _vpX = x;
   _vpY = y;
   _zoom = zoom;
+  wakeBatches(); // trackers follow the camera (rafBatcher runs on demand)
 }
 
 /** Called by CanvasFlow's ResizeObserver on the canvas container div. */
 export function updateCanvasRect(left: number, top: number): void {
   _canvasLeft = left;
   _canvasTop = top;
+  wakeBatches();
 }
 
 /**

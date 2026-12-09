@@ -11,7 +11,7 @@ import { getMainWindow } from './mainWindow';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
-import { backupCorruptBoard, BoardCorruptError, BoardUnreadableError, readBoardText, seedBoard, writeFileAtomic } from './persistence/board';
+import { backupCorruptBoard, BoardCorruptError, BoardUnreadableError, readBoardText, recoverInPlace, saveBoardTo, seedBoard } from './persistence/board';
 
 export const BOARD_DIR =
   process.env.KRNL0_BOARD_DIR ?? join(homedir(), 'Documents', app?.getName?.() ?? 'KRNL0');
@@ -45,13 +45,20 @@ export function readBoardFile(): RawBoard | null {
     if (!backupCorruptBoard(BOARD_PATH, err)) {
       throw new BoardUnreadableError('board.json is unreadable and could not be backed up; it was left untouched', err);
     }
-    throw new BoardCorruptError('board.json is damaged (a copy was kept as board.json.corrupt-…); nothing was changed', err);
+    // An open window holds the newest board and writes it back on its next
+    // save; recovering here would race it with an older copy.
+    if (getMainWindow() !== null) throw new BoardCorruptError('board.json is damaged (a copy was kept as board.json.corrupt-…); nothing was changed', err);
+    // Decision 71 F8: no window — recover exactly as the app would.
+    const board = recoverInPlace(BOARD_PATH) as RawBoard;
+    if (!Array.isArray(board.nodes)) board.nodes = [];
+    if (!Array.isArray(board.edges)) board.edges = [];
+    return board;
   }
 }
 
 export function writeBoardFile(board: RawBoard): void {
   board.savedAt = new Date().toISOString();
-  writeFileAtomic(BOARD_PATH, JSON.stringify(board, null, 2));
+  saveBoardTo(BOARD_PATH, board);
 }
 
 /** Size of the open window's content area, so CLI placement can aim at the visible centre. */

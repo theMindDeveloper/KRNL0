@@ -131,9 +131,8 @@ export function Vapor({ m, s, remainingPct, total = 25 }: TimerFaceProps) {
               top: -4,
               left: 0,
               right: 0,
-              height: 7,
+              height: 4,
               background: 'linear-gradient(180deg, var(--acid-glow), transparent)',
-              filter: 'blur(3px)',
             }}
           />
         </div>

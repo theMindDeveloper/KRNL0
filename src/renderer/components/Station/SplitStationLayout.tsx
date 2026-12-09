@@ -32,13 +32,15 @@ import { EmbeddedCanvasCell } from './EmbeddedCanvasCell';
 import { StationToolbar } from './StationToolbar';
 import { CellWrapper, EmptyShellHint } from './StationShell';
 import { MIN_WINDOW, minSizeOf } from './minSize';
+import { sashHandlers } from './sashIntent';
 import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
 import { changeSplit, drawnTree, useSplit } from '../../store/splitLayout';
 import { isLeaf, setShares, windowsIn, type Item, type Split } from '../../../shared/splitLayout';
 
-const vHandle: React.CSSProperties = { width: 9, margin: '0 -4px', cursor: 'col-resize', flexShrink: 0, position: 'relative', zIndex: 3 };
-const hHandle: React.CSSProperties = { height: 9, margin: '-4px 0', cursor: 'row-resize', flexShrink: 0, position: 'relative', zIndex: 3 };
+// No cursor here: it shows only once the pointer rests on the gap (sashIntent.ts).
+const vHandle: React.CSSProperties = { width: 9, margin: '0 -4px', flexShrink: 0, position: 'relative', zIndex: 3 };
+const hHandle: React.CSSProperties = { height: 9, margin: '-4px 0', flexShrink: 0, position: 'relative', zIndex: 3 };
 
 /**
  * A stable name for a part (which windows, in which nesting), not its sizes.
@@ -94,7 +96,7 @@ export function SplitStationLayout() {
 
 function ItemView({ item, path }: { item: Item; path: number[] }) {
   if (isLeaf(item)) {
-    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell /></div>;
+    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell movable /></div>;
     return (
       <div data-split-window={item.window} style={{ width: '100%', height: '100%' }}>
         <CellWrapper><StationCell kind={item.window} /></CellWrapper>
@@ -143,7 +145,7 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
 
   const children: React.ReactNode[] = [];
   split.parts.forEach((p, i) => {
-    if (i > 0) children.push(<Separator key={`sep-${ids[i]}`} className="station-splitter" data-split-dir={split.dir} style={horizontal ? vHandle : hHandle} />);
+    if (i > 0) children.push(<Separator key={`sep-${ids[i]}`} className="station-splitter" data-split-dir={split.dir} style={horizontal ? vHandle : hHandle} {...sashHandlers(split.dir)} />);
     children.push(
       <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={min}>
         <ItemView item={p.item} path={[...path, i]} />
@@ -156,6 +158,9 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
       <Group
         data-split-group="true"
         orientation={horizontal ? 'horizontal' : 'vertical'}
+        // The library would switch the whole page's cursor the moment the
+        // pointer crossed a gap; sashIntent.ts shows it only after a rest.
+        disableCursor
         groupRef={groupRef}
         onLayoutChanged={onLayoutChanged}
         style={{ width: '100%', height: '100%' }}

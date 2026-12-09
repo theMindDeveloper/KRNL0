@@ -11,7 +11,8 @@ const BAR_LENGTH = 24;
 
 export function Ascii({ m, s, elapsedPct, remainingPct, running }: TimerFaceProps) {
   const filled = Math.round((remainingPct / 100) * BAR_LENGTH);
-  const colonAnimation = running ? 'pomo-blink 1s steps(2) infinite' : 'none';
+  // The colon stays still in every face (owner, 2026-12-09: the blinking dots were too much).
+  const colonAnimation = 'none';
 
   return (
     <div

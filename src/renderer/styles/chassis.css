@@ -3358,7 +3358,9 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
 }
 .md-sub-helm-wheel {
   width: 64px; height: 64px;
-  will-change: transform;
+  /* No will-change: in Free canvas this sits inside the zoomed canvas, and a
+     transform hint keeps it at the scale it was first drawn: soft after a zoom
+     (canvas-smoothness F14). */
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
 }
 .md-sub-helm-wheel svg { width: 100%; height: 100%; }
@@ -3672,22 +3674,32 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
    :hover / :active to give a clear "I am draggable / I am being
    dragged" cue without lingering after release.
    ============================================================ */
-/* Invisible at rest: frames sit flush, no divider line between panels.
-   A 1px seam line appears only while hovering or dragging the handle. */
-.station-splitter {
-  background: transparent;
-  --seam: transparent;
-  background-image: linear-gradient(var(--seam), var(--seam));
-  background-repeat: no-repeat;
-  background-position: center;
-  transition: --seam 120ms ease;
+/* The line between windows (split-layout.md F15; owner, 2026-12-09: "I hate
+   this white line … and the cursor changes all the time"). Nothing shows
+   while the pointer passes over the gap. Resting on it (sashIntent.ts, 280 ms)
+   shows a faint 1 px line and the resize cursor; pressing shows them at once;
+   dragging keeps the resize cursor on the whole page. Never while a window is
+   being carried. */
+.station-splitter { background: transparent; cursor: default; }
+.station-splitter::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
 }
-.station-splitter[aria-orientation="vertical"],
-.station-splitter[data-panel-group-direction="horizontal"] { background-size: 1px 100%; }
-.station-splitter[aria-orientation="horizontal"],
-.station-splitter[data-panel-group-direction="vertical"] { background-size: 100% 1px; }
-.station-splitter:hover { --seam: var(--ink-4, #6e6655); }
-.station-splitter:active { --seam: var(--ink-3, #b3aa97); }
+.station-splitter[data-split-dir="row"]::after { top: 0; bottom: 0; left: 4px; width: 1px; }
+.station-splitter[data-split-dir="column"]::after { left: 0; right: 0; top: 4px; height: 1px; }
+.station-splitter[data-sash-ready]::after,
+.station-splitter:focus-visible::after { opacity: 1; }
+.station-splitter[data-separator="active"]::after { opacity: 1; background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.station-splitter[data-sash-ready][data-split-dir="row"] { cursor: col-resize; }
+.station-splitter[data-sash-ready][data-split-dir="column"] { cursor: row-resize; }
+html[data-sash-drag="row"], html[data-sash-drag="row"] * { cursor: col-resize !important; }
+html[data-sash-drag="column"], html[data-sash-drag="column"] * { cursor: row-resize !important; }
+body[data-mother-drag] .station-splitter::after { opacity: 0 !important; }
+body[data-mother-drag] .station-splitter { cursor: inherit; }
 .station-splitter:focus,
 .station-splitter:focus-visible {
   outline: none;
@@ -3953,7 +3965,12 @@ body { counter-reset: krnl-mother; }
   box-shadow: inset 0 0 0 2px var(--acid-ink, var(--acid));
   align-items: center;
   justify-content: center;
-  transition: left 90ms ease-out, top 90ms ease-out, width 90ms ease-out, height 90ms ease-out;
+  left: 0;
+  top: 0;
+  /* Slid by transform on its own layer: moving it never lays out or repaints
+     the page (owner, 2026-12-08: drag stutter). The size changes at once. */
+  transition: transform 90ms ease-out;
+  will-change: transform;
 }
 .krnl-split-preview__label {
   padding: 5px 10px;

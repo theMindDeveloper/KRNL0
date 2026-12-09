@@ -443,6 +443,9 @@ export function MobileShell({ ff }: { ff: Shell }) {
   const reading = useTimerReading();
   const todayLine = useTodayLine();
   useEffect(() => { setMothersElsewhere(true); return () => setMothersElsewhere(false); }, []);
+  // A class instead of `body:has(.m-shell--phone)`: a :has() on <body> made every text change
+  // anywhere re-check the whole page's styles (window drags stuttered, 2026-12-08).
+  useEffect(() => { document.body.classList.toggle('krnl-phone', ff === 'phone'); return () => document.body.classList.remove('krnl-phone'); }, [ff]);
 
   const setView = (v: View): void => {
     setViewState(v);

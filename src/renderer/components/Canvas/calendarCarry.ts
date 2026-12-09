@@ -23,7 +23,7 @@ export function canvasDragItem(node: KrnlNode | undefined): DragItem | null {
     const board = useBoardStore.getState().board;
     const h = board?.nodes.flatMap((n) => (n.kind === 'habit' ? ((n.state as HabitState | null)?.habits ?? []) : [])).find((x) => x.id === habitId);
     if (!h || !h.schedule) return null;
-    const tone = `var(--${(HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : 'acid'})`;
+    const tone = `var(--pick-${(HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : 'acid'})`;
     const len = h.schedule.durationMin && h.schedule.durationMin > 0 ? h.schedule.durationMin : 30;
     if (!isRoutine(h)) return { kind: 'habit', id: h.id, name: h.name, tone, lenMin: len };
     const repeat = isOneTimeEvent(h) ? 'once' : h.schedule.kind === 'daily' ? 'daily' : 'weekly';
@@ -57,9 +57,12 @@ export function calendarCarryStart(id: string, x: number, y: number): void {
   }
 }
 /** Moves the carried card; true while it is over a Calendar's slots (then it is in the box, unseen). */
+let carriedEl: { id: string; el: Element } | null = null;
 export function calendarCarryMove(id: string, item: DragItem, x: number, y: number): boolean {
   const over = externalDragMove(item, x, y);
-  const el = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
+  // The card's element, found once per drag (canvas-smoothness F11: a page search on every move).
+  let el = carriedEl?.id === id && carriedEl.el.isConnected ? carriedEl.el : null;
+  if (!el) { el = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`); if (el) carriedEl = { id, el }; }
   // Only when it changes (no style work on every move).
   if (el && el.hasAttribute('data-over-calendar') !== over) {
     if (over) el.setAttribute('data-over-calendar', '1'); else el.removeAttribute('data-over-calendar');
@@ -67,6 +70,7 @@ export function calendarCarryMove(id: string, item: DragItem, x: number, y: numb
   return over;
 }
 export function calendarCarryEnd(id: string): void {
+  carriedEl = null;
   const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
   node?.removeAttribute('data-over-calendar');
   window.setTimeout(() => node?.removeAttribute('data-calendar-carry'), 220);

@@ -44,7 +44,7 @@ function renderClock() {
 
 /** Feature signature of the dial: everything a style must never drop. */
 function dialFeatures(container: HTMLElement) {
-  const svg = container.querySelector('svg[viewBox="0 0 240 240"]')!;
+  const svg = container.querySelector('[data-testid="clock-dial"] > svg')! // the box hugs the drawing (2026-12-09), so no fixed viewBox;
   const texts = [...svg.querySelectorAll('text')].map((t) => t.textContent ?? '');
   return {
     numerals: texts.filter((t) => /^(1[0-2]|[1-9])$/.test(t)).length,

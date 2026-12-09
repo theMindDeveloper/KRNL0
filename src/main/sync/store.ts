@@ -6,16 +6,16 @@
 //   <board dir>/sync/clock.json          the last measured offset to the server's clock
 // Atomic writes (temp + rename), so a crash never leaves a torn base.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
+import { writeFileAtomic } from '../persistence/board';
 import type { DocBase, Json, Stamps, SyncStore } from '../../shared/sync/types';
 
 const fileOf = (name: string): string => encodeURIComponent(name);
 
+/** Durable (flushed) and silent: sync's own state is never a board change (Decision 71). */
 function writeAtomic(path: string, text: string): void {
-  const tmp = `${path}.${process.pid}-${Math.random().toString(36).slice(2, 8)}.tmp`;
-  writeFileSync(tmp, text, 'utf-8');
-  renameSync(tmp, path);
+  writeFileAtomic(path, text, { notify: false });
 }
 
 function readJson<T>(path: string, fallback: T): T {

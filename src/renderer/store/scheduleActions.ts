@@ -158,6 +158,11 @@ export function setTaskReminder(taskId: string, min: number | null): Promise<voi
   return dispatchToTask(taskId, 'task.setRemind', { min });
 }
 
+/** A task's own colour on every block (null = automatic again). */
+export function setTaskColor(taskId: string, color: string | null): Promise<void> {
+  return dispatchToTask(taskId, 'task.setColor', { color });
+}
+
 export function startFocusOnTask(taskId: string): Promise<void> {
   return dispatchToTask(taskId, 'task.startPomo');
 }

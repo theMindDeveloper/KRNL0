@@ -1,4 +1,7 @@
+import { useElementSize } from '../../../analytics/useElementSize';
 import { WindowName } from '../WindowName';
+import { nowReachMin } from '../CalendarNode/calendarDrag';
+import { SweepSecondHand, TickingSecondHand } from './SecondHand';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
 import { checkCalendarDragLanded, registerCalendarSurface, type CalendarSurface } from '../CalendarNode/calendarDrag';
@@ -99,11 +102,21 @@ const NUMERALS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 /**
  * Hour/minute hand, drawn pointing along +x (the parent <g> rotates it).
- * 'line' is the original Classic hand; 'sword' and 'block' are frame-style
- * variants (ADR 0009 F6). Same length and pivot in every style.
+ * 'line' (most styles): a rounded bar on a thin neck near the centre, like a
+ * phone clock (owner pick "B · Rounded", 2026-12-08, KRNL0 Clock redesign
+ * drafts); 'sword' and 'block' are frame-style variants (ADR 0009 F6).
  */
+const HAND_NECK = 11;
 function Hand({ kind, back, len, width }: { kind: 'line' | 'sword' | 'block'; back: number; len: number; width: number }) {
   const color = 'var(--k-clock-hand, var(--ink))';
+  if (kind === 'line') {
+    return (
+      <g data-hand="rounded">
+        <line x1={CX} y1={CY} x2={CX + HAND_NECK} y2={CY} stroke={color} strokeWidth={1.5} />
+        <line x1={CX + HAND_NECK} y1={CY} x2={CX + len} y2={CY} stroke={color} strokeWidth={width} strokeLinecap="round" />
+      </g>
+    );
+  }
   if (kind === 'sword') {
     const w = width * 1.4;
     return <path d={`M ${CX - back} ${CY} L ${CX} ${CY - w} L ${CX + len} ${CY} L ${CX} ${CY + w} Z`} fill={color} />;
@@ -272,9 +285,6 @@ export function ClockNode({
     return () => clearInterval(id);
   }, [isLive]);
 
-  // Initial seconds offset for the CSS-driven second-hand sweep. Captured
-  // once at mount; the hand continues sweeping via CSS regardless of React.
-  const initialSecOffsetRef = useRef<number>(new Date().getSeconds());
 
   const hours = now.getHours();
   const mins  = now.getMinutes();
@@ -440,6 +450,15 @@ export function ClockNode({
   // engagement.md F18 — the outer ring closes as the day's planned blocks are ticked.
   const dayDone = useMemo(() => dayProgress(board0, selectedDate), [board0, selectedDate]);
   const ringR = trackOuterEdge + 6;
+  // Grow the drawing area with the plan lanes so many parallel tasks are never
+  // clipped by the panel (240 = the base dial). The second-hand layer uses it too.
+  // It hugs what is drawn (owner, 2026-12-09: "the clock looks really small, there are a lot of
+  // gaps"): a fixed 120 left a sixth of the box empty around a dial with no outer lanes.
+  const [stageRef, stage] = useElementSize<HTMLDivElement>();
+  const listShown = !dialOnly && tasks.length > 0;
+  const stageWide = listShown && stage.width >= 380 && stage.width > stage.height * 1.45;
+  const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
+  const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
 
   return (
@@ -586,6 +605,15 @@ export function ClockNode({
         </div>
 
 
+        {/* The stage: the dial and its plan list. A wide window puts the list beside
+            the dial, so the dial takes the full height (owner, 2026-12-09: "maximize the
+            clock without the node size … the list under the clock must not fight it"). */}
+        <div
+          ref={stageRef}
+          data-testid="clock-stage"
+          data-wide={stageWide ? 'true' : undefined}
+          style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: stageWide ? 'row' : 'column', alignItems: stageWide ? 'center' : 'stretch', gap: stageWide ? 16 : 10 }}
+        >
         {/* Clock face — container wider than SVG viewBox so outward-growing
             train tracks don't clip on the parent div edge. Station mode:
             scale up to fill the panel (capped so very-wide panels don't
@@ -634,7 +662,12 @@ export function ClockNode({
                 // An end within a few minutes of the time now lands exactly on it (owner, 2026-11-24).
                 // The minute already begun (floor): an end snapped to now is never in the future, so it logs.
                 const nowMin = Math.floor((Date.now() - ymdStartMs(day0)) / 60_000);
-                const toNow = (raw: number, onGrid: number): number => (Math.abs(raw - nowMin) <= DIAL_SNAP_NOW_MIN ? nowMin : onGrid);
+                // Pointing at the red now hand starts (or ends) exactly on it (owner, 2026-12-08): its reach is
+                // SNAP_NOW_PX on screen where the drag started (12 h around the dial = 720 min).
+                const r0 = svg.getBoundingClientRect();
+                const radiusPx = Math.hypot(x0 - (r0.left + r0.width / 2), y0 - (r0.top + r0.height / 2));
+                const reach = nowReachMin((2 * Math.PI * radiusPx) / 720, DIAL_SNAP_NOW_MIN);
+                const toNow = (raw: number, onGrid: number): number => (Math.abs(raw - nowMin) <= reach ? nowMin : onGrid);
                 const raw0 = (viewWindow * 12 + prev) * 60;
                 const m0 = toNow(raw0, Math.round(raw0 / S) * S);
                 // A drag that starts in the past stops at the now line: it is always logged time (owner, 2026-11-25).
@@ -711,12 +744,7 @@ export function ClockNode({
                 }],
               });
             }}
-            viewBox={(() => {
-              // Grow the drawing area with the plan lanes so many parallel
-              // tasks are never clipped by the panel (240 = the base dial).
-              const half = Math.max(120, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4)));
-              return `${CX - half} ${CY - half} ${half * 2} ${half * 2}`;
-            })()}
+            viewBox={dialViewBox}
             style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
           >
             {/* Frame-style bezel (ADR 0009) — under everything, Classic draws none. */}
@@ -791,7 +819,7 @@ export function ClockNode({
                 const sw = stroke;
                 const r = radiusFor(t);
                 const activeStyle: React.CSSProperties = active
-                  ? { animation: 'clock-arc-pulse 2.4s ease-in-out infinite', color: t.colorVar }
+                  ? { filter: 'drop-shadow(0 0 6px currentColor)', color: t.colorVar }
                   : {};
                 const breakdown = t.breakdown;
 
@@ -970,11 +998,6 @@ export function ClockNode({
                     fill="var(--rust)"
                     stroke="var(--k-pointer-core, #fff5ec)"
                     strokeWidth={0.8}
-                    style={{
-                      animation: 'clock-now-pulse 2s ease-in-out infinite',
-                      transformBox: 'fill-box',
-                      transformOrigin: 'center',
-                    }}
                   />
                 </>
               );
@@ -1018,7 +1041,7 @@ export function ClockNode({
                   opacity={(isWork ? (seg.live ? 0.42 : 0.3) : 0.5) + (hoverSegId === seg.id ? 0.2 : 0)}
                   style={
                     seg.live
-                      ? { animation: 'clock-arc-pulse 2.4s ease-in-out infinite', color: tone, cursor: 'pointer' }
+                      ? { filter: 'drop-shadow(0 0 6px currentColor)', color: tone, cursor: 'pointer' }
                       : { cursor: 'pointer' }
                   }
                 >
@@ -1119,42 +1142,29 @@ export function ClockNode({
               {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}
             </text>
 
-            {/* Hour hand */}
+            {/* Hour hand: short and broad, stops before the numerals. */}
             <g transform={`rotate(${hourAng - 90} ${CX} ${CY})`}>
-              <Hand kind={clockSkin.hand} back={8} len={38} width={3.2} />
+              <Hand kind={clockSkin.hand} back={8} len={clockSkin.hand === 'line' ? 46 : 38} width={clockSkin.hand === 'line' ? 4.6 : 3.2} />
             </g>
 
-            {/* Minute hand */}
+            {/* Minute hand: long and slim, reaches the minute ticks. */}
             <g transform={`rotate(${minAng - 90} ${CX} ${CY})`}>
-              <Hand kind={clockSkin.hand} back={10} len={56} width={2} />
+              <Hand kind={clockSkin.hand} back={10} len={clockSkin.hand === 'line' ? 74 : 56} width={clockSkin.hand === 'line' ? 2.9 : 2} />
             </g>
 
-            {/* Second hand — CSS keyframe sweep (60s linear infinite).
-                Continuous, GPU-composited, zero React work per frame.
-                animation-delay aligns the starting angle to the current
-                seconds at mount. */}
-            <g
-              style={{
-                transformOrigin: `${CX}px ${CY}px`,
-                animation: 'clock-sec-sweep 60s linear infinite',
-                animationDelay: `-${initialSecOffsetRef.current}s`,
-              }}
-            >
-              <line
-                x1={CX - 14} y1={CY} x2={CX + 62} y2={CY}
-                stroke="var(--rust)"
-                strokeWidth={1}
-                strokeLinecap="round"
-                opacity={0.9}
-              />
-              <circle cx={CX + 60} cy={CY} r={2} fill="var(--rust)" />
-            </g>
+            {/* Hub under the seconds hand, as on a watch. */}
+            <circle cx={CX} cy={CY} r={3.2} fill="var(--k-clock-hand, var(--ink))" />
 
-            {/* Hub */}
-            <circle cx={CX} cy={CY} r={5} fill="var(--k-clock-hand, var(--ink))" />
-            <circle cx={CX} cy={CY} r={1.6} fill="var(--acid)" />
+            {/* Second hand: ticks once a second, or sweeps (Settings › Clock). */}
+            <TickingSecondHand cx={CX} cy={CY} overlay />
+
+            {/* Its own small red hub on top. */}
+            <circle cx={CX} cy={CY} r={1.9} fill="var(--rust)" />
+            <circle cx={CX} cy={CY} r={0.75} fill="var(--k-clock-face, var(--node-bg))" />
             </g>
           </svg>
+          {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}
+          <SweepSecondHand viewBox={dialViewBox} cx={CX} cy={CY} />
 
           {/* HH:MM digital readout moved into the SVG (above) so it
               paints behind the hour/minute/second hands. */}
@@ -1175,7 +1185,7 @@ export function ClockNode({
             if (row && (row.offsetTop < el.scrollTop || row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight)) el.scrollTop = row.offsetTop - 4;
           }}
           className="clock-list nowheel"
-          style={{ width: '100%', flex: '0 0 auto', maxHeight: 'min(132px, 34%)', overflowY: 'auto', overscrollBehavior: 'contain', display: dialOnly || tasks.length === 0 ? 'none' : 'flex', flexDirection: 'column', gap: 1, fontFamily: 'var(--font-mono)', marginTop: 'auto' }}
+          style={{ width: stageWide ? 'min(46%, 280px)' : '100%', flex: '0 0 auto', maxHeight: stageWide ? '100%' : 'min(132px, 34%)', overflowY: 'auto', overscrollBehavior: 'contain', display: dialOnly || tasks.length === 0 ? 'none' : 'flex', flexDirection: 'column', gap: 1, fontFamily: 'var(--font-mono)', marginTop: stageWide ? 0 : 'auto' }}
         >
           {tasks.map((t, i) => {
             const ended = isToday && nowFloat >= t.realEnd;
@@ -1259,6 +1269,7 @@ export function ClockNode({
               </div>
             );
           })}
+        </div>
         </div>
         {!dialOnly && dueItems.length > 0 && (
           <div

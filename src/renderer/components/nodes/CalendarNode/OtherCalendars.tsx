@@ -32,7 +32,7 @@ const COLOR_NAME: Record<LinkColor, string> = { lilac: 'Lilac', amber: 'Amber', 
 
 /** Look A — the outline, wash and text of an event from another calendar. */
 export function linkedLook(color: LinkColor): { bg: string; border: string; text: string; meta: string; mark: string } {
-  const col = `var(--${color})`;
+  const col = `var(--pick-${color})`;
   return {
     bg: `color-mix(in srgb, ${col} 6%, var(--node-bg, var(--paper)))`,
     border: `color-mix(in srgb, ${col} 78%, var(--node-bg, var(--paper)))`,
@@ -43,7 +43,7 @@ export function linkedLook(color: LinkColor): { bg: string; border: string; text
 }
 
 function Dot({ color, size = 10 }: { color: LinkColor; size?: number }) {
-  return <span aria-hidden style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: `var(--${color})` }} />;
+  return <span aria-hidden style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: `var(--pick-${color})` }} />;
 }
 
 function ColorDots({ value, onPick }: { value: LinkColor; onPick: (c: LinkColor) => void }) {
@@ -54,7 +54,7 @@ function ColorDots({ value, onPick }: { value: LinkColor; onPick: (c: LinkColor)
           key={c} type="button" role="radio" aria-checked={value === c} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}
           data-testid={`othercal-color-${c}`}
           onClick={() => onPick(c)}
-          style={{ width: 24, height: 24, padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', background: `var(--${c})`, boxShadow: value === c ? '0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink)' : 'none' }}
+          style={{ width: 24, height: 24, padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', background: `var(--pick-${c})`, boxShadow: value === c ? '0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink)' : 'none' }}
         />
       ))}
     </span>
@@ -608,7 +608,7 @@ export function LinkedEmptyHint({ links, fromYMD, toYMD, period, onJump, onHide,
         title={`Go to ${around.ev.title}`}
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, height: h, padding: onHide ? '0 4px 0 10px' : '0 10px', borderRadius: 999, border: 0, cursor: 'pointer',
           background: 'transparent', color: 'var(--ink-3)', fontFamily: 'var(--font-read)', fontSize: inline ? 11.5 : 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: `var(--${around.link.color})` }} />
+        <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: `var(--pick-${around.link.color})` }} />
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Nothing from {from} {period} · {around.when === 'next' ? 'next' : 'last'}: {around.ev.title}, {dayLabel(day)}</span>
       </button>
       {onHide && (

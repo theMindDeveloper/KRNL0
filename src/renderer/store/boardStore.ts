@@ -158,6 +158,7 @@ interface BoardStore {
   setUiMode: (mode: 'easy' | 'advanced') => void;
   /** Align to grid: off (null), cards only, or everything (a preference: no undo slot). */
   setAlignGrid: (scope: 'cards' | 'all' | null) => void;
+  setClockSeconds: (mode: 'tick' | 'sweep') => void;
   /** Move several nodes at once — one undo step (the grid tidy). */
   moveNodes: (moves: ReadonlyArray<{ id: string; x: number; y: number }>) => void;
   setLayoutGeometry: (geom: Board['layoutGeometry']) => void;
@@ -532,6 +533,17 @@ export const useBoardStore = create<BoardStore>((set) => ({
     set((s) => {
       if (!s.board) return s;
       const updated: Board = { ...s.board, layoutMode: mode };
+      void saveBoard(updated);
+      return { board: updated };
+    });
+  },
+
+  setClockSeconds: (mode) => {
+    set((s) => {
+      if (!s.board) return s;
+      const { clockSeconds: _old, ...rest } = s.board;
+      void _old;
+      const updated: Board = mode === 'sweep' ? { ...rest, clockSeconds: 'sweep' } : rest;
       void saveBoard(updated);
       return { board: updated };
     });

@@ -5,12 +5,12 @@
 import type { Board } from '../../shared/types';
 import { addDays } from '../analytics/dateRange';
 import { fmtMinutes } from '../analytics/summary';
-import { FINISHED_POLICIES, finishedTaskIds, isFinishedPolicy, useFinishedCards } from './finishedCards';
+import { FINISHED_POLICIES, finishedCardIds, finishedTaskIds, isFinishedPolicy, useFinishedCards } from './finishedCards';
 import { dayHeadline, daySummary, mondayOf, weekHeadline, weekSummary, ymdOf, type DaySummary } from './dayRecap';
 
 function finishedStatus(board: Board | null): string {
   const { policy, showFinished } = useFinishedCards.getState();
-  const hidden = finishedTaskIds(board, policy, Date.now()).size;
+  const hidden = finishedCardIds(board, policy, Date.now()).size;
   const when = policy === 'overnight' ? 'leave overnight' : policy === 'hour' ? 'leave after 1 hour' : 'kept';
   return `finished cards: ${when}${showFinished ? ' · shown anyway' : ''} · ${hidden} off the board now`;
 }

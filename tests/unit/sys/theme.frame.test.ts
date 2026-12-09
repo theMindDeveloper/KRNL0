@@ -29,12 +29,12 @@ afterEach(() => {
 });
 
 describe('sys theme frames', () => {
-  it('lists all 8 frame styles as JSON, headlessly', async () => {
+  it('lists all 10 frame styles as JSON, headlessly', async () => {
     const { SysFacade } = await import('../../../src/sys/SysFacade');
     const res = await new SysFacade({ boardPath }).run(['theme', 'frames', '--json']);
     expect(res.ok).toBe(true);
     const frames = JSON.parse(res.message ?? '[]') as Array<{ id: string }>;
-    expect(frames.map((f) => f.id)).toEqual(['classic', 'pro', 'synthesizer', 'telemetry', 'krnl-dock', 'blueprint', 'macintosh', 'submarine']);
+    expect(frames.map((f) => f.id)).toEqual(['classic', 'pro', 'synthesizer', 'telemetry', 'krnl-dock', 'blueprint', 'macintosh', 'submarine', 'tonal', 'cinema']);
   });
 });
 

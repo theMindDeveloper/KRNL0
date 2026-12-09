@@ -71,6 +71,15 @@ export function loadAccent(): string | null {
  * style with its own button colours (Blueprint's cream on navy) keeps them.
  * Only a hover written as the old green literal is replaced.
  */
+/** Readable text on an accent fill: near-black on a light accent, white on a deep one. */
+export function onAccent(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number): number => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  // Contrast against white vs against #0b0b0c (L ≈ 0.0035): pick the larger.
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.0535) ? '#ffffff' : '#0b0b0c';
+}
+
 export function accentTokens(hex: string, mode: FrameMode, base: TokenMap = {}): TokenMap {
   const glow = `color-mix(in srgb, ${hex} 75%, white)`;
   const out: Record<`--${string}`, string> = {
@@ -80,7 +89,9 @@ export function accentTokens(hex: string, mode: FrameMode, base: TokenMap = {}):
     '--acid-ink': mode === 'light' ? `color-mix(in srgb, ${hex} 42%, black)` : hex,
     '--accent-on-dark': hex,
     '--term-acid': hex,
-    '--btn-primary-ring': `color-mix(in srgb, ${hex} 45%, transparent)`,
+    '--btn-primary-ring': `color-mix(in srgb, ${hex} 45%, transparent)`,
+    // Text on an accent fill: dark on a light accent, white on a deep one (the 2026 themes read it).
+    '--on-acid': onAccent(hex),
   };
   const bg = base['--btn-primary-bg'];
   if (mode === 'dark' && (bg === undefined || bg === 'var(--acid)')) out['--btn-primary-bg-hover'] = glow;

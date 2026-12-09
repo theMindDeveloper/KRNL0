@@ -3,7 +3,7 @@
 // React renders, so the map is updated before components read it.
 
 import type { Board } from '../../shared/types';
-import { assignTaskColors, setTaskColorAssignments } from '../utils/taskColor';
+import { assignTaskColors, isBlockColor, setTaskColorAssignments, setTaskColorOverrides } from '../utils/taskColor';
 import { useBoardStore } from './boardStore';
 
 /** Pure: the tasks that hold a colour — task nodes whose Todo row isn't archived. */
@@ -25,8 +25,23 @@ export function activeTasksForColor(board: Pick<Board, 'nodes'> | null | undefin
 }
 
 let lastKey = '';
+let lastOwnKey = '';
+
+/** Pure: the tasks given a colour by hand (`state.color`, one of BLOCK_COLORS). */
+export function taskColorOverridesOf(board: Pick<Board, 'nodes'> | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of board?.nodes ?? []) {
+    if (n.kind !== 'todo.task') continue;
+    const c = (n.state as { color?: unknown }).color;
+    if (isBlockColor(c)) out.set(n.id, c);
+  }
+  return out;
+}
 
 function update(board: Board | null): void {
+  const own = taskColorOverridesOf(board);
+  const ownKey = [...own].map(([id, c]) => `${id}:${c}`).sort().join('|');
+  if (ownKey !== lastOwnKey) { lastOwnKey = ownKey; setTaskColorOverrides(own); }
   const tasks = activeTasksForColor(board);
   const key = tasks.map((t) => t.id).sort().join('|');
   if (key === lastKey) return;

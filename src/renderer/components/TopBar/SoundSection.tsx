@@ -2,7 +2,7 @@
 // the pack (picking one plays a sample), and a try button per moment.
 // Laid out in the Settings window's cards (SettingsModal.tsx).
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Switch } from '../ui/Switch';
 import { SettingsIcon } from '../ui/SettingsIcons';
 import { MOMENT_LABELS, SOUND_MOMENTS, SOUND_PACK_IDS, SOUND_PACKS } from '../../sfx/soundPacks';
@@ -15,6 +15,7 @@ export function SoundSection() {
   const voiceSample = () => { void voicePlayer.play('click_im_here').catch(() => { /* no audio device */ }); };
   const sample = () => uiSounds.play('done');
   const dim: CSSProperties = { opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' };
+  const [tryOpen, setTryOpen] = useState(false);
 
   return (
     <div data-testid="settings-sounds" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -101,14 +102,34 @@ export function SoundSection() {
             );
           })}
         </div>
-        <div data-testid="settings-sound-try" className="st-chips">
-          {SOUND_MOMENTS.map((m) => (
-            <button key={m} type="button" disabled={!enabled} data-testid={`settings-sound-try-${m}`} onClick={() => uiSounds.play(m)} className="st-chip">
-              <SettingsIcon name="play" size={11} />{MOMENT_LABELS[m]}
-            </button>
-          ))}
-        </div>
-        <span data-testid="settings-sound-credit" className="st-row__hint">{SOUND_PACKS[pack].credit}</span>
+        {/* Owner, 2026-12-09: "I hate the way it shows all the sounds" — one row
+            that opens a tidy list (name and a play button), closed by default. */}
+        <button
+          type="button"
+          className="st-disclosure"
+          aria-expanded={tryOpen}
+          data-testid="settings-sound-try-toggle"
+          onClick={() => setTryOpen((o) => !o)}
+        >
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: tryOpen ? 'rotate(90deg)' : undefined, transition: 'transform 120ms ease-out' }}><path d="M9 6l6 6-6 6" /></svg>
+          Hear each sound
+          <span className="st-disclosure__count">{SOUND_MOMENTS.length}</span>
+        </button>
+        {tryOpen && (
+          <>
+            <ul data-testid="settings-sound-try" className="st-sound-list">
+              {SOUND_MOMENTS.map((m) => (
+                <li key={m}>
+                  <span>{MOMENT_LABELS[m]}</span>
+                  <button type="button" disabled={!enabled} data-testid={`settings-sound-try-${m}`} onClick={() => uiSounds.play(m)} aria-label={`Play: ${MOMENT_LABELS[m]}`} className="st-sound-play">
+                    <SettingsIcon name="play" size={11} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <span data-testid="settings-sound-credit" className="st-row__hint">{SOUND_PACKS[pack].credit}</span>
+          </>
+        )}
       </section>
     </div>
   );

@@ -4,13 +4,16 @@
 
 import { SyncEngine } from '../../../../src/shared/sync/engine';
 import { stripDevice } from '../../../../src/shared/sync/shape';
+import { isBlankBoard } from '../../../../src/shared/sync/blank';
 import {
+  DocUnreadableError,
   SyncError,
   type ConnectHandlers,
   type DeleteResult,
   type DocBase,
   type Json,
   type Notice,
+  type PutOptions,
   type PutResult,
   type RemoteDoc,
   type Stamps,
@@ -43,12 +46,21 @@ export class FakeServer {
     for (const c of this.clients) c.deliver(n);
   }
 
-  put(name: string, baseRev: number, body: Json, by: string | null): PutResult {
+  /** Decision S15: refuse an empty board over a board with content unless the upload says it means it. */
+  wipeGuard = true;
+  intents: Array<string | undefined> = [];
+  deletes: string[] = [];
+
+  put(name: string, baseRev: number, body: Json, by: string | null, opts?: PutOptions): PutResult {
     const cur = this.docs.get(name) ?? { rev: 0, body: null, deleted: false };
+    this.intents.push(opts?.intent);
     if (baseRev !== cur.rev) return { ok: false, reason: 'conflict', rev: cur.rev, body: clone(cur.body), deleted: cur.deleted };
     const sv = (cur.body as { schemaVersion?: number } | null)?.schemaVersion;
     const inSv = (body as { schemaVersion?: number }).schemaVersion;
     if (!cur.deleted && typeof sv === 'number' && (typeof inSv !== 'number' || inSv < sv)) return { ok: false, reason: 'schema', storedSchemaVersion: sv };
+    if (this.wipeGuard && name.startsWith('board:') && opts?.intent !== 'empty' && !cur.deleted && cur.body !== null && isBlankBoard(body) && !isBlankBoard(cur.body)) {
+      return { ok: false, reason: 'wipe', rev: cur.rev, body: clone(cur.body) };
+    }
     const rev = cur.rev + 1;
     this.docs.set(name, { rev, body: clone(body), deleted: false });
     this.puts++;
@@ -57,6 +69,7 @@ export class FakeServer {
   }
 
   del(name: string, baseRev: number, by: string | null): DeleteResult {
+    this.deletes.push(name);
     const cur = this.docs.get(name);
     if (!cur || cur.deleted) return { ok: false, reason: 'missing' };
     if (baseRev !== cur.rev) return { ok: false, reason: 'conflict', rev: cur.rev, body: clone(cur.body), deleted: cur.deleted };
@@ -108,7 +121,7 @@ export class FakeTransport implements SyncTransport {
     const d = this.server.docs.get(name);
     return d ? { rev: d.rev, body: clone(d.body), deleted: d.deleted } : { rev: 0, body: null, deleted: false };
   }
-  async putDoc(name: string, baseRev: number, body: Json) { await this.net(); const r = this.server.put(name, baseRev, clone(body), this.connId); await this.net(); return r; }
+  async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions) { await this.net(); const r = this.server.put(name, baseRev, clone(body), this.connId, opts); await this.net(); return r; }
   async deleteDoc(name: string, baseRev: number) { await this.net(); return this.server.del(name, baseRev, this.connId); }
   async appendTimelog(boardId: string, items: TimelogItem[]) {
     await this.net();
@@ -172,10 +185,20 @@ export class MemoryHost implements SyncHost {
   writes = 0;
   readonly schemaVersion = 2;
   pristine = new Set<string>();
+  /** Decision 71: documents this device has but cannot read (damaged files). */
+  unreadable = new Set<string>();
+  /** Decision 71: bodies a document was recovered to. */
+  recoveredBodies = new Map<string, Json>();
   onWrite: ((name: string) => void) | null = null;
 
-  localDocs() { return [...this.docs.keys()]; }
-  read(name: string) { const d = this.docs.get(name); return d === undefined ? null : clone(d); }
+  localDocs() { return [...new Set([...this.docs.keys(), ...this.unreadable])]; }
+  read(name: string) {
+    if (this.unreadable.has(name)) throw new DocUnreadableError(name, `${name} is damaged`);
+    const d = this.docs.get(name);
+    return d === undefined ? null : clone(d);
+  }
+  recovered(name: string) { const b = this.recoveredBodies.get(name); return b === undefined ? null : clone(b); }
+  clearRecovered(name: string) { this.recoveredBodies.delete(name); }
   write(name: string, body: Json) { this.docs.set(name, clone(body)); this.pristine.delete(name); this.writes++; this.onWrite?.(name); }
   remove(name: string) { this.docs.delete(name); this.removed.push(name); }
   normalize(_name: string, body: Json) { return body; }

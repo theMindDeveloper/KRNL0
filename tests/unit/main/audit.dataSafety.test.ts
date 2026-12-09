@@ -38,9 +38,10 @@ describe('a damaged board.json', () => {
     expect(backups()).toHaveLength(1);
   });
 
-  it('a terminal command changes nothing and says why', async () => {
+  it('a terminal command changes nothing and says why while the window (which holds the newer board) is open', async () => {
+    // Without a window the command recovers the board first (Decision 71 F8, tests/unit/main/data-safety.test.ts).
     writeFileSync(boardPath, BROKEN, 'utf-8');
-    const f = new SysFacade({ boardPath, hasOpenRenderer: () => false, onBoardChanged: () => {} });
+    const f = new SysFacade({ boardPath, hasOpenRenderer: () => true, onBoardChanged: () => {} });
     const res = await f.run(['habit', 'add', 'Read']);
     expect(res.ok).toBe(false);
     expect(res.message).toContain('damaged');

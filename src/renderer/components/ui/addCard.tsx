@@ -10,19 +10,19 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 import { LineGlyph } from './LineGlyph';
+import { SURFACE, ctlRadius, floatingSurface, popRadius, popRadiusSm } from './surface';
 
 /** Every card is this wide. */
 export const CARD_W = 330;
 /** Every control in a line (pill, stepper button, time field, select) is this tall. */
 export const CTL_H = 30;
-const CTL_R = 8;
+const CTL_R = ctlRadius(8);
 const READ = 'var(--font-read)';
 const MONO = 'var(--font-mono)';
 
 export const cardBox: CSSProperties = {
-  width: CARD_W, boxSizing: 'border-box', padding: 16, borderRadius: 14,
-  background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--paper-3)',
-  boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
+  width: CARD_W, boxSizing: 'border-box', padding: 16,
+  ...floatingSurface(popRadius(14)),
   display: 'flex', flexDirection: 'column', gap: 14,
   fontFamily: READ, fontSize: 13.5, lineHeight: 1.35,
 };
@@ -34,7 +34,7 @@ export const cardTitle: CSSProperties = { flex: 1, minWidth: 0, fontFamily: READ
 export function CardClose({ onClick, label = 'Close' }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick}
-      style={{ width: 28, height: 28, flexShrink: 0, border: 'none', borderRadius: CTL_R, background: 'var(--paper-2)', color: 'var(--ink-3)', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 28, height: 28, flexShrink: 0, border: 'none', borderRadius: CTL_R, background: SURFACE.fill, color: 'var(--ink-3)', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
       <LineGlyph name="close" size={12} />
     </button>
   );
@@ -54,12 +54,12 @@ export const cardCtls: CSSProperties = { display: 'flex', alignItems: 'center', 
 export const cardNote: CSSProperties = { fontFamily: MONO, fontSize: 13, color: 'var(--ink-2)', whiteSpace: 'nowrap', paddingRight: 4 };
 
 /** A two-way switch across the card (Once / Repeats). */
-export const cardSeg: CSSProperties = { display: 'flex', gap: 2, padding: 3, borderRadius: 10, background: 'var(--paper-2)' };
+export const cardSeg: CSSProperties = { display: 'flex', gap: 2, padding: 3, borderRadius: popRadiusSm(10), background: SURFACE.fill };
 export const cardSegBtn = (on: boolean): CSSProperties => ({
   flex: 1, height: 30, borderRadius: CTL_R, border: 'none', cursor: 'pointer', padding: '0 6px',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   fontFamily: READ, fontSize: 13, whiteSpace: 'nowrap', fontWeight: on ? 600 : 500,
-  background: on ? 'var(--paper-3)' : 'transparent',
+  background: on ? SURFACE.sel : 'transparent',
   color: on ? 'var(--ink)' : 'var(--ink-3)',
 });
 
@@ -69,49 +69,49 @@ export const cardDay = (on: boolean): CSSProperties => ({
   height: 34, minWidth: 0, borderRadius: CTL_R, border: 'none', cursor: 'pointer', padding: '0 4px',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   fontFamily: READ, fontSize: 13, whiteSpace: 'nowrap', fontWeight: on ? 600 : 500,
-  background: on ? 'var(--acid)' : 'color-mix(in srgb, var(--paper-3) 55%, transparent)', color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink-2)',
+  background: on ? 'var(--acid)' : `color-mix(in srgb, ${SURFACE.ctl} 55%, transparent)`, color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink-2)',
 });
 
 /** An option you switch on inside a line (Any time, Tick): tinted when on. */
 export const cardPill = (on: boolean): CSSProperties => ({
   height: CTL_H, padding: '0 10px', borderRadius: CTL_R, cursor: 'pointer', boxSizing: 'border-box', border: 'none',
   fontFamily: READ, fontSize: 13, whiteSpace: 'nowrap', fontWeight: on ? 600 : 500,
-  background: on ? 'color-mix(in srgb, var(--acid) 18%, var(--paper-3))' : 'var(--paper-3)',
+  background: on ? `color-mix(in srgb, var(--acid) 18%, ${SURFACE.ctl})` : SURFACE.ctl,
   color: on ? 'var(--acid-ink, var(--acid))' : 'var(--ink-2)',
 });
 
 /** − value + : two filled buttons around the value. */
 export const cardStepper = (_on = false): CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: 2, width: 'fit-content' });
 export const cardStepBtn: CSSProperties = {
-  width: 28, height: 28, border: 'none', borderRadius: CTL_R, background: 'var(--paper-3)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: 0, fontFamily: MONO,
+  width: 28, height: 28, border: 'none', borderRadius: CTL_R, background: SURFACE.ctl, color: 'var(--ink-2)', cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: 0, fontFamily: MONO,
 };
 export const cardStepValue: CSSProperties = { minWidth: 54, textAlign: 'center', fontFamily: MONO, fontSize: 13, fontWeight: 500 };
 
 /** A weekday circle. */
 export const cardDayDot = (on: boolean): CSSProperties => ({
   width: 34, height: 34, borderRadius: '50%', cursor: 'pointer', padding: 0, fontFamily: READ, fontSize: 12.5, fontWeight: 600, border: 'none',
-  background: on ? 'var(--acid)' : 'var(--paper-2)', color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink-3)',
+  background: on ? 'var(--acid)' : SURFACE.fill, color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink-3)',
 });
 
 /** The time field in a line. */
-export const cardTime: CSSProperties = { width: 96, height: CTL_H, background: 'var(--paper-3)', border: '1px solid transparent' };
+export const cardTime: CSSProperties = { width: 96, height: CTL_H, background: SURFACE.ctl, border: '1px solid transparent' };
 /** A select in a line. */
-export const cardSelect: CSSProperties = { height: CTL_H, minWidth: 0, background: 'var(--paper-3)', border: '1px solid transparent', borderRadius: CTL_R, fontFamily: READ, fontSize: 13 };
+export const cardSelect: CSSProperties = { height: CTL_H, minWidth: 0, background: SURFACE.ctl, border: '1px solid transparent', borderRadius: CTL_R, fontFamily: READ, fontSize: 13 };
 
 /** A row of things you can do with it (Mark done, Won't do, Delete, More). */
 export const cardAct: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 12px', borderRadius: 10, cursor: 'pointer', whiteSpace: 'nowrap',
-  border: 'none', background: 'var(--paper-2)', fontFamily: READ, fontSize: 13, boxSizing: 'border-box',
+  display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 12px', borderRadius: popRadiusSm(10), cursor: 'pointer', whiteSpace: 'nowrap',
+  border: 'none', background: SURFACE.fill, fontFamily: READ, fontSize: 13, boxSizing: 'border-box',
 };
 
 /** The last part: the main button across the card (and, under it, one quiet line). */
 export const cardFoot: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10 };
 export const cardPrimary = (ready: boolean): CSSProperties => ({
-  height: 40, padding: '0 12px', borderRadius: 10, border: 'none', cursor: ready ? 'pointer' : 'default',
-  background: ready ? 'var(--btn-primary-bg, var(--acid))' : 'var(--paper-2)', color: ready ? 'var(--btn-primary-fg, #111)' : 'var(--ink-4)',
+  height: 40, padding: '0 12px', borderRadius: popRadiusSm(10), border: 'none', cursor: ready ? 'pointer' : 'default',
+  background: ready ? 'var(--btn-primary-bg, var(--acid))' : SURFACE.fill, color: ready ? 'var(--btn-primary-fg, #111)' : 'var(--ink-4)',
   fontFamily: READ, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
 });
 /** The quiet second action beside the main button ("No day"). */
-export const cardGhost: CSSProperties = { height: 40, padding: '0 10px', borderRadius: 10, border: 'none', background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer', fontFamily: READ, fontSize: 13, whiteSpace: 'nowrap' };
+export const cardGhost: CSSProperties = { height: 40, padding: '0 10px', borderRadius: popRadiusSm(10), border: 'none', background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer', fontFamily: READ, fontSize: 13, whiteSpace: 'nowrap' };
 /** A quiet line under the button ("Not something you tick? …"). */
 export const cardLink: CSSProperties = { fontFamily: READ, fontSize: 12.5, color: 'var(--ink-3)' };

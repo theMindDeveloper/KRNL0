@@ -59,7 +59,8 @@ export function SaveSyncBadge() {
   // Web: changes the server does not have yet, found when logging out.
   const [unsent, setUnsent] = useState(0);
   const ref = useRef<HTMLButtonElement>(null);
-  const look = chipLook(info);
+  const saveFailed = useSyncStore((s) => s.saveFailed);
+  const look = chipLook(info, saveFailed);
   const configured = !!info?.configured;
 
   useEffect(() => {

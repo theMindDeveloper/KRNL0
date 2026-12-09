@@ -11,7 +11,8 @@
 // The cursor is a pen tip in the current colour (a ring for the eraser).
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, memo } from 'react';
-import { ViewportPortal, useReactFlow } from '@xyflow/react';
+import { useReactFlow } from '@xyflow/react';
+import { StableViewportPortal as ViewportPortal } from './StableViewportPortal';
 import { getStroke } from 'perfect-freehand';
 import { useBoardStore } from '../../store/boardStore';
 import { useDrawStore, TOOL_SIZE, type PenTool } from '../../store/drawStore';
