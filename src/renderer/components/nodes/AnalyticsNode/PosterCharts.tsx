@@ -48,6 +48,39 @@ export function Empty({ children = 'Nothing in this period yet' }: { children?: 
   return <p className="an-empty">{children}</p>;
 }
 
+/** A list with nothing in it yet keeps its shape: a few empty rows. */
+function GhostRows({ className, testId, count = 3 }: { className: string; testId?: string | undefined; count?: number }) {
+  return (
+    <ul className={`${className} an-ghost`} data-testid={testId} data-none="" aria-label="No data yet">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} aria-hidden="true"><span className="an-ghost__label" /><span className="an-ghost__track" /></li>
+      ))}
+    </ul>
+  );
+}
+
+/** A small visual key for a chart's title row: a swatch and a word each. */
+export function Key({ items }: { items: ReadonlyArray<{ label: string; color: string; kind?: 'fill' | 'outline' | 'tick' }> }) {
+  return (
+    <span className="an-key" aria-label={items.map((i) => i.label).join(', ')}>
+      {items.map((i) => (
+        <span key={i.label} className="an-key__item"><i data-kind={i.kind ?? 'fill'} style={{ ['--c' as string]: i.color } as CSSProperties} />{i.label}</span>
+      ))}
+    </span>
+  );
+}
+
+/** Less → more, for a grid whose colour strength is the amount. */
+export function Scale({ color }: { color: string }) {
+  return (
+    <span className="an-key" aria-label="Lighter is less, stronger is more">
+      <span className="an-key__item">Less</span>
+      {[18, 45, 72, 100].map((p) => <i key={p} className="an-key__step" style={{ background: `color-mix(in srgb, ${color} ${p}%, transparent)` }} />)}
+      <span className="an-key__item">More</span>
+    </span>
+  );
+}
+
 /**
  * A list that fills its box with its rows spread out; when the rows would not
  * fit, it flips in pages of whole rows instead (wheel or the ‹ ● › pager), so
@@ -148,15 +181,16 @@ function niceTop(max: number, minutes: boolean): { top: number; step: number } {
 
 export function Columns({ values, color, strong, labels, showValues, fmt = (n) => String(Math.round(n)), grid, avg, titles, testId, gap, ariaLabel }: ColumnsProps) {
   const max = Math.max(0, ...values);
-  if (max <= 0) return <Empty />;
-  const scale = grid ? niceTop(Math.max(max, avg?.value ?? 0), grid === 'minutes') : { top: max, step: 0 };
+  // No data: the chart keeps its frame (scale, gridlines, dates, a stub a column).
+  const none = max <= 0;
+  const scale = grid ? niceTop(none ? (grid === 'minutes' ? 240 : 4) : Math.max(max, avg?.value ?? 0), grid === 'minutes') : { top: Math.max(1, max), step: 0 };
   const top = scale.top;
-  const big = strong ?? [values.indexOf(max)];
+  const big = none ? [] : strong ?? [values.indexOf(max)];
   const lines: number[] = [];
   if (grid && scale.step > 0) for (let v = scale.step; v <= top + 0.5; v += scale.step) lines.push(v);
   const g = gap ?? (values.length > 40 ? 1 : values.length > 20 ? 4 : 6);
   return (
-    <div className="an-cols" data-testid={testId} role="img" aria-label={ariaLabel ?? `Highest ${fmt(max)}`}>
+    <div className="an-cols" data-testid={testId} role="img" data-none={none || undefined} aria-label={none ? 'No data yet' : ariaLabel ?? `Highest ${fmt(max)}`}>
       {grid && (
         <div className="an-cols__scale" aria-hidden="true">
           {lines.slice().reverse().map((v) => <span key={v} style={{ bottom: `${(v / top) * 100}%` }}>{grid === 'minutes' ? `${Math.round(v / 60)}h` : v}</span>)}
@@ -202,7 +236,7 @@ export function dayLabels(dates: readonly string[]): (string | null)[] {
 export function HourGrid({ matrix, color, best, testId }: { matrix: readonly (readonly number[])[]; color: string; best: { dow: number; hour: number } | null; testId?: string | undefined }) {
   let peak = 0;
   for (const r of matrix) for (const v of r) peak = Math.max(peak, v);
-  if (peak <= 0) return <Empty />;
+  peak = Math.max(peak, 1);
   return (
     <div className="an-hgrid" data-testid={testId}>
       {matrix.map((row, d) => (
@@ -334,14 +368,15 @@ export interface RowItem { id: string; label: string; value: number; display: st
 export function Rows({ rows, color = HUE.focus, testId, share = false }: { rows: readonly RowItem[]; color?: string | undefined; testId?: string | undefined; share?: boolean | undefined }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   const total = rows.reduce((a, r) => a + r.value, 0);
-  if (rows.length === 0 || total === 0) return <Empty />;
+  // Known rows at zero still show (with empty bars); no rows at all keep the list's shape.
+  if (rows.length === 0) return <GhostRows className="an-rows" testId={testId} />;
   return (
     <Listing className="an-rows" testId={testId} count={rows.length} rowH={(w) => (w >= 300 ? 22 : 34)}>
       {rows.map((r) => (
         <li key={r.id} title={r.note}>
           <span className="an-rows__label">{r.label}</span>
-          <span className="an-rows__value">{r.display}{share && <span className="an-rows__share"> · {Math.round((r.value / total) * 100)}%</span>}</span>
-          <span className="an-rows__track" aria-hidden="true"><i style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.color ?? color }} /></span>
+          <span className="an-rows__value">{r.display}{share && total > 0 && <span className="an-rows__share"> · {Math.round((r.value / total) * 100)}%</span>}</span>
+          <span className="an-rows__track" aria-hidden="true"><i style={{ width: r.value > 0 ? `${Math.max(2, (r.value / max) * 100)}%` : 0, background: r.color ?? color }} /></span>
         </li>
       ))}
     </Listing>
@@ -351,17 +386,17 @@ export function Rows({ rows, color = HUE.focus, testId, share = false }: { rows:
 /** Parts of one whole as a single band, with a key under it. */
 export function Band({ parts, testId, fmt = (n: number) => String(n), legend = true }: { parts: ReadonlyArray<{ id: string; label: string; value: number; color: string }>; testId?: string | undefined; fmt?: ((n: number) => string) | undefined; legend?: boolean | undefined }) {
   const total = parts.reduce((a, p) => a + p.value, 0);
-  if (total <= 0) return <Empty />;
-  const shown = parts.filter((p) => p.value > 0);
+  // No data: an empty bar, and the key with every part at zero.
+  const shown = total > 0 ? parts.filter((p) => p.value > 0) : parts;
   return (
     <div className="an-band" data-testid={testId}>
-      <div className="an-band__bar" role="img" aria-label={shown.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(', ')}>
-        {shown.map((p) => <i key={p.id} title={`${p.label} · ${fmt(p.value)}`} style={{ flexGrow: p.value, background: p.color }} />)}
+      <div className="an-band__bar" role="img" aria-label={total > 0 ? shown.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(', ') : 'No data yet'}>
+        {total > 0 ? shown.map((p) => <i key={p.id} title={`${p.label} · ${fmt(p.value)}`} style={{ flexGrow: p.value, background: p.color }} />) : <i style={{ flexGrow: 1, background: 'var(--an-track)' }} />}
       </div>
       {legend && (
         <ul className="an-band__key">
           {shown.map((p) => (
-            <li key={p.id}><i style={{ background: p.color }} /><span className="an-band__name">{p.label}</span><b>{fmt(p.value)}</b><span className="an-band__pct">{Math.round((p.value / total) * 100)}%</span></li>
+            <li key={p.id}><i style={{ background: p.color }} /><span className="an-band__name">{p.label}</span><b>{fmt(p.value)}</b><span className="an-band__pct">{total > 0 ? Math.round((p.value / total) * 100) : 0}%</span></li>
           ))}
         </ul>
       )}
@@ -375,7 +410,7 @@ export interface BulletRow { id: string; label: string; plan: number; spent: num
 
 /** Each task: an outline as long as the plan, a fill as long as the time spent; the part over plan in the warning hue. */
 export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?: string | undefined }) {
-  if (rows.length === 0) return <Empty>No tracked or finished tasks in this range yet · link a Timer span to a task to compare</Empty>;
+  if (rows.length === 0) return <GhostRows className="an-bullets" testId={testId} count={4} />;
   const max = Math.max(1, ...rows.map((r) => Math.max(r.plan, r.spent)));
   return (
     <Listing className="an-bullets" testId={testId} count={rows.length} rowH={() => 22}>
@@ -400,8 +435,7 @@ export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?:
 
 /** Each day: an outline for the planned blocks, a fill for the time worked. */
 export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: string; plannedMin: number; workedMin: number }>; testId?: string | undefined }) {
-  const max = Math.max(0, ...days.map((d) => Math.max(d.plannedMin, d.workedMin)));
-  if (max <= 0) return <Empty>Nothing planned or worked in this range yet</Empty>;
+  const max = Math.max(1, ...days.map((d) => Math.max(d.plannedMin, d.workedMin)));
   const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
   return (
     <div className="an-plancols" data-testid={testId} style={{ gap: g }}>
@@ -418,8 +452,7 @@ export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: stri
 /** Each day's total, cut by tag in the tags' own colours. */
 export function StackColumns({ days, tags, testId }: { days: ReadonlyArray<{ date: string; minutes: Record<string, number> }>; tags: ReadonlyArray<{ id: string; label: string; color: string }>; testId?: string | undefined }) {
   const totals = days.map((d) => tags.reduce((a, t) => a + (d.minutes[t.id] ?? 0), 0));
-  const max = Math.max(0, ...totals);
-  if (max <= 0) return <Empty />;
+  const max = Math.max(1, ...totals);
   const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
   return (
     <div className="an-stack" data-testid={testId} style={{ gap: g }}>
@@ -443,9 +476,8 @@ export interface CompareItem { key: string; label: string; now: number; before: 
 
 /** One row a measure: a bar for now, a tick where the period before ended, the change in its own unit. */
 export function CompareBars({ items, testId }: { items: readonly CompareItem[]; testId?: string | undefined }) {
-  if (items.every((i) => i.now <= 0 && (i.before ?? 0) <= 0)) return <Empty />;
   return (
-    <Listing className="an-cmp" testId={testId} count={items.length} rowH={() => 40}>
+    <Listing className="an-cmp" testId={testId} count={items.length} rowH={(w) => (w >= 520 ? 22 : 40)}>
       {items.map((it) => {
         const max = Math.max(1, it.now, it.before ?? 0);
         const diff = it.before === undefined ? null : it.now - it.before;
@@ -472,7 +504,7 @@ export interface HabitLine { id: string; label: string; color: string; count: nu
 
 /** One row a habit: a square a day in its own colour (a bar instead when the range is long), the count at the end. */
 export function HabitDays({ habits, rangeDays, testId }: { habits: readonly HabitLine[]; rangeDays: number; testId?: string | undefined }) {
-  if (habits.length === 0) return <Empty>No habits yet · add one in Habits</Empty>;
+  if (habits.length === 0) return <Empty>Add a habit in Habits and its days show here</Empty>;
   const asDays = rangeDays <= 92;
   const max = Math.max(1, ...habits.map((h) => h.count));
   return (
@@ -497,19 +529,18 @@ export function HabitDays({ habits, rangeDays, testId }: { habits: readonly Habi
 /** Columns with a square per item, for counts of days (Day to day). */
 export function Bins({ bins, color, testId }: { bins: ReadonlyArray<{ id: string; label: string; count: number }>; color: string; testId?: string | undefined }) {
   const max = Math.max(0, ...bins.map((b) => b.count));
-  if (max <= 0) return <Empty />;
-  const top = bins.findIndex((b) => b.count === max);
+  const top = max > 0 ? bins.findIndex((b) => b.count === max) : -1;
   return (
     <Columns
       testId={testId}
       values={bins.map((b) => b.count)}
       labels={bins.map((b) => b.label)}
-      strong={[top]}
+      strong={top >= 0 ? [top] : []}
       color={color}
       showValues
       fmt={(n) => `${n} ${n === 1 ? 'day' : 'days'}`}
       gap={10}
-      ariaLabel={`Most days: ${bins[top]?.label ?? ''}`}
+      ariaLabel={top >= 0 ? `Most days: ${bins[top]?.label ?? ''}` : 'No days yet'}
     />
   );
 }

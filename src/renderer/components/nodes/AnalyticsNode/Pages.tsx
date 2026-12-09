@@ -16,7 +16,7 @@ import type { CardRole, PageId } from './guide';
 import { PAGES } from './guide';
 import { TimeLogHeatmap } from './TimeLogHeatmap';
 import {
-  Band, Bins, Bullets, Columns, CompareBars, Empty, Figure, Figures, HabitDays, Hero, HourGrid, HUE, METRIC_HUE, PlanColumns, Rows,
+  Band, Bins, Bullets, Columns, CompareBars, Empty, Figure, Figures, HabitDays, Hero, HourGrid, HUE, Key, METRIC_HUE, PlanColumns, Rows, Scale,
   StackColumns, WEEKDAYS, YearDays, dayLabels, yearLayout, hm, metricValue, shortDate, type CompareItem, type HabitLine, type RowItem,
 } from './PosterCharts';
 
@@ -185,28 +185,24 @@ function SummaryPage({ ctx }: { ctx: PageCtx }) {
       )}
       main={(
         <section className="an-card an-card--main" data-testid="analytics-focus-per-day">
-          <CardHead title="Focus per day" note={avg > 0 ? `average ${hm(avg)}` : undefined} />
+          <CardHead title="Focus per day" />
           <div className="an-card__body" style={{ flexDirection: 'column', gap: 12 }}>
-            {nothing ? (
-              <>
-                <Empty>Nothing recorded in the last {ctx.rangeDays} days yet</Empty>
-                <div className="an-hint" data-testid="analytics-summary-hint">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></svg>
-                  <span>Start the Timer, finish a task or tick a habit · this page fills in by itself</span>
-                </div>
-              </>
-            ) : (
-              <Columns
-                values={byDay.map((d) => d.focusMin)}
-                color={HUE.focus}
-                strong={[byDay.length - 1]}
-                grid="minutes"
-                fmt={hm}
-                avg={{ value: avg, label: `avg ${hm(avg)}` }}
-                labels={dayLabels(byDay.map((d) => d.date))}
-                titles={byDay.map((d) => `${shortDate(d.date)} · ${hm(d.focusMin)}`)}
-                ariaLabel={`Focus per day, average ${hm(avg)}`}
-              />
+            <Columns
+              values={byDay.map((d) => d.focusMin)}
+              color={HUE.focus}
+              strong={[byDay.length - 1]}
+              grid="minutes"
+              fmt={hm}
+              avg={{ value: avg, label: `avg ${hm(avg)}` }}
+              labels={dayLabels(byDay.map((d) => d.date))}
+              titles={byDay.map((d) => `${shortDate(d.date)} · ${hm(d.focusMin)}`)}
+              ariaLabel={`Focus per day, average ${hm(avg)}`}
+            />
+            {nothing && (
+              <div className="an-hint" data-testid="analytics-summary-hint">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></svg>
+                <span>Start the Timer, finish a task or tick a habit, and this page fills in by itself</span>
+              </div>
             )}
           </div>
         </section>
@@ -247,7 +243,7 @@ function ActivityPage({ ctx }: { ctx: PageCtx }) {
     const g = groups.find((x) => m >= x.from && m < x.to);
     if (g && m > 0) g.n += 1;
   }
-  const spanRows: RowItem[] = groups.filter((g) => g.n > 0).map((g) => ({ id: g.id, label: g.label, value: g.n, display: `${g.n} ${g.n === 1 ? 'span' : 'spans'}`, color: HUE.sessions }));
+  const spanRows: RowItem[] = groups.map((g) => ({ id: g.id, label: g.label, value: g.n, display: `${g.n} ${g.n === 1 ? 'span' : 'spans'}`, color: HUE.sessions }));
 
   return (
     <PosterPage
@@ -286,9 +282,11 @@ function YearPage({ ctx }: { ctx: PageCtx }) {
   const { metric, yearByDay, months, year } = ctx;
   const hue = METRIC_HUE[metric];
   const active = yearByDay.filter((d) => metricValue(d, metric) > 0).length;
-  const monthKey: 'tasks' | 'habits' | 'focusMin' = metric === 'habitCount' ? 'habits' : metric === 'focusMin' ? 'focusMin' : 'tasks';
-  const monthTitle = monthKey === 'tasks' ? 'Tasks done each month' : monthKey === 'habits' ? 'Check-ins each month' : 'Focus each month';
-  const monthHue = monthKey === 'tasks' ? HUE.tasks : monthKey === 'habits' ? HUE.habits : HUE.focus;
+  // Each month of this year in the measure picked (sessions from the days, the rest from the engine).
+  const monthVals: number[] = metric === 'sessions'
+    ? Array.from({ length: 12 }, (_, m) => yearByDay.filter((d) => d.date.startsWith(`${year}-${String(m + 1).padStart(2, '0')}`)).reduce((a, d) => a + d.sessions, 0))
+    : months.map((m) => (metric === 'habitCount' ? m.habits : metric === 'focusMin' ? m.focusMin : m.tasks));
+  const monthFmt = metric === 'focusMin' ? hm : (n: number) => String(Math.round(n));
   const thisMonth = new Date().getFullYear() === year ? new Date().getMonth() : -1;
   return (
     <PosterPage
@@ -304,15 +302,15 @@ function YearPage({ ctx }: { ctx: PageCtx }) {
         </Card>
       )}
       tiles={[
-        <Card key="months" ctx={ctx} id="patterns.month" role="tile" title={`${monthTitle} of ${year}`}>
+        <Card key="months" ctx={ctx} id="patterns.month" role="tile" title={`${METRIC_TITLES[metric]} each month of ${year}`}>
           <Columns
             testId="analytics-month-bars"
-            values={months.map((m) => m[monthKey])}
-            color={monthHue}
+            values={monthVals}
+            color={hue}
             strong={thisMonth >= 0 ? [thisMonth] : undefined}
             labels={['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']}
-            fmt={monthKey === 'focusMin' ? hm : undefined}
-            titles={months.map((m, i) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][i]} · ${monthKey === 'focusMin' ? hm(m.focusMin) : m[monthKey]}`)}
+            fmt={monthFmt}
+            titles={monthVals.map((v, i) => `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][i]} · ${monthFmt(v)}`)}
             gap={4}
           />
         </Card>,
@@ -353,7 +351,7 @@ function HoursPage({ ctx }: { ctx: PageCtx }) {
     <PosterPage
       id="hours"
       lead={<Hero testId="analytics-hours-best" label="When you get the most done" value={b ? `${WEEKDAYS[b.dow]} ${String(b.hour).padStart(2, '0')}:00` : ''} none={b ? undefined : 'Nothing recorded yet'} />}
-      main={<Card ctx={ctx} id="overview.dowHour" role="main" title="Each weekday, hour by hour" note="stronger = more done"><HourGrid matrix={matrix} color={HUE.tasks} best={b} testId="analytics-hour-grid" /></Card>}
+      main={<Card ctx={ctx} id="overview.dowHour" role="main" title="Each weekday, hour by hour" aside={<Scale color={HUE.tasks} />}><HourGrid matrix={matrix} color={HUE.tasks} best={b} testId="analytics-hour-grid" /></Card>}
       tiles={[
         <Card key="dow" ctx={ctx} id="overview.dow" role="tile" title="Tasks done by weekday">
           <Columns testId="analytics-weekday-bars" values={dowTasks} color={HUE.tasks} labels={WEEKDAYS.map((w) => w.slice(0, 1))} showValues gap={5} />
@@ -390,7 +388,7 @@ function EstimatesPage({ ctx }: { ctx: PageCtx }) {
     <PosterPage
       id="estimates"
       lead={lead}
-      main={<Card ctx={ctx} id="estimates.perTask" role="main" title="Each task: planned and spent" note="outline plan · fill spent · red over"><Bullets testId="analytics-estimate-bullets" rows={rows} /></Card>}
+      main={<Card ctx={ctx} id="estimates.perTask" role="main" title="Each task: planned and spent" aside={<Key items={[{ label: 'Planned', color: HUE.plan, kind: 'outline' }, { label: 'Spent', color: HUE.focus }, { label: 'Over', color: HUE.over }]} />}><Bullets testId="analytics-estimate-bullets" rows={rows} /></Card>}
       tiles={[
         <Card key="daily" ctx={ctx} id="estimates.daily" role="tile" title="Each day: planned and worked"><PlanColumns testId="analytics-daily-plan-actual" days={est.days} /></Card>,
         <Card key="mix" ctx={ctx} id="estimates.mix" role="tile" title="Where the time went">
@@ -480,8 +478,8 @@ function InsightsPage({ ctx }: { ctx: PageCtx }) {
   const without = byDay.filter((d) => d.taskCount === 0);
   const avg = (xs: readonly DayBucket[]) => (xs.length > 0 ? xs.reduce((a, d) => a + d.focusMin, 0) / xs.length : 0);
   const doneRows: RowItem[] = [
-    { id: 'with', label: 'Days you finished a task', value: Math.round(avg(withTask)), display: `${hm(avg(withTask))} · ${withTask.length} ${withTask.length === 1 ? 'day' : 'days'}`, color: HUE.tasks },
-    { id: 'without', label: 'Days you finished none', value: Math.round(avg(without)), display: `${hm(avg(without))} · ${without.length} ${without.length === 1 ? 'day' : 'days'}`, color: HUE.quiet },
+    { id: 'with', label: 'Finished something', value: Math.round(avg(withTask)), display: hm(avg(withTask)), note: `${hm(avg(withTask))} of focus on average over ${withTask.length} ${withTask.length === 1 ? 'day' : 'days'}`, color: HUE.tasks },
+    { id: 'without', label: 'Finished nothing', value: Math.round(avg(without)), display: hm(avg(without)), note: `${hm(avg(without))} of focus on average over ${without.length} ${without.length === 1 ? 'day' : 'days'}`, color: HUE.quiet },
   ].filter((r) => (r.id === 'with' ? withTask.length : without.length) > 0);
 
   const counts = new Map<string, number>();
@@ -501,7 +499,7 @@ function InsightsPage({ ctx }: { ctx: PageCtx }) {
     <PosterPage
       id="insights"
       lead={lead}
-      main={<Card ctx={ctx} id="insights.radar" role="main" title={`Now and the ${rangeDays} days before`} note="tick = before"><CompareBars testId="analytics-compare" items={items} /></Card>}
+      main={<Card ctx={ctx} id="insights.radar" role="main" title={`Now and the ${rangeDays} days before`} aside={<Key items={[{ label: 'Now', color: 'var(--an-ink-3)' }, { label: 'Before', color: 'var(--an-ink)', kind: 'tick' }]} />}><CompareBars testId="analytics-compare" items={items} /></Card>}
       tiles={[
         <Card key="done" ctx={ctx} id="insights.scatterTasksFocus" role="tile" title="Focus on days you finished something"><Rows testId="analytics-focus-by-done" rows={doneRows} /></Card>,
         <Card key="src" ctx={ctx} id="insights.donutSources" role="tile" title="Where your activity came from"><Band testId="analytics-sources" parts={parts} /></Card>,
@@ -542,7 +540,7 @@ function SpreadPage({ ctx }: { ctx: PageCtx }) {
           <Hero testId="analytics-spread-typical" label="A typical day" value={hm(typical)} color={typical > 0 ? HUE.focus : undefined} dim={typical === 0} delta={`and ${median(tasks)} ${median(tasks) === 1 ? 'task' : 'tasks'} done`} />
         </>
       )}
-      main={<Card ctx={ctx} id="insights.histogramFocus" role="main" title="How much you focus in a day" note="days in each group"><Bins testId="analytics-focus-bins" bins={focusBins(focus)} color={HUE.focus} /></Card>}
+      main={<Card ctx={ctx} id="insights.histogramFocus" role="main" title="How much you focus in a day"><Bins testId="analytics-focus-bins" bins={focusBins(focus)} color={HUE.focus} /></Card>}
       tiles={[
         <Card key="t" ctx={ctx} id="insights.histogramTasks" role="tile" title="How many tasks you finish in a day"><Bins testId="analytics-task-bins" bins={taskBins(tasks)} color={HUE.tasks} /></Card>,
       ]}
@@ -574,7 +572,7 @@ function HabitsPage({ ctx }: { ctx: PageCtx }) {
     <PosterPage
       id="habits"
       lead={<Hero testId="analytics-habits-streak" label={top && top.streak > 0 ? `${top.label}, in a row` : 'Longest streak'} value={top && top.streak > 0 ? unit(top.streak, top.unit) : ''} none={top && top.streak > 0 ? undefined : 'No streak yet'} color={top && top.streak > 0 ? ctx.habitHue(top.habitId) : undefined} />}
-      main={<Card ctx={ctx} id="sources.list" role="main" title="Habit check-ins" note={rangeDays <= 92 ? 'a square a day · today at right' : undefined}><HabitDays testId="analytics-habit-checkins" habits={lines} rangeDays={rangeDays} /></Card>}
+      main={<Card ctx={ctx} id="sources.list" role="main" title="Habit check-ins"><HabitDays testId="analytics-habit-checkins" habits={lines} rangeDays={rangeDays} /></Card>}
       tiles={streaks.perHabit.length === 0 ? [] : [
         <Card key="streaks" ctx={ctx} id="sources.streaks" role="tile" title="Habit streaks">
           <Rows testId="analytics-habit-streaks" rows={ranked.map((h) => ({ id: h.habitId, label: h.label, value: h.streak, display: `${unit(h.streak, h.unit)} in a row`, color: ctx.habitHue(h.habitId) }))} />
