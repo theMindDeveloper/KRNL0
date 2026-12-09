@@ -10,7 +10,9 @@ export function PillTime({ text }: { text: string; blink?: boolean }): JSX.Eleme
     <span
       data-testid="pomo-pill"
       style={{
-        display: 'inline-flex', alignItems: 'center', padding: '0.08em 0.4em',
+        // Nunito's figures sit 0.025em above the middle of a 1em line (measured with the canvas:
+        // ink 0.72em tall on a baseline at 0.83em), so the top gets that much more room.
+        display: 'inline-flex', alignItems: 'center', padding: '0.105em 0.4em 0.055em',
         borderRadius: 999, background: 'var(--k-pill-bg, var(--paper-2))',
         fontFamily: "'Nunito Variable', 'Nunito', var(--font-clock)", fontWeight: 640, letterSpacing: '-0.01em',
       }}
@@ -18,7 +20,7 @@ export function PillTime({ text }: { text: string; blink?: boolean }): JSX.Eleme
       <span>{head}</span>
       {rest.map((part, i) => (
         <span key={i} style={{ display: 'inline-flex' }}>
-          <span data-testid={i === rest.length - 1 ? 'pomo-colon' : 'pomo-colon-h'} style={{ margin: '0 0.04em', opacity: 0.55, transform: 'translateY(-0.06em)' }}>:</span>
+          <span data-testid={i === rest.length - 1 ? 'pomo-colon' : 'pomo-colon-h'} style={{ margin: '0 0.04em', opacity: 0.55, transform: 'translateY(-0.11em)' /* the colon's middle sits 0.11em under the figures' */ }}>:</span>
           <span>{part}</span>
         </span>
       ))}

@@ -21,6 +21,7 @@ import { isOneTimeEvent, todayLocal, type HabitState } from '../nodes/HabitNode/
 import { CategoryIcon } from '../nodes/PomoNode/CategoryIcon';
 import { useEasyMode } from '../../store/uiMode';
 import { Z } from './layers';
+import { floatingSurface, popRadius } from './surface';
 
 export interface TaskInfoPopupProps {
   /** A task node id, or `habit-<habitId>` for a habit on the dial. */
@@ -80,14 +81,10 @@ function Shell({ x, y, onClose, children }: { x: number; y: number; onClose: () 
           zIndex: Z.popup,
           width: 300,
           boxSizing: 'border-box',
-          background: 'var(--paper)',
-          border: '1px solid var(--paper-3)',
-          borderRadius: 14,
+          ...floatingSurface(popRadius(14)),
           padding: 16,
           fontFamily: 'var(--font-read)',
           fontSize: 13,
-          color: 'var(--ink)',
-          boxShadow: '0 18px 44px rgba(0,0,0,0.5)',
         }}
       >
         {children}

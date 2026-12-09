@@ -22,6 +22,7 @@ import { toneVarForTask } from '../../../utils/taskColor';
 import { addKind, toggleTaskDone } from '../../../store/scheduleActions';
 import { spanTagFor } from '../../../store/spanTags';
 import { nameKey, nameScore, usedNames, type UsedName } from './nameMatch';
+import { SURFACE, ctlRadius } from '../../ui/surface';
 
 export interface DoingChoice {
   label: string;
@@ -239,8 +240,8 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
 
   const rowStyle = (on: boolean): React.CSSProperties => ({
     display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: ROW_H, flexShrink: 0, padding: '0 10px', boxSizing: 'border-box',
-    border: 'none', borderRadius: 7, cursor: 'pointer', textAlign: 'left',
-    background: on ? 'var(--paper-3)' : 'transparent', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 13,
+    border: 'none', borderRadius: ctlRadius(7), cursor: 'pointer', textAlign: 'left',
+    background: on ? SURFACE.sel : 'transparent', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 13,
   });
   const kindOf = (tag: string | null) => (tag ? library.find((t) => t.id === tag) : undefined);
   const field: React.CSSProperties = { fontFamily: 'var(--font-read)', fontSize: 13, lineHeight: '34px', padding: '0 10px', whiteSpace: 'pre' };
@@ -252,7 +253,7 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
       style={{ width, boxSizing: 'border-box', padding: 6, display: 'flex', flexDirection: 'column', gap: 2, fontFamily: 'var(--font-read)' }}
     >
       {/* The field: what you typed, the rest of the best match in grey, the kind pill. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34, borderRadius: 8, background: 'var(--paper-2)', paddingRight: showPill ? 5 : 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34, borderRadius: ctlRadius(8), background: SURFACE.fill, paddingRight: showPill ? 5 : 0 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0, height: 34, overflow: 'hidden' }}>
           <div aria-hidden style={{ ...field, position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <span style={{ visibility: 'hidden' }}>{typed}</span>

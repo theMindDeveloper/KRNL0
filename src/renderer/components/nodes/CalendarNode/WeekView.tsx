@@ -79,6 +79,7 @@ import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
 import { useLocalDay } from '../../../hooks/useLocalDay';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -3769,8 +3770,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             onMouseDown={(e) => e.stopPropagation()}
             style={{
               position: 'fixed', left: Math.max(8, Math.min(eventsOpen.x - 150, window.innerWidth - 308)), top: Math.min(eventsOpen.y + 12, window.innerHeight - 260),
-              width: 300, zIndex: Z.popover, padding: '10px 12px', borderRadius: 12, background: 'var(--paper)', border: '1px solid var(--paper-3)',
-              boxShadow: '0 12px 32px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)',
+              width: 300, zIndex: Z.popover, padding: '10px 12px', ...floatingSurface(popRadiusSm(12)), display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)',
             }}
           >
             <span style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 4 }}>Events</span>
@@ -3906,8 +3906,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'fixed', left: Math.min(routineMove.x, window.innerWidth - 240), top: Math.min(routineMove.y, window.innerHeight - 140),
-            width: 220, zIndex: Z.popover, padding: 12, borderRadius: 10, background: 'var(--node-bg)', border: '1px solid var(--paper-3)',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-sans)',
+            width: 220, zIndex: Z.popover, padding: 12, ...floatingSurface(popRadiusSm(10)), display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-sans)',
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 650, color: 'var(--ink)' }}>Move “{routineMove.name}” this time</span>

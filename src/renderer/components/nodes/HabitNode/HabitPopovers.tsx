@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from '../../ui/layers';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 function Shell({ x, y, h, testId, onClose, children }: { x: number; y: number; h: number; testId: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -20,8 +21,8 @@ function Shell({ x, y, h, testId, onClose, children }: { x: number; y: number; h
         onKeyDown={(e) => e.stopPropagation()}
         style={{
           position: 'fixed', left: Math.min(x, window.innerWidth - 300), top: Math.min(y, window.innerHeight - h),
-          width: 284, zIndex: Z.popover, padding: 14, borderRadius: 12, background: 'var(--paper)', boxSizing: 'border-box',
-          border: '1px solid var(--paper-3)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-sans)',
+          width: 284, zIndex: Z.popover, padding: 14, boxSizing: 'border-box',
+          ...floatingSurface(popRadiusSm(12)), display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-sans)',
         }}
       >
         {children}

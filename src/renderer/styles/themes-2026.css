@@ -131,3 +131,8 @@ html[data-dock="cinema"] .cal-event:not(.cal-linked):not([data-skipped]) { borde
 html[data-dock="cinema"] .cal-block:not([data-time-open]) { border: 0 !important; background: color-mix(in srgb, var(--tone) 40%, var(--k-ev-base)) !important; box-shadow: 0 0 0 1px var(--k-cin-blockline) !important; }
 html[data-dock="cinema"] .cal-block[data-plan-state='done']:not([data-time-open]),
 html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-open]) { background: color-mix(in srgb, var(--tone) 18%, var(--k-ev-base)) !important; }
+/* Every key in a row is the same height (owner: "buttons not same size"):
+   the Timer's own buttons (.pomo-btn) match the window's keys. */
+html[data-dock="cinema"] :is(.kw-action, .pomo-btn, .pomo-foot button) { height: 30px !important; min-height: 30px !important; }
+/* Square inside popups and cards too: their fields, chips and day dots (owner: "round"). */
+html[data-dock="cinema"] :is(.kw-card, .krnl-popover, [role="dialog"]) :is(*, *::before, *::after) { border-radius: 0 !important; }

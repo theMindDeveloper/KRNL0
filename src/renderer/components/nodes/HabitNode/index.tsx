@@ -64,6 +64,7 @@ import { HabitIcon } from './HabitIcon';
 import { Z } from '../../ui/layers';
 import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 function getISOWeek(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -526,8 +527,8 @@ export function HabitNode({
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'fixed', left: Math.min(editRepeat.x, window.innerWidth - 340), top: Math.min(editRepeat.y, window.innerHeight - 460),
-            width: 320, zIndex: Z.popover, padding: 14, borderRadius: 12, background: 'var(--node-bg)',
-            border: '1px solid var(--paper-3)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', gap: 12,
+            width: 320, zIndex: Z.popover, padding: 14,
+            ...floatingSurface(popRadiusSm(12)), display: 'flex', flexDirection: 'column', gap: 12,
           }}
         >
           <RepeatEditor value={editRepeat.value} onChange={(v) => setEditRepeat((cur) => (cur ? { ...cur, value: v } : cur))} testIdPrefix="habit-edit" />

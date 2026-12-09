@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
 import { addDays } from '../../../shared/due';
+import { floatingSurface, popRadiusSm } from './surface';
 
 interface Props {
   x: number;
@@ -47,8 +48,8 @@ export function DuePicker({ x, y, today, value, onPick, onClose, canClear = true
         data-testid="due-picker"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
-          position: 'fixed', left, top, width: W, zIndex: Z.popover, boxSizing: 'border-box', padding: 12, borderRadius: 12,
-          background: 'var(--paper)', border: '1px solid var(--paper-3)', boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+          position: 'fixed', left, top, width: W, zIndex: Z.popover, boxSizing: 'border-box', padding: 12,
+          ...floatingSurface(popRadiusSm(12)),
           display: 'flex', flexDirection: 'column', gap: 10, fontFamily: 'var(--font-sans)',
         }}
       >

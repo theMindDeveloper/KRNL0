@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
+import { floatingSurface, popRadiusSm } from './surface';
 
 interface Props {
   anchor: HTMLElement | null;
@@ -92,9 +93,7 @@ export function Popover({ anchor, open, onClose, minWidth, children }: Props) {
       style={{
         position: 'fixed', zIndex: Z.popover,
         left: pos?.left ?? -9999, top: pos?.top ?? -9999, minWidth: pos?.width,
-        background: 'var(--paper)', color: 'var(--ink)',
-        border: '1px solid var(--paper-3)', borderRadius: 10,
-        boxShadow: '0 16px 40px rgba(0,0,0,0.5)', padding: 4,
+        ...floatingSurface(popRadiusSm(10)), padding: 4,
         fontFamily: 'var(--font-sans)',
         animation: 'krnl-popover-in 110ms ease-out',
       }}

@@ -10,6 +10,7 @@ import { DEFAULT_DOCK_STYLE, VISIBLE_DOCK_STYLES, isDarkOnly } from '../../../sr
 import { onAccent } from '../../../src/renderer/themes/accent';
 import { fixedTagColor } from '../../../src/shared/tags/classify';
 import { nextColor } from '../../../src/renderer/components/nodes/HabitNode/commands';
+import { SURFACE_TOKENS } from '../../../src/renderer/components/ui/surface';
 
 const IDS = ['tonal', 'cinema'] as const;
 const css = readFileSync(join(process.cwd(), 'src/renderer/styles/themes-2026.css'), 'utf8');
@@ -107,5 +108,19 @@ describe('light and dark, nothing fixed to one mode (owner, 2026-12-09: "white o
   it('each theme has its own Timer', () => {
     expect(MANIFESTS.tonal.components.pomo.digits).toBe('pill');
     expect(MANIFESTS.cinema.components.pomo.digits).toBe('segments');
+  });
+});
+describe('popups follow the theme through one contract (ui/surface.ts; owner: "make it clean and SOLID")', () => {
+  it('each 2026 theme sets every surface token in light and dark', () => {
+    for (const id of IDS) for (const mode of ['light', 'dark'] as const) {
+      for (const k of SURFACE_TOKENS) expect(MANIFESTS[id].tokens[mode]![k], `  `).toBeDefined();
+    }
+  });
+  it('the shared card, menu and pickers read the contract, not fixed colours, corners or shadows', () => {
+    for (const file of ['ui/addCard.tsx', 'ui/Popover.tsx', 'ui/DuePicker.tsx', 'ui/RemindPicker.tsx', 'ui/TaskInfoPopup.tsx', 'nodes/CalendarNode/TaskPopup.tsx', 'nodes/HabitNode/HabitPopovers.tsx']) {
+      const src = readFileSync(join(process.cwd(), 'src/renderer/components', file), 'utf8');
+      expect(src, file).toMatch(/floatingSurface\(/);
+      expect(src, file).not.toMatch(/boxShadow: '0 1\d+px \d+px rgba\(0,\s*0,\s*0/);
+    }
   });
 });

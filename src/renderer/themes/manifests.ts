@@ -373,6 +373,9 @@ const TONAL_DARK: TokenMap = {
   // themes-2026.css: the chosen pill, the ground events are mixed into, the Timer pill, each window's dot.
   '--k-sel': '#41434a', '--k-ev-base': '#121316', '--k-pill-bg': '#27282d', '--k-pill-track': 'rgba(236, 238, 242, 0.08)',
   '--k-dot-1': '#8cb8ff', '--k-dot-2': '#f29a84', '--k-dot-3': '#7fd3a8', '--k-dot-4': '#c2acf5', '--k-dot-5': '#f1cd73',
+  // Popups (ui/surface.ts): a raised soft surface, pills inside it.
+  '--k-pop-bg': '#232428', '--k-pop-line': 'rgba(236, 238, 242, 0.06)', '--k-pop-shadow': '0 18px 48px rgba(0, 0, 0, 0.55)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
+  '--k-pop-fill': '#2c2d32', '--k-pop-ctl': '#38393f', '--k-pop-sel': '#41434a', '--k-ctl-radius': '999px',
 };
 const TONAL_LIGHT: TokenMap = {
   ...AN_THEMED, ...QUIET, ...YOUR_ACCENT_LIGHT,
@@ -390,6 +393,8 @@ const TONAL_LIGHT: TokenMap = {
   '--k-clock-num': '#55585f', '--k-clock-hand': '#17181c', '--k-clock-readout': '#55585f',
   '--k-sel': '#ffffff', '--k-ev-base': '#ffffff', '--k-pill-bg': '#eeeff2', '--k-pill-track': 'rgba(23, 24, 28, 0.08)',
   '--k-dot-1': '#3b7be0', '--k-dot-2': '#e0674c', '--k-dot-3': '#2f9a66', '--k-dot-4': '#8a63d9', '--k-dot-5': '#c99a1c',
+  '--k-pop-bg': '#ffffff', '--k-pop-line': 'rgba(23, 24, 28, 0.06)', '--k-pop-shadow': '0 18px 44px rgba(23, 24, 28, 0.16)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
+  '--k-pop-fill': '#f1f2f4', '--k-pop-ctl': '#e4e5e9', '--k-pop-sel': '#e8e9ed', '--k-ctl-radius': '999px',
 };
 
 /**
@@ -406,7 +411,7 @@ const CINEMA_SHARED: TokenMap = {
   ...font("-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI Variable Text', 'Segoe UI', sans-serif"),
   '--k-mother-radius': '5px',
   // The Timer: segments straight on the window in the text colour (owner: no panel behind them), the unlit ones faintly behind.
-  '--k-seg-on': 'var(--ink)', '--k-seg-off': 'color-mix(in srgb, var(--ink) 7%, transparent)',
+  '--k-seg-on': 'var(--ink)', '--k-seg-off': 'color-mix(in srgb, var(--ink) 3%, transparent)',
   '--k-dot-1': '#4f9fe8', '--k-dot-2': '#ee9a2e', '--k-dot-3': '#4fb862', '--k-dot-4': '#a27ff0', '--k-dot-5': '#d9b92e',
 };
 const CINEMA_DARK: TokenMap = {
@@ -427,6 +432,9 @@ const CINEMA_DARK: TokenMap = {
   '--k-cin-hover': '#3c3c3c', '--k-cin-key': '#383838', '--k-cin-key-hover': '#444444', '--k-cin-key-down': '#303030', '--k-cin-kbd': '#353535',
   '--k-cin-foot': '#1d1d1d', '--k-cin-footline': '#111111', '--k-cin-bar': '#262626', '--k-cin-status': '#1a1a1a', '--k-cin-seam': '#000000',
   '--k-cin-toggles': '#161718', '--k-cin-row-hover': '#2c2c2c', '--k-ev-base': '#1e1e1e', '--k-cin-blockline': '#111111',
+  // Popups (ui/surface.ts): a panel with square corners and a seam.
+  '--k-pop-bg': '#2a2a2a', '--k-pop-line': '#000000', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.5)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
+  '--k-pop-fill': '#222222', '--k-pop-ctl': '#383838', '--k-pop-sel': '#4a4a4a', '--k-ctl-radius': '0px',
 };
 const CINEMA_LIGHT: TokenMap = {
   ...CINEMA_SHARED, ...YOUR_ACCENT_LIGHT,
@@ -444,6 +452,8 @@ const CINEMA_LIGHT: TokenMap = {
   '--k-cin-hover': '#d8d8d8', '--k-cin-key': '#e2e2e2', '--k-cin-key-hover': '#d8d8d8', '--k-cin-key-down': '#cdcdcd', '--k-cin-kbd': '#dcdcdc',
   '--k-cin-foot': '#e9e9e9', '--k-cin-footline': '#cfcfcf', '--k-cin-bar': '#dcdcdc', '--k-cin-status': '#dedede', '--k-cin-seam': '#a6a6a6',
   '--k-cin-toggles': '#cfcfcf', '--k-cin-row-hover': '#e6e6e6', '--k-ev-base': '#fafafa', '--k-cin-blockline': '#c8c8c8',
+  '--k-pop-bg': '#f7f7f7', '--k-pop-line': '#a6a6a6', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.18)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
+  '--k-pop-fill': '#ececec', '--k-pop-ctl': '#dedede', '--k-pop-sel': '#ffffff', '--k-ctl-radius': '0px',
 };
 
 const themeFonts = {
