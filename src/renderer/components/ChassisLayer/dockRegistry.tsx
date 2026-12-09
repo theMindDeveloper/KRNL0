@@ -166,12 +166,21 @@ const SUBMARINE_GLYPH = (
   </svg>
 );
 
-const SKY_GLYPH = (
+const CINEMA_GLYPH = (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="4" width="18" height="16" rx="4" />
-    <path d="M12 8.5l.9 1.9 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 10.7l2-.3z" />
-    <circle cx="7" cy="16" r="0.6" fill="currentColor" stroke="none" />
-    <circle cx="17.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M3 9h18" opacity="0.6" />
+    <circle cx="5.6" cy="7" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="7.6" cy="7" r="0.6" fill="currentColor" stroke="none" />
+    <rect x="7" y="12" width="10" height="4" rx="1" />
+  </svg>
+);
+
+const LAGOON_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="6" />
+    <path d="M6.5 15c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
+    <path d="M6.5 11c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" opacity="0.6" />
   </svg>
 );
 
@@ -288,12 +297,12 @@ export const DOCK_REGISTRY = defineRegistry({
     theme: 'dark-only',
   },
   // The 2026 themes (owner, 2026-12-09). Chromeless and dark only.
-  sky: {
-    id: 'sky',
-    manifest: MANIFESTS.sky,
-    label: 'Night sky',
-    sublabel: 'Stars behind the windows',
-    glyph: SKY_GLYPH,
+  cinema: {
+    id: 'cinema',
+    manifest: MANIFESTS.cinema,
+    label: 'Cinema',
+    sublabel: 'Pro app graphite',
+    glyph: CINEMA_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',
   },
@@ -306,11 +315,20 @@ export const DOCK_REGISTRY = defineRegistry({
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',
   },
+  lagoon: {
+    id: 'lagoon',
+    manifest: MANIFESTS.lagoon,
+    label: 'Lagoon',
+    sublabel: 'Soft shapes in greens and teals',
+    glyph: LAGOON_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+    theme: 'dark-only',
+  },
   studio: {
     id: 'studio',
     manifest: MANIFESTS.studio,
     label: 'Studio',
-    sublabel: 'Graphite and chalk',
+    sublabel: 'Black and signal orange',
     glyph: STUDIO_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',
@@ -334,7 +352,7 @@ export const DEFAULT_DOCK_STYLE: DockStyle = 'pro';
 /** The styles a person can pick (Settings → General → Appearance). The others
  *  stay in the code but are not offered, and a saved one falls back to Pro
  *  (owner, 2026-11-20: "keep just Paper and Pro"). */
-export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro', 'sky', 'tonal', 'studio', 'ink'];
+export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro', 'cinema', 'tonal', 'lagoon', 'studio', 'ink'];
 
 /** Convenience: read theme constraint for a given style (TopBar dark-only). */
 export function isDarkOnly(style: DockStyle): boolean {

@@ -1,3 +1,4 @@
+import { useElementSize } from '../../../analytics/useElementSize';
 import { WindowName } from '../WindowName';
 import { nowReachMin } from '../CalendarNode/calendarDrag';
 import { SweepSecondHand, TickingSecondHand } from './SecondHand';
@@ -451,7 +452,12 @@ export function ClockNode({
   const ringR = trackOuterEdge + 6;
   // Grow the drawing area with the plan lanes so many parallel tasks are never
   // clipped by the panel (240 = the base dial). The second-hand layer uses it too.
-  const dialHalf = Math.max(120, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4)));
+  // It hugs what is drawn (owner, 2026-12-09: "the clock looks really small, there are a lot of
+  // gaps"): a fixed 120 left a sixth of the box empty around a dial with no outer lanes.
+  const [stageRef, stage] = useElementSize<HTMLDivElement>();
+  const listShown = !dialOnly && tasks.length > 0;
+  const stageWide = listShown && stage.width >= 380 && stage.width > stage.height * 1.45;
+  const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
   const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
 
@@ -599,6 +605,15 @@ export function ClockNode({
         </div>
 
 
+        {/* The stage: the dial and its plan list. A wide window puts the list beside
+            the dial, so the dial takes the full height (owner, 2026-12-09: "maximize the
+            clock without the node size … the list under the clock must not fight it"). */}
+        <div
+          ref={stageRef}
+          data-testid="clock-stage"
+          data-wide={stageWide ? 'true' : undefined}
+          style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: stageWide ? 'row' : 'column', alignItems: stageWide ? 'center' : 'stretch', gap: stageWide ? 16 : 10 }}
+        >
         {/* Clock face — container wider than SVG viewBox so outward-growing
             train tracks don't clip on the parent div edge. Station mode:
             scale up to fill the panel (capped so very-wide panels don't
@@ -1170,7 +1185,7 @@ export function ClockNode({
             if (row && (row.offsetTop < el.scrollTop || row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight)) el.scrollTop = row.offsetTop - 4;
           }}
           className="clock-list nowheel"
-          style={{ width: '100%', flex: '0 0 auto', maxHeight: 'min(132px, 34%)', overflowY: 'auto', overscrollBehavior: 'contain', display: dialOnly || tasks.length === 0 ? 'none' : 'flex', flexDirection: 'column', gap: 1, fontFamily: 'var(--font-mono)', marginTop: 'auto' }}
+          style={{ width: stageWide ? 'min(46%, 280px)' : '100%', flex: '0 0 auto', maxHeight: stageWide ? '100%' : 'min(132px, 34%)', overflowY: 'auto', overscrollBehavior: 'contain', display: dialOnly || tasks.length === 0 ? 'none' : 'flex', flexDirection: 'column', gap: 1, fontFamily: 'var(--font-mono)', marginTop: stageWide ? 0 : 'auto' }}
         >
           {tasks.map((t, i) => {
             const ended = isToday && nowFloat >= t.realEnd;
@@ -1254,6 +1269,7 @@ export function ClockNode({
               </div>
             );
           })}
+        </div>
         </div>
         {!dialOnly && dueItems.length > 0 && (
           <div
