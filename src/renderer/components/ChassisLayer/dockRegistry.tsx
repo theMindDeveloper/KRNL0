@@ -166,6 +166,38 @@ const SUBMARINE_GLYPH = (
   </svg>
 );
 
+const SKY_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="4" />
+    <path d="M12 8.5l.9 1.9 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 10.7l2-.3z" />
+    <circle cx="7" cy="16" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="17.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+const TONAL_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="6" />
+    <rect x="7" y="14" width="10" height="3" rx="1.5" />
+    <path d="M7 9h6" opacity="0.7" />
+  </svg>
+);
+
+const STUDIO_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <rect x="6" y="7" width="5" height="10" rx="1" />
+    <path d="M14 8h4M14 11h4M14 14h2.5" opacity="0.7" />
+  </svg>
+);
+
+const INK_GLYPH = (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4" y="3" width="16" height="18" rx="1.5" />
+    <path d="M7.5 8h9M7.5 11.5h9M7.5 15h5" opacity="0.75" />
+  </svg>
+);
+
 // ── Registry ─────────────────────────────────────────────────────────────────
 
 // Helper preserves literal keys (so DockStyle is a narrow union) while typing
@@ -255,6 +287,43 @@ export const DOCK_REGISTRY = defineRegistry({
     stationPadding: { top: 120, bottom: 116 },
     theme: 'dark-only',
   },
+  // The 2026 themes (owner, 2026-12-09). Chromeless and dark only.
+  sky: {
+    id: 'sky',
+    manifest: MANIFESTS.sky,
+    label: 'Night sky',
+    sublabel: 'Stars behind the windows',
+    glyph: SKY_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+    theme: 'dark-only',
+  },
+  tonal: {
+    id: 'tonal',
+    manifest: MANIFESTS.tonal,
+    label: 'Tonal',
+    sublabel: 'Soft shapes, one blue',
+    glyph: TONAL_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+    theme: 'dark-only',
+  },
+  studio: {
+    id: 'studio',
+    manifest: MANIFESTS.studio,
+    label: 'Studio',
+    sublabel: 'Graphite and chalk',
+    glyph: STUDIO_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+    theme: 'dark-only',
+  },
+  ink: {
+    id: 'ink',
+    manifest: MANIFESTS.ink,
+    label: 'Ink',
+    sublabel: 'Ruled sheets, ink cyan',
+    glyph: INK_GLYPH,
+    stationPadding: { top: 0, bottom: 0 },
+    theme: 'dark-only',
+  },
 });
 
 // ── Derived ──────────────────────────────────────────────────────────────────
@@ -265,7 +334,7 @@ export const DEFAULT_DOCK_STYLE: DockStyle = 'pro';
 /** The styles a person can pick (Settings → General → Appearance). The others
  *  stay in the code but are not offered, and a saved one falls back to Pro
  *  (owner, 2026-11-20: "keep just Paper and Pro"). */
-export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro'];
+export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro', 'sky', 'tonal', 'studio', 'ink'];
 
 /** Convenience: read theme constraint for a given style (TopBar dark-only). */
 export function isDarkOnly(style: DockStyle): boolean {

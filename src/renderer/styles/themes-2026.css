@@ -1,0 +1,145 @@
+/* The 2026 themes (owner, 2026-12-09: four dark themes, "be creative", no
+   ugly gradients): Night sky, Tonal, Studio, Ink. Colours and fonts are tokens
+   in themes/manifests.ts; this file holds what a token cannot carry: each
+   theme's one material, its shapes and its states. Chrome stays quiet: no
+   washes, no glows, one accent. Scoped to html[data-dock] so other styles are
+   untouched. docs/06-requirements/theme-engine.md F20–F24. */
+
+html[data-dock="sky"] body, html[data-dock="tonal"] body, html[data-dock="studio"] body, html[data-dock="ink"] body { font-variant-numeric: tabular-nums; }
+
+/* ═══ Night sky ═════════════════════════════════════════════════════════════
+   The sky at night behind the windows: a still starfield at four depths, drawn
+   once on the page (the Free canvas is transparent over it, so the windows and
+   the dot grid slide over a sky that stays put). Calm deep panes, capsule
+   switches, star gold as the one colour. */
+html[data-dock="sky"] body {
+  background-color: #05060a;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(255, 246, 225, 0.95) 0 1.4px, rgba(255, 236, 200, 0.18) 2.2px, transparent 7px),
+    radial-gradient(circle at 71% 12%, rgba(255, 246, 225, 0.95) 0 1.4px, rgba(255, 236, 200, 0.18) 2.2px, transparent 7px),
+    radial-gradient(circle at 86% 63%, rgba(255, 246, 225, 0.95) 0 1.4px, rgba(255, 236, 200, 0.18) 2.2px, transparent 7px),
+    radial-gradient(circle at 113px 112px, rgba(255, 236, 200, 0.34) 0 0.55px, transparent 1.25px),
+    radial-gradient(circle at 68px 151px, rgba(214, 226, 255, 0.42) 0 0.55px, transparent 1.25px),
+    radial-gradient(circle at 23px 135px, rgba(255, 255, 255, 0.39) 0 0.55px, transparent 1.25px),
+    radial-gradient(circle at 71px 59px, rgba(255, 255, 255, 0.44) 0 0.55px, transparent 1.25px),
+    radial-gradient(circle at 107px 106px, rgba(214, 226, 255, 0.36) 0 0.55px, transparent 1.25px),
+    radial-gradient(circle at 72px 27px, rgba(255, 255, 255, 0.57) 0 0.75px, transparent 1.45px),
+    radial-gradient(circle at 61px 177px, rgba(214, 226, 255, 0.56) 0 0.75px, transparent 1.45px),
+    radial-gradient(circle at 299px 75px, rgba(255, 255, 255, 0.45) 0 0.75px, transparent 1.45px),
+    radial-gradient(circle at 54px 144px, rgba(214, 226, 255, 0.54) 0 0.75px, transparent 1.45px),
+    radial-gradient(circle at 3px 254px, rgba(255, 236, 200, 0.41) 0 0.75px, transparent 1.45px),
+    radial-gradient(circle at 353px 356px, rgba(255, 236, 200, 0.77) 0 0.95px, transparent 1.65px),
+    radial-gradient(circle at 276px 482px, rgba(255, 236, 200, 0.76) 0 0.95px, transparent 1.65px),
+    radial-gradient(circle at 211px 322px, rgba(214, 226, 255, 0.64) 0 0.95px, transparent 1.65px),
+    radial-gradient(circle at 454px 194px, rgba(255, 236, 200, 0.57) 0 0.95px, transparent 1.65px),
+    radial-gradient(circle at 795px 414px, rgba(214, 226, 255, 0.78) 0 1.25px, transparent 1.95px),
+    radial-gradient(circle at 89px 296px, rgba(255, 236, 200, 0.80) 0 1.25px, transparent 1.95px),
+    radial-gradient(circle at 614px 792px, rgba(255, 236, 200, 0.85) 0 1.25px, transparent 1.95px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 197px 181px, 197px 181px, 197px 181px, 197px 181px, 197px 181px, 331px 293px, 331px 293px, 331px 293px, 331px 293px, 331px 293px, 557px 509px, 557px 509px, 557px 509px, 557px 509px, 929px 853px, 929px 853px, 929px 853px;
+  background-attachment: fixed;
+}
+html[data-dock="sky"] .krnl-canvas .react-flow { background: transparent !important; }
+html[data-dock="sky"] .mother-frame { border-color: rgba(238, 240, 246, 0.07) !important; }
+html[data-dock="sky"] .kw-head, html[data-dock="sky"] .kw-foot { border-color: rgba(238, 240, 246, 0.06); }
+html[data-dock="sky"] .kw-title { font-weight: 600; letter-spacing: -0.005em; }
+html[data-dock="sky"] .kw-views { height: 30px; padding: 3px; border-radius: 999px; background: #171a22; }
+html[data-dock="sky"] .kw-views > button { border-radius: 999px; transition: background-color 180ms cubic-bezier(0.32, 0.72, 0, 1), color 180ms cubic-bezier(0.32, 0.72, 0, 1); }
+html[data-dock="sky"] .kw-views > button[aria-pressed='true'],
+html[data-dock="sky"] .kw-views > button[aria-selected='true'] { background: #2a2e3a; color: var(--ink); }
+html[data-dock="sky"] .kw-btn { border-radius: 999px; }
+html[data-dock="sky"] .kw-btn:hover { background: #1b1e27; }
+html[data-dock="sky"] .kw-range .kw-btn, html[data-dock="sky"] .kw-kbd { background: #171a22; }
+html[data-dock="sky"] .kw-action { height: 36px; border-radius: 10px; background: #171a22; color: var(--ink-2); transition: background-color 160ms ease-out, transform 120ms ease-out; }
+html[data-dock="sky"] .kw-action:hover { background: #1f232d; color: var(--ink); }
+html[data-dock="sky"] .kw-action:active { transform: scale(0.98); }
+html[data-dock="sky"] .kw-action--primary, html[data-dock="sky"] .kw-action--primary:hover { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+html[data-dock="sky"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
+html[data-dock="sky"] [data-testid="topbar"] { background: transparent !important; border-bottom: 0 !important; }
+html[data-dock="sky"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 999px !important; background: transparent !important; }
+html[data-dock="sky"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: #171a22 !important; }
+html[data-dock="sky"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 999px !important; }
+html[data-dock="sky"] [data-testid="statusbar"] { background: transparent !important; }
+
+/* ═══ Tonal ═════════════════════════════════════════════════════════════════
+   Material 3 taken calm: containers stepped by tone (no borders, no shadows),
+   big soft windows against full pills; a pressed control squares off a little
+   (the shape answers the finger). One blue: the main button and today. */
+html[data-dock="tonal"] .mother-frame { border-color: transparent !important; }
+html[data-dock="tonal"] .kw-head { height: 48px; padding: 0 12px 0 20px; border-bottom: 0; }
+html[data-dock="tonal"] .kw-title { font-size: 15px; font-weight: 560; letter-spacing: 0; }
+html[data-dock="tonal"] .kw-dot { width: 8px; height: 8px; }
+html[data-dock="tonal"] .kw-foot { border-top: 0; }
+html[data-dock="tonal"] .kw-views { height: 34px; padding: 3px; gap: 2px; border-radius: 999px; background: #25262a; }
+html[data-dock="tonal"] .kw-views > button { height: 28px; line-height: 28px; padding: 0 13px; border-radius: 999px; color: var(--ink-3); transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-views > button:hover { background: rgba(236, 238, 241, 0.06); color: var(--ink); }
+html[data-dock="tonal"] .kw-views > button[aria-pressed='true'],
+html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: #3a3c42; color: var(--ink); font-weight: 560; }
+html[data-dock="tonal"] .kw-btn { width: 34px; height: 34px; min-width: 34px; border-radius: 999px; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-btn:hover { background: rgba(236, 238, 241, 0.07); }
+html[data-dock="tonal"] .kw-btn:active { border-radius: 12px; }
+html[data-dock="tonal"] .kw-range .kw-btn, html[data-dock="tonal"] .kw-kbd { background: #25262a; }
+html[data-dock="tonal"] .kw-action { height: 40px; padding: 0 20px; border-radius: 999px; background: #25262a; color: var(--ink); font-weight: 520; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-action:hover { background: #2e2f34; }
+html[data-dock="tonal"] .kw-action:active { border-radius: 14px; }
+html[data-dock="tonal"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 600; }
+html[data-dock="tonal"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
+html[data-dock="tonal"] [data-testid="topbar"] { background: var(--paper) !important; border-bottom: 0 !important; }
+html[data-dock="tonal"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 999px !important; background: #1b1c1f !important; }
+html[data-dock="tonal"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 999px !important; }
+
+/* ═══ Studio ════════════════════════════════════════════════════════════════
+   A designer's desk at night: surfaces apart by a tone step, never a line or
+   a shadow; tight corners; text tabs; a chalk-white main button. */
+html[data-dock="studio"] .mother-frame { border-color: transparent !important; }
+html[data-dock="studio"] .kw-head { height: 44px; padding: 0 10px 0 16px; border-bottom: 0; }
+html[data-dock="studio"] .kw-title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+html[data-dock="studio"] .kw-ctx { color: var(--ink-4); }
+html[data-dock="studio"] .kw-foot { border-top: 1px solid #1f1f22; }
+html[data-dock="studio"] .kw-views { height: 28px; padding: 0; gap: 2px; border-radius: 6px; background: transparent; }
+html[data-dock="studio"] .kw-views > button { height: 28px; line-height: 28px; padding: 0 10px; border-radius: 6px; color: var(--ink-4); }
+html[data-dock="studio"] .kw-views > button:hover { color: var(--ink-2); background: #1d1d20; }
+html[data-dock="studio"] .kw-views > button[aria-pressed='true'],
+html[data-dock="studio"] .kw-views > button[aria-selected='true'] { background: #262629; color: var(--ink); font-weight: 600; }
+html[data-dock="studio"] .kw-btn { border-radius: 6px; color: var(--ink-4); }
+html[data-dock="studio"] .kw-btn:hover { background: #222225; color: var(--ink); }
+html[data-dock="studio"] .kw-range .kw-btn, html[data-dock="studio"] .kw-kbd { background: #1f1f22; }
+html[data-dock="studio"] .kw-action { height: 36px; border-radius: 6px; background: #232326; color: var(--ink-2); transition: background-color 140ms ease-out, transform 120ms ease-out; }
+html[data-dock="studio"] .kw-action:hover { background: #2a2a2e; color: var(--ink); }
+html[data-dock="studio"] .kw-action:active { transform: translateY(1px); }
+html[data-dock="studio"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 600; }
+html[data-dock="studio"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
+html[data-dock="studio"] [data-testid="topbar"] { background: var(--paper) !important; border-bottom: 0 !important; }
+html[data-dock="studio"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 6px !important; background: transparent !important; }
+html[data-dock="studio"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: #1d1d20 !important; }
+html[data-dock="studio"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 6px !important; }
+
+/* ═══ Ink ═══════════════════════════════════════════════════════════════════
+   A notes vault: windows are flat sheets ruled by hairlines, compact rows, a
+   small square corner; the ink-cyan marks links and the one main action. */
+html[data-dock="ink"] .mother-frame { border-color: rgba(232, 233, 236, 0.08) !important; }
+html[data-dock="ink"] .kw-head { height: 38px; padding: 0 8px 0 14px; border-bottom: 1px solid rgba(232, 233, 236, 0.07); }
+html[data-dock="ink"] .kw-title { font-size: 13px; font-weight: 500; }
+html[data-dock="ink"] .kw-foot { border-top: 1px solid rgba(232, 233, 236, 0.07); }
+html[data-dock="ink"] .kw-views { height: 26px; padding: 0; gap: 0; border-radius: 4px; background: transparent; }
+html[data-dock="ink"] .kw-views > button { height: 26px; line-height: 26px; padding: 0 9px; border-radius: 4px; color: var(--ink-4); }
+html[data-dock="ink"] .kw-views > button:hover { color: var(--ink-2); }
+html[data-dock="ink"] .kw-views > button[aria-pressed='true'],
+html[data-dock="ink"] .kw-views > button[aria-selected='true'] { background: #1c1e22; color: var(--ink); font-weight: 500; }
+html[data-dock="ink"] .kw-btn { border-radius: 4px; color: var(--ink-4); }
+html[data-dock="ink"] .kw-btn:hover { background: #1c1e22; color: var(--ink); }
+html[data-dock="ink"] .kw-range .kw-btn, html[data-dock="ink"] .kw-kbd { background: #1c1e22; }
+html[data-dock="ink"] .kw-action { height: 32px; border-radius: 4px; background: #1c1e22; color: var(--ink-2); }
+html[data-dock="ink"] .kw-action:hover { background: #24272c; color: var(--ink); }
+html[data-dock="ink"] .kw-action--primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acid) 35%, transparent); }
+html[data-dock="ink"] .kw-action--primary:hover { background: var(--btn-primary-bg-hover); }
+html[data-dock="ink"] [data-testid="topbar"] { background: var(--paper) !important; border-bottom: 1px solid rgba(232, 233, 236, 0.07) !important; }
+html[data-dock="ink"] [data-testid="topbar"] .krnl-topbar-btn { border-radius: 4px !important; background: transparent !important; }
+html[data-dock="ink"] [data-testid="topbar"] .krnl-topbar-btn:hover { background: #1c1e22 !important; }
+html[data-dock="ink"] [data-testid="topbar-panel-toggles"] .krnl-panel-toggle { border-radius: 4px !important; }
+html[data-dock="ink"] [data-testid="statusbar"] { border-top: 1px solid rgba(232, 233, 236, 0.07) !important; }
+
+/* Shared: the bars speak in the theme's face, sentence case; selection and the caret take the accent. */
+html[data-dock="sky"] [data-testid="statusbar"], html[data-dock="tonal"] [data-testid="statusbar"],
+html[data-dock="studio"] [data-testid="statusbar"], html[data-dock="ink"] [data-testid="statusbar"] { font-family: var(--font-read) !important; font-size: 12px !important; letter-spacing: 0 !important; text-transform: none !important; }
+html[data-dock="sky"] ::selection, html[data-dock="tonal"] ::selection, html[data-dock="studio"] ::selection, html[data-dock="ink"] ::selection { background: color-mix(in srgb, var(--acid) 32%, transparent); color: var(--ink); }
+html[data-dock="sky"] :is(input, textarea), html[data-dock="tonal"] :is(input, textarea), html[data-dock="studio"] :is(input, textarea), html[data-dock="ink"] :is(input, textarea) { caret-color: var(--acid); }

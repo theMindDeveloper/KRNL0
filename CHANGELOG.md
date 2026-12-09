@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Calendar's half-hour line is back, fainter; in a small Calendar a plan can always be dropped on the half hour (it steps by 15 or 30 minutes where 5 cannot be aimed at).
 - Settings › Sounds: "Hear each sound" opens a tidy list instead of a wall of buttons.
 - My layout: the line between windows no longer flashes as the pointer passes; it and the resize cursor show once you rest on the gap, or at once when you press.
+- Four new dark themes in Settings › Appearance: Night sky (your windows over a still starfield), Tonal, Studio and Ink.
 - Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
 - No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.
 - The Timer face fits short windows on the Free canvas (the digits were clipped).

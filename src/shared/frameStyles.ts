@@ -25,6 +25,11 @@ export const FRAME_STYLES = [
   { id: 'blueprint', label: 'Blueprint', sublabel: 'Drafting table', modes: ['light', 'dark'] },
   { id: 'macintosh', label: 'Macintosh', sublabel: '1984 hardware', modes: ['light', 'dark'] },
   { id: 'submarine', label: 'Submarine', sublabel: 'Periscope console', modes: ['dark'] },
+  // The 2026 themes (owner, 2026-12-09): dark only.
+  { id: 'sky', label: 'Night sky', sublabel: 'Stars behind the windows', modes: ['dark'] },
+  { id: 'tonal', label: 'Tonal', sublabel: 'Soft shapes, one blue', modes: ['dark'] },
+  { id: 'studio', label: 'Studio', sublabel: 'Graphite and chalk', modes: ['dark'] },
+  { id: 'ink', label: 'Ink', sublabel: 'Ruled sheets, ink cyan', modes: ['dark'] },
 ] as const satisfies readonly FrameStyleInfo[];
 
 export type FrameStyleId = (typeof FRAME_STYLES)[number]['id'];
