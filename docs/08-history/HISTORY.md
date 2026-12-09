@@ -4099,5 +4099,5 @@ Typecheck clean; all tests pass (354 files).
 
 **Summary:**
 - v0.20.0 published on GitHub with the Windows installer, `latest.yml`, the web app, and the Mac `.dmg` built on the owner's Mac. Installed apps update from it.
-- The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged; its draft is checked and published with the owner's go-ahead for this release.
+- The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged. 0.3.1's release build stopped at `npm audit` (minimatch, low, GHSA-3924-r96c-gp9w) and was never released; the fix shipped as server **0.3.2** (krnl0-server PR #43), published with `:latest` on the signed digest from its `release.json`.
 - No website change and no in-app What's new slides this time (owner, 2026-12-09).
