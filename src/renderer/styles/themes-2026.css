@@ -66,11 +66,11 @@ html:is([data-dock="tonal"], [data-dock="lagoon"]) [data-testid="topbar-panel-to
    idea"): a deep teal main button, and each window's dot its own green or teal. */
 html[data-dock="lagoon"] .kw-views > button[aria-pressed='true'],
 html[data-dock="lagoon"] .kw-views > button[aria-selected='true'] { background: #353b39; color: var(--ink); font-weight: 560; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #5fc9b8 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #6cbf86 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #7fd6b0 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #79c9d6 !important; }
-html[data-dock="lagoon"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #a9d8c4 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-clock"] .kw-dot { background: #6cc2b0 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-pomo"] .kw-dot { background: #8fbf9c !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-todo"] .kw-dot { background: #9cc9b6 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-calendar"] .kw-dot { background: #8fbfc6 !important; }
+html[data-dock="lagoon"] .mother-frame[data-tour="mother-habit"] .kw-dot { background: #b3cfc2 !important; }
 
 /* ═══ Studio — black and white ═══════════════════════════════════════
    Pure black ground, soft black windows, switches that behave like hardware
