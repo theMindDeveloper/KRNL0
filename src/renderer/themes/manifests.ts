@@ -314,154 +314,90 @@ const fonts = {
   pixel: () => Promise.all([import('@fontsource/pixelify-sans/400.css'), import('@fontsource/pixelify-sans/700.css')]),
 };
 
-// ── The 2026 themes (owner, 2026-12-09: four dark themes, "be creative", no
-// gradients). Each has one idea and keeps the chrome quiet: neutral surfaces
-// in tone steps, one accent used rarely, nothing glows. Shapes and the one
-// material each theme owns live in styles/themes-2026.css.
+// ── The 2026 themes (owner, 2026-12-09) ──────────────────────────────────────
+// Two themes, each a whole look rather than a recolour (owner: "you're just
+// changing colours and calling them themes"): Tonal, soft shapes on a calm
+// dark (the default), and Cinema, a dense pro studio. Neither has a colour of
+// its own: the accent is yours (Settings → Appearance, KRNL0 green until you
+// pick one) and stays on the few things that need it: the main action, today,
+// now, the selection. Everything you colour (tasks, events, habits, tags)
+// keeps your colour in both (tokens.css --pick-*). Shapes, the window
+// structure and each theme's signature live in styles/themes-2026.css.
 
-/** A dark ramp: ground, raised, control, line, the window, then three text roles. */
+/** A dark ramp: ground, raised, control, the window, then four text roles. */
 const ramp = (g: string, raised: string, control: string, win: string, ink: [string, string, string, string]): TokenMap => ({
   '--paper': g, '--paper-2': raised, '--paper-3': control, '--node-bg': win,
   '--ink': ink[0], '--ink-2': ink[1], '--ink-3': ink[2], '--ink-4': ink[3],
 });
 const font = (f: string): TokenMap => ({ '--font-sans': f, '--font-read': f, '--font-mono': f, '--k-clock-font': f, '--font-clock': f });
-const accent = (hex: string, on: string): TokenMap => ({
-  '--acid': hex, '--acid-glow': `color-mix(in srgb, ${hex} 80%, white)`, '--acid-ink': hex,
-  '--acid-faint': `color-mix(in srgb, ${hex} 6%, transparent)`, '--spine': hex, '--spine-hot': `color-mix(in srgb, ${hex} 80%, white)`,
-  '--on-acid': on, '--ink-on-bright': on,
-});
+/** The KRNL0 accent until you pick your own (accent.ts writes yours on top). */
+const YOUR_ACCENT: TokenMap = {
+  '--acid': '#c9f158', '--acid-glow': '#d8ff6e', '--acid-ink': '#c9f158', '--accent-on-dark': '#c9f158',
+  '--acid-faint': 'color-mix(in srgb, var(--acid) 7%, transparent)', '--spine': '#7ea22b', '--spine-hot': '#a8d244',
+  '--on-acid': '#10130a', '--ink-on-bright': '#10130a',
+};
 const QUIET: TokenMap = {
   '--frame-bg': 'transparent', '--frame-shadow': 'none',
   '--k-mother-wash': 'none', '--k-mother-shadow': 'none', '--k-term-border': 'transparent',
   '--k-status-line': 'transparent', '--k-pointer-core': '#ffffff',
   '--k-clock-bezel': 'transparent', '--k-clock-bezel-edge': 'transparent', '--k-clock-face-edge': 'transparent',
-  '--btn-primary-ring': 'transparent',
+  '--btn-primary-ring': 'color-mix(in srgb, var(--acid) 45%, transparent)',
 };
 
 /**
- * Cinema — a pro editing app at night (the dark of Apple's pro apps): mid
- * graphite panels with a light top edge, toolbar-like headers, a lit thumb in
- * the segmented switch, push buttons with a soft top edge, the system font
- * (SF Pro on a Mac), system blue on the main action.
- */
-const CINEMA_DARK: TokenMap = {
-  ...AN_THEMED, ...QUIET,
-  ...ramp('#161618', '#2c2c2f', '#3a3a3d', '#202022', ['#f2f2f4', '#d6d6da', '#b4b4b9', '#a0a0a5']),
-  ...font("-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI Variable Text', 'Segoe UI', sans-serif"),
-  ...accent('#0a6ee0', '#ffffff'), '--acid-ink': '#4aa3ff', '--accent-on-dark': '#4aa3ff',
-  '--rust': '#ffc24b', '--rust-deep': '#e8a33a', '--cyan': '#64d2ff', '--cyan-glow': '#8ce0ff', '--purple': '#bf8cff',
-  '--term-bg': '#121214', '--term-bg-2': '#202022', '--term-fg': '#d6d6da', '--term-dim': '#8e8e93',
-  '--grid': 'rgba(242, 242, 244, 0.045)', '--grid-strong': 'rgba(242, 242, 244, 0.09)',
-  '--frame-edge': 'rgba(242, 242, 244, 0.22)',
-  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'var(--acid-glow)', '--btn-primary-fg': 'var(--on-acid)',
-  '--k-status-bg': '#1c1c1e', '--k-now': '#ffc24b',
-  '--k-cal-grid': '#2a2a2d', '--k-cal-today': 'rgba(10, 132, 255, 0.05)',
-  '--k-mother-radius': '12px',
-  '--k-mother-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.55)',
-  '--k-clock-face': '#1a1a1c', '--k-clock-track': '#2a2a2d', '--k-clock-tick-major': '#e5e5ea', '--k-clock-tick-minor': '#48484c',
-  '--k-clock-num': '#a1a1a6', '--k-clock-hand': '#f2f2f4', '--k-clock-readout': '#a1a1a6',
-};
-
-/**
- * Tonal — Android's Material 3 taken calm: neutral tonal containers stepped by
- * level, big soft windows against full pills, Roboto Flex, one clear blue.
+ * Tonal — soft shapes on a calm dark: a near-black ground with the windows a
+ * clearly lighter grey on it (owner: "the background a different dark, the
+ * windows a different grey"), big soft corners, full pills, controls stepped
+ * by tone, Roboto Flex. The main action is a light pill, not a colour.
  */
 const TONAL_DARK: TokenMap = {
-  ...AN_THEMED, ...QUIET,
-  ...ramp('#111214', '#25262a', '#303237', '#1b1c1f', ['#eceef1', '#d7d9de', '#b2b5bc', '#9599a1']),
+  ...AN_THEMED, ...QUIET, ...YOUR_ACCENT,
+  ...ramp('#0b0c0e', '#27282d', '#33343a', '#1c1d21', ['#eceef2', '#cdd0d6', '#a7abb3', '#8f939c']),
   ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
-  ...accent('#9ecaff', '#062541'),
-  '--rust': '#e9c08b', '--rust-deep': '#d6a86c', '--cyan': '#80d5d4', '--cyan-glow': '#a3e7e6', '--purple': '#c6c2f2',
-  '--term-bg': '#0c0d0f', '--term-bg-2': '#1b1c1f', '--term-fg': '#d7d9de', '--term-dim': '#9599a1',
-  '--grid': 'rgba(236, 238, 241, 0.045)', '--grid-strong': 'rgba(236, 238, 241, 0.09)',
-  '--frame-edge': 'rgba(236, 238, 241, 0.22)',
-  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'var(--acid-glow)', '--btn-primary-fg': 'var(--on-acid)',
-  '--k-status-bg': '#111214', '--k-now': '#e9c08b',
-  '--k-cal-grid': '#27282c', '--k-cal-today': 'rgba(236, 238, 241, 0.025)',
-  '--k-mother-radius': '24px',
-  '--k-clock-face': '#25262a', '--k-clock-track': '#303237', '--k-clock-tick-major': '#d7d9de', '--k-clock-tick-minor': '#45484e',
-  '--k-clock-num': '#b2b5bc', '--k-clock-hand': '#eceef1', '--k-clock-readout': '#b2b5bc',
+  '--rust': '#ecb877', '--rust-deep': '#d9a160', '--cyan': '#86d3e0', '--cyan-glow': '#a9e2ec', '--purple': '#c3b8f5',
+  '--term-bg': '#0b0c0e', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
+  '--grid': 'rgba(236, 238, 242, 0.04)', '--grid-strong': 'rgba(236, 238, 242, 0.08)',
+  '--frame-edge': 'rgba(236, 238, 242, 0.20)',
+  '--btn-primary-bg': '#e8e9ed', '--btn-primary-bg-hover': '#ffffff', '--btn-primary-fg': '#16171b',
+  '--k-status-bg': '#0b0c0e', '--k-now': 'var(--acid)',
+  '--k-cal-grid': '#2a2b30', '--k-cal-today': 'rgba(236, 238, 242, 0.03)',
+  '--k-mother-radius': '26px',
+  '--k-clock-face': '#24252a', '--k-clock-track': '#2e2f35', '--k-clock-tick-major': '#d4d6dc', '--k-clock-tick-minor': '#45474e',
+  '--k-clock-num': '#a7abb3', '--k-clock-hand': '#eceef2', '--k-clock-readout': '#a7abb3',
 };
 
 /**
- * Studio — black and white, like a well-made instrument: pure black
- * ground, soft black windows, switches that behave like hardware keys (the
- * pressed one inverts to white), round icon keys with a fine ring; no colour in
- * the chrome at all: white is the accent (the main action, today, now). Instrument Sans.
+ * Cinema — a pro music studio at night (the feel of Logic Pro, not its
+ * faders): charcoal panels set edge to edge on a black seam, slim header
+ * strips, dense small type in the system face, square-ish keys, a recessed
+ * display for the Timer and the time, and your colours carrying the work, the
+ * way regions carry a song: each block in its own colour with a bright top
+ * edge.
  */
-const STUDIO_DARK: TokenMap = {
-  ...AN_THEMED, ...QUIET,
-  ...ramp('#000000', '#1a1a1a', '#262626', '#0f0f0f', ['#f5f5f3', '#deded9', '#b3b3ae', '#93938e']),
-  ...font("'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif"),
-  ...accent('#f5f5f3', '#000000'),
-  '--rust': '#f5f5f3', '--rust-deep': '#cfcfca', '--cyan': '#8fd3e8', '--cyan-glow': '#b0e2f0', '--purple': '#c9b8ff',
-  '--term-bg': '#050505', '--term-bg-2': '#0f0f0f', '--term-fg': '#deded9', '--term-dim': '#93938e',
-  '--grid': 'rgba(255, 255, 255, 0.05)', '--grid-strong': 'rgba(255, 255, 255, 0.10)',
-  '--frame-edge': 'rgba(255, 255, 255, 0.24)',
-  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'var(--acid-glow)', '--btn-primary-fg': 'var(--on-acid)',
-  '--k-status-bg': '#000000', '--k-now': '#f5f5f3',
-  '--k-cal-grid': '#1c1c1c', '--k-cal-today': 'rgba(255, 255, 255, 0.025)',
-  '--k-mother-radius': '16px',
-  '--k-clock-face': '#141414', '--k-clock-track': '#1f1f1f', '--k-clock-tick-major': '#f5f5f3', '--k-clock-tick-minor': '#333333',
-  '--k-clock-num': '#b3b3ae', '--k-clock-hand': '#f5f5f3', '--k-clock-readout': '#b3b3ae',
-};
-
-/**
- * Lagoon — Tonal's soft shapes in a set of vibrant greens and teals: mint for
- * the main action, teal for the chosen view and today, green, aqua and sea
- * glass for the windows and data, on calm neutral containers.
- */
-const LAGOON_DARK: TokenMap = {
-  ...AN_THEMED, ...QUIET,
-  ...ramp('#0f1211', '#232827', '#2e3432', '#181c1b', ['#eaf0ee', '#d3dbd8', '#aeb8b4', '#93a09b']),
-  ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
-  ...accent('#6cc2b0', '#06231e'),
-  '--spine': '#22c55e', '--spine-hot': '#4ade80',
-  '--rust': '#e6c497', '--rust-deep': '#d2ab76', '--cyan': '#6cc2b0', '--cyan-glow': '#94d6c8', '--purple': '#8fcfd8',
-  '--k-teal': '#2dd4bf', '--k-aqua': '#67e8f9', '--k-green': '#22c55e',
-  '--term-bg': '#0a0e0d', '--term-bg-2': '#171e1c', '--term-fg': '#d2ddd9', '--term-dim': '#8fa09a',
-  '--grid': 'rgba(233, 242, 239, 0.045)', '--grid-strong': 'rgba(233, 242, 239, 0.09)',
-  '--frame-edge': 'rgba(45, 212, 191, 0.35)',
-  '--btn-primary-bg': '#1f5a51', '--btn-primary-bg-hover': '#266a60', '--btn-primary-fg': '#e3f6f1',
-  '--k-status-bg': '#0f1211', '--k-now': '#6cc2b0',
-  '--k-cal-grid': '#232b29', '--k-cal-today': 'rgba(108, 194, 176, 0.035)',
-  '--k-mother-radius': '24px',
-  '--k-clock-face': '#222a28', '--k-clock-track': '#2d3634', '--k-clock-tick-major': '#d2ddd9', '--k-clock-tick-minor': '#3f4a47',
-  '--k-clock-num': '#a9b8b3', '--k-clock-hand': '#e9f2ef', '--k-clock-readout': '#a9b8b3',
-};
-
-/**
- * Ink — a notes vault, Obsidian taken calm: windows as flat sheets ruled by
- * hairlines, compact rows, Geist, a cool ink-cyan for links and the main action.
- */
-const INK_DARK: TokenMap = {
-  ...AN_THEMED, ...QUIET,
-  ...ramp('#0e0f11', '#1c1e22', '#272a2f', '#14161a', ['#e8e9ec', '#cfd1d6', '#a7aab2', '#8d919a']),
-  ...font("'Geist', system-ui, sans-serif"),
-  ...accent('#6fd0de', '#05262b'),
-  '--rust': '#e0b07f', '--rust-deep': '#c99766', '--cyan': '#6fd0de', '--cyan-glow': '#9be2ec', '--purple': '#b8b2ef',
-  '--term-bg': '#0b0c0e', '--term-bg-2': '#14161a', '--term-fg': '#cfd1d6', '--term-dim': '#8d919a',
-  '--grid': 'rgba(232, 233, 236, 0.04)', '--grid-strong': 'rgba(232, 233, 236, 0.08)',
-  '--frame-edge': 'rgba(232, 233, 236, 0.22)',
-  '--btn-primary-bg': '#23343a', '--btn-primary-bg-hover': '#2f434a', '--btn-primary-fg': 'var(--acid)',
-  '--k-status-bg': '#0e0f11', '--k-now': '#e0b07f',
-  '--k-cal-grid': '#1f2226', '--k-cal-today': 'rgba(111, 208, 222, 0.03)',
-  '--k-mother-radius': '6px',
-  '--k-clock-face': '#181a1e', '--k-clock-track': '#1f2226', '--k-clock-tick-major': '#cfd1d6', '--k-clock-tick-minor': '#33363c',
-  '--k-clock-num': '#a7aab2', '--k-clock-hand': '#e8e9ec', '--k-clock-readout': '#a7aab2',
+const CINEMA_DARK: TokenMap = {
+  ...AN_THEMED, ...QUIET, ...YOUR_ACCENT,
+  ...ramp('#0d0d0d', '#2e2e2e', '#3b3b3b', '#232323', ['#ededed', '#cbcbcb', '#a8a8a8', '#979797']),
+  ...font("-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI Variable Text', 'Segoe UI', sans-serif"),
+  '--rust': '#f5b955', '--rust-deep': '#e3a23c', '--cyan': '#6fd4f0', '--cyan-glow': '#9ae2f5', '--purple': '#b99cff',
+  '--term-bg': '#141414', '--term-bg-2': '#232323', '--term-fg': '#d4d4d4', '--term-dim': '#979797',
+  '--grid': 'rgba(237, 237, 237, 0.04)', '--grid-strong': 'rgba(237, 237, 237, 0.08)',
+  '--frame-edge': 'rgba(237, 237, 237, 0.18)',
+  // A key with its icon lit in your accent (themes-2026.css): the rest stays grey.
+  '--btn-primary-bg': '#454545', '--btn-primary-bg-hover': '#505050', '--btn-primary-fg': '#ffffff',
+  '--k-status-bg': '#1a1a1a', '--k-now': '#f2f2f2',
+  '--k-cal-grid': '#2c2c2c', '--k-cal-today': 'rgba(237, 237, 237, 0.025)',
+  '--k-mother-radius': '5px',
+  '--k-clock-face': '#1b1b1b', '--k-clock-track': '#292929', '--k-clock-tick-major': '#d9d9d9', '--k-clock-tick-minor': '#404040',
+  '--k-clock-num': '#a8a8a8', '--k-clock-hand': '#ededed', '--k-clock-readout': '#d6e2ec',
 };
 
 const themeFonts = {
   tonal: () => import('@fontsource-variable/roboto-flex'),
-  studio: () => import('@fontsource-variable/instrument-sans'),
 };
 const plainClock: ClockSkin = { bezel: 'none', hand: 'line', readoutWindow: false };
 const xtermOf = (bg: string, fg: string, cursor: string): XtermColors => ({ background: bg, foreground: fg, cursor, cursorAccent: bg });
-const CINEMA: ThemeManifest = { tokens: { dark: CINEMA_DARK }, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#121214', '#d6d6da', '#0a84ff') } } }, slots: { panelToggles: 'topbar' } };
-const TONAL: ThemeManifest = { tokens: { dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0c0d0f', '#d7d9de', '#9ecaff') } } }, slots: { panelToggles: 'topbar' } };
-const STUDIO: ThemeManifest = { tokens: { dark: STUDIO_DARK }, loadFonts: themeFonts.studio, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#050505', '#deded9', '#f5f5f3') } } }, slots: { panelToggles: 'topbar' } };
-const INK: ThemeManifest = { tokens: { dark: INK_DARK }, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0b0c0e', '#cfd1d6', '#6fd0de') } } }, slots: { panelToggles: 'topbar' } };
-const LAGOON: ThemeManifest = { tokens: { dark: LAGOON_DARK }, loadFonts: themeFonts.tonal, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0a0e0d', '#d2ddd9', '#3ee6a8') } } }, slots: { panelToggles: 'topbar' } };
+const TONAL: ThemeManifest = { tokens: { dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: {}, clock: plainClock, terminal: { xterm: { dark: xtermOf('#0b0c0e', '#cdd0d6', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
+const CINEMA: ThemeManifest = { tokens: { dark: CINEMA_DARK }, components: { pomo: {}, clock: { bezel: 'none', hand: 'line', readoutWindow: true }, terminal: { xterm: { dark: xtermOf('#141414', '#d4d4d4', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
 
 export const MANIFESTS: Record<FrameStyleId, ThemeManifest> = {
   classic: legacy(),
@@ -526,7 +462,4 @@ export const MANIFESTS: Record<FrameStyleId, ThemeManifest> = {
   },
   cinema: CINEMA,
   tonal: TONAL,
-  lagoon: LAGOON,
-  studio: STUDIO,
-  ink: INK,
 };

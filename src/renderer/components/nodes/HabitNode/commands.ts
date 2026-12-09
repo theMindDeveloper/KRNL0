@@ -42,7 +42,7 @@ export function habitAdd(
   if (args.on !== undefined && args.on !== null && !isValidYMD(args.on)) return state;
   const on = routine && isValidYMD(args.on) ? args.on : null;
   if (on && schedule?.timeOfDay) schedule = { kind: 'weekly', days: [isoDowOf(on)], timeOfDay: schedule.timeOfDay, ...(schedule.durationMin !== undefined ? { durationMin: schedule.durationMin } : {}) };
-  const color: HabitColor = args.color && isHabitColor(args.color) ? args.color : 'acid';
+  const color: HabitColor = args.color && isHabitColor(args.color) ? args.color : nextColor(state.habits);
   const habit: Habit = {
     id: env.uuid(),
     name: trimmed,
@@ -56,6 +56,20 @@ export function habitAdd(
     ...(!routine && validPerWeek(args.perWeek) ? { perWeek: args.perWeek } : {}),
   };
   return { ...state, habits: [...state.habits, habit] };
+}
+
+/**
+ * A new event or habit without a colour takes the one used least by the
+ * others (in this order), so a calendar is never all one colour (owner,
+ * 2026-12-09: "events have multiple colours"). The first one is green.
+ */
+const AUTO_COLORS: readonly HabitColor[] = ['acid', 'lilac', 'amber', 'teal', 'rose', 'cyan', 'moss', 'rust', 'plum', 'sand'];
+export function nextColor(habits: ReadonlyArray<{ color?: string; archived?: boolean }>): HabitColor {
+  const used = new Map<string, number>();
+  for (const h of habits) if (!h.archived && h.color) used.set(h.color, (used.get(h.color) ?? 0) + 1);
+  let best: HabitColor = AUTO_COLORS[0]!;
+  for (const c of AUTO_COLORS) if ((used.get(c) ?? 0) < (used.get(best) ?? 0)) best = c;
+  return best;
 }
 
 function validPerWeek(n: unknown): n is number {

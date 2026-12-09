@@ -295,8 +295,8 @@ describe('Timer A: one face, two layers (owner pick and corrections, 2026-11-20)
 describe('Two styles, one clock, no small extras (owner, 2026-11-20)', () => {
   const root = join(process.cwd(), 'src/renderer');
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
-  it('Paper, Pro and the five 2026 themes are offered, in Settings; the canvas panel has no style button', () => {
-    expect(read('components/ChassisLayer/dockRegistry.tsx')).toContain("export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro', 'cinema', 'tonal', 'lagoon', 'studio', 'ink'];");
+  it('Tonal, Cinema, Pro and Paper are offered, in Settings; the canvas panel has no style button', () => {
+    expect(read('components/ChassisLayer/dockRegistry.tsx')).toContain("export const VISIBLE_DOCK_STYLES: DockStyle[] = ['tonal', 'cinema', 'pro', 'classic'];");
     expect(read('components/TopBar/SettingsModal.tsx')).toContain('data-testid={`settings-style-${s}`}');
     expect(read('components/Dock/index.tsx')).toContain('const SHOW_STYLE_PICKER: boolean = false;');
     expect(read('components/ChassisLayer/useDockStyle.ts')).toContain('VISIBLE_DOCK_STYLES.includes(v as DockStyle)');

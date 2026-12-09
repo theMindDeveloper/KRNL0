@@ -52,7 +52,7 @@ describe("a task's own colour wins over its automatic one", () => {
     setTaskColorAssignments(new Map([['t1', 3]]));
     expect(toneVarForTask('t1')).toBe('var(--task-4)');
     setTaskColorOverrides(new Map([['t1', 'rose']]));
-    expect(toneVarForTask('t1')).toBe('var(--rose)');
+    expect(toneVarForTask('t1')).toBe('var(--pick-rose)');
     expect(taskColorOverride('t1')).toBe('rose');
     setTaskColorOverrides(new Map());
     expect(toneVarForTask('t1')).toBe('var(--task-4)');

@@ -77,7 +77,7 @@ export function taskColorSlot(taskId: string): number {
 export function toneVarForTask(taskId: string): string {
   // A colour the user picked for this task wins everywhere (Calendar, Clock, Todo).
   const own = overrides.get(taskId);
-  if (own) return `var(--${own})`;
+  if (own) return `var(--pick-${own})`;
   return `var(--task-${taskColorSlot(taskId) + 1})`;
 }
 

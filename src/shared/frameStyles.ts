@@ -26,11 +26,8 @@ export const FRAME_STYLES = [
   { id: 'macintosh', label: 'Macintosh', sublabel: '1984 hardware', modes: ['light', 'dark'] },
   { id: 'submarine', label: 'Submarine', sublabel: 'Periscope console', modes: ['dark'] },
   // The 2026 themes (owner, 2026-12-09): dark only.
-  { id: 'cinema', label: 'Cinema', sublabel: 'Pro app graphite', modes: ['dark'] },
-  { id: 'tonal', label: 'Tonal', sublabel: 'Soft shapes, one blue', modes: ['dark'] },
-  { id: 'lagoon', label: 'Lagoon', sublabel: 'Soft shapes in greens and teals', modes: ['dark'] },
-  { id: 'studio', label: 'Studio', sublabel: 'Black and white', modes: ['dark'] },
-  { id: 'ink', label: 'Ink', sublabel: 'Ruled sheets, ink cyan', modes: ['dark'] },
+  { id: 'tonal', label: 'Tonal', sublabel: 'Soft shapes, calm dark', modes: ['dark'] },
+  { id: 'cinema', label: 'Cinema', sublabel: 'Dense pro studio', modes: ['dark'] },
 ] as const satisfies readonly FrameStyleInfo[];
 
 export type FrameStyleId = (typeof FRAME_STYLES)[number]['id'];

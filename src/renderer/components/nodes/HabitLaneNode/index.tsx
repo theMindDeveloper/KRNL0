@@ -140,7 +140,7 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
   }, [board, habit, node.id]);
   if (!habit) return null;
 
-  const color = `var(--${habitColor(habit.color)})`;
+  const color = `var(--pick-${habitColor(habit.color)})`;
   const logSet = new Set(habit.log);
   const doneToday = logSet.has(today);
   const scheduledToday = isDayScheduled(habit.schedule, today);

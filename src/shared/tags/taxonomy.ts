@@ -27,7 +27,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'code',
     label: 'Code',
-    color: 'var(--cyan)',
+    color: 'var(--pick-cyan)',
     builtin: true,
     strong: ['code', 'coding', 'debug', 'refactor', 'deploy', 'commit', 'repo', 'pr', 'bug', 'typescript', 'react', 'python', 'javascript', 'backend', 'frontend', 'api', 'git'],
     keywords: ['fix', 'build', 'implement', 'feature', 'test', 'script', 'merge', 'database', 'sql', 'ci', 'server', 'app', 'component', 'function', 'program', 'dev', 'release', 'electron', 'node', 'css', 'html', 'cli', 'issue'],
@@ -61,7 +61,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'meetings',
     label: 'Meetings',
-    color: 'var(--rust)',
+    color: 'var(--pick-rust)',
     builtin: true,
     strong: ['meeting', 'standup', 'sync', 'interview', 'zoom', '1on1', 'webinar'],
     keywords: ['call', 'meet', 'teams', 'presentation', 'present', 'demo', 'review', 'catchup', 'workshop', 'retro', 'pitch', 'client'],
@@ -77,7 +77,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'planning',
     label: 'Planning',
-    color: 'var(--acid)',
+    color: 'var(--pick-acid)',
     builtin: true,
     strong: ['plan', 'planning', 'roadmap', 'prioritize', 'brainstorm', 'backlog'],
     keywords: ['organize', 'goal', 'weekly', 'schedule', 'agenda', 'strategy', 'idea', 'todo', 'triage', 'priorities', 'okr', 'setup'],
@@ -93,7 +93,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'chores',
     label: 'Chores',
-    color: 'var(--k-an-warm, #ff8e64)',
+    color: '#ff8e64',
     builtin: true,
     strong: ['laundry', 'dishes', 'groceries', 'grocery', 'vacuum', 'clean', 'tidy', 'errand', 'trash'],
     keywords: ['buy', 'shop', 'shopping', 'cook', 'milk', 'food', 'pick', 'pickup', 'repair', 'car', 'return', 'package', 'parcel', 'post', 'pharmacy', 'supermarket', 'wash', 'iron', 'fridge', 'kitchen', 'room', 'house', 'move', 'rent', 'plant'],

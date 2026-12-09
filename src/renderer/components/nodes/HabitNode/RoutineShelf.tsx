@@ -106,7 +106,7 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
             onKeyDown={(e) => { if (e.key === 'Enter') onMenu(e as unknown as React.MouseEvent, h.id); }}
             style={{ display: 'flex', alignItems: 'center', gap: 8, height: 28, cursor: 'pointer', borderRadius: 5, opacity: s.kind === 'ended' ? 0.62 : 1 }}
           >
-            <span style={{ color: `var(--${h.color})`, display: 'inline-flex', width: 16, justifyContent: 'center', flexShrink: 0, fontSize: 9 }}>
+            <span style={{ color: `var(--pick-${h.color})`, display: 'inline-flex', width: 16, justifyContent: 'center', flexShrink: 0, fontSize: 9 }}>
               {/* No icon picked yet: a dot in its colour, so the row never starts with a gap. */}
               <HabitIcon icon={h.icon} size={14} fallback="●" />
             </span>

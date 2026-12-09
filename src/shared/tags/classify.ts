@@ -115,8 +115,17 @@ export function findTag(library: readonly TagDef[], raw: string): TagDef | undef
 /** Display info for any stored tag value — unknown legacy labels ("WORK") fall back to themselves. */
 export function tagDisplay(library: readonly TagDef[], raw: string): { id: string; label: string; color: string } {
   const t = findTag(library, raw);
-  if (t) return { id: t.id, label: t.label, color: t.color };
+  if (t) return { id: t.id, label: t.label, color: fixedTagColor(t.color) };
   return { id: raw, label: raw, color: 'var(--ink-3)' };
+}
+
+/**
+ * A tag colour saved as a theme name (`var(--rust)`, from before 2026-12-09)
+ * reads the fixed colour of that name, so a theme change never recolours it.
+ */
+export function fixedTagColor(color: string): string {
+  if (color === 'var(--k-an-warm, #ff8e64)') return '#ff8e64';
+  return color.replace(/^var\(--(acid|moss|teal|cyan|lilac|plum|rose|rust|amber|spine|sand)\)$/, 'var(--pick-$1)');
 }
 
 interface KeywordIndex {

@@ -345,7 +345,7 @@ function WelcomeDialog({ welcome }: { welcome: NonNullable<ReturnType<typeof use
               <div className="wb-section__head"><h3>Habits</h3></div>
               <div className="wb-habits">
                 {catchup.habits.map((h) => {
-                  const colour = `var(--${h.color})`;
+                  const colour = `var(--pick-${h.color})`;
                   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
                   return (
                     <div key={h.id} className="wb-habit">

@@ -1150,7 +1150,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const len = Math.max(15, span.fullEnd - span.fullStart);
     // Decision 63 — the one engine (the same drag as a plan or a habit).
     beginCalendarDrag(e, {
-      item: { kind: 'event', id: r.h.id, name: r.h.name, tone: `var(--${r.h.color})`, lenMin: len, repeat: isOneTimeEvent(r.h) ? 'once' : r.h.schedule?.kind === 'weekly' ? 'weekly' : 'daily' },
+      item: { kind: 'event', id: r.h.id, name: r.h.name, tone: `var(--pick-${r.h.color})`, lenMin: len, repeat: isOneTimeEvent(r.h) ? 'once' : r.h.schedule?.kind === 'weekly' ? 'weekly' : 'daily' },
       origin: { day: dayYMD, startMin: span.fullStart, endMin: span.fullStart + len },
       mode,
       home: surface,
@@ -1416,7 +1416,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const days = daysOf(h);
     // Owner, 2026-12-08: the event's colour, from the same palette as plans.
     const colourRow = colourMenuItem({
-      value: h.color ?? null, shown: `var(--${h.color ?? 'acid'})`, icon: <MenuIcon name="color" />, testId: 'menu-event-colour',
+      value: h.color ?? null, shown: `var(--pick-${h.color ?? 'acid'})`, icon: <MenuIcon name="color" />, testId: 'menu-event-colour',
       onPick: (c) => { if (c) void habitMotherCommand('habit.setColor', { id: h.id, color: c }); },
     });
     if (isOneTimeEvent(h)) {
@@ -2193,6 +2193,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             left: `calc(${rail} + (100% - ${rail}) * ${leftFrac} + ${detail === 'letter' ? 1 : 2}px)`,
             right: `calc((100% - ${rail}) * ${rightFrac} + ${detail === 'letter' ? 1 : 3}px)`,
             height: rhMax(MIN_BLOCK_PX, sliceLen / 60, -BLOCK_GAP),
+            // Its colour, for themes that draw blocks their own way (themes-2026.css).
+            ['--tone' as string]: taskTone,
             // Calm by default: a tinted card with a solid colour edge. Done
             // fades; missed is a lighter tint; overrun is a rust strip on the
             // right edge (drawn below) — states that survive any block size.
@@ -2437,7 +2439,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const start = (hh ?? 0) * 60 + (mm ?? 0);
       const dur = h.schedule.durationMin ?? 30;
       items.push({
-        key: `habit-${h.id}`, taskId: null, title: h.name, tone: `var(--${h.color})`,
+        key: `habit-${h.id}`, taskId: null, title: h.name, tone: `var(--pick-${h.color})`,
         startMin: start, endMin: start + dur, done: false, missed: false,
         plannedMin: dur, trackedMin: 0, habit: true, endLabelMin: start + dur,
       });
@@ -2445,7 +2447,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     // Decision 64: events from other calendars, in time order with the rest.
     for (const x of linkedByDay.timed.get(dayYMD) ?? []) {
       items.push({
-        key: `ln-${x.link.id}-${x.ev.id}`, taskId: null, title: x.ev.title, tone: `var(--${x.link.color})`,
+        key: `ln-${x.link.id}-${x.ev.id}`, taskId: null, title: x.ev.title, tone: `var(--pick-${x.link.color})`,
         startMin: x.startMin, endMin: x.endMin, done: false, missed: false,
         plannedMin: x.endMin - x.startMin, trackedMin: 0, habit: true, endLabelMin: x.endMin, linked: { link: x.link, ev: x.ev },
       });
@@ -2703,7 +2705,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     for (const { h, occ, lane, lanes } of routinesOnDay(dayYMD)) {
       const top = (occ.startMin / 60) * rowHeight;
       const height = Math.max(6, ((occ.endMin - occ.startMin) / 60) * rowHeight);
-      const col = `var(--${h.color})`;
+      const col = `var(--pick-${h.color})`;
       const laneW = (colPxB - railPx) / lanes;
       const lead = 6;
       const blockH = Math.max(5, height - 2);
@@ -2732,7 +2734,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           title={`${h.name} · ${time} · repeating event${occ.moved ? ' (moved this time)' : ''}${occ.skipped ? ' · skipped this time' : ''} · click for options`}
           style={{
             position: 'absolute', left: `calc(${railPx}px + (100% - ${railPx}px) * ${lane / lanes} + 2px)`, width: `calc((100% - ${railPx}px) / ${lanes} - 4px)`, top: rh(occ.startMin / 60), height: rhMax(5, (occ.endMin - occ.startMin) / 60, -BLOCK_GAP),
-            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: 6, overflow: 'hidden',
+            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: 6, overflow: 'hidden', ['--tone' as string]: col,
             ...(occ.skipped
               ? { border: `1px dashed color-mix(in srgb, ${col} 55%, transparent)`, background: 'transparent' }
               : { border: `1px solid color-mix(in srgb, ${col} 30%, transparent)`, background: `color-mix(in srgb, ${col} 13%, var(--paper))` }),
@@ -2920,7 +2922,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const hoursFromStart = habitHour - hourRange.start + habitMin / 60;
       const topPx = Math.round(hoursFromStart * rowHeight);
       const done = habit.log.includes(dayYMD);
-      const colour = `var(--${habit.color})`;
+      const colour = `var(--pick-${habit.color})`;
       const titleSuffix = habit.schedule.durationMin ? ` (${habit.schedule.durationMin} min)` : '';
 
       blocks.push(
@@ -3203,7 +3205,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           are solid chips, deadlines dashed flags. It grows with its content. */}
       {!useAgenda && (
         <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: 26, paddingRight: sbW }}>
-          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 9.5, lineHeight: '11px', letterSpacing: '0.06em', color: 'var(--ink-4)' }}>ANY<br />TIME</div>
+          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: 'var(--ink-3)' }} aria-label="Any time">{/* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour). */}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg></div>
           {weekDays.map((dayYMD) => (
             <div
               key={dayYMD}
@@ -3779,7 +3781,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 const e1 = t1 ? Number(t1.slice(0, 2)) * 60 + Number(t1.slice(3)) + (h.schedule?.durationMin ?? 60) : 0;
                 return (
                   <div key={h.id} data-testid={`calendar-event-row-${h.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 26 }}>
-                    <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: `var(--${h.color})`, flexShrink: 0 }} />
+                    <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: `var(--pick-${h.color})`, flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 96 }}>{h.name}</span>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
                       {new Date(`${h.startsOn}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · {t1}–{`${String(Math.floor(e1 / 60) % 24).padStart(2, '0')}:${String(e1 % 60).padStart(2, '0')}`}
@@ -3802,7 +3804,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               const end = `${String(Math.floor(endMin / 60) % 24).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
               return (
                 <div key={h.id} data-testid={`calendar-event-row-${h.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 26, opacity: ended ? 0.62 : 1 }}>
-                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: `var(--${h.color})`, flexShrink: 0 }} />
+                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: `var(--pick-${h.color})`, flexShrink: 0 }} />
                   <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 96 }}>{h.name}</span>
                   <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
                     {ended ? `ended ${new Date(`${h.endsOn}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ending ? `ends after ${endWord}` : `${days.length === 7 ? 'every day' : days.map((n) => DAY_LETTER[n - 1]).join(' ')} · ${t}–${end}`}

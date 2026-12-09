@@ -168,19 +168,10 @@ const SUBMARINE_GLYPH = (
 
 const CINEMA_GLYPH = (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="5" width="18" height="14" rx="3" />
-    <path d="M3 9h18" opacity="0.6" />
-    <circle cx="5.6" cy="7" r="0.6" fill="currentColor" stroke="none" />
-    <circle cx="7.6" cy="7" r="0.6" fill="currentColor" stroke="none" />
-    <rect x="7" y="12" width="10" height="4" rx="1" />
-  </svg>
-);
-
-const LAGOON_GLYPH = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="4" width="18" height="16" rx="6" />
-    <path d="M6.5 15c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
-    <path d="M6.5 11c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" opacity="0.6" />
+    <rect x="3" y="4" width="18" height="16" rx="1.5" />
+    <path d="M3 8.5h18M8 8.5V20" opacity="0.6" />
+    <rect x="10" y="11" width="6" height="2.5" rx="0.5" />
+    <rect x="12.5" y="15.5" width="6" height="2.5" rx="0.5" />
   </svg>
 );
 
@@ -189,21 +180,6 @@ const TONAL_GLYPH = (
     <rect x="3" y="4" width="18" height="16" rx="6" />
     <rect x="7" y="14" width="10" height="3" rx="1.5" />
     <path d="M7 9h6" opacity="0.7" />
-  </svg>
-);
-
-const STUDIO_GLYPH = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <rect x="6" y="7" width="5" height="10" rx="1" />
-    <path d="M14 8h4M14 11h4M14 14h2.5" opacity="0.7" />
-  </svg>
-);
-
-const INK_GLYPH = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="4" y="3" width="16" height="18" rx="1.5" />
-    <path d="M7.5 8h9M7.5 11.5h9M7.5 15h5" opacity="0.75" />
   </svg>
 );
 
@@ -301,7 +277,7 @@ export const DOCK_REGISTRY = defineRegistry({
     id: 'cinema',
     manifest: MANIFESTS.cinema,
     label: 'Cinema',
-    sublabel: 'Pro app graphite',
+    sublabel: 'Dense pro studio',
     glyph: CINEMA_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',
@@ -310,35 +286,8 @@ export const DOCK_REGISTRY = defineRegistry({
     id: 'tonal',
     manifest: MANIFESTS.tonal,
     label: 'Tonal',
-    sublabel: 'Soft shapes, one blue',
+    sublabel: 'Soft shapes, calm dark',
     glyph: TONAL_GLYPH,
-    stationPadding: { top: 0, bottom: 0 },
-    theme: 'dark-only',
-  },
-  lagoon: {
-    id: 'lagoon',
-    manifest: MANIFESTS.lagoon,
-    label: 'Lagoon',
-    sublabel: 'Soft shapes in greens and teals',
-    glyph: LAGOON_GLYPH,
-    stationPadding: { top: 0, bottom: 0 },
-    theme: 'dark-only',
-  },
-  studio: {
-    id: 'studio',
-    manifest: MANIFESTS.studio,
-    label: 'Studio',
-    sublabel: 'Black and white',
-    glyph: STUDIO_GLYPH,
-    stationPadding: { top: 0, bottom: 0 },
-    theme: 'dark-only',
-  },
-  ink: {
-    id: 'ink',
-    manifest: MANIFESTS.ink,
-    label: 'Ink',
-    sublabel: 'Ruled sheets, ink cyan',
-    glyph: INK_GLYPH,
     stationPadding: { top: 0, bottom: 0 },
     theme: 'dark-only',
   },
@@ -348,11 +297,12 @@ export const DOCK_REGISTRY = defineRegistry({
 
 export type DockStyle = keyof typeof DOCK_REGISTRY;
 export const DOCK_STYLES = Object.keys(DOCK_REGISTRY) as DockStyle[];
-export const DEFAULT_DOCK_STYLE: DockStyle = 'pro';
+// Tonal is the default look (owner, 2026-12-09: "I would even pick it as the default").
+export const DEFAULT_DOCK_STYLE: DockStyle = 'tonal';
 /** The styles a person can pick (Settings → General → Appearance). The others
- *  stay in the code but are not offered, and a saved one falls back to Pro
+ *  stay in the code but are not offered, and a saved one falls back to the default
  *  (owner, 2026-11-20: "keep just Paper and Pro"). */
-export const VISIBLE_DOCK_STYLES: DockStyle[] = ['classic', 'pro', 'cinema', 'tonal', 'lagoon', 'studio', 'ink'];
+export const VISIBLE_DOCK_STYLES: DockStyle[] = ['tonal', 'cinema', 'pro', 'classic'];
 
 /** Convenience: read theme constraint for a given style (TopBar dark-only). */
 export function isDarkOnly(style: DockStyle): boolean {

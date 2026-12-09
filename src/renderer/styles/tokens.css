@@ -849,6 +849,41 @@ select option { background: var(--paper); color: var(--ink); }
   --task-18: oklch(0.75 0.13 232);
 }
 
+/* ── Colours you pick (owner, 2026-12-09) ────────────────────────────────
+   A colour picked for a task, event, habit, tag or linked calendar is saved
+   as a name ("rust", "teal"…). It used to be looked up in the theme's own
+   tokens, so changing the theme (or the accent) changed your colours: Studio
+   turned "rust" white, Tonal turned "Green" blue. These stay the same in every
+   theme and with every accent; only light and dark differ. Themes never set
+   --pick-*. */
+:root {
+  --pick-acid:  #6f9a1c;
+  --pick-moss:  #7a8f5a;
+  --pick-teal:  #5fa3a8;
+  --pick-cyan:  #1aa9c2;
+  --pick-lilac: #9c8ec4;
+  --pick-plum:  #6b4ea8;
+  --pick-rose:  #c87080;
+  --pick-rust:  #c8553d;
+  --pick-amber: #d9a55a;
+  --pick-spine: #5e7d1d;
+  --pick-sand:  #b8a17a;
+  --pick-ink:   var(--ink);
+}
+[data-theme="dark"] {
+  --pick-acid:  #c9f158;
+  --pick-moss:  #8fa66a;
+  --pick-teal:  #5fa3a8;
+  --pick-cyan:  #22d3ee;
+  --pick-lilac: #9c8ec4;
+  --pick-plum:  #9277d6;
+  --pick-rose:  #c87080;
+  --pick-rust:  #ee8466;
+  --pick-amber: #d9a55a;
+  --pick-spine: #7ea22b;
+  --pick-sand:  #b8a17a;
+}
+
 /* Placeholders follow the theme (the browser's grey was 3.9:1 on dark windows). */
 ::placeholder { color: var(--ink-3); opacity: 1; }
 

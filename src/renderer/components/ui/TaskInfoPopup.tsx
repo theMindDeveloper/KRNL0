@@ -198,7 +198,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
     return (
       <Shell x={x} y={y} onClose={onClose}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--${info.color})` }} />
+          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--pick-${info.color})` }} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.name}</span>
           <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>{info.once ? 'Event' : 'Repeats'}</span>
         </div>
@@ -221,7 +221,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
   return (
     <Shell x={x} y={y} onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--${info.color})` }} />
+        <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, flexShrink: 0, background: `var(--pick-${info.color})` }} />
         <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.name}</span>
         <span style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>Habit</span>
       </div>

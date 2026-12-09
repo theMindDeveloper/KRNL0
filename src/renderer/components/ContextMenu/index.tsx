@@ -67,7 +67,7 @@ function SwatchRow({ item, onDone }: { item: ContextMenuItem; onDone: () => void
               data-testid={`swatch-${o.id}`}
               className="cm-swatch"
               onClick={() => pick(o.id)}
-              style={{ width: 18, height: 18, borderRadius: '50%', padding: 0, cursor: 'pointer', border: 'none', background: `var(--${o.id})`, boxShadow: on ? '0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent)' }}
+              style={{ width: 18, height: 18, borderRadius: '50%', padding: 0, cursor: 'pointer', border: 'none', background: `var(--pick-${o.id})`, boxShadow: on ? '0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent)' }}
             />
           );
         })}

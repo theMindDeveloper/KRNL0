@@ -23,7 +23,7 @@ export function canvasDragItem(node: KrnlNode | undefined): DragItem | null {
     const board = useBoardStore.getState().board;
     const h = board?.nodes.flatMap((n) => (n.kind === 'habit' ? ((n.state as HabitState | null)?.habits ?? []) : [])).find((x) => x.id === habitId);
     if (!h || !h.schedule) return null;
-    const tone = `var(--${(HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : 'acid'})`;
+    const tone = `var(--pick-${(HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : 'acid'})`;
     const len = h.schedule.durationMin && h.schedule.durationMin > 0 ? h.schedule.durationMin : 30;
     if (!isRoutine(h)) return { kind: 'habit', id: h.id, name: h.name, tone, lenMin: len };
     const repeat = isOneTimeEvent(h) ? 'once' : h.schedule.kind === 'daily' ? 'daily' : 'weekly';

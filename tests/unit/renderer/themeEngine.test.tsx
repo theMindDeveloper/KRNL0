@@ -73,9 +73,9 @@ describe('F2 — tokens are written on <html>', () => {
 });
 
 describe('F3 — Classic keeps the original look', () => {
-  it('Pro is the default style; Classic stays available', async () => {
+  it('Tonal is the default style (owner, 2026-12-09); Classic stays available', async () => {
     const { DEFAULT_DOCK_STYLE, DOCK_STYLES } = await import('../../../src/renderer/components/ChassisLayer/dockRegistry');
-    expect(DEFAULT_DOCK_STYLE).toBe('pro');
+    expect(DEFAULT_DOCK_STYLE).toBe('tonal');
     expect(DOCK_STYLES).toContain('classic');
   });
 

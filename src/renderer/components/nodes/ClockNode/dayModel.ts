@@ -236,7 +236,7 @@ export function planForDay(
       realStart: startH,
       realEnd: endH,
       name: h.name,
-      colorVar: `var(--${h.color})`,
+      colorVar: `var(--pick-${h.color})`,
       plannedMin: durMin,
       breakdown: null, // habits = single block (event-like)
       parallelGroupId: null,
@@ -261,7 +261,7 @@ export function planForDay(
         realStart: startH,
         realEnd: endH,
         name: h.name,
-        colorVar: `var(--${h.color})`,
+        colorVar: `var(--pick-${h.color})`,
         plannedMin: sp.endMin,
         breakdown: null,
         parallelGroupId: null,
