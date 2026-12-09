@@ -51,7 +51,7 @@ function shift(span: Span, anchor: Date, dir: -1 | 1): Date {
 }
 
 const segBtn = (on: boolean): React.CSSProperties => ({
-  fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.04em',
+  fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 12, fontWeight: 500,
   padding: '4px 10px', borderRadius: 999, cursor: 'pointer',
   border: `1px solid ${on ? 'var(--k-an-ink-1, var(--ink))' : 'var(--k-an-line, var(--paper-3))'}`,
   background: on ? 'var(--k-an-ink-1, var(--ink))' : 'transparent', color: on ? 'var(--k-an-bg, var(--paper))' : 'var(--k-an-ink-2, var(--ink-2))',
@@ -117,7 +117,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
   const ink3 = 'var(--k-an-ink-3, var(--ink-3))';
 
   return (
-    <div data-testid="time-log-heatmap" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--k-an-ink-2, var(--ink-2))', minWidth: 0 }}>
+    <div data-testid="time-log-heatmap" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 12, color: 'var(--k-an-ink-2, var(--ink-2))', minWidth: 0 }}>
       {/* controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" style={segBtn(span === 'week')} onClick={() => setSpan('week')}>Week</button>
@@ -136,7 +136,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
         </span>
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 22, fontWeight: 700, color: ink1, fontFamily: 'var(--font-sans)' }}>{fold ? fmt(fold.totalMin) : '…'}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: ink1 }}>{fold ? fmt(fold.totalMin) : '…'}</span>
         <span style={{ color: ink3 }}>worked{rows.length ? ` on ${rows.filter((t) => t.totalMin > 0).length} things` : ''} · each square is a day, darker = more time</span>
       </div>
 

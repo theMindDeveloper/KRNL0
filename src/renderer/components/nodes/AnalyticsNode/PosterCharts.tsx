@@ -102,43 +102,24 @@ function Listing({ count, rowH, className, testId, style, children }: { count: n
   );
 }
 
-// ── The big figure ─────────────────────────────────────────────────────────
+// ── Stats ──────────────────────────────────────────────────────────────────
 
 /**
- * A page's finding (Decision 72, layout rules F22): its label on top, then the
- * big figure with its change on the same line. With nothing to say yet, a
- * quiet sentence at figure size instead of a big dash.
+ * One stat in a page's top row (layout rules F22): its label on top, the
+ * number under it. Every stat on every page has this one shape and size, so
+ * the top row reads as one row of equals, never a big number beside a gap.
+ * The colour of the measure is a dot before the label, never the number.
  */
-export function Hero({ value, label, delta, trend, color, testId, dim, none }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; dim?: boolean | undefined; none?: string | undefined }) {
+export function Figure({ value, label, color, testId, title, dim }: { value: ReactNode; label: ReactNode; color?: string | undefined; testId?: string | undefined; title?: string | undefined; dim?: boolean | undefined }) {
   return (
-    <div className="an-hero" data-testid={testId} data-dim={dim || undefined}>
-      <span className="an-hero__label">{label}</span>
-      {none ? (
-        <span className="an-hero__none">{none}</span>
-      ) : (
-        <span className="an-hero__line">
-          <span className="an-hero__value" style={color ? { color } : undefined}>{value}</span>
-          {delta ? <span className="an-hero__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
-        </span>
-      )}
+    <div className="an-figure" data-testid={testId} title={title} data-dim={dim || undefined}>
+      <span className="an-figure__label">{color ? <i className="an-dot" style={{ background: color }} aria-hidden="true" /> : null}<span>{label}</span></span>
+      <span className="an-figure__value">{value}</span>
     </div>
   );
 }
 
-/** One figure in a band: its label on top, the number under it, the change on the number's line. */
-export function Figure({ value, label, delta, trend, color, testId, title }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; title?: string | undefined }) {
-  return (
-    <div className="an-figure" data-testid={testId} title={title}>
-      <span className="an-figure__label">{label}</span>
-      <span className="an-figure__line">
-        <span className="an-figure__value" style={color ? { color } : undefined}>{value}</span>
-        {delta ? <span className="an-figure__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
-      </span>
-    </div>
-  );
-}
-
-/** Figures side by side in equal cells with a hairline between them: every number starts at its cell's left edge. */
+/** Stats side by side in equal cells with a rule between them: every number starts at its cell's left edge. */
 export function Figures({ children, testId }: { children: ReactNode; testId?: string | undefined }) {
   const n = Children.toArray(children).filter(Boolean).length;
   return <div className="an-figures" data-testid={testId} data-n={n} style={{ ['--n' as string]: n } as CSSProperties}>{children}</div>;
@@ -199,8 +180,8 @@ export function Columns({ values, color, strong, labels, showValues, fmt = (n) =
       <div className="an-cols__body">
         <div className="an-cols__plot">
           {lines.map((v) => <i key={v} className="an-cols__grid" style={{ bottom: `${(v / top) * 100}%` }} />)}
-          {avg && avg.value > 0 && (
-            <i className="an-cols__avg" style={{ bottom: `${Math.min(100, (avg.value / top) * 100)}%` }}><b>{avg.label}</b></i>
+          {avg && avg.value > 0 && avg.value / top >= 0.06 && (
+            <i className="an-cols__avg" style={{ bottom: `${Math.min(100, (avg.value / top) * 100)}%` }} title={avg.label} />
           )}
           <div className="an-cols__bars" style={{ gap: g }}>
             {values.map((v, i) => (
@@ -208,7 +189,7 @@ export function Columns({ values, color, strong, labels, showValues, fmt = (n) =
                 {showValues && <span className="an-cols__value" data-strong={big.includes(i) || undefined}>{v > 0 ? fmt(v) : ''}</span>}
                 <span
                   className="an-cols__bar"
-                  style={{ height: v > 0 ? `${Math.max(2, (v / top) * 100)}%` : '2px', background: v > 0 ? (big.includes(i) ? color : soft(color)) : 'var(--an-track)' }}
+                  style={{ height: v > 0 ? `${Math.max(2, (v / top) * 100)}%` : 0, background: big.includes(i) ? color : soft(color) }}
                 />
               </div>
             ))}
@@ -234,29 +215,41 @@ export function dayLabels(dates: readonly string[]): (string | null)[] {
 // ── Day × hour ─────────────────────────────────────────────────────────────
 
 export function HourGrid({ matrix, color, best, testId }: { matrix: readonly (readonly number[])[]; color: string; best: { dow: number; hour: number } | null; testId?: string | undefined }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
   let peak = 0;
   for (const r of matrix) for (const v of r) peak = Math.max(peak, v);
   peak = Math.max(peak, 1);
+  // Square cells as wide as the box allows: 24 columns after the weekday names, 7 rows above the hours.
+  const GAP = 3;
+  const NAME = 36;
+  const AXIS = 20;
+  // The grid is as tall as its squares need; the page gives the rest of the height to the charts under it.
+  const cell = Math.max(6, Math.min(32, Math.floor((size.width - NAME - 24 * GAP) / 24)));
   return (
-    <div className="an-hgrid" data-testid={testId}>
-      {matrix.map((row, d) => (
-        <div key={d} className="an-hgrid__row">
-          <span className="an-hgrid__day" data-strong={best?.dow === d || undefined}>{WEEKDAYS[d]}</span>
-          {row.map((v, h) => {
-            const t = v / peak;
-            return (
+    <div ref={ref} className="an-hgrid-box">
+      {size.width > 0 && (
+        <div
+          className="an-hgrid"
+          data-testid={testId}
+          style={{ gridTemplateColumns: `${NAME}px repeat(24, ${cell}px)`, gridTemplateRows: `repeat(7, ${cell}px) ${AXIS - GAP}px`, gap: GAP }}
+        >
+          {matrix.map((row, d) => [
+            <span key={`n${d}`} className="an-hgrid__day" style={{ gridRow: d + 1, gridColumn: 1 }} data-strong={best?.dow === d || undefined}>{WEEKDAYS[d]}</span>,
+            ...row.map((v, h) => (
               <span
-                key={h}
+                key={`${d}-${h}`}
                 className="an-hgrid__cell"
-                title={`${WEEKDAYS[d]} ${String(h).padStart(2, '0')}:00 · ${v}`}
+                title={`${WEEKDAYS[d]} ${String(h).padStart(2, '0')}:00`}
                 data-best={best && best.dow === d && best.hour === h ? 'true' : undefined}
-                style={{ background: v > 0 ? `color-mix(in srgb, ${color} ${Math.round(18 + t * 82)}%, transparent)` : 'var(--an-track)' }}
+                style={{ gridRow: d + 1, gridColumn: h + 2, background: v > 0 ? `color-mix(in srgb, ${color} ${Math.round(22 + (v / peak) * 78)}%, transparent)` : 'var(--an-track)' }}
               />
-            );
-          })}
+            )),
+          ])}
+          {[0, 6, 12, 18].map((h) => (
+            <span key={`t${h}`} className="an-hgrid__tick" style={{ gridRow: 8, gridColumn: `${h + 2} / span 6` }}>{`${String(h).padStart(2, '0')}:00`}</span>
+          ))}
         </div>
-      ))}
-      <div className="an-hgrid__axis" aria-hidden="true"><span /><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      )}
     </div>
   );
 }
@@ -433,18 +426,42 @@ export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?:
   );
 }
 
-/** Each day: an outline for the planned blocks, a fill for the time worked. */
+/** The first date and "Today" under a run of days: for small charts with no room for more. */
+export function endLabels(dates: readonly string[]): (string | null)[] {
+  return dates.map((d, i) => (i === dates.length - 1 ? 'Today' : i === 0 ? shortDate(d) : null));
+}
+
+/**
+ * Each day as one column: the planned time as a pale column, the time worked
+ * over it in the focus hue, and any time past the plan on top in the warning
+ * hue. Every column is full width, so it reads even with thirty of them.
+ */
 export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: string; plannedMin: number; workedMin: number }>; testId?: string | undefined }) {
   const max = Math.max(1, ...days.map((d) => Math.max(d.plannedMin, d.workedMin)));
-  const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
+  const g = days.length > 40 ? 1 : days.length > 20 ? 2 : 4;
+  const pct = (m: number) => `${(m / max) * 100}%`;
   return (
-    <div className="an-plancols" data-testid={testId} style={{ gap: g }}>
-      {days.map((d) => (
-        <div key={d.date} className="an-plancols__day" title={`${shortDate(d.date)} · planned ${hm(d.plannedMin)}, worked ${hm(d.workedMin)}`}>
-          {d.plannedMin > 0 && <i className="an-plancols__plan" style={{ height: `${(d.plannedMin / max) * 100}%` }} />}
-          {d.workedMin > 0 && <i className="an-plancols__work" style={{ height: `${Math.max(2, (d.workedMin / max) * 100)}%` }} />}
+    <div className="an-cols" data-testid={testId} role="img" aria-label="Planned and worked each day">
+      <div className="an-cols__body">
+        <div className="an-cols__plot">
+          <div className="an-cols__bars" style={{ gap: g }}>
+            {days.map((d) => {
+              const within = d.plannedMin > 0 ? Math.min(d.workedMin, d.plannedMin) : d.workedMin;
+              const over = d.plannedMin > 0 && d.workedMin > d.plannedMin ? d.workedMin - d.plannedMin : 0;
+              return (
+                <div key={d.date} className="an-plancol" title={`${shortDate(d.date)} · planned ${hm(d.plannedMin)}, worked ${hm(d.workedMin)}`}>
+                  {d.plannedMin > 0 && <i className="an-plancol__plan" style={{ height: pct(d.plannedMin) }} />}
+                  {within > 0 && <i className="an-plancol__work" style={{ height: pct(within) }} />}
+                  {over > 0 && <i className="an-plancol__over" style={{ bottom: pct(d.plannedMin), height: pct(over) }} />}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ))}
+        <div className="an-cols__labels" style={{ gap: g }} aria-hidden="true">
+          {endLabels(days.map((d) => d.date)).map((l, i) => <span key={i}>{l ?? ''}</span>)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -453,19 +470,28 @@ export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: stri
 export function StackColumns({ days, tags, testId }: { days: ReadonlyArray<{ date: string; minutes: Record<string, number> }>; tags: ReadonlyArray<{ id: string; label: string; color: string }>; testId?: string | undefined }) {
   const totals = days.map((d) => tags.reduce((a, t) => a + (d.minutes[t.id] ?? 0), 0));
   const max = Math.max(1, ...totals);
-  const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
+  const g = days.length > 40 ? 1 : days.length > 20 ? 2 : 4;
   return (
-    <div className="an-stack" data-testid={testId} style={{ gap: g }}>
-      {days.map((d, i) => (
-        <div key={d.date} className="an-stack__day" title={`${shortDate(d.date)} · ${hm(totals[i] ?? 0)}`}>
-          <div className="an-stack__col" style={{ height: `${((totals[i] ?? 0) / max) * 100}%` }}>
-            {tags.map((t) => {
-              const v = d.minutes[t.id] ?? 0;
-              return v > 0 ? <i key={t.id} style={{ flexGrow: v, background: t.color }} /> : null;
-            })}
+    <div className="an-cols" data-testid={testId} role="img" aria-label="Each day by tag">
+      <div className="an-cols__body">
+        <div className="an-cols__plot">
+          <div className="an-cols__bars" style={{ gap: g }}>
+            {days.map((d, i) => (
+              <div key={d.date} className="an-stack__day" title={`${shortDate(d.date)} · ${hm(totals[i] ?? 0)}`}>
+                <div className="an-stack__col" style={{ height: `${((totals[i] ?? 0) / max) * 100}%` }}>
+                  {tags.map((t) => {
+                    const v = d.minutes[t.id] ?? 0;
+                    return v > 0 ? <i key={t.id} style={{ flexGrow: v, background: t.color }} /> : null;
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-      ))}
+        <div className="an-cols__labels" style={{ gap: g }} aria-hidden="true">
+          {endLabels(days.map((d) => d.date)).map((l, i) => <span key={i}>{l ?? ''}</span>)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -477,7 +503,7 @@ export interface CompareItem { key: string; label: string; now: number; before: 
 /** One row a measure: a bar for now, a tick where the period before ended, the change in its own unit. */
 export function CompareBars({ items, testId }: { items: readonly CompareItem[]; testId?: string | undefined }) {
   return (
-    <Listing className="an-cmp" testId={testId} count={items.length} rowH={(w) => (w >= 520 ? 22 : 40)}>
+    <Listing className="an-cmp" testId={testId} count={items.length} rowH={(w) => (w >= 360 ? 26 : 44)}>
       {items.map((it) => {
         const max = Math.max(1, it.now, it.before ?? 0);
         const diff = it.before === undefined ? null : it.now - it.before;
@@ -485,7 +511,7 @@ export function CompareBars({ items, testId }: { items: readonly CompareItem[]; 
         return (
           <li key={it.key} title={it.before === undefined ? `${it.label}: nothing before` : `${it.label}: was ${it.fmt(it.before)}`}>
             <span className="an-cmp__label">{it.label}</span>
-            <b className="an-cmp__now" style={{ color: it.color }}>{it.fmt(it.now)}</b>
+            <b className="an-cmp__now">{it.fmt(it.now)}</b>
             <span className="an-cmp__diff" data-trend={trend}>{diff === null ? 'new' : diff === 0 ? '±0' : `${diff > 0 ? '+' : '−'}${it.fmt(Math.abs(diff))}`}</span>
             <span className="an-cmp__track" aria-hidden="true">
               <i className="an-cmp__fill" style={{ width: `${(it.now / max) * 100}%`, background: it.color }} />

@@ -70,12 +70,15 @@ const page = (id: string): HTMLElement => document.querySelector(`[data-page-id=
 
 afterEach(() => { cleanup(); useBoardStore.setState({ board: null }); });
 
-describe('F16 — every page is a poster: one big figure, the main chart, the tiles', () => {
-  it('renders the ten pages in order, each with exactly one big figure', () => {
+describe('F16 — every page: a row of stats, the main chart, the small charts', () => {
+  it('renders the ten pages in order, each opening with exactly one row of stats', () => {
     show(board());
     const ids = Array.from(document.querySelectorAll('[data-page-item]')).map((el) => el.getAttribute('data-page-id'));
     expect(ids).toEqual(PAGES.map((p) => p.id));
-    for (const p of PAGES) expect(page(p.id).querySelectorAll('.an-hero'), p.id).toHaveLength(1);
+    for (const p of PAGES) {
+      expect(page(p.id).querySelectorAll('.an-page__lead .an-figures'), p.id).toHaveLength(1);
+      expect(page(p.id).querySelectorAll('.an-page__lead .an-figure').length, p.id).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('every card sits on its own page, in its role (figure, main chart or tile)', () => {
@@ -91,13 +94,15 @@ describe('F16 — every page is a poster: one big figure, the main chart, the ti
 });
 
 describe('F17 — the Summary page', () => {
-  it('leads with the focus total and the three figures, each in its measure', () => {
+  it('leads with focus and the three other measures, each marked by its colour dot', () => {
     show(board());
     // 21 spans of 50 minutes, all inside the last 30 days.
     expect(screen.getByTestId('analytics-summary-focus').textContent).toContain('17h 30m');
     expect(screen.getByTestId('analytics-figure-tasks').textContent).toContain('12');
-    const tasks = screen.getByTestId('analytics-figure-tasks').querySelector('.an-figure__value') as HTMLElement;
-    expect(tasks.style.color).toBe(HUE.tasks);
+    const tasks = screen.getByTestId('analytics-figure-tasks');
+    expect((tasks.querySelector('.an-figure__label .an-dot') as HTMLElement).style.background).toBe(HUE.tasks);
+    // The number itself stays in the text colour.
+    expect((tasks.querySelector('.an-figure__value') as HTMLElement).style.color).toBe('');
   });
 
   it('on an empty board it says how to start instead of drawing empty charts', () => {
@@ -121,21 +126,25 @@ describe('F18 — nothing hidden behind "+N"', () => {
 });
 
 describe('F17 — the pages agree with each other', () => {
-  it('the Hours page names the same best hour as the Summary', () => {
+  it('the Hours page names the same best day and hour as the Summary', () => {
     show(board());
     const val = (id: string) => screen.getByTestId(id).querySelector('.an-figure__value')!.textContent!;
-    expect(screen.getByTestId('analytics-hours-best').textContent).toContain(`${val('analytics-fact-day')} ${val('analytics-fact-hour')}`);
+    expect(val('analytics-hours-day').startsWith(val('analytics-fact-day'))).toBe(true);
+    expect(val('analytics-hours-hour')).toBe(val('analytics-fact-hour'));
   });
 });
 
 describe('F22 — one layout standard on every page', () => {
-  it('every figure is a label above its number, in a band with as many cells as figures', () => {
+  it('every stat is a label above its number, in a row with as many cells as stats', () => {
     show(board());
-    const band = screen.getByTestId('analytics-summary-figures');
-    expect(band.getAttribute('data-n')).toBe('3');
-    for (const cell of Array.from(band.querySelectorAll('.an-figure'))) {
-      expect(cell.firstElementChild!.className).toBe('an-figure__label');
-      expect(cell.lastElementChild!.className).toBe('an-figure__line');
+    for (const p of PAGES) {
+      const band = page(p.id).querySelector('.an-page__lead .an-figures')!;
+      const cells = Array.from(band.querySelectorAll('.an-figure'));
+      expect(band.getAttribute('data-n'), p.id).toBe(String(cells.length));
+      for (const cell of cells) {
+        expect(cell.firstElementChild!.className, p.id).toBe('an-figure__label');
+        expect(cell.lastElementChild!.className, p.id).toBe('an-figure__value');
+      }
     }
   });
 
@@ -146,16 +155,18 @@ describe('F22 — one layout standard on every page', () => {
     expect(head.lastElementChild!.classList.contains('an-metrics')).toBe(true);
   });
 
-  it('with nothing to say yet, the answer is a quiet sentence, not a big dash', () => {
+  it('with nothing to say yet, a stat keeps its place and shows a quiet dash', () => {
     show(board({ empty: true }));
-    expect(screen.getByTestId('analytics-hours-best').querySelector('.an-hero__none')!.textContent).toBe('Nothing recorded yet');
-    expect(screen.getByTestId('analytics-hours-best').querySelector('.an-hero__value')).toBeNull();
-    expect(screen.getByTestId('estimates-kpi-accuracy').textContent).toContain('Not enough tracked tasks yet');
+    for (const id of ['analytics-hours-day', 'analytics-hours-hour', 'estimates-kpi-accuracy']) {
+      const cell = screen.getByTestId(id);
+      expect(cell.querySelector('.an-figure__value')!.textContent, id).toBe('–');
+      expect(cell.hasAttribute('data-dim'), id).toBe(true);
+    }
   });
 
-  it('the type scale has four sizes and empty messages are never centred', () => {
+  it('the type scale has five named sizes and empty messages are never centred', () => {
     const css = readFileSync(join(process.cwd(), 'src/renderer/components/nodes/AnalyticsNode/analytics.css'), 'utf8');
-    for (const v of ['--an-fs-answer', '--an-fs-figure', '--an-fs-title', '--an-fs-label']) expect(css).toContain(`${v}:`);
+    for (const v of ['--an-fs-stat', '--an-fs-fact', '--an-fs-title', '--an-fs-label', '--an-fs-axis']) expect(css).toContain(`${v}:`);
     const empty = css.split(/\r?\n/).find((l) => l.startsWith('.an-empty {'))!;
     expect(empty).toContain('text-align: left');
     expect(empty).not.toContain('margin: auto');
@@ -163,10 +174,10 @@ describe('F22 — one layout standard on every page', () => {
 });
 
 describe('F19 — a hidden card leaves its page whole', () => {
-  it('hiding the weekday × hour grid keeps the Hours page, its figure and its tiles', () => {
+  it('hiding the weekday × hour grid keeps the Hours page, its stats and its tiles', () => {
     show(board({ hiddenCards: ['overview.dowHour'] }));
     expect(page('hours').querySelector('[data-card-id="overview.dowHour"]')).toBeNull();
-    expect(page('hours').querySelector('.an-hero')).not.toBeNull();
+    expect(page('hours').querySelector('.an-page__lead .an-figures')).not.toBeNull();
     expect(page('hours').querySelector('[data-card-id="overview.dow"]')).not.toBeNull();
   });
 

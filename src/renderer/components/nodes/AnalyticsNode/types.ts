@@ -85,7 +85,7 @@ export const ANALYTICS_CARD_LABELS: Record<AnalyticsCardId, string> = {
   'insights.radar':               'Now and the period before',
   'insights.donutSessionsByDay':  'Focus by weekday',
   'insights.donutSources':        'Where your activity came from',
-  'insights.scatterTasksFocus':   'Focus on days you finished something',
+  'insights.scatterTasksFocus':   'Focus a day, by tasks done',
   'insights.scatterHabitFocus':   'Habits × focus',
   'insights.stacked':             'Focus at a time',
   'insights.histogramFocus':      'How much you focus in a day',
