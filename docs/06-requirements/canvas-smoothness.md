@@ -75,6 +75,8 @@ frames, main-thread time per pan frame 8.65 → 7.15 ms, dropped pan frames 4 �
 
 Measured on the owner's 240 Hz screen (2026-12-08, 4.2 ms a frame): a pan ~4.3 ms of main-thread work a frame, a zoom 17–21 ms a frame, a window drag ~2 ms of script per pointer move.
 
+Measured again on 2026-12-09 (owner: "25–35 % CPU, is that normal?"), real CPU per process on the owner's 241 Hz, 2560 × 1392 screen, Free canvas, nothing else running: idle 2 % of the 8-thread CPU (about 400 MB); a non-stop pan 22–27 % (renderer ~10 %, GPU process ~15 %); a non-stop zoom ~35 %. The cost is per frame × 241 frames a second, and is spent drawing the windows (hiding every window takes a pan to ~14 %). Switched off one at a time, the Orb's animation, the radio's hidden player, the Sweep hand, the minimap, the grid and the wires each changed nothing beyond the ±3-point noise, and a 3D viewport transform (skips the per-frame repaint under tracing) did not lower real CPU either, so none was changed. On a 60 Hz screen the same motion costs about a quarter.
+
 - **F11** — Dragging a window re-renders the canvas at most once per frame: the moves a
   mouse reports while dragging (up to 1000 a second) are gathered and applied
   once per animation frame, the latest place per window; a drop, select or

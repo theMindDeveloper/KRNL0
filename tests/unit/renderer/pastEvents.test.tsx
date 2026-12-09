@@ -61,6 +61,17 @@ describe('event cards leave the board', () => {
     expect(finishedCardIds(board, 'overnight', at('2026-12-09T08:00:00')).has('card-once')).toBe(true);
     expect(finishedCardIds(board, 'overnight', at('2026-12-09T08:00:00')).has('card-gym')).toBe(false);
   });
+  // Owner, 2026-12-09: "it's automatically removed when it has passed, but it
+  // will stay in the analytics". Leaving the board hides the card only: the
+  // event, its log and its card stay in the board data (analytics reads the log).
+  it('hides the card only: the board data, the event and its card are untouched', () => {
+    const before = JSON.stringify(board);
+    finishedCardIds(board, 'hour', at('2027-01-01T00:00:00'));
+    expect(JSON.stringify(board)).toBe(before);
+    const mother = board.nodes.find((n) => n.id === 'mother-habit') as unknown as { state: { habits: Habit[] } };
+    expect(mother.state.habits.map((h) => h.id)).toEqual(['dentist', 'course', 'gym']);
+    expect(board.nodes.some((n) => n.id === 'card-once')).toBe(true);
+  });
 });
 
 describe('the Events list', () => {
