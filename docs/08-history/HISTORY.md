@@ -4088,3 +4088,16 @@ extColor); each window has its own colour dot; the accent starts as KRNL0 green 
 - Mac .dmg built by hand on the owner's Mac from the tag (`npm run release -- mac`) before Publish.
 
 Typecheck clean; all tests pass (354 files).
+
+---
+
+## [2026-12-09] — v0.20.0 published
+
+**Type:** Release (published)
+**PRs/Commits:** release PR #329, tag `v0.20.0`; server `v0.3.1` (krnl0-server PR #42)
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- v0.20.0 published on GitHub with the Windows installer, `latest.yml`, the web app, and the Mac `.dmg` built on the owner's Mac. Installed apps update from it.
+- The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged; its draft is checked and published with the owner's go-ahead for this release.
+- No website change and no in-app What's new slides this time (owner, 2026-12-09).
