@@ -5,7 +5,7 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.20.0] — 2026-12-08
+## [0.20.0] — 2026-12-09
 
 ### Added
 - Data safety (Decision 71, #328): saves are flushed to disk before they replace the board; a damaged board is recovered from its newest good copy (kept per board, last good + 14 daily) instead of a fresh board; sync never treats an unreadable board or board list as deleted, merges a recovered board with the server instead of overwriting it, and sends an empty board only with an explicit intent. Server side in KRNL0 server 0.4.0 (Decision S15): refuses a silent wipe and keeps 50 versions per board.
