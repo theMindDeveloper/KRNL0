@@ -4043,3 +4043,13 @@ Typecheck clean; all tests pass.
 - **Sounds list** (owner: "I hate the way it shows all the sounds"): one closed "Hear each sound · n" row that opens a two-column list with a play button each.
 - **Divider line** (owner: "I hate this white line … the cursor changes all the time"): no edit mode; the resize library's page-wide cursor is off and `sashIntent.ts` shows the line (22 % ink) and the cursor after a 280 ms rest or on press, never while carrying a window (split-layout F15).
 - **CPU check** (owner: "25–35 % CPU, is that normal?"): measured per process on the 241 Hz screen; idle 2 %, non-stop pan ~25 %, zoom ~35 %, spent drawing the windows at 241 frames a second. Orb animation, hidden radio player, Sweep, minimap, grid, wires and a 3D viewport each measured within noise, so nothing changed (canvas-smoothness, measured 2026-12-09). Past events: a test now pins that leaving the board hides the card only and keeps the event and its log.
+
+---
+
+## [2026-12-09] — Analytics redesign: the Poster layout (Decision 72)
+
+**Type:** Feature (UI)  
+**PRs / Commits:** branch `TMD/analytics-redesign-35cc43` (local, not pushed)  
+**Files changed:** `src/renderer/components/nodes/AnalyticsNode/` (`index.tsx`, new `Pages.tsx`, new `PosterCharts.tsx`, `guide.ts`, `analytics.css`, `PageNav.tsx`; `PlainCharts.tsx` and `SummaryHero.tsx` removed), `src/renderer/analytics/summary.ts`, `src/renderer/components/Tour/tours.ts`, tests (`analytics.poster.test.tsx` new; `easyMode`, `brainstorm-media-dock` updated), `docs/06-requirements/analytics-window.md`, `docs/03-architecture/decisions.md`  
+**Summary:** The owner asked for a complete overhaul of the Analytics look ("minimize the text and exaggerate the visuals … keep the same categories"). Four directions were drawn on the canvas "KRNL0 Analytics redesign — drafts" (Poster, Bento, Tracks, Instrument) at Free and Station sizes; the owner picked **A · Poster** "with more colours". Every page now opens on one big figure, its main chart takes the rest of the window and the small charts sit in soft tiles (left column in a wide window). Each measure has its own theme colour (focus accent, tasks cyan, habits purple, sessions amber; rust over plan), habits and tags keep theirs. Lists never hide items: a list that does not fit flips in pages. Same ten pages, card ids, data and CLI. Checked off-screen at 1240×520, 540×540 and 420×520, Cyber dark and light, empty and full boards (analytics-window F16–F21).
+

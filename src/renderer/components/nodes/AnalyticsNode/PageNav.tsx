@@ -45,8 +45,8 @@ export function PageNav({ current, onPick, pages = PAGES }: { current: PageId; o
             style={{
               width: 24, height: 24, flexShrink: 0, display: 'grid', placeItems: 'center', padding: 0,
               borderRadius: 6, border: 'none', cursor: 'pointer',
-              background: on ? 'var(--acid, #c9f158)' : 'transparent',
-              color: on ? 'var(--k-an-on-accent, #0e1012)' : 'var(--k-an-ink-3, #9aa1a8)',
+              background: on ? 'var(--acid)' : 'transparent',
+              color: on ? 'var(--k-an-on-accent, var(--ink-on-bright))' : 'var(--k-an-ink-3, var(--ink-3))',
               transition: 'background 120ms, color 120ms',
             }}
           >
@@ -58,7 +58,7 @@ export function PageNav({ current, onPick, pages = PAGES }: { current: PageId; o
       })}
       <span
         data-testid="analytics-page-label"
-        style={{ marginLeft: 6, fontFamily: 'var(--font-read)', fontSize: 12.5, fontWeight: 600, letterSpacing: 0, color: 'var(--k-an-ink, #f4f6f8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
+        style={{ marginLeft: 6, fontFamily: 'var(--font-read)', fontSize: 12.5, fontWeight: 600, letterSpacing: 0, color: 'var(--k-an-ink, var(--ink))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
       >
         {label}
       </span>

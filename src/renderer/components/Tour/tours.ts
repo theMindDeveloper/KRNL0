@@ -451,12 +451,19 @@ export const TOURS: readonly Tour[] = [
   },
   {
     id: 'analytics',
+    // Decision 72 — the Poster layout's new lines wait for the owner's check
+    // before their voice is recorded.
+    voicePending: true,
     examples: ['plan', 'recorded'],
     title: 'Analytics — where the time went',
-    summary: 'Pages, time per task, planned vs spent',
+    summary: 'Pages, big answers, time per task, planned vs spent',
     summaryEasy: 'Pages: your summary, activity and hours',
     steps: [
       { say: "Analytics turns your recorded time into answers!", node: 'mother-analytics', target: ANALYTICS, badge: 'ANALYTICS', text: 'Analytics turns your **recorded time** into answers.' },
+      { say: "Every page opens with its answer in big type. Here: how long you focused in the last thirty days, and how that compares with the thirty days before.", node: 'mother-analytics', target: '[data-testid="analytics-summary-focus"]', badge: 'THE ANSWER', text: 'Every page opens with **its answer in big type**. Here: how long you **focused** in the last 30 days, and how that compares with the 30 days before.' },
+      { say: "Each measure keeps its own colour on every page: focus, tasks done, habit check-ins and sessions. A colour means the same thing everywhere.", node: 'mother-analytics', target: '[data-page-id="summary"] .an-figures', badge: 'ONE COLOUR EACH', text: 'Each measure keeps **its own colour** on every page: focus, tasks done, habit check-ins, sessions. A colour means the same thing everywhere.' },
+      { say: "Open the Activity page.", node: 'mother-analytics', target: '[data-testid="analytics-page-activity"]', badge: 'CLICK', text: 'Open the **Activity** page.', waitFor: { click: '[data-testid="analytics-page-activity"]' }, hint: 'Waiting for the Activity icon…' },
+      { say: "Pick what the big chart shows: tasks, habits, focus or sessions. The chart and the number take that measure's colour.", node: 'mother-analytics', target: '[data-page-id="activity"] .an-metrics', badge: 'PICK ONE', text: 'Pick what the big chart shows: **tasks, habits, focus or sessions**. The chart and the number take that measure’s colour.' },
       { say: "Each icon is a page: summary, activity, hours, time per task, and more. The name shows next to them.", onlyIn: 'advanced', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, time per task, and more. The name shows next to them.' },
       { say: "Each icon is a page: summary, activity, hours, and more. The name shows next to them.", onlyIn: 'easy', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, and more. The name shows next to them.' },
       { say: "Open the \"Time per task\" page.", onlyIn: 'advanced', target: '[data-testid="analytics-page-log"]', badge: 'CLICK', text: 'Open the **Time per task** page.', waitFor: { click: '[data-testid="analytics-page-log"]' }, hint: 'Waiting for the Time per task icon…' },

@@ -7,7 +7,7 @@ import { textSetLook } from '../../../src/renderer/components/nodes/TextNode/com
 import { classifyFile, classifyUrl } from '../../../src/renderer/components/Canvas/dropMedia';
 import { imageRejectReason } from '../../../src/renderer/components/Canvas/dropImage';
 import { anchorFor } from '../../../src/renderer/components/Dock';
-import { cardPlacement, cardsOfPage, pageOfCard, pageSelector, PAGES } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
+import { cardsOfPage, pageOfCard, pageSelector, roleOfCard, PAGES } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
 import { strokesHit, strokePath } from '../../../src/renderer/components/Canvas/DrawLayer';
 import { SysParser } from '../../../src/sys/parser';
 import type { TextState } from '../../../src/renderer/components/nodes/TextNode/types';
@@ -79,10 +79,12 @@ describe('analytics pages', () => {
   it('every page has a jump target and cards stay on their own page rows', () => {
     for (const p of PAGES) expect(pageSelector(p.id)).not.toBe('');
     expect(pageOfCard('calendar.heatmap')).toBe('year');
-    expect(cardsOfPage('estimates')).toEqual(['estimates.kpis', 'estimates.mix', 'estimates.perTask', 'estimates.daily']);
-    expect(cardPlacement('summary')).toEqual({ gridRow: '1 / span 2', gridColumn: '1 / span 6' });
-    expect(cardPlacement('overview.dow')).toEqual({ gridRow: '8 / span 1', gridColumn: '1 / span 3' });
-    expect(cardPlacement('overview.kpis')).toEqual({ display: 'none' });
+    // Decision 72 — reading order on a page: the figure, the big chart, then the tiles.
+    expect(cardsOfPage('estimates')).toEqual(['estimates.kpis', 'estimates.perTask', 'estimates.daily', 'estimates.mix']);
+    expect(pageSelector('hours')).toBe('[data-page-id="hours"]');
+    expect(roleOfCard('overview.dowHour')).toBe('main');
+    expect(roleOfCard('overview.dow')).toBe('tile');
+    expect(roleOfCard('overview.kpis')).toBeNull();
   });
 });
 

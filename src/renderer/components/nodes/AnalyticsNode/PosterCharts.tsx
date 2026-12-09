@@ -1,0 +1,495 @@
+// Poster charts (Decision 72). Big, plain HTML charts that fill whatever box
+// they get: columns, a day × hour grid, a year of days, bullet rows, bands
+// and labelled rows. Every measure has its own hue, taken from the theme
+// (analytics.css: --an-focus, --an-tasks, --an-habits, --an-sessions …), so a
+// colour means the same thing on every page and follows every theme.
+
+import type { CSSProperties, ReactNode } from 'react';
+import { PagedView } from '../../ui/PagedView';
+import type { AnalyticsMetric } from './types';
+import type { DayBucket } from '../../../analytics/types';
+import { useElementSize } from '../../../analytics/useElementSize';
+import './analytics.css';
+
+export const HUE = {
+  focus: 'var(--an-focus)',
+  tasks: 'var(--an-tasks)',
+  habits: 'var(--an-habits)',
+  sessions: 'var(--an-sessions)',
+  plan: 'var(--an-plan)',
+  over: 'var(--an-over)',
+  rest: 'var(--an-break)',
+  quiet: 'var(--an-quiet)',
+} as const;
+
+export const METRIC_HUE: Record<AnalyticsMetric, string> = {
+  taskCount: HUE.tasks,
+  habitCount: HUE.habits,
+  focusMin: HUE.focus,
+  sessions: HUE.sessions,
+};
+
+/** The softer step of a hue: every bar but the one that matters. */
+export const soft = (c: string, pct = 58): string => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
+
+export function hm(min: number): string {
+  const m = Math.max(0, Math.round(min));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r === 0 ? `${h}h` : `${h}h ${String(r).padStart(2, '0')}m`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const shortDate = (ymd: string): string => `${MONTHS[Number(ymd.slice(5, 7)) - 1] ?? ''} ${Number(ymd.slice(8, 10))}`;
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function Empty({ children = 'Nothing in this period yet.' }: { children?: ReactNode | undefined }) {
+  return <p className="an-empty">{children}</p>;
+}
+
+/**
+ * A list that fills its box with its rows spread out; when the rows would not
+ * fit, it flips in pages of whole rows instead (wheel or the ‹ ● › pager), so
+ * every item stays on screen and readable — never "+N more" (F9, F18).
+ */
+function Listing({ count, rowH, className, testId, style, children }: { count: number; rowH: (width: number) => number; className: string; testId?: string | undefined; style?: CSSProperties | undefined; children: ReactNode }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  const fits = size.height === 0 || count * rowH(size.width) <= size.height;
+  return (
+    <div ref={ref} className="an-listing">
+      {fits ? (
+        <ul className={className} data-testid={testId} style={style}>{children}</ul>
+      ) : (
+        <PagedView itemSelector="li" style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+          <ul className={className} data-testid={testId} data-paged="" style={style}>{children}</ul>
+        </PagedView>
+      )}
+    </div>
+  );
+}
+
+// ── The big figure ─────────────────────────────────────────────────────────
+
+/** A page's finding: one big figure, what it is, and how it moved. */
+export function Hero({ value, label, delta, trend, color, testId, dim }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; dim?: boolean | undefined }) {
+  return (
+    <div className="an-hero" data-testid={testId} data-dim={dim || undefined}>
+      <span className="an-hero__label">{label}</span>
+      <span className="an-hero__value" style={color ? { color } : undefined}>{value}</span>
+      {delta ? <span className="an-hero__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+    </div>
+  );
+}
+
+/** A smaller figure beside the big one, in its measure's hue. */
+export function Figure({ value, label, delta, trend, color, testId, title }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; title?: string | undefined }) {
+  return (
+    <div className="an-figure" data-testid={testId} title={title}>
+      <span className="an-figure__value" style={color ? { color } : undefined}>{value}</span>
+      <span className="an-figure__label">{label}</span>
+      {delta ? <span className="an-figure__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+    </div>
+  );
+}
+
+// ── Columns ────────────────────────────────────────────────────────────────
+
+interface ColumnsProps {
+  values: readonly number[];
+  color: string;
+  /** Columns drawn in the full hue; the rest take the softer step. Default: the largest. */
+  strong?: readonly number[] | undefined;
+  /** A label under every column (weekdays), or under some (dates). */
+  labels?: readonly (string | null)[] | undefined;
+  /** The value written over each column. */
+  showValues?: boolean | undefined;
+  fmt?: ((n: number) => string) | undefined;
+  /** Round gridlines with a scale at the left (minutes as hours). */
+  grid?: 'minutes' | 'count' | undefined;
+  /** A dashed line at this value, with its words. */
+  avg?: { value: number; label: string } | undefined;
+  /** Hover text per column. */
+  titles?: readonly string[] | undefined;
+  testId?: string | undefined;
+  gap?: number | undefined;
+  ariaLabel?: string | undefined;
+}
+
+function niceTop(max: number, minutes: boolean): { top: number; step: number } {
+  if (minutes) {
+    const hours = Math.max(1, Math.ceil(max / 60));
+    const stepH = hours <= 6 ? 1 : hours <= 12 ? 2 : hours <= 24 ? 4 : Math.ceil(hours / 6);
+    const topH = Math.ceil(hours / stepH) * stepH;
+    return { top: topH * 60, step: stepH * 60 };
+  }
+  const top = Math.max(1, max);
+  const step = top <= 5 ? 1 : top <= 10 ? 2 : top <= 25 ? 5 : Math.ceil(top / 5 / 5) * 5;
+  return { top: Math.ceil(top / step) * step, step };
+}
+
+export function Columns({ values, color, strong, labels, showValues, fmt = (n) => String(Math.round(n)), grid, avg, titles, testId, gap, ariaLabel }: ColumnsProps) {
+  const max = Math.max(0, ...values);
+  if (max <= 0) return <Empty />;
+  const scale = grid ? niceTop(Math.max(max, avg?.value ?? 0), grid === 'minutes') : { top: max, step: 0 };
+  const top = scale.top;
+  const big = strong ?? [values.indexOf(max)];
+  const lines: number[] = [];
+  if (grid && scale.step > 0) for (let v = scale.step; v <= top + 0.5; v += scale.step) lines.push(v);
+  const g = gap ?? (values.length > 40 ? 1 : values.length > 20 ? 4 : 6);
+  return (
+    <div className="an-cols" data-testid={testId} role="img" aria-label={ariaLabel ?? `Highest ${fmt(max)}`}>
+      {grid && (
+        <div className="an-cols__scale" aria-hidden="true">
+          {lines.slice().reverse().map((v) => <span key={v} style={{ bottom: `${(v / top) * 100}%` }}>{grid === 'minutes' ? `${Math.round(v / 60)}h` : v}</span>)}
+        </div>
+      )}
+      <div className="an-cols__body">
+        <div className="an-cols__plot">
+          {lines.map((v) => <i key={v} className="an-cols__grid" style={{ bottom: `${(v / top) * 100}%` }} />)}
+          {avg && avg.value > 0 && (
+            <i className="an-cols__avg" style={{ bottom: `${Math.min(100, (avg.value / top) * 100)}%` }}><b>{avg.label}</b></i>
+          )}
+          <div className="an-cols__bars" style={{ gap: g }}>
+            {values.map((v, i) => (
+              <div key={i} className="an-cols__col" title={titles?.[i]}>
+                {showValues && <span className="an-cols__value" data-strong={big.includes(i) || undefined}>{v > 0 ? fmt(v) : ''}</span>}
+                <span
+                  className="an-cols__bar"
+                  style={{ height: v > 0 ? `${Math.max(2, (v / top) * 100)}%` : '2px', background: v > 0 ? (big.includes(i) ? color : soft(color)) : 'var(--an-track)' }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+        {labels && (
+          <div className="an-cols__labels" style={{ gap: g }} aria-hidden="true">
+            {labels.map((l, i) => <span key={i} data-strong={(l && big.includes(i)) || undefined}>{l ?? ''}</span>)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Dates under a run of days: the first, a few between, and "Today". */
+export function dayLabels(dates: readonly string[]): (string | null)[] {
+  const n = dates.length;
+  const every = n <= 8 ? 1 : n <= 31 ? 7 : n <= 92 ? 14 : 61;
+  return dates.map((d, i) => (i === n - 1 ? 'Today' : (n - 1 - i) % every === 0 && n - 1 - i >= every * 0.6 ? shortDate(d) : null));
+}
+
+// ── Day × hour ─────────────────────────────────────────────────────────────
+
+export function HourGrid({ matrix, color, best, testId }: { matrix: readonly (readonly number[])[]; color: string; best: { dow: number; hour: number } | null; testId?: string | undefined }) {
+  let peak = 0;
+  for (const r of matrix) for (const v of r) peak = Math.max(peak, v);
+  if (peak <= 0) return <Empty />;
+  return (
+    <div className="an-hgrid" data-testid={testId}>
+      {matrix.map((row, d) => (
+        <div key={d} className="an-hgrid__row">
+          <span className="an-hgrid__day" data-strong={best?.dow === d || undefined}>{WEEKDAYS[d]}</span>
+          {row.map((v, h) => {
+            const t = v / peak;
+            return (
+              <span
+                key={h}
+                className="an-hgrid__cell"
+                title={`${WEEKDAYS[d]} ${String(h).padStart(2, '0')}:00 · ${v}`}
+                data-best={best && best.dow === d && best.hour === h ? 'true' : undefined}
+                style={{ background: v > 0 ? `color-mix(in srgb, ${color} ${Math.round(18 + t * 82)}%, transparent)` : 'var(--an-track)' }}
+              />
+            );
+          })}
+        </div>
+      ))}
+      <div className="an-hgrid__axis" aria-hidden="true"><span /><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    </div>
+  );
+}
+
+// ── A year of days ─────────────────────────────────────────────────────────
+
+const METRIC_OF: Record<AnalyticsMetric, (d: DayBucket) => number> = {
+  taskCount: (d) => d.taskCount,
+  habitCount: (d) => d.habitCount,
+  focusMin: (d) => d.focusMin,
+  sessions: (d) => d.sessions,
+};
+export const metricValue = (d: DayBucket, m: AnalyticsMetric): number => METRIC_OF[m](d);
+
+function level(v: number, peak: number): number {
+  if (v <= 0 || peak <= 0) return 0;
+  return Math.max(1, Math.min(4, Math.ceil((v / peak) * 4)));
+}
+const LEVEL_PCT = [0, 28, 50, 74, 100];
+
+/** Every day of the last year as a square: a column a week (wide), or a small calendar a month (narrow). */
+/** Months as small calendars give bigger squares than week columns only in a narrow, tall box. */
+export function yearLayout(width: number, height: number, months = 13): 'weeks' | 'months' {
+  const weekCell = Math.min((width - 52 * 3) / 53, (height - 22 - 6 * 3) / 7);
+  let monthCell = 0;
+  for (let c = 2; c <= 6; c++) {
+    const rows = Math.ceil(months / c);
+    const mw = (width - (c - 1) * 10) / c;
+    const cell = Math.min((mw - 12) / 7, (height - rows * 18 - (rows - 1) * 10) / (rows * 6) - 2);
+    monthCell = Math.max(monthCell, cell);
+  }
+  return monthCell > weekCell * 1.15 ? 'months' : 'weeks';
+}
+
+export function YearDays({ days, metric, color, compact, testId }: { days: readonly DayBucket[]; metric: AnalyticsMetric; color: string; compact: boolean; testId?: string | undefined }) {
+  const vals = days.map((d) => metricValue(d, metric));
+  const peak = Math.max(0, ...vals);
+  const fill = (v: number) => (v > 0 ? `color-mix(in srgb, ${color} ${LEVEL_PCT[level(v, peak)]}%, transparent)` : 'var(--an-track)');
+  const fmt = metric === 'focusMin' ? hm : (n: number) => String(n);
+  if (days.length === 0) return <Empty />;
+  if (compact) {
+    // Every month of the range, oldest first, each a little calendar (Mon first).
+    const byMonth = new Map<string, DayBucket[]>();
+    for (const d of days) {
+      const k = d.date.slice(0, 7);
+      const list = byMonth.get(k) ?? [];
+      list.push(d);
+      byMonth.set(k, list);
+    }
+    const months = [...byMonth.entries()];
+    return (
+      <div className="an-months" data-testid={testId}>
+        {months.map(([key, list]) => {
+          // Squares sit under their weekday: pad from the 1st of the month.
+          const first = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1);
+          const lead = (first.getDay() + 6) % 7;
+          const total = list.reduce((a, d) => a + metricValue(d, metric), 0);
+          return (
+            <div key={key} className="an-months__m">
+              <div className="an-months__head"><b>{MONTHS[Number(key.slice(5, 7)) - 1]}</b><span>{total > 0 ? fmt(total) : ''}</span></div>
+              <div className="an-months__days">
+                {Array.from({ length: Number(list[0]!.date.slice(8, 10)) - 1 + lead }, (_, i) => <i key={`p${i}`} style={{ background: 'transparent' }} />)}
+                {list.map((d) => <i key={d.date} title={`${shortDate(d.date)} · ${fmt(metricValue(d, metric))}`} style={{ background: fill(metricValue(d, metric)) }} />)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  // Weeks as columns, Monday on top.
+  const first = new Date(`${days[0]!.date}T12:00:00`);
+  const lead = (first.getDay() + 6) % 7;
+  const cells: Array<DayBucket | null> = [...Array.from({ length: lead }, () => null), ...days];
+  const weeks: Array<Array<DayBucket | null>> = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const monthMarks = weeks.map((w, i) => {
+    const d = w.find((x): x is DayBucket => x !== null);
+    if (!d) return null;
+    const prev = i > 0 ? weeks[i - 1]!.find((x): x is DayBucket => x !== null) : undefined;
+    return !prev || prev.date.slice(5, 7) !== d.date.slice(5, 7) ? MONTHS[Number(d.date.slice(5, 7)) - 1] ?? null : null;
+  });
+  return (
+    <div className="an-year" data-testid={testId}>
+      <div className="an-year__grid" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        {weeks.map((w, i) => (
+          <div key={i} className="an-year__week">
+            {Array.from({ length: 7 }, (_, k) => {
+              const d = w[k];
+              return d ? <i key={k} title={`${shortDate(d.date)} · ${fmt(metricValue(d, metric))}`} style={{ background: fill(metricValue(d, metric)) }} /> : <i key={k} style={{ background: 'transparent' }} />;
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="an-year__months" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }} aria-hidden="true">
+        {monthMarks.map((m, i) => <span key={i}>{m ?? ''}</span>)}
+      </div>
+    </div>
+  );
+}
+
+// ── Rows ───────────────────────────────────────────────────────────────────
+
+export interface RowItem { id: string; label: string; value: number; display: string; color?: string | undefined; note?: string | undefined }
+
+/** Labelled bars, one a row, each in its own hue when it has one. They fill the box; past one column they flow into a second. */
+export function Rows({ rows, color = HUE.focus, testId, share = false }: { rows: readonly RowItem[]; color?: string | undefined; testId?: string | undefined; share?: boolean | undefined }) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  const total = rows.reduce((a, r) => a + r.value, 0);
+  if (rows.length === 0 || total === 0) return <Empty />;
+  return (
+    <Listing className="an-rows" testId={testId} count={rows.length} rowH={(w) => (w >= 300 ? 22 : 34)}>
+      {rows.map((r) => (
+        <li key={r.id} title={r.note}>
+          <span className="an-rows__label">{r.label}</span>
+          <span className="an-rows__value">{r.display}{share && <span className="an-rows__share"> · {Math.round((r.value / total) * 100)}%</span>}</span>
+          <span className="an-rows__track" aria-hidden="true"><i style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: r.color ?? color }} /></span>
+        </li>
+      ))}
+    </Listing>
+  );
+}
+
+/** Parts of one whole as a single band, with a key under it. */
+export function Band({ parts, testId, fmt = (n: number) => String(n), legend = true }: { parts: ReadonlyArray<{ id: string; label: string; value: number; color: string }>; testId?: string | undefined; fmt?: ((n: number) => string) | undefined; legend?: boolean | undefined }) {
+  const total = parts.reduce((a, p) => a + p.value, 0);
+  if (total <= 0) return <Empty />;
+  const shown = parts.filter((p) => p.value > 0);
+  return (
+    <div className="an-band" data-testid={testId}>
+      <div className="an-band__bar" role="img" aria-label={shown.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(', ')}>
+        {shown.map((p) => <i key={p.id} title={`${p.label} · ${fmt(p.value)}`} style={{ flexGrow: p.value, background: p.color }} />)}
+      </div>
+      {legend && (
+        <ul className="an-band__key">
+          {shown.map((p) => (
+            <li key={p.id}><i style={{ background: p.color }} /><span className="an-band__name">{p.label}</span><b>{fmt(p.value)}</b><span className="an-band__pct">{Math.round((p.value / total) * 100)}%</span></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ── Planned and spent ──────────────────────────────────────────────────────
+
+export interface BulletRow { id: string; label: string; plan: number; spent: number; note?: string | undefined }
+
+/** Each task: an outline as long as the plan, a fill as long as the time spent; the part over plan in the warning hue. */
+export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?: string | undefined }) {
+  if (rows.length === 0) return <Empty>No tracked or finished tasks in this range yet. Link a Timer span to a task to compare.</Empty>;
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan, r.spent)));
+  return (
+    <Listing className="an-bullets" testId={testId} count={rows.length} rowH={() => 22}>
+      {rows.map((r) => {
+        const over = r.plan > 0 && r.spent > r.plan;
+        const within = Math.min(r.spent, r.plan > 0 ? r.plan : r.spent);
+        return (
+          <li key={r.id} title={r.note ?? `${r.label}: planned ${hm(r.plan)}, spent ${hm(r.spent)}`}>
+            <span className="an-bullets__label">{r.label}</span>
+            <span className="an-bullets__track">
+              {r.plan > 0 && <i className="an-bullets__plan" style={{ width: `${(r.plan / max) * 100}%` }} />}
+              <i className="an-bullets__fill" style={{ width: `${(within / max) * 100}%` }} />
+              {over && <i className="an-bullets__over" style={{ left: `${(r.plan / max) * 100}%`, width: `${((r.spent - r.plan) / max) * 100}%` }} />}
+            </span>
+            <span className="an-bullets__value" data-over={over || undefined}>{hm(r.spent)}<span className="an-bullets__of"> / {r.plan > 0 ? hm(r.plan) : '–'}</span></span>
+          </li>
+        );
+      })}
+    </Listing>
+  );
+}
+
+/** Each day: an outline for the planned blocks, a fill for the time worked. */
+export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: string; plannedMin: number; workedMin: number }>; testId?: string | undefined }) {
+  const max = Math.max(0, ...days.map((d) => Math.max(d.plannedMin, d.workedMin)));
+  if (max <= 0) return <Empty>Nothing planned or worked in this range yet.</Empty>;
+  const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
+  return (
+    <div className="an-plancols" data-testid={testId} style={{ gap: g }}>
+      {days.map((d) => (
+        <div key={d.date} className="an-plancols__day" title={`${shortDate(d.date)} · planned ${hm(d.plannedMin)}, worked ${hm(d.workedMin)}`}>
+          {d.plannedMin > 0 && <i className="an-plancols__plan" style={{ height: `${(d.plannedMin / max) * 100}%` }} />}
+          {d.workedMin > 0 && <i className="an-plancols__work" style={{ height: `${Math.max(2, (d.workedMin / max) * 100)}%` }} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Each day's total, cut by tag in the tags' own colours. */
+export function StackColumns({ days, tags, testId }: { days: ReadonlyArray<{ date: string; minutes: Record<string, number> }>; tags: ReadonlyArray<{ id: string; label: string; color: string }>; testId?: string | undefined }) {
+  const totals = days.map((d) => tags.reduce((a, t) => a + (d.minutes[t.id] ?? 0), 0));
+  const max = Math.max(0, ...totals);
+  if (max <= 0) return <Empty />;
+  const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
+  return (
+    <div className="an-stack" data-testid={testId} style={{ gap: g }}>
+      {days.map((d, i) => (
+        <div key={d.date} className="an-stack__day" title={`${shortDate(d.date)} · ${hm(totals[i] ?? 0)}`}>
+          <div className="an-stack__col" style={{ height: `${((totals[i] ?? 0) / max) * 100}%` }}>
+            {tags.map((t) => {
+              const v = d.minutes[t.id] ?? 0;
+              return v > 0 ? <i key={t.id} style={{ flexGrow: v, background: t.color }} /> : null;
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── This period against the one before ─────────────────────────────────────
+
+export interface CompareItem { key: string; label: string; now: number; before: number | undefined; fmt: (n: number) => string; color: string }
+
+/** One row a measure: a bar for now, a tick where the period before ended, the change in its own unit. */
+export function CompareBars({ items, testId }: { items: readonly CompareItem[]; testId?: string | undefined }) {
+  if (items.every((i) => i.now <= 0 && (i.before ?? 0) <= 0)) return <Empty />;
+  return (
+    <Listing className="an-cmp" testId={testId} count={items.length} rowH={() => 40}>
+      {items.map((it) => {
+        const max = Math.max(1, it.now, it.before ?? 0);
+        const diff = it.before === undefined ? null : it.now - it.before;
+        const trend = diff === null || diff === 0 ? 'flat' : diff > 0 ? 'up' : 'down';
+        return (
+          <li key={it.key} title={it.before === undefined ? `${it.label}: nothing before` : `${it.label}: was ${it.fmt(it.before)}`}>
+            <span className="an-cmp__label">{it.label}</span>
+            <b className="an-cmp__now" style={{ color: it.color }}>{it.fmt(it.now)}</b>
+            <span className="an-cmp__diff" data-trend={trend}>{diff === null ? 'new' : diff === 0 ? '±0' : `${diff > 0 ? '+' : '−'}${it.fmt(Math.abs(diff))}`}</span>
+            <span className="an-cmp__track" aria-hidden="true">
+              <i className="an-cmp__fill" style={{ width: `${(it.now / max) * 100}%`, background: it.color }} />
+              {it.before !== undefined && <i className="an-cmp__was" style={{ left: `${(it.before / max) * 100}%` }} />}
+            </span>
+          </li>
+        );
+      })}
+    </Listing>
+  );
+}
+
+// ── Habits ─────────────────────────────────────────────────────────────────
+
+export interface HabitLine { id: string; label: string; color: string; count: number; days: readonly boolean[]; streak?: string | undefined }
+
+/** One row a habit: a square a day in its own colour (a bar instead when the range is long), the count at the end. */
+export function HabitDays({ habits, rangeDays, testId }: { habits: readonly HabitLine[]; rangeDays: number; testId?: string | undefined }) {
+  if (habits.length === 0 || habits.every((h) => h.count === 0)) return <Empty />;
+  const asDays = rangeDays <= 92;
+  const max = Math.max(1, ...habits.map((h) => h.count));
+  return (
+    <Listing className="an-habits" testId={testId} count={habits.length} rowH={() => 20}>
+      {habits.map((h) => (
+        <li key={h.id} data-hue={h.color}>
+          <span className="an-habits__name">{h.label}</span>
+          {asDays ? (
+            <span className="an-habits__days" aria-label={`${h.count} of ${rangeDays} days`}>
+              {h.days.map((on, i) => <i key={i} style={{ background: on ? h.color : 'var(--an-track)' }} />)}
+            </span>
+          ) : (
+            <span className="an-habits__bar" aria-hidden="true"><i style={{ width: `${Math.max(2, (h.count / max) * 100)}%`, background: h.color }} /></span>
+          )}
+          <span className="an-habits__count">{h.count}<span className="an-habits__of"> of {rangeDays}</span></span>
+        </li>
+      ))}
+    </Listing>
+  );
+}
+
+/** Columns with a square per item, for counts of days (Day to day). */
+export function Bins({ bins, color, testId }: { bins: ReadonlyArray<{ id: string; label: string; count: number }>; color: string; testId?: string | undefined }) {
+  const max = Math.max(0, ...bins.map((b) => b.count));
+  if (max <= 0) return <Empty />;
+  const top = bins.findIndex((b) => b.count === max);
+  return (
+    <Columns
+      testId={testId}
+      values={bins.map((b) => b.count)}
+      labels={bins.map((b) => b.label)}
+      strong={[top]}
+      color={color}
+      showValues
+      fmt={(n) => `${n} ${n === 1 ? 'day' : 'days'}`}
+      gap={10}
+      ariaLabel={`Most days: ${bins[top]?.label ?? ''}`}
+    />
+  );
+}
