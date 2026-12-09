@@ -108,7 +108,10 @@
 
 /* Too many stats for one row: two rows of equal cells, a rule between the rows. */
 @container anpage (max-width: 619px) {
-  .an-figures[data-n='5'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Three over two, the two sharing the full width: never an empty cell. */
+  .an-figures[data-n='5'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .an-figures[data-n='5'] .an-figure { grid-column: span 2; }
+  .an-figures[data-n='5'] .an-figure:nth-child(n+4) { grid-column: span 3; }
   .an-figures[data-n='5'] .an-figure:nth-child(4) { padding-left: 0; border-left: 0; }
   .an-figures[data-n='5'] .an-figure:nth-child(n+4) { padding-top: 12px; border-top: 1px solid var(--an-rule); }
 }
