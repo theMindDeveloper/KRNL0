@@ -234,3 +234,28 @@ One rule: **grab** on what moves (cards and rows, their text included), the **fi
 ### The lesson
 
 Cursor bugs are layout bugs: measure the cursor over a grid of points instead of reading CSS — the map shows the flicker zones at a glance. And decide the cursor by one rule (moves / clicks / types), not per component; a "helpful" invisible hit margin must never reach into a neighbour that has a different cursor.
+
+---
+
+## 2026-12-09 — The Analytics redesign kept being "still very bad" after every round
+
+### The symptom (what the user saw)
+
+The new Analytics pages looked cluttered and unreadable in the owner's window: one huge number sat alone at the top with empty space beside it, labels were cut ("Focus on a ta", "Over"), the hour grid drew marks that drifted off their cells, the daily plan chart was a row of thin lines, and numbers changed size and colour from block to block. Round after round of fixes, the owner saw no improvement.
+
+### What we thought was wrong (and why we were wrong)
+
+- **"The styling is off."** We kept adjusting colours, font sizes, rules and spacing. Each tweak was real but small, and the composition stayed the same, so the page still read the same.
+- **"It looks fine here."** We checked on an invented board at our own window sizes. The owner's window was narrower and their board had one real week in a 30-day range, so problems they saw every time never appeared in our checks.
+
+### What was actually wrong
+
+The page structure gave one number a whole band of its own. On a narrow window that band was mostly empty, and everything else had to squeeze in below it, which is where the cut labels and squashed charts came from. It is like reserving the whole first row of a cinema for one person: the hall is half empty and everyone else stands at the back.
+
+### The fix
+
+Every page now has the same three sections: a row of three to five stats of one size (no lone big number), the main chart, then the small charts. The hour grid became one grid of square cells with the hours under their own columns; planned time became one pale fill, worked time on top. Title rows wrap a key or switch to the next line instead of cutting it. Each change was checked on the real dev board at 520 and 900 px wide with a script that flags clipped or overlapping text. Files: `Pages.tsx`, `PosterCharts.tsx`, `analytics.css` in `src/renderer/components/nodes/AnalyticsNode/`.
+
+### The lesson
+
+When an owner keeps saying "no better", change the composition, not the styling, and check it on their real data at their window size, not on sample data at yours.
