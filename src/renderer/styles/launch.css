@@ -359,3 +359,16 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .ap-dark polyline { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .ap-knob { z-index: 1; }
 .ap-row > .cs-btn { flex-shrink: 0; }
+
+/* Settings › Sounds: "Hear each sound" opens a tidy list (SoundSection.tsx, owner 2026-12-09). */
+.st-disclosure { appearance: none; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 2px; margin-top: 8px; cursor: pointer; font-family: var(--font-read); font-size: 12.5px; color: var(--ink-2); text-align: left; border-radius: 6px; }
+.st-disclosure:hover { color: var(--ink); }
+.st-disclosure:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+.st-disclosure__count { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+.st-sound-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.st-sound-list li { display: flex; align-items: center; gap: 8px; height: 32px; border-bottom: 1px solid color-mix(in srgb, var(--paper-3) 60%, transparent); font-family: var(--font-read); font-size: 12.5px; color: var(--ink-2); }
+.st-sound-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-sound-play { appearance: none; border: 0; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; cursor: pointer; background: var(--paper-2); color: var(--ink-2); flex-shrink: 0; }
+.st-sound-play:hover:not(:disabled) { background: var(--acid); color: var(--ink-on-bright, #0a0908); }
+.st-sound-play:disabled { opacity: 0.4; cursor: default; }
+.st-sound-play:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }

@@ -156,6 +156,22 @@ export function dragTarget(a: {
   return { day, startMin: s, endMin: s + len };
 }
 
+/**
+ * The step (minutes) a drag moves in, from how tall an hour is drawn (screen
+ * px). 5 minutes wherever 5 minutes can be aimed at (owner, 2026-11-24: "15
+ * was too coarse"); in a small Calendar, where 5 minutes is under 4 px, it
+ * steps by 15, then 30, so a half hour can always be hit (owner, 2026-12-09:
+ * "I'm trying to start it at 8:30 but it's not snapping to 8:30").
+ */
+export const MIN_STEP_PX = 4;
+export function dragStepFor(hourScreenPx: number): 5 | 15 | 30 {
+  // A size that could not be measured (a hidden window): the usual 5 minutes.
+  if (!Number.isFinite(hourScreenPx) || hourScreenPx <= 0) return 5;
+  const pxPerMin = hourScreenPx / 60;
+  for (const s of [5, 15] as const) if (s * pxPerMin >= MIN_STEP_PX) return s;
+  return 30;
+}
+
 /** How far (screen px) an edge reaches for another block's edge. */
 export const SNAP_EDGE_PX = 6;
 

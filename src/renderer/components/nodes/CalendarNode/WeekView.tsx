@@ -7,7 +7,7 @@
 import { pickerOpen } from '../../ui/Popover';
 import { passRightClick, useOneOverlay } from '../../ui/oneOverlay';
 import { KindIcon, KIND_LABEL } from '../../ui/kindIcons';
-import { beginCalendarDrag, nowReachMin, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target } from './calendarDrag';
+import { beginCalendarDrag, nowReachMin, edgeZonePx, isTouchPress, checkCalendarDragLanded, isCalendarDragging, nowMark, registerCalendarSurface, SNAP_EDGE_PX, SNAP_NOW_MIN, type CalendarSurface, type DragItem, type DragKind, type DragMode, type DragOrigin, type Target, dragStepFor } from './calendarDrag';
 import { sharedLanes, type KindSpan } from './routineLanes';
 import { CalendarGhostLayer, calendarGhost, ghostTimes, setCalendarGhost } from './DropGhost';
 import { doneLabel, markDoneAsPlanned, plannedEndMs, todoRowOf, wontDoTask } from '../../../store/planActions';
@@ -262,7 +262,8 @@ const MIN_ROW_HEIGHT = 28; // px — minimum row height
 /** Decision 60 — the zoom at which the whole day fits the window. */
 const ZOOM_FIT = 2;
 // Grid lines (owner, 2026-11-21: they were too faint to read). Frame styles
-// can still set --k-cal-grid. No half-hour line (owner, 2026-12-09).
+// can still set --k-cal-grid. The half hour is a faint dashed line (4 % ink, owner 2026-12-09: "less opacity").
+const CAL_HALF_LINE = 'linear-gradient(to right, color-mix(in srgb, var(--ink) 4%, transparent) 50%, transparent 0)';
 const CAL_HOUR_LINE = 'var(--k-cal-grid, color-mix(in srgb, var(--ink) 11%, transparent))';
 const CAL_DAY_LINE = 'var(--k-cal-grid, color-mix(in srgb, var(--ink) 11%, transparent))';
 // Owner, 2026-11-24 (twice): the every-other-hour shade read as stripes, even at
@@ -966,7 +967,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return out;
   };
   /** SNAP_EDGE_PX in minutes at the zoom shown (screen px per hour). */
-  const edgeRangeAt = (hourScreenPx: number): number => (hourScreenPx > 0 ? Math.min(15, (SNAP_EDGE_PX * 60) / hourScreenPx) : 0);
+  // Never past half a step: in a small Calendar another block's edge must not pull a plan off the half hour.
+  const edgeRangeAt = (hourScreenPx: number): number => (hourScreenPx > 0 ? Math.min(15, (SNAP_EDGE_PX * 60) / hourScreenPx, dragStepFor(hourScreenPx) / 2) : 0);
   const linkedOnDay = (dayYMD: string) => {
     const hits = linkedByDay.timed.get(dayYMD) ?? [];
     if (!hits.length) return [];
@@ -1041,7 +1043,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const rect = col.getBoundingClientRect();
     const scale = screenScale(col);
     const minAt = (clientY: number): number => Math.max(0, Math.min(1440, ((clientY - rect.top) / scale / rowHeight) * 60));
-    const S = DRAG_STEP_MIN;
+    // Alt held: precise, the 5-minute step at any size (and no landing on edges, as before).
+    const S = e.altKey ? DRAG_STEP_MIN : dragStepFor(rowHeight * scale);
     // An edge within a few minutes of the time now (today) lands exactly on it.
     // Minutes are counted from this day's 00:00; the day after is 1440 and up,
     // the day before below 0 (owner, 2026-11-25: "from now until 2 a.m.").
@@ -1242,7 +1245,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   useDismissOutside(calAdding && calAddText.trim() !== '' && !calCardHidden, ['[data-testid="event-card"]', '[data-testid="when-popover"]', calAddRowRef], () => setCalCardHidden(true));
   const calAddInputRef = useRef<HTMLInputElement>(null);
   const openNewAt = (dayYMD: string, minute: number, x: number, y: number) => {
-    const snapMin = Math.max(0, Math.min(1440 - DRAG_STEP_MIN, Math.floor(minute / DRAG_STEP_MIN) * DRAG_STEP_MIN));
+    const step = dragStepFor(rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1));
+    const snapMin = Math.max(0, Math.min(1440 - step, Math.floor(minute / step) * step));
     const at = `${String(Math.floor(snapMin / 60)).padStart(2, '0')}:${String(snapMin % 60).padStart(2, '0')}`;
     const isoDow = ((new Date(`${dayYMD}T00:00:00`).getDay() + 6) % 7) + 1;
     setEventCard({ x, y, day: dayYMD, allowOnce: true, initial: { name: '', mode: 'once', days: [isoDow], time: at, lengthMin: 60 } });
@@ -1317,7 +1321,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     // The list has no hour grid: a plan goes right after the row it is let go on.
     // Owner, 2026-11-24: 5 minutes for every move, resize and add, at any zoom
     // (15 was too coarse; with no glide the ghost then follows the pointer).
-    gran: () => DRAG_STEP_MIN,
+    // Owner, 2026-12-09: where 5 minutes can't be aimed at (a small Calendar) it steps by 15 or 30 (dragStepFor).
+    gran: () => dragStepFor(geom.current && geom.current.hourPx > 0 ? geom.current.hourPx : rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1)),
     edges: (day, exceptId) => edgesOf(day, exceptId),
     edgeRange: () => edgeRangeAt(geom.current && geom.current.hourPx > 0 ? geom.current.hourPx : rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1)),
     hover:(slot) => setAnyHot(slot && 'anyTime' in slot ? slot.anyTime : null),
@@ -1837,7 +1842,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const y = e.clientY;
       const future = clickMs > Date.now();
       const r = routineAt(dayYMD, minute, (e.clientX - rect.left) / Math.max(1, rect.width));
-      const snapMin = Math.max(0, Math.min(1440 - DRAG_STEP_MIN, Math.floor(minute / DRAG_STEP_MIN) * DRAG_STEP_MIN));
+      const step = dragStepFor(rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1));
+    const snapMin = Math.max(0, Math.min(1440 - step, Math.floor(minute / step) * step));
       const at = `${String(Math.floor(snapMin / 60)).padStart(2, '0')}:${String(snapMin % 60).padStart(2, '0')}`;
       const isoDow = ((new Date(yy, mm - 1, dd).getDay() + 6) % 7) + 1;
       setCtxMenu({
@@ -3486,7 +3492,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                         height: rh(1),
                         boxSizing: 'border-box',
                         borderBottom: `1px solid ${CAL_HOUR_LINE}`,
-                        // No half-hour line (owner, 2026-12-09: "remove this 30 min dotted line").
+                        // A faint dashed half-hour line once the hours are tall enough
+                        // (owner, 2026-12-09: removed, then "the lines were a good
+                        // idea, just less opacity"): it marks where a plan can land.
+                        backgroundImage: subMarks.length > 0 ? CAL_HALF_LINE : undefined,
+                        backgroundSize: subMarks.length > 0 ? '6px 1px' : undefined,
+                        backgroundPosition: subMarks.length > 0 ? '0 50%' : undefined,
+                        backgroundRepeat: subMarks.length > 0 ? 'repeat-x' : undefined,
                       }}
                     />
                   );

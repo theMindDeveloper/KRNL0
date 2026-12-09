@@ -310,7 +310,8 @@ describe('Task · Event · Repeats on the drag card (owner pick B, 2026-11-25)',
       expect(screen.getByTestId('cal-drag-card').getAttribute('aria-label')).toBe('New task');
       expect(screen.getByTestId('cal-drag-add').textContent).toContain('Add task');
       name('Study');
-      expect(planAt).toHaveBeenCalledWith('Study', DAY, '14:15', 130);
+      // 28 px an hour is a small Calendar: 15-minute steps (dragStepFor, owner 2026-12-09).
+      expect(planAt).toHaveBeenCalledWith('Study', DAY, '14:15', 135);
       expect(habitCmd).not.toHaveBeenCalled();
       // The next box opens on Task.
       dragColumn(500, 540);
@@ -379,11 +380,11 @@ describe('a drawn box lands on the edge of what is next to it (owner, 2026-11-25
     try {
       // 28 px an hour: 11:08 is y 311.7, 12:20 is y 345.3.
       pressAt(311.7, 345.3);
-      expect(screen.getByTestId('cal-drag-when').textContent).toContain('11:00 → 12:20');
+      expect(screen.getByTestId('cal-drag-when').textContent).toContain('11:00 → 12:15');
     } finally { restore(); }
   });
 
-  it('with Alt held it stays where it was pressed (11:05)', () => {
+  it('with Alt held it stays where it was pressed (11:05), on 5-minute steps even in a small Calendar', () => {
     vi.setSystemTime(new Date(`${DAY}T23:00:00`));
     render(<WeekView state={state} config={config} onCommand={() => undefined} />);
     const restore = mockCalendarLayout();
@@ -409,24 +410,24 @@ describe('Calendar drags in 5-minute steps, as if there were no snap (owner, 202
     } finally { restore(); }
   });
 
-  it('a double-click on empty hours opens the event card at the 5-minute step under it (10:40, not 10:30)', () => {
+  it('a double-click on empty hours opens the event card at the step under it (28 px an hour steps by 15: 10:30)', () => {
     vi.setSystemTime(new Date(`${DAY}T06:00:00`));
     render(<WeekView state={state} config={config} onCommand={() => undefined} />);
     const restore = mockCalendarLayout();
     try {
       const col = document.querySelector(`[data-cal-day="${DAY}"]`)!;
-      // 28 px an hour: 10:40 is y 298.7.
+      // 28 px an hour: 10:40 is y 298.7, in the 10:30 step.
       fireEvent.doubleClick(col, { clientX: 650, clientY: 299 });
       const time = document.querySelector('[data-testid="event-time"]') as HTMLInputElement | null;
       expect(time).toBeTruthy();
-      expect(time!.value ?? time!.textContent).toContain('10:40');
+      expect(time!.value ?? time!.textContent).toContain('10:30');
     } finally { restore(); }
   });
 
-  it('every move, resize and add snaps to 5 minutes at any zoom; the ghost does not glide', () => {
+  it('every move, resize and add steps by 5 minutes where that can be aimed at (15 or 30 in a small Calendar); the ghost does not glide', () => {
     const src = readFileSync(join(process.cwd(), 'src/renderer/components/nodes/CalendarNode/WeekView.tsx'), 'utf8');
     expect(src).toContain('export const DRAG_STEP_MIN = 5;');
-    expect(src).toContain('gran: () => DRAG_STEP_MIN,');
+    expect(src).toContain('gran: () => dragStepFor(');
     const css = readFileSync(join(process.cwd(), 'src/renderer/styles/reactflow-theme.css'), 'utf8');
     expect(css).toContain('.cal-drop-ghost { transition: none; }');
     expect(css).toContain('.cal-drop-rule { transition: none; }');

@@ -25,3 +25,26 @@ describe('calcRemainingPct never returns NaN', () => {
     expect(calcRemainingPct('idle', 0, 0)).toBe(100);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { fitScale } from '../../../src/renderer/components/nodes/PomoNode/FaceFit';
+import { MIN_WINDOW } from '../../../src/renderer/components/Station/minSize';
+// Owner, 2026-12-09: the Timer's digits were still cut off at the top in a
+// short window (face 152 px tall at a 0.45 floor in 45 px of room).
+describe('the Timer face always fits its room', () => {
+  it('scales down exactly enough, with no floor that lets it overflow', () => {
+    expect(fitScale(100, 200)).toBe(1);
+    const s = fitScale(152, 45);
+    expect(s).toBeLessThan(0.45);
+    expect(152 * s).toBeLessThanOrEqual(45);
+    expect(fitScale(1000, 20)).toBe(0.1);
+  });
+  it('the face is not widened as it shrinks (its digits are sized from the width)', () => {
+    const src = readFileSync('src/renderer/components/nodes/PomoNode/FaceFit.tsx', 'utf8');
+    expect(src).toMatch(/width: '100%',/);
+    expect(src).not.toMatch(/100 \/ scale/);
+  });
+  it('a window in My layout is at least 240 px tall', () => {
+    expect(MIN_WINDOW.height).toBe(240);
+  });
+});

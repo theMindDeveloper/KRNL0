@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Calendar's dashed half-hour line is gone: only the hours are lined.
 - Past events leave the board by the Finished cards rule (overnight by default), and the Events list folds them into a closed Past group; nothing is deleted.
 - Settings › Font: rows no longer squeeze into each other; names are always readable, with a small sample of each font.
+- The Timer's digits are never cut off: the face scales to whatever room it has, and a window in My layout is at least 240 px tall.
+- The Calendar's half-hour line is back, fainter; in a small Calendar a plan can always be dropped on the half hour (it steps by 15 or 30 minutes where 5 cannot be aimed at).
+- Settings › Sounds: "Hear each sound" opens a tidy list instead of a wall of buttons.
 - Nothing on the canvas stays soft after a zoom (the Free dock's helm wheel kept the scale it was first drawn at).
 - No blur effect anywhere: the command bar, the Orb's panels, the radial chooser and the phone bar are solid, and the board behind a dialog is only dimmed.
 - The Timer face fits short windows on the Free canvas (the digits were clipped).
