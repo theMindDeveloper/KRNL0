@@ -13,7 +13,7 @@
 
 import { WindowName } from '../WindowName';
 import { SettingsIcon } from '../../ui/SettingsIcons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NodeProps } from '../types';
 import { useBoardStore } from '../../../store/boardStore';
 import { PagedView } from '../../ui/PagedView';
@@ -141,13 +141,18 @@ export function AnalyticsNode({
 
   // Open the saved / CLI-set view's page. Deferred a frame so the pager has
   // measured its pages (and its first page report has passed).
+  // A page icon pressed before that frame wins: the saved page never pulls
+  // the window back from a page the user just picked.
+  const pickedRef = useRef(false);
   useEffect(() => {
     const page = view ? VIEW_PAGE[view] : undefined;
     // A page Easy mode hides: stay where we are.
     if (!page || !pagesFor(easy).some((p) => p.id === page)) return;
-    const id = requestAnimationFrame(() => setJumpTo(pageSelector(page)));
+    pickedRef.current = false;
+    const id = requestAnimationFrame(() => { if (!pickedRef.current) setJumpTo(pageSelector(page)); });
     return () => cancelAnimationFrame(id);
   }, [view, easy]);
+  const pickPage = useCallback((id: PageId) => { pickedRef.current = true; setJumpTo(pageSelector(id)); }, []);
 
   const tot = analytics.totals(range);
   const hiddenCards = state.hiddenCards ?? [];
@@ -191,6 +196,16 @@ export function AnalyticsNode({
     };
   }, [board]);
 
+  const habitList = useMemo(() => {
+    const out: Array<{ id: string; label: string }> = [];
+    for (const n of board?.nodes ?? []) {
+      if (n.kind !== 'habit') continue;
+      const habits = (n.state as { habits?: Array<{ id: string; name?: string; archived?: boolean; kind?: string }> } | undefined)?.habits ?? [];
+      for (const h of habits) if (!h.archived && h.kind !== 'routine') out.push({ id: h.id, label: h.name ?? 'Habit' });
+    }
+    return out;
+  }, [board]);
+
   const ctx: PageCtx = {
     rangeDays: state.rangeDays,
     range,
@@ -210,6 +225,7 @@ export function AnalyticsNode({
     est,
     tags,
     habitHue,
+    habits: habitList,
     isHidden,
     isPinned,
     setMetric,
@@ -254,7 +270,7 @@ export function AnalyticsNode({
 
       {/* window-frame.md — the time row: which page (an icon each, the current one named), then the range's two numbers. */}
       <div className="kw-range an-toolbar" style={toolbarStyle}>
-        <PageNav current={currentPage} pages={pages} onPick={(id) => setJumpTo(pageSelector(id))} />
+        <PageNav current={currentPage} pages={pages} onPick={pickPage} />
         <span className="an-chip an-chip--done" style={{ ...summaryChipStyle, marginLeft: 'auto' }}>
           <span style={{ color: 'var(--k-an-ink-3, var(--ink-3))', marginRight: 4 }}>Done</span>
           <span style={{ color: 'var(--k-an-ink, var(--ink))' }}>{tot.tasksDone}</span>

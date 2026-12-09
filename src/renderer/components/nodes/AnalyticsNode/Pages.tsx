@@ -9,6 +9,7 @@ import type { AnalyticsEvent, DayBucket, DowBucket, HourBucket, MonthBucket, Ran
 import type { AnalyticsSummary } from '../../../analytics/summary';
 import type { EstimatesResult } from '../../../analytics/estimates';
 import { describeAccuracy } from '../../../analytics/estimates';
+import { minutesByHour } from '../../../analytics/bucketBy';
 import type { TagBreakdown } from '../../../analytics/tags';
 import type { AnalyticsCardId, AnalyticsMetric } from './types';
 import type { CardRole, PageId } from './guide';
@@ -55,6 +56,8 @@ export interface PageCtx {
   tags: TagBreakdown | null;
   /** A habit's hue, readable on this theme. */
   habitHue: (habitId: string) => string;
+  /** The board's habits you tick (not archived, not routines), so one with no check-ins still has its row. */
+  habits: ReadonlyArray<{ id: string; label: string }>;
   isHidden: (id: AnalyticsCardId) => boolean;
   isPinned: (id: AnalyticsCardId) => boolean;
   setMetric: (m: AnalyticsMetric) => void;
@@ -309,31 +312,37 @@ function YearPage({ ctx }: { ctx: PageCtx }) {
 
 // ── Hours ──────────────────────────────────────────────────────────────────
 
-/** Events per weekday (Mon = 0) and hour, from their timestamps. */
-export function dayHourCounts(events: readonly AnalyticsEvent[], range: RangeArg): number[][] {
+/**
+ * How much happened each weekday (Mon = 0) and hour: minutes of focus where
+ * they were worked, plus 25 for each task finished then. The same weighting
+ * the Summary uses for its best day and hour, so both pages agree.
+ */
+export function dayHourScores(events: readonly AnalyticsEvent[], range: RangeArg): number[][] {
   const m: number[][] = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const e of events) {
-    if (!e.isoTimestamp || e.date < range.start || e.date > range.end) continue;
-    const d = new Date(e.isoTimestamp);
-    if (Number.isNaN(d.getTime())) continue;
-    m[(d.getDay() + 6) % 7]![d.getHours()]! += 1;
+    if (e.date < range.start || e.date > range.end) continue;
+    const dow = (new Date(`${e.date}T12:00:00`).getDay() + 6) % 7;
+    if (e.type === 'pomo.work') {
+      for (const { hour, min } of minutesByHour(e)) m[dow]![hour]! += min;
+    } else if (e.source === 'task' && e.isoTimestamp) {
+      const d = new Date(e.isoTimestamp);
+      if (!Number.isNaN(d.getTime())) m[dow]![d.getHours()]! += 25;
+    }
   }
   return m;
 }
 
 function HoursPage({ ctx }: { ctx: PageCtx }) {
-  const matrix = dayHourCounts(ctx.events, ctx.range);
-  let best: { dow: number; hour: number } | null = null;
-  let peak = 0;
-  matrix.forEach((row, d) => row.forEach((v, h) => { if (v > peak) { peak = v; best = { dow: d, hour: h }; } }));
-  const b = best as { dow: number; hour: number } | null;
+  const matrix = dayHourScores(ctx.events, ctx.range);
+  const { dow: bd, hour: bh } = ctx.summary.best;
+  const b = bd !== null && bh !== null ? { dow: bd, hour: bh } : null;
   const dowTasks = ctx.dow.map((d) => d.tasks);
   const hourTasks = ctx.hour.map((h) => h.tasks);
   return (
     <PosterPage
       id="hours"
       lead={<Hero testId="analytics-hours-best" label="When you get the most done" value={b ? `${WEEKDAYS[b.dow]} ${String(b.hour).padStart(2, '0')}:00` : '–'} dim={!b} />}
-      main={<Card ctx={ctx} id="overview.dowHour" role="main" title="Each weekday, hour by hour" note="the stronger, the more you did"><HourGrid matrix={matrix} color={HUE.tasks} best={b} testId="analytics-hour-grid" /></Card>}
+      main={<Card ctx={ctx} id="overview.dowHour" role="main" title="Each weekday, hour by hour" note="the stronger, the more focus and finished tasks"><HourGrid matrix={matrix} color={HUE.tasks} best={b} testId="analytics-hour-grid" /></Card>}
       tiles={[
         <Card key="dow" ctx={ctx} id="overview.dow" role="tile" title="Tasks done by weekday">
           <Columns testId="analytics-weekday-bars" values={dowTasks} color={HUE.tasks} labels={WEEKDAYS.map((w) => w.slice(0, 1))} showValues gap={5} />
@@ -397,7 +406,7 @@ function TagsPage({ ctx }: { ctx: PageCtx }) {
         testId="analytics-tags-top"
         label={top ? 'most of your time' : 'Time by tag'}
         value={top ? top.label : '–'}
-        color={top ? top.color : undefined}
+        color={top ? `color-mix(in srgb, ${top.color} 74%, var(--ink-2))` : undefined}
         dim={!top}
         delta={top && total > 0 ? `${Math.round((top.minutes / total) * 100)}% · ${hm(top.minutes)} of ${hm(total)} on ${res?.totalCount ?? 0} tasks` : 'No tagged tasks in this period yet'}
       />
@@ -542,6 +551,7 @@ function HabitsPage({ ctx }: { ctx: PageCtx }) {
     cur.on.add(e.date);
     per.set(id, cur);
   }
+  for (const h of ctx.habits) if (!per.has(h.id)) per.set(h.id, { label: h.label, on: new Set<string>() });
   const lines: HabitLine[] = [...per.entries()]
     .sort((a, b) => b[1].on.size - a[1].on.size)
     .map(([id, v]) => ({ id, label: v.label, color: ctx.habitHue(id), count: v.on.size, days: dates.map((d) => v.on.has(d)) }));

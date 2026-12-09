@@ -452,7 +452,7 @@ export interface HabitLine { id: string; label: string; color: string; count: nu
 
 /** One row a habit: a square a day in its own colour (a bar instead when the range is long), the count at the end. */
 export function HabitDays({ habits, rangeDays, testId }: { habits: readonly HabitLine[]; rangeDays: number; testId?: string | undefined }) {
-  if (habits.length === 0 || habits.every((h) => h.count === 0)) return <Empty />;
+  if (habits.length === 0) return <Empty>No habits yet. Add one in Habits.</Empty>;
   const asDays = rangeDays <= 92;
   const max = Math.max(1, ...habits.map((h) => h.count));
   return (

@@ -191,7 +191,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
                         width: cellW, height: ROW_H - 4, marginRight: GAP, borderRadius: 4, flexShrink: 0,
                         display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600,
                         background: m ? `color-mix(in srgb, ${color} ${strength}%, transparent)` : 'var(--k-an-tile, rgba(255,255,255,0.03))',
-                        color: strength > 60 ? 'var(--k-an-bg, #111)' : ink1,
+                        color: strength > 60 ? 'var(--k-an-bg, var(--node-bg))' : ink1,
                         overflow: 'hidden', whiteSpace: 'nowrap',
                       }}
                     >

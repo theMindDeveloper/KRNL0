@@ -20,8 +20,9 @@
   --an-quiet: var(--an-ink-4);
   --an-track: color-mix(in srgb, var(--an-ink) 7%, transparent);
   --an-tile: color-mix(in srgb, var(--an-ink) 4%, transparent);
-  font-family: var(--font-read, var(--font-sans));
 }
+/* The reading font for the pages only; the frame keeps its own. */
+.an-page { font-family: var(--font-read, var(--font-sans)); }
 
 /* ── A page ─────────────────────────────────────────────────────────────── */
 .an-page { height: var(--page-h, 400px); container: anpage / size; box-sizing: border-box; min-width: 0; }
@@ -69,6 +70,28 @@
 .an-figure__delta[data-trend='down'] { color: var(--an-over); }
 .an-figures--row { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); row-gap: 8px; }
 .an-figures--row .an-figure__value { font-size: clamp(18px, min(4.4cqw, 6.5cqh), 24px); }
+
+/* A short window (the smallest is 240 px): the figure shrinks and its figures
+   go on one line. Very short: the answer and the main chart only; the small
+   charts come back as soon as the window is taller. */
+@container anpage (max-height: 330px) {
+  .an-page__grid { gap: 8px; }
+  .an-page__lead { gap: 6px; }
+  .an-figures { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .an-figures .an-figure { display: flex; flex-direction: row; align-items: baseline; gap: 5px; border-top: 0 !important; padding: 0 !important; }
+  .an-figure__value { font-size: 16px !important; }
+  .an-figure__delta { display: none; }
+  .an-page__tiles { flex-basis: 40%; }
+  .an-page__tiles[data-kind='facts'] { display: none; }
+}
+@container anpage (max-height: 230px) {
+  .an-hero { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .an-hero__value { font-size: clamp(22px, 20cqh, 34px); order: -1; }
+  .an-hero__delta { display: none; }
+  .an-page__tiles { display: none; }
+  .an-page__grid { display: flex !important; flex-direction: column; }
+  .an-page__main { min-height: 60px; }
+}
 
 /* The metric switch beside a figure: one hue per measure. */
 .an-metrics { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--an-tile); align-self: flex-start; }
@@ -120,7 +143,7 @@
 .an-cols__labels span[data-strong] { color: var(--an-ink); font-weight: 600; }
 /* The first and last dates hug their ends, so neither runs past the chart. */
 .an-cols__labels span:first-child { text-align: left; }
-.an-cols__labels span:last-child { text-align: right; direction: rtl; }
+.an-cols__labels span:last-child { display: flex; justify-content: flex-end; }
 
 /* ── Day × hour ─────────────────────────────────────────────────────────── */
 .an-hgrid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

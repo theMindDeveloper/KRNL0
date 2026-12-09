@@ -35,10 +35,16 @@ function board(opts: { empty?: boolean; easy?: boolean; hiddenCards?: string[] }
     const end = at(i + 1, 10 + (i % 3));
     return { id: `s${i}`, startedAt: new Date(end.getTime() - 50 * 60_000).toISOString(), endedAt: end.toISOString(), durationMin: 50, completed: true, kind: 'work' };
   });
-  const habits = HABITS.map((name, h) => ({
-    id: `h${h}`, name, createdAt: at(60, 9).toISOString(), archived: false, color: 'acid',
-    log: opts.empty ? [] : Array.from({ length: 12 - h }, (_, k) => ymd(at(k + 1, 9))),
-  }));
+  const habits = [
+    ...HABITS.map((name, h) => ({
+      id: `h${h}`, name, createdAt: at(60, 9).toISOString(), archived: false, color: 'acid',
+      log: opts.empty ? [] : Array.from({ length: 12 - h }, (_, k) => ymd(at(k + 1, 9))),
+    })),
+    // Never ticked in the range: it still gets its row.
+    { id: 'h-floss', name: 'Floss', createdAt: at(60, 9).toISOString(), archived: false, color: 'acid', log: [] },
+    // Archived: not listed.
+    { id: 'h-old', name: 'Old habit', createdAt: at(90, 9).toISOString(), archived: true, color: 'acid', log: [] },
+  ];
   const completions = opts.empty ? [] : Array.from({ length: 12 }, (_, i) => ({ taskId: `t${i}`, text: `Task ${i}`, plannedMin: 30, completedAt: at(i + 1, 15).toISOString() }));
   return {
     version: 1, schemaVersion: 2, savedAt: new Date().toISOString(), layoutMode: 'station',
@@ -102,13 +108,25 @@ describe('F17 — the Summary page', () => {
 });
 
 describe('F18 — nothing hidden behind "+N"', () => {
-  it('the Habits page lists every habit, each in its own colour', () => {
+  it('the Habits page lists every habit, each in its own colour (one never ticked too, not the archived one)', () => {
     show(board());
     const rows = screen.getByTestId('analytics-habit-checkins').querySelectorAll('li');
-    expect(rows).toHaveLength(HABITS.length);
+    expect(rows).toHaveLength(HABITS.length + 1);
+    expect(rows[rows.length - 1]!.textContent).toContain('Floss');
+    expect(screen.getByTestId('analytics-habit-checkins').textContent).not.toContain('Old habit');
     // Every habit has the default colour, so each gets its own hue instead.
     const colours = new Set(Array.from(rows).map((li) => li.getAttribute('data-hue')));
-    expect(colours.size).toBe(HABITS.length);
+    expect(colours.size).toBe(HABITS.length + 1);
+  });
+});
+
+describe('F17 — the pages agree with each other', () => {
+  it('the Hours page names the same best hour as the Summary', () => {
+    show(board());
+    const facts = Array.from(page('summary').querySelectorAll('.an-fact'));
+    const hourFact = facts.find((f) => f.textContent?.includes('best hour'))!.querySelector('b')!.textContent!;
+    const dayFact = facts.find((f) => f.textContent?.includes('best day'))!.querySelector('b')!.textContent!;
+    expect(screen.getByTestId('analytics-hours-best').textContent).toContain(`${dayFact} ${hourFact}`);
   });
 });
 
@@ -141,7 +159,7 @@ describe('F21 — colour from the theme only, a hue per measure', () => {
   const read = (f: string): string => readFileSync(join(dir, f), 'utf8');
 
   it('the Analytics files carry no colour of their own (no hex, no rgb)', () => {
-    for (const f of ['index.tsx', 'Pages.tsx', 'PosterCharts.tsx', 'analytics.css', 'PageNav.tsx']) {
+    for (const f of ['index.tsx', 'Pages.tsx', 'PosterCharts.tsx', 'analytics.css', 'PageNav.tsx', 'AnalyticsSettings.tsx']) {
       const s = read(f);
       expect(s.match(/#[0-9a-fA-F]{3,8}\b/g), f).toBeNull();
       expect(s.match(/rgba?\(/g), f).toBeNull();
