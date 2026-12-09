@@ -21,106 +21,129 @@
   --an-track: color-mix(in srgb, var(--an-ink) 7%, transparent);
   --an-tile: color-mix(in srgb, var(--an-ink) 4%, transparent);
 }
-/* The reading font for the pages only; the frame keeps its own. */
+/* ── Layout rules (analytics-window F22) ───────────────────────────────────
+   One left edge: every text, figure and chart starts at the page's left edge
+   or at its own cell's left edge; nothing is centred. Four text styles only:
+     answer  the page's finding     clamp(32–56 px) / 600
+     figure  a number in a band     20 px / 600, tabular
+     title   a chart's name         13 px / 600, ink
+     label   what a number is, notes, empty messages   12 px / 400, ink-3
+   A label always sits above its number; a change sits on the number's line.
+   Spacing on a 4 px rhythm: 16 between blocks, 4 between a label and its
+   number, 12 between a title row and its chart. */
+.an-root {
+  --an-fs-answer: clamp(32px, min(9cqw, 12cqh), 56px);
+  --an-fs-figure: 20px;
+  --an-fs-title: 13px;
+  --an-fs-label: 12px;
+  --an-gap: 16px;
+}
 .an-page { font-family: var(--font-read, var(--font-sans)); }
 
 /* ── A page ─────────────────────────────────────────────────────────────── */
 .an-page { height: var(--page-h, 400px); container: anpage / size; box-sizing: border-box; min-width: 0; }
-.an-page__grid { height: 100%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.an-page__lead { flex: 0 0 auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.an-page__grid { height: 100%; display: flex; flex-direction: column; gap: var(--an-gap); min-height: 0; }
+.an-page__lead { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--an-gap); min-width: 0; }
 .an-page__main { flex: 1 1 0; min-height: 96px; min-width: 0; display: flex; }
-.an-page__tiles { flex: 0 0 clamp(104px, 34%, 210px); min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
-.an-page__tiles[data-kind='facts'] { flex: 0 0 auto; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; }
-@container anpage (min-width: 460px) { .an-page__tiles[data-kind='facts'] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* The small charts shrink before anything is cut off at the bottom. */
+.an-page__tiles { flex: 0 1 clamp(112px, 34%, 208px); min-height: 88px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.an-page__tiles[data-kind='facts'] { flex: 0 0 auto; min-height: 0; display: block; }
 .an-page__grid:not(:has(.an-page__main)) .an-page__tiles { flex: 1 1 0; }
 
-/* Wide: the figure and the small charts in a column at the left, the big chart beside them, full height. */
+/* Wide: row 1 is the answer with its figures beside it; row 2 is the main
+   chart with the small charts in a column at its right. A narrow window
+   stacks the same order: answer, figures, chart, small charts. */
 @container anpage (min-width: 760px) {
-  .an-page__grid { display: grid; grid-template-columns: minmax(250px, 29%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 30px; row-gap: 14px; }
-  .an-page__lead { grid-column: 1; grid-row: 1; }
-  .an-page__main { grid-column: 2; grid-row: 1 / span 2; min-height: 0; }
-  .an-page__tiles { grid-column: 1; grid-row: 2; grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-auto-columns: auto; }
-  .an-page__tiles[data-kind='facts'] { align-self: end; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
-  /* No small charts: the figure on top, the big chart under it, the whole width. */
-  .an-page__grid[data-tiles='0'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .an-page__grid[data-tiles='0'] .an-page__main { grid-column: 1; grid-row: 2; }
-  .an-page__grid:not(:has(.an-page__main)) { grid-template-columns: minmax(0, 1fr); }
-  .an-page__grid:not(:has(.an-page__main)) .an-page__tiles { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .an-page__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 30%); grid-template-rows: auto minmax(0, 1fr); column-gap: var(--an-gap); row-gap: 20px; }
+  .an-page__lead { grid-column: 1 / -1; grid-row: 1; flex-direction: row; align-items: flex-end; gap: 32px; }
+  .an-page__lead > .an-hero, .an-page__lead > .an-card > .an-hero { flex: 0 1 auto; min-width: 200px; max-width: 46%; }
+  .an-page__lead > .an-card { flex-direction: row; align-items: flex-end; gap: 32px; flex: 1 1 auto; overflow: visible; }
+  .an-page__lead .an-figures, .an-page__lead .an-band { flex: 1 1 0; max-width: 680px; margin-left: auto; }
+  .an-page__lead .an-band { justify-content: flex-end; padding-bottom: 6px; }
+  .an-page__main { grid-column: 1; grid-row: 2; min-height: 0; }
+  .an-page__tiles { grid-column: 2; grid-row: 2; grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-auto-columns: auto; min-height: 0; }
+  .an-page__tiles[data-kind='facts'] { display: flex; flex-direction: column; }
+  .an-page__tiles[data-kind='facts'] .an-figures { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: minmax(0, 1fr); }
+  .an-page__tiles[data-kind='facts'] .an-figure { justify-content: center; }
+  .an-page__grid[data-tiles='0'] .an-page__main { grid-column: 1 / -1; }
+  .an-page__grid:not(:has(.an-page__main)) .an-page__tiles { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 }
 
-/* ── The big figure ─────────────────────────────────────────────────────── */
-.an-hero { display: flex; flex-direction: column; min-width: 0; }
-.an-hero__label { font-size: 13px; color: var(--an-ink-3); }
+/* ── The answer ─────────────────────────────────────────────────────────── */
+.an-hero { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.an-hero__label { font-size: var(--an-fs-label); line-height: 16px; color: var(--an-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-hero__line { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; min-width: 0; }
 .an-hero__value {
-  font-size: clamp(30px, min(11cqw, 15cqh), 70px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.14;
-  color: var(--an-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: var(--an-fs-answer); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1;
+  color: var(--an-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .an-hero[data-dim] .an-hero__value { color: var(--an-ink-4); }
-.an-hero__delta { font-size: 13px; color: var(--an-ink-3); margin-top: 2px; }
+.an-hero__delta { font-size: var(--an-fs-label); line-height: 16px; color: var(--an-ink-3); font-variant-numeric: tabular-nums; }
 .an-hero__delta[data-trend='up'] { color: var(--an-focus); }
 .an-hero__delta[data-trend='down'] { color: var(--an-over); }
+/* Nothing to say yet: a quiet sentence at figure size, never a big dash. */
+.an-hero__none { font-size: var(--an-fs-figure); line-height: 28px; font-weight: 500; color: var(--an-ink-3); }
 
-.an-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 0 14px; }
-@container anpage (min-width: 760px) { .an-figures:not(.an-figures--row) { grid-template-columns: minmax(0, 1fr); } .an-figures:not(.an-figures--row) .an-figure { border-top: 1px solid var(--an-line); padding: 9px 0; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: 10px; } }
-.an-figure { display: flex; flex-direction: column; min-width: 0; }
-.an-figure__value { font-size: clamp(20px, min(5.4cqw, 7.5cqh), 30px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.12; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
-.an-figure__label { font-size: 12.5px; color: var(--an-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.an-figure__delta { font-size: 12px; color: var(--an-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ── A band of figures: equal cells, a hairline between them ────────────── */
+.an-figures {
+  display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 1px;
+  background: var(--an-line); border-radius: 10px; overflow: hidden;
+}
+.an-figure {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px;
+  background: color-mix(in srgb, var(--an-ink) 4%, var(--k-an-bg, var(--node-bg)));
+}
+.an-figure__label { font-size: var(--an-fs-label); line-height: 16px; color: var(--an-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.an-figure__line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.an-figure__value { font-size: var(--an-fs-figure); line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--an-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.an-figure__delta { font-size: var(--an-fs-label); color: var(--an-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .an-figure__delta[data-trend='up'] { color: var(--an-focus); }
 .an-figure__delta[data-trend='down'] { color: var(--an-over); }
-.an-figures--row { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); row-gap: 8px; }
-.an-figures--row .an-figure__value { font-size: clamp(18px, min(4.4cqw, 6.5cqh), 24px); }
+/* As many columns as figures; four go two by two when a cell would be under ~110 px. Never an empty cell. */
+@container anpage (max-width: 499px) { .an-figures[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* A short window (the smallest is 240 px): the figure shrinks and its figures
-   go on one line. Very short: the answer and the main chart only; the small
-   charts come back as soon as the window is taller. */
+/* A short window (the smallest is 240 px): the band packs tighter. Very
+   short: the answer and the main chart only; the rest comes back when the
+   window is taller. */
 @container anpage (max-height: 330px) {
-  .an-page__grid { gap: 8px; }
-  .an-page__lead { gap: 6px; }
-  .an-figures { display: flex; flex-wrap: wrap; gap: 2px 14px; }
-  .an-figures .an-figure { display: flex; flex-direction: row; align-items: baseline; gap: 5px; border-top: 0 !important; padding: 0 !important; }
-  .an-figure__value { font-size: 16px !important; }
+  .an-page__grid, .an-page__lead { gap: 8px; }
+  .an-figure { padding: 4px 8px; gap: 0; }
+  .an-figure__value { font-size: 15px; line-height: 20px; }
   .an-figure__delta { display: none; }
   .an-page__tiles { flex-basis: 40%; }
   .an-page__tiles[data-kind='facts'] { display: none; }
 }
 @container anpage (max-height: 230px) {
-  .an-hero { flex-direction: row; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .an-hero__value { font-size: clamp(22px, 20cqh, 34px); order: -1; }
-  .an-hero__delta { display: none; }
-  .an-page__tiles { display: none; }
+  .an-hero__value { font-size: clamp(22px, 20cqh, 32px); }
+  .an-figures, .an-page__tiles { display: none; }
   .an-page__grid { display: flex !important; flex-direction: column; }
   .an-page__main { min-height: 60px; }
 }
 
-/* The metric switch beside a figure: one hue per measure. */
-.an-metrics { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--an-tile); align-self: flex-start; }
-.an-metrics button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--an-ink-3); font: 500 12px/1 var(--font-read, var(--font-sans)); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.an-metrics button i { width: 7px; height: 7px; border-radius: 99px; }
-.an-metrics button[aria-pressed='true'] { background: var(--an-line); color: var(--an-ink); font-weight: 600; }
+/* A chart's own switch, at the right of its title row: the size of the range switch. */
+.an-metrics { display: flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: 6px; background: var(--an-tile); }
+.an-metrics button { height: 20px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--an-ink-3); font: 500 var(--an-fs-label)/1 var(--font-read, var(--font-sans)); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.an-metrics button i { width: 6px; height: 6px; border-radius: 99px; }
+.an-metrics button[aria-pressed='true'] { background: var(--an-line); color: var(--an-ink); }
+@container (max-width: 380px) { .an-metrics button { padding: 0 6px; } .an-metrics button span { display: none; } }
 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
-.an-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; }
-.an-card--main { flex: 1 1 auto; }
-.an-card--tile { background: var(--an-tile); border-radius: 12px; padding: 10px 12px; }
+.an-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; }
+.an-card--main { flex: 1 1 auto; container-type: inline-size; }
+.an-card--tile { background: var(--an-tile); border-radius: 12px; padding: 12px 16px; }
 .an-card[data-pinned] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--an-focus) 45%, transparent); border-radius: 12px; }
-.an-card__head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.an-card__title { font-size: 12.5px; font-weight: 600; color: var(--an-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* A small chart's title is read in full: it may take a second line. */
-.an-card--tile .an-card__title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.3; }
-.an-card--tile .an-card__head { flex-shrink: 0; }
-.an-card--main > .an-card__head .an-card__title { font-size: 13.5px; color: var(--an-ink); }
-.an-card__note { font-size: 12px; color: var(--an-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* One title row: the title at the left; a note or the chart's switch at the right. */
+.an-card__head { display: flex; align-items: center; gap: 12px; min-height: 24px; min-width: 0; flex-shrink: 0; }
+.an-card__title { flex: 1 1 auto; font-size: var(--an-fs-title); line-height: 18px; font-weight: 600; color: var(--an-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.an-card--tile .an-card__title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.an-card__note { flex: 0 1 auto; font-size: var(--an-fs-label); line-height: 16px; color: var(--an-ink-3); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .an-card__body { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; }
 
-.an-empty { margin: auto; font-size: 13px; line-height: 1.45; text-align: center; color: var(--an-ink-3); max-width: 32ch; }
+/* Empty: one quiet line where the chart would start, never centred. */
+/* The chart keeps its shape: its baseline stays, the message sits top-left. */
+.an-empty { flex: 1 1 auto; align-self: stretch; margin: 0; min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--an-line); font-size: var(--an-fs-label); line-height: 18px; text-align: left; color: var(--an-ink-3); }
 
-/* A short fact in a tile: the figure over its words. */
-.an-fact { background: var(--an-tile); border-radius: 10px; padding: 8px 11px; min-width: 0; }
-.an-fact b { display: block; font-size: 16px; font-weight: 600; color: var(--an-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.an-fact span { display: block; font-size: 11.5px; color: var(--an-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.an-hint { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--an-tile); font-size: 13.5px; color: var(--an-ink-2); }
+.an-hint { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--an-tile); font-size: var(--an-fs-title); color: var(--an-ink-2); }
 .an-hint svg { flex-shrink: 0; color: var(--an-focus); }
 
 /* ── Columns ────────────────────────────────────────────────────────────── */
@@ -156,7 +179,7 @@
 .an-hgrid__axis span:last-child { text-align: right; }
 
 /* ── The year ───────────────────────────────────────────────────────────── */
-.an-year { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.an-year { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 6px; }
 .an-year__grid { display: grid; gap: 3px; }
 .an-year__week { display: grid; grid-template-rows: repeat(7, auto); gap: 3px; }
 .an-year__week i, .an-months__days i { display: block; aspect-ratio: 1; border-radius: 2.5px; }
@@ -189,10 +212,10 @@ ul.an-bullets[data-paged] li, ul.an-habits[data-paged] li { min-height: 18px; }
 }
 
 /* ── A band of parts ────────────────────────────────────────────────────── */
-.an-band { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.an-band { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 10px; }
 .an-band__bar { display: flex; gap: 2px; height: clamp(12px, 18%, 26px); min-height: 12px; border-radius: 6px; overflow: hidden; }
 .an-band__bar i { display: block; min-width: 3px; }
-.an-band__key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 16px; }
+.an-band__key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; }
 .an-band__key li { display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
 .an-band__key i { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
 .an-band__name { color: var(--an-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }

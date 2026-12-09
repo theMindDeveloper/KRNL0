@@ -4,7 +4,7 @@
 // (analytics.css: --an-focus, --an-tasks, --an-habits, --an-sessions …), so a
 // colour means the same thing on every page and follows every theme.
 
-import type { CSSProperties, ReactNode } from 'react';
+import { Children, type CSSProperties, type ReactNode } from 'react';
 import { PagedView } from '../../ui/PagedView';
 import type { AnalyticsMetric } from './types';
 import type { DayBucket } from '../../../analytics/types';
@@ -44,7 +44,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export const shortDate = (ymd: string): string => `${MONTHS[Number(ymd.slice(5, 7)) - 1] ?? ''} ${Number(ymd.slice(8, 10))}`;
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function Empty({ children = 'Nothing in this period yet.' }: { children?: ReactNode | undefined }) {
+export function Empty({ children = 'Nothing in this period yet' }: { children?: ReactNode | undefined }) {
   return <p className="an-empty">{children}</p>;
 }
 
@@ -71,26 +71,44 @@ function Listing({ count, rowH, className, testId, style, children }: { count: n
 
 // ── The big figure ─────────────────────────────────────────────────────────
 
-/** A page's finding: one big figure, what it is, and how it moved. */
-export function Hero({ value, label, delta, trend, color, testId, dim }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; dim?: boolean | undefined }) {
+/**
+ * A page's finding (Decision 72, layout rules F22): its label on top, then the
+ * big figure with its change on the same line. With nothing to say yet, a
+ * quiet sentence at figure size instead of a big dash.
+ */
+export function Hero({ value, label, delta, trend, color, testId, dim, none }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; dim?: boolean | undefined; none?: string | undefined }) {
   return (
     <div className="an-hero" data-testid={testId} data-dim={dim || undefined}>
       <span className="an-hero__label">{label}</span>
-      <span className="an-hero__value" style={color ? { color } : undefined}>{value}</span>
-      {delta ? <span className="an-hero__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+      {none ? (
+        <span className="an-hero__none">{none}</span>
+      ) : (
+        <span className="an-hero__line">
+          <span className="an-hero__value" style={color ? { color } : undefined}>{value}</span>
+          {delta ? <span className="an-hero__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+        </span>
+      )}
     </div>
   );
 }
 
-/** A smaller figure beside the big one, in its measure's hue. */
+/** One figure in a band: its label on top, the number under it, the change on the number's line. */
 export function Figure({ value, label, delta, trend, color, testId, title }: { value: ReactNode; label: ReactNode; delta?: ReactNode | undefined; trend?: 'up' | 'down' | 'flat' | undefined; color?: string | undefined; testId?: string | undefined; title?: string | undefined }) {
   return (
     <div className="an-figure" data-testid={testId} title={title}>
-      <span className="an-figure__value" style={color ? { color } : undefined}>{value}</span>
       <span className="an-figure__label">{label}</span>
-      {delta ? <span className="an-figure__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+      <span className="an-figure__line">
+        <span className="an-figure__value" style={color ? { color } : undefined}>{value}</span>
+        {delta ? <span className="an-figure__delta" data-trend={trend ?? 'flat'}>{delta}</span> : null}
+      </span>
     </div>
   );
+}
+
+/** Figures side by side in equal cells with a hairline between them: every number starts at its cell's left edge. */
+export function Figures({ children, testId }: { children: ReactNode; testId?: string | undefined }) {
+  const n = Children.toArray(children).filter(Boolean).length;
+  return <div className="an-figures" data-testid={testId} data-n={n} style={{ ['--n' as string]: n } as CSSProperties}>{children}</div>;
 }
 
 // ── Columns ────────────────────────────────────────────────────────────────
@@ -285,6 +303,8 @@ export function YearDays({ days, metric, color, compact, testId }: { days: reado
     const d = w.find((x): x is DayBucket => x !== null);
     if (!d) return null;
     const prev = i > 0 ? weeks[i - 1]!.find((x): x is DayBucket => x !== null) : undefined;
+    // A month that starts in the last two columns has no room for its name.
+    if (i > weeks.length - 3) return null;
     return !prev || prev.date.slice(5, 7) !== d.date.slice(5, 7) ? MONTHS[Number(d.date.slice(5, 7)) - 1] ?? null : null;
   });
   return (
@@ -355,7 +375,7 @@ export interface BulletRow { id: string; label: string; plan: number; spent: num
 
 /** Each task: an outline as long as the plan, a fill as long as the time spent; the part over plan in the warning hue. */
 export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?: string | undefined }) {
-  if (rows.length === 0) return <Empty>No tracked or finished tasks in this range yet. Link a Timer span to a task to compare.</Empty>;
+  if (rows.length === 0) return <Empty>No tracked or finished tasks in this range yet · link a Timer span to a task to compare</Empty>;
   const max = Math.max(1, ...rows.map((r) => Math.max(r.plan, r.spent)));
   return (
     <Listing className="an-bullets" testId={testId} count={rows.length} rowH={() => 22}>
@@ -381,7 +401,7 @@ export function Bullets({ rows, testId }: { rows: readonly BulletRow[]; testId?:
 /** Each day: an outline for the planned blocks, a fill for the time worked. */
 export function PlanColumns({ days, testId }: { days: ReadonlyArray<{ date: string; plannedMin: number; workedMin: number }>; testId?: string | undefined }) {
   const max = Math.max(0, ...days.map((d) => Math.max(d.plannedMin, d.workedMin)));
-  if (max <= 0) return <Empty>Nothing planned or worked in this range yet.</Empty>;
+  if (max <= 0) return <Empty>Nothing planned or worked in this range yet</Empty>;
   const g = days.length > 40 ? 1 : days.length > 20 ? 3 : 5;
   return (
     <div className="an-plancols" data-testid={testId} style={{ gap: g }}>
@@ -452,7 +472,7 @@ export interface HabitLine { id: string; label: string; color: string; count: nu
 
 /** One row a habit: a square a day in its own colour (a bar instead when the range is long), the count at the end. */
 export function HabitDays({ habits, rangeDays, testId }: { habits: readonly HabitLine[]; rangeDays: number; testId?: string | undefined }) {
-  if (habits.length === 0) return <Empty>No habits yet. Add one in Habits.</Empty>;
+  if (habits.length === 0) return <Empty>No habits yet · add one in Habits</Empty>;
   const asDays = rangeDays <= 92;
   const max = Math.max(1, ...habits.map((h) => h.count));
   return (

@@ -3139,5 +3139,7 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Not chosen.** B "Bento" (tiles of numbers, the Summary showing only shapes), C "Tracks" (one shared day axis for every metric), D "Instrument" (clock-face figures, counted blocks): the owner picked A. Donuts and radar stay out (Decision 57).
 
+**Amended (owner, 2026-12-09, "there is no rule, no design").** One layout standard for every page (analytics-window F22): row 1 the answer with its figures, row 2 the main chart with the small charts at its right; one left edge; four text styles; figures in a band of equal cells, label above number; a chart's switch in its title row; nothing centred; a quiet sentence when there is no answer yet.
+
 **Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
 

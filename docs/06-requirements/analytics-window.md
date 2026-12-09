@@ -28,6 +28,7 @@
 | F19 | (Decision 72) **Hiding a chart keeps the page.** A hidden card is simply not drawn; the figure stays and the other charts take its room. Easy mode drops Planned vs spent, Time by tag and Time per task. |
 | F20 | (Decision 72) **The measure switch sits beside the figure** on Activity and Year (Tasks · Habits · Focus · Sessions, each with its colour dot); the figure and the chart take the measure's colour. |
 | F21 | (Decision 72) **A colour per measure, from the theme only.** Focus is the accent, tasks cyan, habit check-ins purple, sessions amber, the plan cyan outline, over plan rust, breaks teal; each is a theme colour mixed toward the theme's ink so it reads on light and dark (`--an-*` in `analytics.css`). Tags keep their own colours; habits keep theirs, and a board whose habits all share one colour gets a hue per habit. The Analytics files hold no colour of their own (no hex, no rgb), so a new theme carries over by itself. Supersedes F10's "one hue per chart". |
+| F22 | (Owner, 2026-12-09: "no rule, no design … numbers in the middle, sometimes left, sometimes right … text above text") **One layout standard on every page.** (1) **Two rows:** row 1 is the answer with its figures beside it (narrow: under it); row 2 is the main chart with the small charts in a column at its right (narrow: in a row under it). (2) **One left edge:** every text, figure and chart starts at the page's or its cell's left edge; nothing is centred, empty messages included (one quiet line at the top-left of the chart, above its baseline). (3) **Four text styles:** the answer (32–56 px, 600), a figure (20 px, 600, tabular), a title (13 px, 600), a label (12 px, ink-3); a label always sits above its number and a change sits on the number's line. (4) **Figures in a band** of equal cells with a hairline between them, as many columns as figures (four go 2 × 2 under 500 px); never an empty cell. (5) **Title rows:** the title at the left, a short note or the chart's own switch (Tasks · Habits · Focus · Sessions, the size of the range switch) at the right. (6) **Nothing yet:** the answer is a quiet sentence ("Nothing recorded yet", "No streak yet"), never a big dash. (7) Spacing on a 4 px rhythm: 16 between blocks, 4 between a label and its number, 12 between a title row and its chart; small charts shrink before anything is cut. |
 ## Use Cases
 
 - **UC-A1** — In Station mode the user sees Analytics in its panel beside the terminal, and hides or shows it with the **Analytics** toggle.
@@ -92,9 +93,15 @@ Feature: Analytics is a fixed window
     When I pick "Tasks" on the Activity page
     Then the measure is set to tasks done
 
+  Scenario: F22 — one layout standard
+    Then every figure is its label above its number, in a band with one cell per figure
+    And the measure switch sits at the right of its chart's title row
+    And with nothing recorded the Hours answer reads "Nothing recorded yet"
+    And no empty message is centred
+
   Scenario: F21 — theme colours only
     Then the Analytics files contain no hex or rgb colour
     And focus, tasks, habits and sessions each have their own theme colour
 ```
 
-Tests: `tests/unit/renderer/analytics.poster.test.tsx` (F16–F21).
+Tests: `tests/unit/renderer/analytics.poster.test.tsx` (F16–F22).

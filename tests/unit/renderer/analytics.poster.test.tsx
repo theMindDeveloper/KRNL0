@@ -123,10 +123,42 @@ describe('F18 — nothing hidden behind "+N"', () => {
 describe('F17 — the pages agree with each other', () => {
   it('the Hours page names the same best hour as the Summary', () => {
     show(board());
-    const facts = Array.from(page('summary').querySelectorAll('.an-fact'));
-    const hourFact = facts.find((f) => f.textContent?.includes('best hour'))!.querySelector('b')!.textContent!;
-    const dayFact = facts.find((f) => f.textContent?.includes('best day'))!.querySelector('b')!.textContent!;
-    expect(screen.getByTestId('analytics-hours-best').textContent).toContain(`${dayFact} ${hourFact}`);
+    const val = (id: string) => screen.getByTestId(id).querySelector('.an-figure__value')!.textContent!;
+    expect(screen.getByTestId('analytics-hours-best').textContent).toContain(`${val('analytics-fact-day')} ${val('analytics-fact-hour')}`);
+  });
+});
+
+describe('F22 — one layout standard on every page', () => {
+  it('every figure is a label above its number, in a band with as many cells as figures', () => {
+    show(board());
+    const band = screen.getByTestId('analytics-summary-figures');
+    expect(band.getAttribute('data-n')).toBe('3');
+    for (const cell of Array.from(band.querySelectorAll('.an-figure'))) {
+      expect(cell.firstElementChild!.className).toBe('an-figure__label');
+      expect(cell.lastElementChild!.className).toBe('an-figure__line');
+    }
+  });
+
+  it('a chart switch sits in the title row of its chart, at the right', () => {
+    show(board());
+    const head = page('activity').querySelector('[data-card-id="overview.activity"] .an-card__head')!;
+    expect(head.firstElementChild!.className).toBe('an-card__title');
+    expect(head.lastElementChild!.classList.contains('an-metrics')).toBe(true);
+  });
+
+  it('with nothing to say yet, the answer is a quiet sentence, not a big dash', () => {
+    show(board({ empty: true }));
+    expect(screen.getByTestId('analytics-hours-best').querySelector('.an-hero__none')!.textContent).toBe('Nothing recorded yet');
+    expect(screen.getByTestId('analytics-hours-best').querySelector('.an-hero__value')).toBeNull();
+    expect(screen.getByTestId('estimates-kpi-accuracy').textContent).toContain('Not enough tracked tasks yet');
+  });
+
+  it('the type scale has four sizes and empty messages are never centred', () => {
+    const css = readFileSync(join(process.cwd(), 'src/renderer/components/nodes/AnalyticsNode/analytics.css'), 'utf8');
+    for (const v of ['--an-fs-answer', '--an-fs-figure', '--an-fs-title', '--an-fs-label']) expect(css).toContain(`${v}:`);
+    const empty = css.split(/\r?\n/).find((l) => l.startsWith('.an-empty {'))!;
+    expect(empty).toContain('text-align: left');
+    expect(empty).not.toContain('margin: auto');
   });
 });
 
