@@ -54,8 +54,8 @@ describe('The thing you do sits in the footer', () => {
   });
   it('the Calendar adds from one field in its header that also searches (owner pick C+, 2026-12-10)', () => {
     const s = src('CalendarNode/index.tsx');
-    const head = s.slice(s.indexOf('className="krnl-node-header kw-head"'));
-    expect(head.slice(0, 4000)).toContain('data-testid="calendar-add-input"');
+    const head = s.slice(s.indexOf('krnl-node-header kw-head'));
+    expect(head.slice(0, 8000)).toContain('data-testid="calendar-add-input"');
     expect(s).toContain('searchCalendar(');
     expect(src('CalendarNode/WeekView.tsx')).not.toContain('data-testid="calendar-new"');
   });

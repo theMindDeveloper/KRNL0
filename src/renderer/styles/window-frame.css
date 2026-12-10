@@ -365,3 +365,8 @@
 .cal-navslot { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .cal-navslot:empty { display: none; }
 .cal-navslot .kw-range__label { padding: 0 4px; font-size: 13px; }
+/* A narrow Calendar header in Day / Month / Year: the field folds to its search
+   button; in use it opens over the line and the date controls step aside. */
+.cal-field.is-folded { position: relative; flex: 0 0 28px; width: 28px; margin: 0 2px 0 4px; padding: 0; justify-content: center; cursor: pointer; }
+.cal-field.is-folded input, .cal-field.is-folded .kw-kbd { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
+.cal-head--searching .cal-navslot, .cal-head--searching .cal-today, .cal-head--searching .cal-viewbtn { display: none; }

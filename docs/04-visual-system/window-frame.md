@@ -12,7 +12,7 @@ Each window used to be built on its own. Switching views sat in four different p
 ┌──────────────────────────────────────────────────────────────┐
 │ ● NAME  context                          [ VIEWS ]  [ ≡ ]    │  header  36px
 ├──────────────────────────────────────────────────────────────┤
-│ ‹  where in time  ›   [Today]                                │  time row 32px (only if it moves in time)
+│ ‹  where in time  ›   [Today]                                │  (2026-12-10: no separate time row — see "Two lines at most")
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  the window's own content                                    │
@@ -30,8 +30,8 @@ Each window used to be built on its own. Switching views sat in four different p
 
 ## Rules
 
-1. **Views go in the header, top right, as one `.kw-views` switch.** Never tabs at the bottom, never loose buttons, never an unlabelled icon row for the main views.
-2. **Adding goes in the footer.** A window with a list or a grid you add to has `add a …` as its last row, with the `↵` hint. No `+` button in a header or a time row.
+1. **Views go in the header, top right, as one `.kw-views` switch** (two or three views: Clock, Habits, Timer, Analytics' range). **The Calendar's four views are one menu button** ("Week ▾"). Never tabs at the bottom, never loose buttons, never an unlabelled icon row for the main views.
+2. **Adding goes in the footer** for Todo and Habits: `add a …` as the last row, with the `↵` hint. **The Calendar adds from its header field, which also searches** (2026-12-10). No `+` button in a header or a time row.
 3. **The main button goes in the footer** (the Timer's START / STOP). Secondary actions sit beside it in the same row at the same height, never as a text link under it.
 4. **One size per kind of control.** Header and time-row buttons are 22px high (`.kw-btn`); footer actions are 30px high (`.kw-action`); the view switch is 22px high.
 5. **A window with nothing to add or do has no footer.** A window that does not move in time has no time row.
@@ -119,9 +119,9 @@ Every window's top and bottom are built from the same parts in the same order. T
 3. **The view switch**, the same control everywhere: a quiet filled bar (28 px), 24 px segments, the chosen view lifted one shade. Not outlined, not lime. Words in normal letters; AM / PM stay capitals.
 4. **At most two icon buttons** at the far right, 28 px, no outline. Settings is the last one.
 
-**Time row (36 px), when a window moves through time:** earlier at the left edge, later at the right edge, the label and **Today** in the middle; a second switch (AM / PM, the range) sits before the right arrow. Arrow buttons are filled; Today is a small filled chip.
+**Where in time (2026-12-10: in the header, no row of its own):** ‹ label › sit in the header line after the name or the field; **Today** is a small filled chip shown only when you are elsewhere; a second switch (AM / PM) sits after them. The Calendar week puts its ‹ › in the corner of the day-names row. (Analytics keeps its page icons and range on a second line.)
 
-**Footer (48 px):** a bar at the bottom edge with a line above it. It holds the add field (Todos, Habits, Calendar; reading font, 13.5 px, with a filled ↵ key) or the main button (Timer). Other actions sit in the same row as quiet filled buttons, 34 px. No second row. **No underlined text links, anywhere.**
+**Footer (48 px):** a bar at the bottom edge with a line above it. It holds the add field (Todos, Habits; reading font, 13.5 px, with a filled ↵ key) or the main button (Timer). Other actions sit in the same row as quiet filled buttons, 34 px. No second row. **No underlined text links, anywhere.**
 
 **Edges:** 16 px at the left, 12 px at the right, 8 px between parts.
 
@@ -156,7 +156,7 @@ The header chrome was taking most of a small Calendar: header, a "Week of …" r
 - **Line 1 is the header and holds where you are in time.** ‹ › and the day, month or year sit in it (Clock, Calendar Day / Month / Year). **Today** is shown only when you are somewhere else.
 - **Line 2 is only for a row the content itself needs**: the Calendar week's day names (its ‹ › sit in that row's corner, so the columns stay over their hours). No separate time row.
 - **The Calendar's field** is in line 1: type a word to find plans and events (results under the field; Enter or a click shows that day); type a time ("Dentist fri 15:00") and its card opens under the field; Enter adds it. `sys cal search <words>` does the same search. There is no add bar at the bottom.
-- **Views with more than two choices are one menu button** ("Week ▾"); two choices (Day / Week, AM / PM) stay a switch.
+- **The Calendar's four views are one menu button** ("Week ▾"); switches of two or three (Day / Week, AM / PM, Habits' Week / Month / Year) stay switches.
 - **A narrow header gives way in this order:** the window's name, then long words (the date gets short, the field's example goes), then two-way switches become one chip (AM / PM → "PM"), then the big-clock icon. Nothing wraps to a third line.
 - **The Clock's plans** stand in columns beside the dial, each joined to the middle of its arc by a thin line; the dial keeps the full height. A side with more plans than fit shows names only. In a narrow, tall window the names sit in a grid under the dial instead.
 - **The any-time strip** under the day names stays (it is where a plan with no hour is dropped), slim when the week has nothing in it.

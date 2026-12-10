@@ -89,14 +89,15 @@ export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: numbe
   const sideDial = Math.max(MIN_DIAL, Math.min(h, w - 2 * Math.max(side('left'), side('right'))));
   // Too little room beside it (a narrow, tall window): the names go under the dial.
   if (sideDial < Math.min(w, h) * 0.7 && h > w * 0.9) {
-    const cols = w >= 330 ? 2 : 1;
+    const cols = w >= 260 ? 2 : 1;
     const sorted = [...tasks].sort((p, q) => p.realStart - q.realStart);
     const rows = Math.ceil(sorted.length / cols);
     let lh = FULL_H;
     let dialPx = Math.min(w, h - rows * lh - 10);
-    if (dialPx < h * 0.5) { lh = NAME_H; dialPx = Math.min(w, h - rows * lh - 10); }
+    // Names only when the dial would get smaller than ~45% of the window's height.
+    if (dialPx < h * 0.45) { lh = NAME_H; dialPx = Math.min(w, h - rows * lh - 10); }
     dialPx = Math.max(MIN_DIAL, dialPx);
-    const gridW = Math.min(w, cols * 200);
+    const gridW = Math.min(w - 8, cols * 200);
     const cellW = (gridW - (cols - 1) * 12) / cols;
     const x0 = (w - gridW) / 2;
     const y0 = dialPx + 10;

@@ -64,6 +64,8 @@ interface MonthViewProps {
   onCommand: (command: string, args?: Record<string, unknown>) => void;
   /** The Calendar header's slot: the month's arrows and name go there (no row of their own). */
   navSlot?: HTMLElement | null;
+  /** A narrow header: the short label ("Dec 2026"). */
+  navCompact?: boolean;
 }
 
 // Week day header labels (Monday-start).
@@ -140,7 +142,7 @@ function formatMonthLabel(anchor: Date): string {
   return anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-export function MonthView({ state, config, onCommand, navSlot }: MonthViewProps) {
+export function MonthView({ state, config, onCommand, navSlot, navCompact = false }: MonthViewProps) {
   const anchor = parseAnchorDate(state.anchorDate);
   // Re-renders at midnight, so the today cell moves with the clock.
   const todayYMD = useLocalDay();
@@ -392,7 +394,7 @@ export function MonthView({ state, config, onCommand, navSlot }: MonthViewProps)
             <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
               <LineGlyph name="chevronLeft" size={13} />
             </button>
-            <span data-testid="month-label" className="kw-range__label" style={{ minWidth: navSlot ? 0 : 110, textAlign: 'center', whiteSpace: 'nowrap' }}>{monthLabel}</span>
+            <span data-testid="month-label" className="kw-range__label" style={{ minWidth: navSlot ? 0 : 110, textAlign: 'center', whiteSpace: 'nowrap' }}>{navCompact ? anchor.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : monthLabel}</span>
             <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
               <LineGlyph name="chevron" size={13} />
             </button>

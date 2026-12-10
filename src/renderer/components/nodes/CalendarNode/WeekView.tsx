@@ -250,6 +250,8 @@ interface WeekViewProps {
   addField?: CalendarAddField;
   /** The Calendar header's slot: the day view's arrows and day go there. */
   navSlot?: HTMLElement | null;
+  /** A narrow header: the day view's short label ("Thu 10", no recorded total). */
+  navCompact?: boolean;
 }
 
 export interface CalendarAddField {
@@ -343,7 +345,7 @@ type HabitScheduleKind = 'weekly' | 'daily';
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars, addField, navSlot }: WeekViewProps) {
+export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars, addField, navSlot, navCompact = false }: WeekViewProps) {
   // Width of the per-day reality rail (left edge of each column), as a CSS
   // length so it scales with the column: wide in the day view (carries a
   // minutes label), at most 12% of a narrow week column (station panels can
@@ -3087,8 +3089,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <>
           <button type="button" className="kw-btn" data-testid="week-prev" onClick={handlePrev} aria-label="Previous day"><CalIcon name="prev" size={13} /></button>
           <span data-testid="week-label" className="kw-range__label" style={{ whiteSpace: 'nowrap' }}>
-            {parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-            {layers.recorded && (() => {
+            {navCompact
+              ? `${parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short' })} ${parseYMD(weekDays[0]!).getDate()}`
+              : parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+            {layers.recorded && !navCompact && (() => {
               const day = weekDays[0]!;
               const min = Math.round((realityByDay.get(day) ?? []).filter((x) => x.kind === 'work').reduce((acc, x) => acc + (x.endMin - x.startMin), 0));
               return min > 0 ? <span data-testid={`week-col-tracked-${day}`} title="Recorded this day" style={{ marginLeft: 8, color: 'var(--ink-3)', fontWeight: 500 }}>{fmtDur(min)}</span> : null;

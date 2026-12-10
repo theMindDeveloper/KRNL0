@@ -128,6 +128,11 @@ export function CalendarNode({
   const [headRef, head] = useElementSize<HTMLDivElement>();
   // A narrow header gives the name up first (window-frame.md).
   const headNarrow = head.width > 0 && head.width < 470;
+  // Day, Month and Year also carry their ‹ label › in the header: in a narrow one
+  // the field folds to its search button and opens over the line while in use.
+  const slotFull = config.view !== 'week';
+  const fieldFolded = headNarrow && slotFull && !focused && q === '';
+  const searching = headNarrow && slotFull && (focused || q !== '');
 
   // Placeholder body — replaced by real views in Slices 2/3/4.
   const renderBody = () => {
@@ -143,6 +148,7 @@ export function CalendarNode({
             onOtherCalendars={openOtherCals}
             addField={addField}
             navSlot={navSlot}
+            navCompact={headNarrow}
           />
         );
       case 'week':
@@ -163,6 +169,7 @@ export function CalendarNode({
             config={config}
             onCommand={onCommand}
             navSlot={navSlot}
+            navCompact={headNarrow}
           />
         );
       case 'year':
@@ -189,12 +196,13 @@ export function CalendarNode({
     >
       {/* window-frame.md — one header line (owner pick C+, 2026-12-10): the name,
           one field that searches and adds, Today when away, the view menu, the menu. */}
-      <div ref={headRef} className="krnl-node-header kw-head">
+      <div ref={headRef} className={`krnl-node-header kw-head${searching ? ' cal-head--searching' : ''}`}>
         <span className="kw-dot" style={{ background: 'var(--cyan)' }} />
         {!headNarrow && <WindowName>Calendar</WindowName>}
         <label
           ref={fieldRef}
-          className={`cal-field nodrag${focused ? ' is-focused' : ''}`}
+          className={`cal-field nodrag${focused ? ' is-focused' : ''}${fieldFolded ? ' is-folded' : ''}`}
+          title={fieldFolded ? 'Search the calendar' : undefined}
           data-testid="calendar-field"
           onMouseDown={(e) => e.stopPropagation()}
         >
@@ -214,7 +222,7 @@ export function CalendarNode({
             <button type="button" className="cal-field__clear" aria-label="Clear" onMouseDown={(e) => e.preventDefault()} onClick={clearField}><LineGlyph name="close" size={11} /></button>
           ) : !headNarrow ? <span className="kw-kbd" aria-hidden>↵</span> : null}
         </label>
-        <span ref={setNavSlot} className="cal-navslot nodrag" onMouseDown={(e) => e.stopPropagation()} />
+        <span ref={setNavSlot} data-compact={headNarrow ? 'true' : undefined} className="cal-navslot nodrag" onMouseDown={(e) => e.stopPropagation()} />
         {awayFromToday && (
           <button type="button" className="kw-btn nodrag cal-today" data-testid="week-today" title="Back to today" onMouseDown={(e) => e.stopPropagation()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>
             Today
@@ -268,7 +276,11 @@ export function CalendarNode({
             className="cal-hits"
             data-testid="calendar-search-results"
             role="listbox"
-            style={{ position: 'fixed', left: r.left, top: r.bottom + 6, width: Math.max(r.width, 300), zIndex: Z.popover }}
+            style={(() => {
+              // On screen: as wide as the field (at least 300, at most the window), never past an edge.
+              const w = Math.min(Math.max(r.width, 300), window.innerWidth - 16);
+              return { position: 'fixed' as const, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 6, width: w, zIndex: Z.popover };
+            })()}
             onMouseDown={(e) => e.preventDefault()}
           >
             {hits.map((h, i) => (
