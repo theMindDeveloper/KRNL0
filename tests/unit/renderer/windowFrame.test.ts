@@ -118,12 +118,12 @@ describe('One name per window; no second summary rows (window-frame.md)', () => 
   it('the Timer shows one progress row (the session dots), not two counters', () => {
     expect(src('PomoNode/index.tsx')).not.toContain('CycleCounter');
   });
-  it('Analytics: pages are a row of icons in the time row, the current one named (owner, 2026-11-20)', () => {
-    expect(src('AnalyticsNode/index.tsx')).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
-    const nav = src('AnalyticsNode/PageNav.tsx');
-    expect(nav).toContain('data-testid={`analytics-page-${p.id}`}');
-    expect(nav).toContain('data-testid="analytics-page-label"');
-    expect(nav).not.toContain('AppSelect');
+  it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 73)', () => {
+    const s = src('AnalyticsNode/index.tsx');
+    expect(s).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
+    expect(s).toContain('role="tablist" aria-label="Chapters"');
+    expect(s).toContain('data-testid={`analytics-chapter-${c.id}`}');
+    expect(s).not.toContain('AppSelect');
   });
   it('Clock: named Clock; no week rings and no "now" box under the dial', () => {
     const s = src('ClockNode/index.tsx');
