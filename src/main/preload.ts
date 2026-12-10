@@ -88,6 +88,18 @@ contextBridge.exposeInMainWorld('krnl', {
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
   // Decision 73 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
+  healthData: (date: string, rangeDays: number): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays),
+  healthConnect: (mode: 'shared' | 'own'): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:connect', mode),
+  healthSync: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:sync'),
+  healthDisconnect: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:disconnect'),
+  healthClients: (): Promise<{ shared: boolean; own: string | null }> => ipcRenderer.invoke('health:clients'),
+  healthFindClient: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:findClient'),
+  healthOpenConsole: (url: string): Promise<void> => ipcRenderer.invoke('health:openConsole', url),
+  onHealthChanged: (cb: () => void): (() => void) => {
+    const h = () => cb();
+    ipcRenderer.on('health:changed', h);
+    return () => { ipcRenderer.removeListener('health:changed', h); };
+  },
   onHealthAssistantConsentRequested: (cb: () => void): (() => void) => {
     const h = () => cb();
     ipcRenderer.on('health:assistantConsentRequested', h);

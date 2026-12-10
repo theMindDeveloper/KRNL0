@@ -36,6 +36,8 @@ const MOTHER_ORDER: MotherEntry[] = [
   { kind: 'term',     label: 'Terminal' },
   // Decision 32 — bottom row, beside the terminal.
   { kind: 'analytics', label: 'Analytics' },
+  // Decision 73 — the Health window (hidden until shown).
+  { kind: 'health', label: 'Health' },
   { kind: 'clock',    label: 'Clock' },
 ];
 
@@ -104,6 +106,13 @@ function Glyph({ kind, active }: { kind: NodeKind | 'canvas'; active: boolean })
         <svg {...common}>
           <path d="M4 4v16h16" />
           <path d="M7 15l4-4 3 3 5-6" />
+        </svg>
+      );
+    case 'health':
+      return (
+        <svg {...common}>
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+          <path d="M3.5 12h5l1.5-2.5 2.5 5 1.5-2.5h6.5" />
         </svg>
       );
     case 'canvas':

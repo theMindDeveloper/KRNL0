@@ -8,6 +8,11 @@
 // `?fixture=<name>` picks the board. Fixtures are built relative to "today" so
 // the week/day views always have something to show.
 
+import { makeDemo } from '../../shared/health/synthetic';
+import { buildHealthReport } from '../../shared/health/engine';
+import { buildDayDetail } from '../../shared/health/dayDetail';
+import { addDaysYMD, localYMD } from '../../shared/ymd';
+
 type Json = Record<string, unknown>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -160,6 +165,8 @@ function stressBoard(): Json {
     span('r7', at(10, 0, -3), at(10, 50, -3), 'work', 't-read-b', 'Read chapter B'),
     span('r8', at(15, 0, -4), at(16, 10, -4), 'work', null, ''),
   ];
+  // Decision 73 — the Health window (hidden until the toolbar shows it; `?health=show` shows it).
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'day', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: new URLSearchParams(location.search).get('health') !== 'show' } });
   nodes.push({
     // Decision 32 — analytics is the seventh mother (slot 'main').
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
@@ -222,6 +229,7 @@ function richBoard(): Json {
 function freshBoard(): Json {
   seq = 0;
   const nodes = mothers();
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'day', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: true } });
   nodes.push({
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
     state: { view: 'estimates', rangeDays: 7, metric: 'taskCount', width: 540, height: 540, hiddenCards: [], pinnedCards: [], settingsOpen: false },
@@ -234,6 +242,25 @@ function freshBoard(): Json {
 }
 
 const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard };
+
+// Demo health data through the real engine (shared/health), for render checks.
+function previewHealth(date: string, rangeDays: number, off: boolean): unknown {
+  const now = Date.now();
+  const today = localYMD(new Date(now));
+  const from = addDaysYMD(today, -(Math.max(14, rangeDays) - 1));
+  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  const daily = { v: 1 as const, days: demo.daily };
+  const report = buildHealthReport({ days: demo.days, daily, spans: demo.spans, from, to: today, now });
+  const stages: Record<string, { deep: number | null; rem: number | null; light: number | null }> = {};
+  for (const d of report.days) { const sl = demo.daily[d.date]?.sleep; stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null }; }
+  return {
+    state: off ? { v: 1, connected: false } : { v: 1, connected: true, mode: 'shared', account: 'student@gmail.com', scopes: ['metrics', 'activity', 'sleep', 'settings'], devices: [{ id: 'd1', model: 'Fitbit Air', battery: 82, lastSyncTime: new Date(now - 4 * 60_000).toISOString() }], lastSyncAt: new Date(now - 4 * 60_000).toISOString() },
+    storedDays: off ? 0 : demo.days.length,
+    report,
+    day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
+    stages,
+  };
+}
 
 export function installPreviewBridge(): void {
   const name = new URLSearchParams(location.search).get('fixture') ?? 'stress';
@@ -300,6 +327,17 @@ export function installPreviewBridge(): void {
     clipboardReadText: async () => '',
     clipboardWriteText: noop,
     sysRun: async () => ({ ok: false, message: 'preview mode — no krnl' }),
+    // Decision 73 — the Health window on demo data (`?health=off` shows the not-connected state).
+    healthData: async (date: string, rangeDays: number) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off'),
+    healthConnect: async () => ({ ok: true, message: 'Preview: connecting opens Google in the app.' }),
+    healthSync: async () => ({ ok: true, message: 'Preview: synced.' }),
+    healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
+    healthClients: async () => ({ shared: true, own: null }),
+    healthFindClient: async () => ({ ok: false, message: 'Preview: no Downloads folder here.' }),
+    healthOpenConsole: noop,
+    healthAssistantConsent: async () => true,
+    onHealthChanged: () => () => {},
+    onHealthAssistantConsentRequested: () => () => {},
   };
   window.krnl = bridge as unknown as KrnlBridge;
 }

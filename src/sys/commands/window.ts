@@ -43,8 +43,9 @@ const WINDOW_KINDS: Record<string, string> = {
   clock: 'clock',
   terminal: 'term', term: 'term',
   analytics: 'analytics',
+  health: 'health', watch: 'health', fitbit: 'health',
 };
-const WINDOW_NAMES = 'todo, timer, habits, calendar, clock, terminal, analytics';
+const WINDOW_NAMES = 'todo, timer, habits, calendar, clock, terminal, analytics, health';
 
 function motherOf(board: RawBoard, name: string | undefined): AnyNode | string {
   const kind = name ? WINDOW_KINDS[name.toLowerCase()] : undefined;

@@ -62,6 +62,7 @@ const INITIAL_DIMS_BY_KIND: Record<string, { width: number; height: number }> = 
   'image':       { width: 240, height: 180 },
   'frame':       { width: 360, height: 240 },
   'analytics':   { width: 540, height: 540 },
+  'health':      { width: 540, height: 700 }, // Decision 73: taller, so every view fits (F20)
   'media':       { width: 480, height: 300 },
 };
 
@@ -91,7 +92,7 @@ export function toRfNode(
   // 2026-05-18: Analytics is no longer user-resizable — always lock to its
   // initial 540×540 box regardless of any state.width/height left over from
   // older boards. Internal scroll handles overflow.
-  const lockSize = node.kind === 'analytics';
+  const lockSize = node.kind === 'analytics' || node.kind === 'health';
   // Decision 60 — a window with its own size (the Calendar, resized on the canvas).
   const canvasSize = node.isMother && (RESIZABLE_MOTHERS.has(node.kind) || (node.config as { canvasSize?: unknown } | undefined)?.canvasSize) ? motherSizeOf(node) : undefined;
   const w = canvasSize ? canvasSize.width : lockSize ? initialDims?.width : stateAny.width ?? initialDims?.width;

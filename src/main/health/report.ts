@@ -1,0 +1,85 @@
+// Health reports from the files beside the board (Decision 73). Shared by the
+// sys CLI (`krnl health …`) and the Health window (IPC), so both show the same
+// numbers. Pure fs + the pure engine: no Electron.
+
+import { existsSync, readdirSync, statSync } from 'fs';
+import { dirname, join } from 'path';
+import { HealthStore, healthDirOf } from './store';
+import { queryTimeLog } from '../persistence/timelog';
+import { foldTimeLog } from '../../shared/timelog';
+import { addDaysYMD, localYMD } from '../../shared/ymd';
+import { BASELINE_DAYS, buildHealthReport, type HealthReport } from '../../shared/health/engine';
+import { workSpansOf } from '../../shared/health/spans';
+import { utcDateOf } from '../../shared/health/minutes';
+import { buildDayDetail } from '../../shared/health/dayDetail';
+import { DAY_MS, type WorkSpan } from '../../shared/health/types';
+import type { HealthDayDetail, HealthWindowData } from '../../shared/health/window';
+
+export const localStart = (ymd: string): number => {
+  const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d).getTime();
+};
+
+export interface LoadedReport {
+  store: HealthStore;
+  report: HealthReport;
+  spans: WorkSpan[];
+}
+
+/** Work spans from the time log (plus demo sessions while demo data is shown). */
+export function spansFor(boardPath: string, store: HealthStore, from: string, to: string): WorkSpan[] {
+  let spans: WorkSpan[] = [];
+  try {
+    spans = workSpansOf(foldTimeLog(queryTimeLog(dirname(boardPath), from, to), { fromYMD: from, toYMD: to }).spans);
+  } catch { /* no log yet */ }
+  if (store.readState().demo) spans = [...spans, ...store.readDemoSpans()].sort((a, b) => a.start - b.start);
+  return spans;
+}
+
+export function loadHealthReport(boardPath: string, from: string, to: string, now = Date.now()): LoadedReport {
+  const store = new HealthStore(healthDirOf(boardPath));
+  const winFrom = addDaysYMD(from, -BASELINE_DAYS - 1);
+  const days = store.readDays(utcDateOf(localStart(winFrom) - DAY_MS), utcDateOf(localStart(to) + 2 * DAY_MS));
+  const spans = spansFor(boardPath, store, winFrom, to);
+  const report = buildHealthReport({ days, daily: store.readDaily(), spans, from, to, now });
+  return { store, report, spans };
+}
+
+/** The newest Google client file in a folder (`health setup --find`, the window's own-project card). */
+export function findClientFile(dir: string): string | null {
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir)
+    .filter((f) => /^client_secret_.*\.json$/i.test(f))
+    .map((f) => ({ f: join(dir, f), t: statSync(join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.t - a.t);
+  return files[0]?.f ?? null;
+}
+
+export type { HealthDayDetail, HealthWindowData };
+
+export function healthDayDetail(_boardPath: string, date: string, loaded: LoadedReport, now = Date.now()): HealthDayDetail {
+  const { store, report, spans } = loaded;
+  const a = localStart(date);
+  return buildDayDetail({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(a + 2 * DAY_MS)), daily: store.readDaily(), spans, report, date, now });
+}
+
+/** Everything the Health window needs in one call. */
+export function healthWindowData(boardPath: string, opts: { date: string; rangeDays: number }, now = Date.now()): HealthWindowData {
+  const today = localYMD(new Date(now));
+  const to = opts.date > today ? today : opts.date;
+  const from = addDaysYMD(today, -(Math.max(14, opts.rangeDays) - 1));
+  const loaded = loadHealthReport(boardPath, from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13), today, now);
+  const daily = loaded.store.readDaily().days;
+  const stages: HealthWindowData['stages'] = {};
+  for (const d of loaded.report.days) {
+    const sl = daily[d.date]?.sleep;
+    stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null };
+  }
+  return {
+    state: loaded.store.readState(),
+    storedDays: loaded.store.listDays().length,
+    report: loaded.report,
+    day: healthDayDetail(boardPath, to, loaded, now),
+    stages,
+  };
+}

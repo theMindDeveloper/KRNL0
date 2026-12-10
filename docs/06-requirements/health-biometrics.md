@@ -43,6 +43,21 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F16 | **Demo data.** `krnl health demo [--days N]` writes synthetic minutes and nights around the board's real work spans (only when not connected, and over stored real data only with `--yes`), marked as demo everywhere, so the window can be designed and tested without a watch. `forget` removes it. |
 | F17 | **The assistant asks once.** `bin/krnl.js` marks a command run by an AI assistant (`CLAUDECODE`, `AI_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `KRNL0_ASSISTANT` in its environment). Until the user has answered, every health read from an assistant (`brief`, `sessions`, `session`, `day`, `nights`, `tags`, `insights`, `export`, `probe`) is refused with exit code 3 and words for the assistant to ask the user; the app sends `health:assistantConsentRequested` to the window, which shows the question once (its design comes with the Health window). The answer is kept in `health/state.json` (`assistant: allowed / denied`). Only the user answers: in the window (IPC `health:assistantConsent`) or by typing `krnl health assistant allow|deny|reset`, which is refused when an assistant runs it. Denied: the assistant is told not to ask again. Commands the user types are never gated. This is a privacy guard, not a security wall: a program that hides its environment is not caught. |
 
+### The Health window (design approved by the owner, 2026-12-11: draft "KRNL0 Health window", black Obsidian Fitbit Air on the KRNL0-lime stage)
+
+| # | Requirement |
+|---|---|
+| F18 | **A window of its own.** A fixed window `mother-health` (like Analytics): Station toolbar toggle **Health**, Free canvas node (520 x 680), My layout, phone window slot, `krnl window show health`, `krnl show health`. Hidden by default in the Classic Station layout. Older boards get it by migration. |
+| F19 | **The frame standard.** Header: status dot, **Health**, the view switch **Day / Nights / Patterns**, Sync, Device and settings. Time row: the day (Day), the last 14 nights (Nights), 14 / 30 / 90 days (Patterns). No footer except when not connected. |
+| F20 | **Every view fits its window.** Rows add up to the window: no scrolling and no empty bands in the narrow (520) and wide (900) sizes. Wide windows put the chart on the left and the device and sessions on the right. |
+| F21 | **Day.** The device panel (the Fitbit Air turning on the KRNL0-lime stage, name, last sync, battery, steps, heart rate now), four solid stat cards (Study, Load, Calm, Night), the heartline (5-minute heart rate, the calm line, each session's lift filled from calm to hot with its load badge, sleep and walks marked, a reading on hover), and the day's sessions (tag icon, time, length, bpm over calm, load pill). A session opens its card (5-minute bars, time, load, over calm, climb, came down after). |
+| F22 | **Nights.** Four stat cards (HRV, Resting, Sleep, Strained), 14 nights of sleep stages with the HRV line over its usual band and a readiness dot per night, and last night's reasons. |
+| F23 | **Patterns.** Four stat cards (Sessions, Load, Climbs at, Recovery), load by tag, where sessions start to climb (wide windows), and the findings with their confidence. |
+| F24 | **Not connected.** The Fitbit Air on the lime stage, one sentence, **Connect Google Health** and **Use my own Google project** (the six steps, each with Open, and the key file found in Downloads). |
+| F25 | **Device card.** The Fitbit Air, battery, last sync, band, account, **Sync now**, **Disconnect**. |
+| F26 | **The assistant's question (F17) in the window.** When the assistant asks for health data the Health window opens with the one-time card: what it reads, where it goes, **Allow** / **Not now**. |
+| F27 | **The device is a real render.** The Fitbit Air is a Blender model built from Google's product photos (`.design/health/blender/fitbit_air.py`), shown as a 36-frame turntable (24-frame close-up in the device strip) that turns slowly and follows a drag; still under reduced motion. |
+
 ## Non-Functional Requirements
 
 | # | Requirement |

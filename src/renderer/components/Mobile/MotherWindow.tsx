@@ -10,7 +10,7 @@ import { MotherFrameStationContext, MOTHER_TOTAL } from '../nodes/MotherFrame';
 import { makeCommandHandler } from '../Canvas/commandDispatch';
 import { SLOT_INDEX, resolveStationSlot } from '../Station/SlotResolver';
 
-export type MotherKind = 'pomo' | 'todo' | 'habit' | 'calendar' | 'clock' | 'analytics';
+export type MotherKind = 'pomo' | 'todo' | 'habit' | 'calendar' | 'clock' | 'analytics' | 'health';
 
 export interface MotherWindowProps {
   kind: MotherKind;

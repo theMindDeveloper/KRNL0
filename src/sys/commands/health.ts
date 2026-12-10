@@ -8,6 +8,7 @@ import { homedir } from 'os';
 import type { SysResult } from '../SysFacade';
 import type { HealthPort } from '../../shared/health/port';
 import { HealthStore, healthDirOf } from '../../main/health/store';
+import { findClientFile, loadHealthReport, localStart, type LoadedReport } from '../../main/health/report';
 import { queryTimeLog } from '../../main/persistence/timelog';
 import { foldTimeLog } from '../../shared/timelog';
 import { addDaysYMD, isValidYMD, localYMD } from '../../shared/ymd';
@@ -79,32 +80,8 @@ function rangeOf(args: readonly string[], dflt: number): number | string {
 
 // ── loading ──────────────────────────────────────────────────────────────────
 
-const localStart = (ymd: string): number => { const [y, m, d] = ymd.split('-').map(Number) as [number, number, number]; return new Date(y, m - 1, d).getTime(); };
-
-interface Loaded {
-  store: HealthStore;
-  report: HealthReport;
-  spans: WorkSpan[];
-}
-
-function spansFor(ctx: HealthCtx, store: HealthStore, from: string, to: string): WorkSpan[] {
-  const boardDir = dirname(ctx.boardPath);
-  let spans: WorkSpan[] = [];
-  try {
-    const entries = queryTimeLog(boardDir, from, to);
-    spans = workSpansOf(foldTimeLog(entries, { fromYMD: from, toYMD: to }).spans);
-  } catch { /* no log yet */ }
-  if (store.readState().demo) spans = [...spans, ...store.readDemoSpans()].sort((a, b) => a.start - b.start);
-  return spans;
-}
-
-function load(ctx: HealthCtx, from: string, to: string): Loaded {
-  const store = new HealthStore(healthDirOf(ctx.boardPath));
-  const winFrom = addDaysYMD(from, -BASELINE_DAYS - 1);
-  const days = store.readDays(utcDateOf(localStart(winFrom) - DAY_MS), utcDateOf(localStart(to) + 2 * DAY_MS));
-  const spans = spansFor(ctx, store, winFrom, to);
-  const report = buildHealthReport({ days, daily: store.readDaily(), spans, from, to, now: ctx.now?.() ?? Date.now() });
-  return { store, report, spans };
+function load(ctx: HealthCtx, from: string, to: string): LoadedReport {
+  return loadHealthReport(ctx.boardPath, from, to, ctx.now?.() ?? Date.now());
 }
 
 const today = (ctx: HealthCtx): string => localYMD(new Date(ctx.now?.() ?? Date.now()));
@@ -137,15 +114,7 @@ export const SETUP_GUIDE = [
   'Shortcut for steps 1–2 if you use the gcloud tool:  gcloud projects create krnl0-health-<something> && gcloud services enable health.googleapis.com --project krnl0-health-<something>',
 ].join('\n');
 
-/** The newest Google client file in a folder (F2 "--find"). */
-export function findClientFile(dir: string): string | null {
-  if (!existsSync(dir)) return null;
-  const files = readdirSync(dir)
-    .filter((f) => /^client_secret_.*\.json$/i.test(f))
-    .map((f) => ({ f: join(dir, f), t: statSync(join(dir, f)).mtimeMs }))
-    .sort((a, b) => b.t - a.t);
-  return files[0]?.f ?? null;
-}
+export { findClientFile };
 
 // ── commands ─────────────────────────────────────────────────────────────────
 

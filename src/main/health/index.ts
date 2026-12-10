@@ -5,6 +5,9 @@
 import { app, ipcMain, safeStorage, shell } from 'electron';
 import { getMainWindow } from '../mainWindow';
 import { writeFileSync } from 'fs';
+import { join } from 'path';
+import { homedir } from 'os';
+import { findClientFile, healthWindowData } from './report';
 import { HealthService } from './service';
 import { setHealth } from './registry';
 
@@ -34,9 +37,29 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:assistantConsentRequested');
     },
+    onChanged: () => {
+      const w = getMainWindow();
+      if (w && !w.isDestroyed()) w.webContents.send('health:changed');
+    },
   });
   const svc = service;
   ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
+  // The Health window (health-biometrics F18-F27). Reads come from the files; actions go through the service.
+  ipcMain.handle('health:data', (_e, date: unknown, rangeDays: unknown) =>
+    healthWindowData(deps.boardPath(), { date: typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10), rangeDays: [14, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30 }));
+  ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
+  ipcMain.handle('health:sync', () => svc.sync());
+  ipcMain.handle('health:disconnect', () => svc.disconnect());
+  ipcMain.handle('health:clients', () => svc.clients());
+  ipcMain.handle('health:findClient', async () => {
+    const f = findClientFile(join(homedir(), 'Downloads'));
+    if (!f) return { ok: false, message: 'No client_secret_….json in Downloads yet.' };
+    return svc.useOwnClient(f);
+  });
+  // Only Google Cloud console pages (the own-project steps) open from here.
+  ipcMain.handle('health:openConsole', (_e, url: unknown) => {
+    if (typeof url === 'string' && /^https:\/\/console\.cloud\.google\.com\//.test(url)) void shell.openExternal(url);
+  });
   setHealth(service);
   service.start();
   return service;

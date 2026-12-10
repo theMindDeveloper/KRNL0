@@ -49,6 +49,8 @@ export interface HealthServiceDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Ask the window to show the one-time "may the assistant read your health data?" question. */
   askConsent?: () => void;
+  /** New data was stored (the Health window reloads). */
+  onChanged?: () => void;
 }
 
 export class HealthService implements HealthPort {
@@ -184,6 +186,7 @@ export class HealthService implements HealthPort {
     this.writeFile(f);
     this.tokens = null;
     this.store().patchState({ connected: false, account: undefined, healthUserId: undefined, scopes: undefined });
+    this.deps.onChanged?.();
     return { ok: true, message: 'Signed out of Google Health. Your stored health data stays until `krnl health forget --yes`.' };
   }
 
@@ -333,6 +336,7 @@ export class HealthService implements HealthPort {
       store.patchState({ lastSyncError: message, ...(err instanceof SignInExpired ? { connected: false } : {}) });
       return { ok: false, reason: err instanceof SignInExpired ? 'signIn' : 'failed', message };
     }
+    this.deps.onChanged?.();
     const hours = Math.round(summary.heartRateMinutes / 60);
     return {
       ok: true,
