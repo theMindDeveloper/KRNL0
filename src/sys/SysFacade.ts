@@ -65,6 +65,8 @@ import {
 import type { AnalyticsCtx } from './commands/analytics';
 import { logTail, logStats, requiresRenderer as logRequiresRenderer } from './commands/log';
 import { themeShow, themeFrames } from './commands/theme';
+import { runHealth } from './commands/health';
+import type { HealthPort } from '../shared/health/port';
 import { resolveFrameStyleId } from '../shared/frameStyles';
 import type { ThemeCtx } from './commands/theme';
 import {
@@ -101,6 +103,8 @@ export interface SysFacadeDeps {
   sync?: SyncPort;
   /** Decision 64: calendar links (main only). */
   calendars?: CalendarLinksPort;
+  /** Decision 73: Google Health (main only; absent in tests / headless: reads still work from files). */
+  health?: HealthPort;
   /** Decision 37: the floating pocket timer (main only; absent in tests / headless). */
   pocket?: PocketPort;
   /** Decision 38: launch info and app prefs (main only; absent in tests / headless). */
@@ -155,6 +159,7 @@ export class SysFacade {
       ...(deps?.updater ? { updater: deps.updater } : {}),
       ...(deps?.sync ? { sync: deps.sync } : {}),
       ...(deps?.calendars ? { calendars: deps.calendars } : {}),
+      ...(deps?.health ? { health: deps.health } : {}),
       ...(deps?.pocket ? { pocket: deps.pocket } : {}),
       ...(deps?.appState ? { appState: deps.appState } : {}),
     };
@@ -668,6 +673,10 @@ export class SysFacade {
         case 'mediaTitle': return windowCmd.mediaTitle(wctx, command.id, command.title);
         case 'imageAlt': return windowCmd.imageAlt(wctx, command.id, command.alt);
       }
+    }
+
+    if (command.kind === 'health') {
+      return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}) }, command.sub, command.args);
     }
 
     if (command.kind === 'analytics') {

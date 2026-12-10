@@ -12,6 +12,8 @@ export default defineConfig({
     // (an installed app's client: not secret). Empty = Google sign-in not set up.
     define: {
       __KRNL0_GOOGLE_CLIENT__: JSON.stringify({ id: process.env.KRNL0_GOOGLE_CLIENT_ID ?? '', secret: process.env.KRNL0_GOOGLE_CLIENT_SECRET ?? '' }),
+      // Decision 73: the shared Google Health client (its own Cloud project, apart from the calendar's).
+      __KRNL0_HEALTH_CLIENT__: JSON.stringify({ id: process.env.KRNL0_HEALTH_CLIENT_ID ?? '', secret: process.env.KRNL0_HEALTH_CLIENT_SECRET ?? '' }),
     },
     build: {
       rollupOptions: {

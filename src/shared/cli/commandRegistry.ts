@@ -158,6 +158,28 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     ],
   },
   {
+    group: 'health',
+    summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 73)',
+    subcommands: [
+      { name: 'status', usage: 'health status [--json]', summary: 'Connection, device and battery, last sync, days stored' },
+      { name: 'setup', usage: 'health setup [--client <file> | --find]', summary: 'Use your own Google project (no 100-user limit). Without a file: the steps, with links' },
+      { name: 'connect', usage: 'health connect [shared|own] [--days N]', summary: 'Sign in with Google (the browser opens) and read the last N days (default 14, max 90)' },
+      { name: 'sync', usage: 'health sync [--days N] [--json]', summary: 'Read new data now (also every 15 minutes while the app is open)' },
+      { name: 'disconnect', usage: 'health disconnect', summary: 'Sign out; stored data stays until forget' },
+      { name: 'brief', usage: 'health brief [--range N] [--json]', summary: 'One page with everything: status, baseline, last night, findings, loaded sessions, tags. Start here' },
+      { name: 'sessions', usage: 'health sessions [--range N] [--tag t] [--json]', summary: 'Each study session: load 0-100, bpm over your calm baseline, drift' },
+      { name: 'session', usage: 'health session <id> [--json]', summary: 'One session in 5-minute steps (id from health sessions, prefix ok)' },
+      { name: 'day', usage: 'health day [YYYY-MM-DD|today|yesterday] [--json]', summary: 'Readiness, sleep, sessions and heart rate per hour for a day' },
+      { name: 'nights', usage: 'health nights [--range N] [--json]', summary: 'Readiness per night: HRV against its usual band, resting heart rate, sleep' },
+      { name: 'tags', usage: 'health tags [--range N] [--json]', summary: 'Load per tag' },
+      { name: 'insights', usage: 'health insights [--range N] [--json]', summary: 'Patterns (tag, time of day, climb point, sleep, readiness, recovery) with n and confidence' },
+      { name: 'export', usage: 'health export --out <file.csv> [--range N]', summary: 'Every stored minute with the session it belongs to' },
+      { name: 'forget', usage: 'health forget --yes', summary: 'Delete the stored health data on this computer' },
+      { name: 'demo', usage: 'health demo [--days N] [--seed n]', summary: 'Synthetic data (marked demo) to try it without a watch; not while connected' },
+      { name: 'probe', usage: 'health probe [--date YYYY-MM-DD]', summary: 'Raw Google answers for one UTC day, to check the connection' },
+    ],
+  },
+  {
     group: 'analytics',
     summary: 'Analytics reads from board state (headless-capable)',
     subcommands: [

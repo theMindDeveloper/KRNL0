@@ -1,0 +1,112 @@
+// Study biometrics (Decision 73, docs/06-requirements/health-biometrics.md).
+// Shared types for what KRNL0 stores from Google Health and what the
+// analytics give back. Pure: no fs, no Electron, no React.
+
+/** Minutes in a UTC day; every minute file holds arrays of this length. */
+export const MINUTES_PER_DAY = 1440;
+export const MINUTE_MS = 60_000;
+export const DAY_MS = 86_400_000;
+
+/**
+ * One UTC day of minutes (F5). Index i = minute i after 00:00 UTC. `null` =
+ * nothing measured that minute. Heart rate is folded from every sample in the
+ * minute; steps are summed; HRV (RMSSD, ms) is the mean of the minute's samples.
+ */
+export interface MinuteDay {
+  v: 1;
+  /** UTC date, YYYY-MM-DD. */
+  date: string;
+  hr: Array<number | null>;
+  hrMin: Array<number | null>;
+  hrMax: Array<number | null>;
+  /** Samples folded into the minute. */
+  hrN: Array<number | null>;
+  steps: Array<number | null>;
+  hrv: Array<number | null>;
+  /** Share (0–1) of the minute's heart-rate samples Google marked as moving (motion context); absent on older files. */
+  move?: Array<number | null>;
+  /** Synthetic (krnl health demo, F16). */
+  demo?: boolean;
+}
+
+export interface SleepNight {
+  /** ISO start / end of the main sleep. */
+  start: string;
+  end: string;
+  minutesAsleep: number;
+  minutesAwake: number;
+  minutesInBed: number;
+  /** asleep ÷ in bed, 0–1. */
+  efficiency: number;
+  deepMin?: number;
+  lightMin?: number;
+  remMin?: number;
+  /** Times woken (AWAKE stages). */
+  wakeCount?: number;
+  minutesToFallAsleep?: number;
+}
+
+/** Daily values (civil date of the wearer, the day the night ends on). */
+export interface DailyHealth {
+  restingHr?: number;
+  /** Nightly HRV, RMSSD in ms. */
+  hrvRmssd?: number;
+  hrvDeepRmssd?: number;
+  nonRemHr?: number;
+  respRate?: number;
+  spo2?: number;
+  /** Sleep skin-temperature change from the personal baseline, °C. */
+  tempDelta?: number;
+  sleep?: SleepNight;
+  demo?: boolean;
+}
+
+export interface DailyFile {
+  v: 1;
+  days: Record<string, DailyHealth>;
+}
+
+export type HealthMode = 'shared' | 'own';
+
+export type HealthScopeKey = 'metrics' | 'activity' | 'sleep' | 'settings';
+
+export interface PairedDevice {
+  id: string;
+  model: string;
+  type?: string;
+  battery?: number;
+  batteryStatus?: string;
+  lastSyncTime?: string;
+}
+
+/** Sync state, not secret (F6). */
+export interface HealthState {
+  v: 1;
+  connected: boolean;
+  mode?: HealthMode;
+  account?: string;
+  healthUserId?: string;
+  scopes?: HealthScopeKey[];
+  devices?: PairedDevice[];
+  /** Last finished sync (ISO). */
+  lastSyncAt?: string;
+  lastSyncError?: string;
+  /** Last UTC day fully read for minute types (YYYY-MM-DD). */
+  minutesThrough?: string;
+  /** Last civil day read for daily types. */
+  dailyThrough?: string;
+  /** Data came from krnl health demo. */
+  demo?: boolean;
+}
+
+/** A work span from the time log, as the analytics need it. */
+export interface WorkSpan {
+  id: string;
+  taskId: string | null;
+  label: string;
+  tag: string | null;
+  kind: 'work' | 'break';
+  /** ms epoch */
+  start: number;
+  end: number;
+}

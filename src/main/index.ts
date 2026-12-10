@@ -17,6 +17,7 @@ import { initUpdater } from './updater';
 import { initSync } from './sync';
 import { notifyBoardChanged, BOARD_PATH } from './boardIo';
 import { initCalendars } from './calendars';
+import { initHealth } from './health';
 import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import { attachMainWindow, initPocket, registerPocketSettings, setPocketPort } from './pocket';
 import { startReminders } from './reminders';
@@ -328,6 +329,8 @@ app.whenReady().then(async () => {
   initSync({ boardDir: getBoardDir(), notifyBoardChanged, switchToBoard: (id) => switchBoardAndReload(id).ok });
   // Decision 64: calendar links of the open board, checked every 15 minutes.
   initCalendars({ boardPath: () => BOARD_PATH, boardDir: getBoardDir, notifyBoardChanged });
+  // Decision 73: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
+  initHealth({ boardPath: () => BOARD_PATH });
 
   // Only the packaged path needs the local renderer server; dev uses Vite.
   if (process.env['NODE_ENV'] !== 'development') {

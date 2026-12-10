@@ -1,4 +1,5 @@
 export type SysCommand =
+  | { kind: 'health'; sub: string | undefined; args: string[] }
   // Audit #52 — window actions that had no command (commands/window.ts).
   | { kind: 'window'; sub: 'list'; json: boolean }
   | { kind: 'window'; sub: 'show' | 'hide'; name: string | undefined }
@@ -298,6 +299,8 @@ const BOOLEAN_FLAGS = new Set([
   // These swallowed the next word (`habit rest --off Run` read "--off" as the habit).
   // (--note takes a value in `show`; `text look --note` reads its id below.)
   'sticky', 'off', 'yes', 'link', 'bypass',
+  // health setup --find
+  'find',
 ]);
 
 /**
@@ -1140,6 +1143,9 @@ export class SysParser {
         return { kind: 'frame', sub: 'fit', ref: rest[0], padding: numFlag(rest, 'padding') };
       }
     }
+
+    // Decision 73 — Google Health × study sessions (flags parsed in commands/health.ts).
+    if (cmd === 'health') return { kind: 'health', sub, args: rest };
 
     // Decision 29 — analytics reads
     if (cmd === 'analytics') {

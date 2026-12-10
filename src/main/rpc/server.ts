@@ -16,6 +16,7 @@ import { notifyBoardChanged, windowViewSize } from '../boardIo';
 import { getUpdater } from '../updater';
 import { getSync } from '../sync';
 import { getCalendars } from '../calendars/registry';
+import { getHealth } from '../health/registry';
 
 export interface RpcServer {
   socketPath: string;
@@ -108,6 +109,7 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
           const updater = getUpdater();
           const sync = getSync();
           const calendars = getCalendars();
+          const health = getHealth();
           const pocket = getPocket();
           const facade = new SysFacade({
             boardPath,
@@ -117,7 +119,8 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
             ...(dispatch ? { cliDispatch: dispatch } : {}),
             ...(updater ? { updater } : {}),
             ...(sync ? { sync } : {}),
-      ...(calendars ? { calendars } : {}),
+            ...(calendars ? { calendars } : {}),
+            ...(health ? { health } : {}),
             ...(pocket ? { pocket } : {}),
             appState: appStatePort,
           });

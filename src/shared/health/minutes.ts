@@ -1,0 +1,170 @@
+// Folding raw Google Health samples into minutes (F4, F5), and reading a run of
+// minute days back as one continuous series for the analytics. Pure.
+
+import { DAY_MS, MINUTES_PER_DAY, MINUTE_MS, type MinuteDay } from './types';
+
+export interface HrSample { t: number; bpm: number; /** Google's motion context said the wearer was moving. */ moving?: boolean }
+export interface HrvSample { t: number; rmssd: number }
+export interface StepsInterval { start: number; end: number; count: number }
+
+const nulls = (): Array<number | null> => new Array<number | null>(MINUTES_PER_DAY).fill(null);
+
+export function emptyDay(date: string): MinuteDay {
+  return { v: 1, date, hr: nulls(), hrMin: nulls(), hrMax: nulls(), hrN: nulls(), steps: nulls(), hrv: nulls() };
+}
+
+/** 00:00 UTC of a YYYY-MM-DD, in ms. */
+export function utcDayStart(date: string): number {
+  return Date.parse(`${date}T00:00:00Z`);
+}
+
+export function utcDateOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Every UTC date from `from` to `to` inclusive. */
+export function utcDates(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let t = utcDayStart(from), end = utcDayStart(to); t <= end; t += DAY_MS) out.push(utcDateOf(t));
+  return out;
+}
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/** Heart rate of one UTC day, folded per minute (mean, min, max, count). Samples outside the day are ignored. */
+export function foldHeartRate(date: string, samples: readonly HrSample[]): Pick<MinuteDay, 'hr' | 'hrMin' | 'hrMax' | 'hrN' | 'move'> {
+  const start = utcDayStart(date);
+  const sum = new Array<number>(MINUTES_PER_DAY).fill(0);
+  const moving = new Array<number>(MINUTES_PER_DAY).fill(0);
+  let anyMotion = false;
+  const out = { hr: nulls(), hrMin: nulls(), hrMax: nulls(), hrN: nulls() };
+  for (const s of samples) {
+    if (!Number.isFinite(s.bpm) || s.bpm < 25 || s.bpm > 240) continue;
+    const i = Math.floor((s.t - start) / MINUTE_MS);
+    if (i < 0 || i >= MINUTES_PER_DAY) continue;
+    sum[i]! += s.bpm;
+    if (s.moving !== undefined) anyMotion = true;
+    if (s.moving) moving[i]! += 1;
+    out.hrN[i] = (out.hrN[i] ?? 0) + 1;
+    out.hrMin[i] = Math.min(out.hrMin[i] ?? Infinity, s.bpm);
+    out.hrMax[i] = Math.max(out.hrMax[i] ?? -Infinity, s.bpm);
+  }
+  for (let i = 0; i < MINUTES_PER_DAY; i++) {
+    const n = out.hrN[i];
+    if (n) out.hr[i] = round1(sum[i]! / n);
+  }
+  if (!anyMotion) return out;
+  return { ...out, move: out.hrN.map((n, i) => (n ? Math.round((100 * moving[i]!) / n) / 100 : null)) };
+}
+
+/** HRV samples of one UTC day, mean RMSSD per minute. */
+export function foldHrv(date: string, samples: readonly HrvSample[]): Array<number | null> {
+  const start = utcDayStart(date);
+  const sum = new Array<number>(MINUTES_PER_DAY).fill(0);
+  const n = new Array<number>(MINUTES_PER_DAY).fill(0);
+  for (const s of samples) {
+    if (!Number.isFinite(s.rmssd) || s.rmssd <= 0 || s.rmssd > 300) continue;
+    const i = Math.floor((s.t - start) / MINUTE_MS);
+    if (i < 0 || i >= MINUTES_PER_DAY) continue;
+    sum[i]! += s.rmssd;
+    n[i]! += 1;
+  }
+  return n.map((c, i) => (c ? round1(sum[i]! / c) : null));
+}
+
+/**
+ * Step intervals of one UTC day, per minute. An interval longer than a minute
+ * is spread over the minutes it covers by overlap, so totals stay exact.
+ */
+export function foldSteps(date: string, intervals: readonly StepsInterval[]): Array<number | null> {
+  const start = utcDayStart(date);
+  const end = start + DAY_MS;
+  const out = new Array<number>(MINUTES_PER_DAY).fill(0);
+  const seen = new Array<boolean>(MINUTES_PER_DAY).fill(false);
+  for (const iv of intervals) {
+    if (!Number.isFinite(iv.count) || iv.count < 0 || !(iv.end > iv.start)) continue;
+    const a = Math.max(iv.start, start);
+    const b = Math.min(iv.end, end);
+    if (b <= a) continue;
+    const len = iv.end - iv.start;
+    for (let i = Math.floor((a - start) / MINUTE_MS); i < MINUTES_PER_DAY && start + i * MINUTE_MS < b; i++) {
+      const ms = Math.max(a, start + i * MINUTE_MS);
+      const me = Math.min(b, start + (i + 1) * MINUTE_MS);
+      if (me <= ms) continue;
+      out[i]! += (iv.count * (me - ms)) / len;
+      seen[i] = true;
+    }
+  }
+  return out.map((v, i) => (seen[i] ? Math.round(v) : null));
+}
+
+/**
+ * Rebuild a day (F4): each type given replaces that type's arrays entirely;
+ * a type not given (its fetch failed or its scope is off) keeps what `prev` had.
+ */
+export function buildDay(
+  date: string,
+  parts: { hr?: readonly HrSample[]; steps?: readonly StepsInterval[]; hrv?: readonly HrvSample[] },
+  prev?: MinuteDay | null,
+): MinuteDay {
+  const base = prev && prev.date === date ? { ...prev } : emptyDay(date);
+  delete base.demo;
+  if (parts.hr) {
+    delete base.move;
+    Object.assign(base, foldHeartRate(date, parts.hr));
+  }
+  if (parts.steps) base.steps = foldSteps(date, parts.steps);
+  if (parts.hrv) base.hrv = foldHrv(date, parts.hrv);
+  return base;
+}
+
+export function dayHasData(d: MinuteDay): boolean {
+  return d.hr.some((x) => x !== null) || d.steps.some((x) => x !== null) || d.hrv.some((x) => x !== null);
+}
+
+/**
+ * A continuous run of minutes from `start` (ms, minute-aligned) for the
+ * analytics: NaN where nothing was measured.
+ */
+export interface MinuteSeries {
+  start: number;
+  length: number;
+  hr: Float64Array;
+  steps: Float64Array;
+  hrv: Float64Array;
+  /** Share of moving samples (NaN = unknown). */
+  move: Float64Array;
+  demo: boolean;
+}
+
+export function seriesFromDays(days: readonly MinuteDay[], fromMs: number, toMs: number): MinuteSeries {
+  const start = Math.floor(fromMs / MINUTE_MS) * MINUTE_MS;
+  const length = Math.max(0, Math.ceil((toMs - start) / MINUTE_MS));
+  const hr = new Float64Array(length).fill(NaN);
+  const steps = new Float64Array(length).fill(NaN);
+  const hrv = new Float64Array(length).fill(NaN);
+  const move = new Float64Array(length).fill(NaN);
+  let demo = false;
+  for (const d of days) {
+    const ds = utcDayStart(d.date);
+    if (!Number.isFinite(ds)) continue;
+    if (d.demo) demo = true;
+    const off = Math.round((ds - start) / MINUTE_MS);
+    for (let i = 0; i < MINUTES_PER_DAY; i++) {
+      const j = off + i;
+      if (j < 0 || j >= length) continue;
+      const h = d.hr[i];
+      const s = d.steps[i];
+      const v = d.hrv[i];
+      const mv = d.move?.[i];
+      if (mv != null) move[j] = mv;
+      if (h != null) hr[j] = h;
+      if (s != null) steps[j] = s;
+      if (v != null) hrv[j] = v;
+    }
+  }
+  return { start, length, hr, steps, hrv, move, demo };
+}
+
+/** Index of the minute holding `ms` in `s` (may be out of bounds). */
+export const minuteIndex = (s: MinuteSeries, ms: number): number => Math.floor((ms - s.start) / MINUTE_MS);
