@@ -212,9 +212,9 @@ function recoveryFinding(scored: readonly SessionScore[]): Finding | null {
   }
   return {
     id: 'recovery', kind: 'recovery',
-    title: `Your breaks work: heart rate drops ${round(med, 1)} bpm within 8 minutes of stopping (median of ${rec.length} sessions).`,
+    title: `After you stop, your heart rate comes down ${round(med, 1)} bpm within 8 minutes (median of ${rec.length} sessions).`,
     evidence: 'Last 5 minutes of work against minutes 3–8 after, still minutes only.',
-    suggestion: 'Keep stepping away between sessions.',
+    suggestion: 'A few minutes away from the desk between sessions helps it come down.',
     n: rec.length, effect: round(med, 1), confidence: rec.length >= 10 ? 'medium' : 'low',
     data: { medianRecovery: round(med, 1) },
   };
@@ -230,7 +230,7 @@ function longSessionFinding(scored: readonly SessionScore[]): Finding | null {
   if (diff < 5) return null;
   return {
     id: 'long-sessions', kind: 'longSessions',
-    title: `Sessions of 90+ minutes without a break run hotter: load ${Math.round(mean(a))} vs ${Math.round(mean(b))}.`,
+    title: `Sessions of 90+ minutes run hotter: load ${Math.round(mean(a))} vs ${Math.round(mean(b))} for 20–90 minute ones.`,
     evidence: `${long.length} long and ${shorter.length} shorter sessions.`,
     suggestion: 'Split long blocks with a pomodoro break.',
     n: long.length + shorter.length, effect: round(diff, 1), confidence: confOfD(cohenD(a, b), Math.min(long.length, shorter.length)),

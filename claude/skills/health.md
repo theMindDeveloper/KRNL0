@@ -7,7 +7,7 @@ Use this when the user asks things like:
 - "How was yesterday?" / "Why was that session so hard?"
 - "Is my Fitbit connected?" / "Connect my watch"
 
-The data: heart rate (per minute), steps, nightly HRV, resting heart rate and sleep from Google Health (Fitbit Air and other Fitbit devices), next to KRNL0's own record of every study session (the time log: task, tag, start, end). Everything is computed on the user's computer.
+The data: heart rate (per minute), steps, nightly HRV, resting heart rate and sleep from Google Health (Fitbit Air and other Fitbit devices), next to KRNL0's own record of every study session (the time log: task, tag, start, end). It is stored and computed on the user's computer. What you read with `krnl health …` is sent to your AI provider as part of this conversation, so read health data only when the user asks about it, and only as much as the question needs.
 
 ---
 

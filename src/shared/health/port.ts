@@ -11,11 +11,13 @@ export interface SyncSummary {
   nights: number;
   devices: number;
   errors: string[];
+  /** Per type: values Google sent and values KRNL0 could read (NF2). Sleep: naps are not read. */
+  parse: Record<string, { raw: number; parsed: number }>;
 }
 
 export interface HealthPort {
   /** F1/F2 — sign in (the browser opens) and run the first sync. */
-  connect(mode: HealthMode, opts?: { days?: number }): Promise<HealthResult>;
+  connect(mode: HealthMode, opts?: { days?: number; /** Wait for the first sync (tests); else it runs in the background. */ wait?: boolean }): Promise<HealthResult>;
   /** F2 — read and seal an own client from Google's downloaded JSON. */
   useOwnClient(filePath: string): Promise<HealthResult>;
   /** Which clients this device can use. */

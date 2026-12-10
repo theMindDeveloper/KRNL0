@@ -40,7 +40,7 @@ const positional = (args: readonly string[]): string[] => {
   const out: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find'].includes(a.slice(2))) i++; continue; }
+    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find', 'wait'].includes(a.slice(2))) i++; continue; }
     out.push(a);
   }
   return out;
@@ -163,7 +163,8 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
       const clients = ctx.health.clients();
       const mode = want ?? (clients.own ? 'own' : 'shared');
       const days = flag(args, 'days');
-      const res = await ctx.health.connect(mode, days ? { days: Number(days) } : {});
+      if (days !== undefined && !(Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 90)) return { ok: false, message: '--days must be a whole number, 1–90' };
+      const res = await ctx.health.connect(mode, { ...(days ? { days: Number(days) } : {}), ...(has(args, 'wait') ? { wait: true } : {}) });
       return res.ok ? { ok: true, message: res.message, data: res.data } : { ok: false, message: res.message };
     }
 
@@ -326,6 +327,8 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
       const store = new HealthStore(healthDirOf(ctx.boardPath));
       const st = store.readState();
       if (st.connected) return { ok: false, message: 'Connected to Google Health: demo data would mix with yours. Disconnect first, or use another worktree.' };
+      const realDays = store.listDays().filter((d) => !store.readDay(d)?.demo).length;
+      if (realDays && !has(args, 'yes')) return { ok: false, message: `This folder holds ${realDays} days of your real health data. Demo data replaces it: run \`krnl health export --out backup.csv\` first if you want it, then \`krnl health demo --yes\`.` };
       const range = rangeOf(args, 21);
       if (typeof range === 'string') return { ok: false, message: range };
       const to = today(ctx);
@@ -352,7 +355,7 @@ export const HELP = [
   'krnl health: your watch (Google Health / Fitbit) beside your study sessions',
   '  status [--json]                      connection, device, last sync, data stored',
   '  setup [--client <file> | --find]     use your own Google project (no user limit); without a file: the steps',
-  '  connect [shared|own] [--days N]      sign in (browser) and read the last N days (default 14, up to 90)',
+  '  connect [shared|own] [--days N]      sign in (browser); the last N days (default 14, up to 90) are read in the background',
   '  sync [--days N]                      read new data now (it also runs every 15 minutes)',
   '  disconnect                           sign out (stored data stays)',
   '  brief [--range N] [--json]           everything in one page: start here (assistants too)',
@@ -363,6 +366,6 @@ export const HELP = [
   '  tags | insights [--range N]          load per tag · patterns with their evidence',
   '  export --out <file.csv> [--range N]  every stored minute with its session',
   '  forget --yes                         delete stored health data',
-  '  demo [--days N]                      synthetic data to try it without a watch',
+  '  demo [--days N] [--yes]              synthetic data to try it without a watch (--yes replaces real stored data)',
   '  probe [--date YYYY-MM-DD]            raw Google answers for one day (checks the connection)',
 ].join('\n');

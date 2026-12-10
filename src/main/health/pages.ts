@@ -25,7 +25,7 @@ function page(title: string, badge: string, ok: boolean, h1: string, p: string):
 
 export const HEALTH_SIGNED_IN_PAGE = page('KRNL0 · Google Health connected', 'GOOGLE HEALTH CONNECTED', true,
   'Your watch now sits next to your study.',
-  'Go back to KRNL0: it is reading the last two weeks of heart rate, sleep and steps. Everything stays on your computer. You can close this tab.');
+  'Go back to KRNL0: it is reading the last two weeks of heart rate, sleep and steps. They are stored on your computer only; when you ask the assistant about them, it reads a summary. You can close this tab.');
 
 export const HEALTH_FAILED_PAGE = page('KRNL0 · Not connected', 'NOT CONNECTED', false,
   "Connecting didn't finish.",

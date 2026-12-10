@@ -24,6 +24,7 @@ describe('krnl health', () => {
   it('reads work without the app; connecting says it needs the app', async () => {
     const { sys } = board();
     expect((await sys.run(['health', 'status'])).message).toMatch(/Not connected/);
+    expect((await sys.run(['health', 'connect', '--days', 'x'])).ok).toBe(false);
     const c = await sys.run(['health', 'connect']);
     expect(c.ok).toBe(false);
     expect(c.message).toMatch(/KRNL0 app/);
@@ -82,6 +83,18 @@ describe('krnl health', () => {
     expect(store.listDays()).toEqual([]);
     expect(store.readState().demo).toBeUndefined();
     expect(existsSync(join(dir, 'health', 'demo-spans.json'))).toBe(false);
+  });
+
+  it('F16: demo never silently replaces real data', async () => {
+    const { sys, dir } = board();
+    const store = new HealthStore(join(dir, 'health'));
+    const real = { v: 1 as const, date: '2026-12-01', hr: new Array(1440).fill(60), hrMin: new Array(1440).fill(null), hrMax: new Array(1440).fill(null), hrN: new Array(1440).fill(1), steps: new Array(1440).fill(0), hrv: new Array(1440).fill(null) };
+    store.writeDay(real);
+    const r = await sys.run(['health', 'demo']);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/1 days of your real health data/);
+    expect(store.readDay('2026-12-01')).not.toBeNull();
+    expect((await sys.run(['health', 'demo', '--yes'])).ok).toBe(true);
   });
 
   it('F16: no demo while connected', async () => {

@@ -299,8 +299,8 @@ const BOOLEAN_FLAGS = new Set([
   // These swallowed the next word (`habit rest --off Run` read "--off" as the habit).
   // (--note takes a value in `show`; `text look --note` reads its id below.)
   'sticky', 'off', 'yes', 'link', 'bypass',
-  // health setup --find
-  'find',
+  // health setup --find, health connect --wait
+  'find', 'wait',
 ]);
 
 /**

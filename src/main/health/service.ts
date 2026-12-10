@@ -24,6 +24,8 @@ import { HEALTH_FAILED_PAGE, HEALTH_SIGNED_IN_PAGE } from './pages';
 export const SYNC_EVERY_MS = 15 * 60_000;
 export const FIRST_SYNC_DAYS = 14;
 export const MAX_SYNC_DAYS = 90;
+/** A watch that was offline syncs days late: re-read back to the last day that had heart rate, this far at most. */
+export const LATE_SYNC_DAYS = 7;
 
 interface AuthFile {
   /** Sealed HealthClient JSON (own mode). */
@@ -117,7 +119,7 @@ export class HealthService implements HealthPort {
     return { ok: true, message: `Your Google client is saved on this computer (${client.kind === 'installed' ? 'Desktop app' : 'Web app'}). Next: krnl health connect own`, data: { kind: client.kind } };
   }
 
-  async connect(mode: HealthMode, opts: { days?: number } = {}): Promise<HealthResult> {
+  async connect(mode: HealthMode, opts: { days?: number; wait?: boolean } = {}): Promise<HealthResult> {
     const client = this.clientFor(mode);
     if (!client) {
       return mode === 'own'
@@ -158,9 +160,15 @@ export class HealthService implements HealthPort {
       ...(healthUserId ? { healthUserId } : {}),
       minutesThrough: undefined, dailyThrough: undefined, lastSyncError: undefined,
     });
-    const synced = await this.sync({ days: opts.days ?? FIRST_SYNC_DAYS, force: true });
     const off = (['activity', 'sleep', 'settings'] as const).filter((k) => !got.scopes.includes(k));
     const offNote = off.length ? ` Not allowed: ${off.join(', ')} (connect again and tick every box to add them).` : '';
+    const first = this.sync({ days: opts.days ?? FIRST_SYNC_DAYS, force: true });
+    // The first read can take a minute; the CLI's request queue must not wait on it.
+    if (!opts.wait) {
+      void first.then((r) => { if (!r.ok) this.log(`first sync: ${r.message}`); });
+      return { ok: true, message: `Connected${got.email ? ` as ${got.email}` : ''}. Reading the last ${opts.days ?? FIRST_SYNC_DAYS} days now: \`krnl health status\` shows when it is done.${offNote}` };
+    }
+    const synced = await first;
     return synced.ok
       ? { ok: true, message: `Connected${got.email ? ` as ${got.email}` : ''}. ${synced.message}${offNote}`, data: synced.data }
       : { ok: false, reason: 'failed', message: `Connected, but the first sync failed: ${synced.message}` };
@@ -210,14 +218,28 @@ export class HealthService implements HealthPort {
     const api = this.api();
     const now = this.now();
     const today = utcDateOf(now);
-    const days = Math.min(MAX_SYNC_DAYS, Math.max(1, Math.round(opts.days ?? FIRST_SYNC_DAYS)));
-    // Watches sync late: always re-read the last synced day and the one before.
-    const from = opts.days !== undefined || !state.minutesThrough
+    const asked = opts.days !== undefined && Number.isFinite(opts.days) ? opts.days : undefined;
+    const days = Math.min(MAX_SYNC_DAYS, Math.max(1, Math.round(asked ?? FIRST_SYNC_DAYS)));
+    // Watches sync late (hours, or days after a trip without the phone): re-read
+    // from the last synced day, and back to the last day that has heart rate,
+    // so days that were empty when first read are filled in when they arrive.
+    const lateFloor = utcDayStart(today) - LATE_SYNC_DAYS * DAY_MS;
+    let lastHr = lateFloor;
+    for (let t = utcDayStart(today); t >= lateFloor; t -= DAY_MS) {
+      const d = store.readDay(utcDateOf(t));
+      if (d && !d.demo && d.hr.some((x) => x !== null)) { lastHr = t; break; }
+    }
+    const from = asked !== undefined || !state.minutesThrough
       ? utcDateOf(now - (days - 1) * DAY_MS)
-      : utcDateOf(Math.max(utcDayStart(state.minutesThrough) - DAY_MS, now - MAX_SYNC_DAYS * DAY_MS));
+      : utcDateOf(Math.max(lateFloor, Math.min(utcDayStart(state.minutesThrough) - DAY_MS, lastHr)));
     const errors: string[] = [];
     const has = (k: HealthScopeKey) => auth.scopes.includes(k);
-    const summary: SyncSummary = { minuteDays: 0, heartRateMinutes: 0, nights: 0, devices: 0, errors };
+    const parse: Record<string, { raw: number; parsed: number }> = {};
+    const count = (type: string, raw: number, parsed: number) => {
+      const c = parse[type] ?? (parse[type] = { raw: 0, parsed: 0 });
+      c.raw += raw; c.parsed += parsed;
+    };
+    const summary: SyncSummary = { minuteDays: 0, heartRateMinutes: 0, nights: 0, devices: 0, errors, parse };
 
     try {
       for (const date of utcDates(from, today)) {
@@ -226,7 +248,12 @@ export class HealthService implements HealthPort {
         const parts: { hr?: HrSample[]; steps?: StepsInterval[]; hrv?: HrvSample[] } = {};
         const fetchType = async <T>(kind: keyof typeof MINUTE_TYPES, parse: (x: unknown) => T | null): Promise<T[] | undefined> => {
           if (!has(MINUTE_TYPES[kind].scope)) return undefined;
-          try { return (await api.minuteData(kind, a, b)).map(parse).filter((x): x is T => x !== null); } catch (err) {
+          try {
+            const raw = await api.minuteData(kind, a, b);
+            const out = raw.map(parse).filter((x): x is T => x !== null);
+            count(MINUTE_TYPES[kind].path, raw.length, out.length);
+            return out;
+          } catch (err) {
             if (err instanceof SignInExpired) throw err;
             errors.push(`${MINUTE_TYPES[kind].path} ${date}: ${(err as Error).message}`);
             return undefined;
@@ -243,14 +270,21 @@ export class HealthService implements HealthPort {
 
       // Daily values, by the wearer's civil date (local).
       const localToday = localYMD(new Date(now));
-      const dFrom = opts.days !== undefined || !state.dailyThrough ? addDaysYMD(localToday, -days) : addDaysYMD(state.dailyThrough, -3);
+      const stored = Object.entries(store.readDaily().days).filter(([, v]) => !v.demo).map(([k]) => k).sort();
+      const lastNight = stored[stored.length - 1];
+      const dFloor = addDaysYMD(localToday, -(LATE_SYNC_DAYS + 3));
+      const dSince = [addDaysYMD(state.dailyThrough ?? localToday, -3), lastNight ?? dFloor].sort()[0]!;
+      const dFrom = asked !== undefined || !state.dailyThrough ? addDaysYMD(localToday, -days) : (dSince < dFloor ? dFloor : dSince);
       const dTo = addDaysYMD(localToday, 1);
       const nights: Record<string, DailyHealth> = {};
       const put = (date: string, v: DailyHealth) => { nights[date] = { ...nights[date], ...v }; };
       for (const kind of Object.keys(DAILY_TYPES) as Array<keyof typeof DAILY_TYPES>) {
         if (!has(DAILY_TYPES[kind].scope)) continue;
         try {
-          for (const dp of await api.dailyData(kind, dFrom, dTo)) { const r = parseDaily(kind, dp); if (r) put(r[0], r[1]); }
+          const raw = await api.dailyData(kind, dFrom, dTo);
+          let ok = 0;
+          for (const dp of raw) { const r = parseDaily(kind, dp); if (r) { put(r[0], r[1]); ok++; } }
+          count(DAILY_TYPES[kind].path, raw.length, ok);
         } catch (err) {
           if (err instanceof SignInExpired) throw err;
           errors.push(`${DAILY_TYPES[kind].path}: ${(err as Error).message}`);
@@ -258,16 +292,24 @@ export class HealthService implements HealthPort {
       }
       if (has('sleep')) {
         try {
-          for (const dp of await api.sleepData(dFrom, dTo)) {
+          const raw = await api.sleepData(dFrom, dTo);
+          let ok = 0;
+          for (const dp of raw) {
             const r = parseSleep(dp, (ms) => localYMD(new Date(ms)));
             if (!r) continue;
+            ok++;
             const cur = nights[r[0]]?.sleep;
             if (!cur || r[1].minutesAsleep > cur.minutesAsleep) put(r[0], { sleep: r[1] });
           }
+          count('sleep', raw.length, ok);
         } catch (err) {
           if (err instanceof SignInExpired) throw err;
           errors.push(`sleep: ${(err as Error).message}`);
         }
+      }
+      // NF2: a type Google sent but KRNL0 could not read is said, never silent.
+      for (const [type, c] of Object.entries(parse)) {
+        if (c.raw > 0 && c.parsed === 0 && type !== 'sleep') errors.push(`${type}: Google sent ${c.raw} values KRNL0 could not read (krnl health probe shows them)`);
       }
       summary.nights = Object.keys(nights).length;
       if (summary.nights) store.mergeDaily(nights, { replaceDemo: true });
@@ -281,7 +323,7 @@ export class HealthService implements HealthPort {
       }
       store.patchState({
         connected: true, lastSyncAt: new Date(now).toISOString(), minutesThrough: today, dailyThrough: localToday,
-        lastSyncError: errors.length ? errors[0] : undefined, ...(devices ? { devices } : {}),
+        lastSyncError: errors.length ? errors[0] : undefined, ...(devices ? { devices } : {}), lastSyncParse: parse,
       });
     } catch (err) {
       const message = err instanceof SignInExpired ? err.message

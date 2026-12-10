@@ -132,7 +132,7 @@ function fakeGoogle(opts: { notLinked?: boolean } = {}) {
   return { fetchFn, calls };
 }
 
-function service(scopes: HealthScopeKey[], g = fakeGoogle()) {
+function service(scopes: HealthScopeKey[], g = fakeGoogle(), clock = { now: Date.parse('2026-12-10T12:00:00Z') }) {
   const dir = mkdtempSync(join(tmpdir(), 'krnl0-health-'));
   const boardPath = join(dir, 'board.json');
   writeFileSync(boardPath, '{"nodes":[],"edges":[]}');
@@ -142,7 +142,7 @@ function service(scopes: HealthScopeKey[], g = fakeGoogle()) {
     boardPath: () => boardPath, userDataDir: userData,
     secrets: { available: () => true, seal: (t) => Buffer.from(t).toString('base64'), open: (s) => Buffer.from(s, 'base64').toString() },
     openBrowser: async () => {}, fetchFn: g.fetchFn, sleep: async () => {},
-    now: () => Date.parse('2026-12-10T12:00:00Z'),
+    now: () => clock.now,
     signInFn: async () => ({ refreshToken: 'r1', email: 'me@example.com', scopes, accessToken: 'a1', expiresAt: Date.now() + 3600_000 }),
   });
   return { svc, dir, userData, store: new HealthStore(join(dir, 'health')), g };
@@ -151,7 +151,7 @@ function service(scopes: HealthScopeKey[], g = fakeGoogle()) {
 describe('service', () => {
   it('F1/F4/F6: connect signs in, syncs, stores minutes, nights and the device; tokens are sealed, never in health/', async () => {
     const { svc, store, userData, dir } = service(['metrics', 'settings']);
-    const r = await svc.connect('shared', { days: 2 });
+    const r = await svc.connect('shared', { days: 2, wait: true });
     expect(r.ok).toBe(true);
     const st = store.readState();
     expect(st).toMatchObject({ connected: true, mode: 'shared', account: 'me@example.com', healthUserId: '42' });
@@ -167,7 +167,7 @@ describe('service', () => {
 
   it('F1: without the sleep and steps scopes it connects and never asks for them', async () => {
     const { svc, g } = service(['metrics']);
-    const r = await svc.connect('shared', { days: 1 });
+    const r = await svc.connect('shared', { days: 1, wait: true });
     expect(r.ok).toBe(true);
     expect(r.message).toMatch(/Not allowed: activity, sleep, settings/);
     expect(g.calls.some((c) => c.includes('/steps/') || c.endsWith('/sleep/dataPoints'))).toBe(false);
@@ -189,7 +189,7 @@ describe('service', () => {
 
   it('F15: disconnect forgets the tokens and keeps the data', async () => {
     const { svc, store } = service(['metrics']);
-    await svc.connect('shared', { days: 1 });
+    await svc.connect('shared', { days: 1, wait: true });
     await svc.disconnect();
     expect(store.readState().connected).toBe(false);
     expect(store.listDays().length).toBeGreaterThan(0);
@@ -198,10 +198,55 @@ describe('service', () => {
 
   it('F14: probe reports each type', async () => {
     const { svc } = service(['metrics']);
-    await svc.connect('shared', { days: 1 });
+    await svc.connect('shared', { days: 1, wait: true });
     const r = await svc.probe('2026-12-09');
     const types = (r.data as { types: Record<string, { count?: number }> }).types;
     expect(types['heart-rate']!.count).toBe(3);
     expect(Object.keys(types)).toContain('sleep');
+  });
+
+  it('connect without wait returns at once and reads in the background', async () => {
+    const { svc, store } = service(['metrics']);
+    const r = await svc.connect('shared', { days: 1 });
+    expect(r.ok).toBe(true);
+    expect(r.message).toMatch(/Reading the last 1 days now/);
+    await svc.sync(); // joins the running first read
+    expect(store.listDays().length).toBeGreaterThan(0);
+  });
+
+  it('F4: a watch that syncs days late gets those days re-read', async () => {
+    const clock = { now: Date.parse('2026-12-10T12:00:00Z') };
+    let hrFrom = Date.parse('2026-12-08T00:00:00Z'); // the watch has nothing after Dec 8 yet
+    const base = fakeGoogle();
+    const fetchFn = (async (u: string | URL | Request) => {
+      const url = new URL(String(u));
+      if (url.pathname.includes('/heart-rate/')) {
+        const from = Date.parse(/>= "([^"]+)"/.exec(url.searchParams.get('filter')!)![1]!);
+        if (from >= hrFrom) return json(200, { dataPoints: [] });
+      }
+      return base.fetchFn(u);
+    }) as unknown as typeof fetch;
+    const { svc, store } = service(['metrics'], { fetchFn, calls: [] }, clock);
+    await svc.connect('shared', { days: 5, wait: true });
+    expect(store.readDay('2026-12-09')?.hr.some((x) => x !== null) ?? false).toBe(false);
+    // Three days later the watch finally syncs everything.
+    clock.now = Date.parse('2026-12-13T12:00:00Z');
+    hrFrom = Infinity;
+    await svc.sync();
+    expect(store.readDay('2026-12-09')!.hr[60]).toBe(61);
+  });
+
+  it('NF2: values Google sends that KRNL0 cannot read are reported', async () => {
+    const base = fakeGoogle();
+    const fetchFn = (async (u: string | URL | Request) => {
+      const url = new URL(String(u));
+      if (url.pathname.includes('/daily-respiratory-rate/')) return json(200, { dataPoints: [{ dailyRespiratoryRate: { date: '2026-12-09', someNewField: 15 } }] });
+      return base.fetchFn(u);
+    }) as unknown as typeof fetch;
+    const { svc, store } = service(['metrics'], { fetchFn, calls: [] });
+    const r = await svc.connect('shared', { days: 1, wait: true });
+    expect(r.ok).toBe(true);
+    expect(store.readState().lastSyncParse!['daily-respiratory-rate']).toEqual({ raw: 1, parsed: 0 });
+    expect(store.readState().lastSyncError).toMatch(/could not read/);
   });
 });

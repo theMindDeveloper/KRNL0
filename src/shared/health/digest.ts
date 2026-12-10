@@ -50,6 +50,8 @@ export function statusLines(st: HealthState, storedDays: number): string[] {
     }
   }
   for (const d of st.devices ?? []) lines.push(`  device: ${d.model}${d.battery !== undefined ? ` · battery ${d.battery}%` : d.batteryStatus ? ` · battery ${d.batteryStatus}` : ''}${d.lastSyncTime ? ` · watch synced ${localTime(d.lastSyncTime)}` : ''}`);
+  const unread = Object.entries(st.lastSyncParse ?? {}).filter(([t, c]) => c.raw > 0 && c.parsed === 0 && t !== 'sleep').map(([t]) => t);
+  if (unread.length) lines.push(`  could not read: ${unread.join(', ')} (krnl health probe shows what Google sends)`);
   lines.push(`  last KRNL0 sync: ${st.lastSyncAt ? localTime(st.lastSyncAt) : 'never'}${st.lastSyncError ? ` (failed: ${st.lastSyncError})` : ''} · ${storedDays} day${storedDays === 1 ? '' : 's'} stored`);
   return lines;
 }
