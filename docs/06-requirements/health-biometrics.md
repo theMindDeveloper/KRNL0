@@ -1,0 +1,139 @@
+# Study biometrics: Google Health (Fitbit Air) × study sessions
+
+*ADR: [Decision 73](../03-architecture/decisions.md). Builds on [time-log.md](time-log.md) (the work spans this reads) and [calendar-sync.md](calendar-sync.md) (the same "Sign in with Google" pattern). Status: backend built 2026-12-10; the window (a Health node, or pages in Analytics) is the next step and gets its own design drafts.*
+
+A wearable already knows your heart, your sleep and your steps. KRNL0 already knows what you were studying, and when. Together they answer questions nobody else can: which subject costs you the most, how long you can work before your body starts climbing, whether a bad night shows up in tomorrow's study, and whether your breaks actually bring you down. This is a biometric tracker for **study sessions**, not workouts.
+
+**What it is not.** It is not medical and it is not a stress diagnosis. It measures *physiological load*: how far your heart rate rises above your own calm, still baseline while you work. Caffeine, heat, illness, posture and excitement raise it too. Every view and the AI brief say so in one line.
+
+## Where the data comes from
+
+- **Google Health API** (`health.googleapis.com/v4`), which replaced the Fitbit Web API (turned off 2026-11-02). Fitbit Air is a listed device for heart rate, HRV, resting heart rate, sleep, steps, SpO2, breathing rate and sleep temperature.
+- **KRNL0's time log** (Decision 35): every work and break span, with its task, tag, start and end. Spans are the "sessions".
+- Health data is fetched, never pushed: KRNL0 only reads (`.readonly` scopes).
+
+## Two ways to connect
+
+| Mode | Who | How | Limit |
+|---|---|---|---|
+| **Shared** | Anyone with the official build | The owner's Google Cloud project; its OAuth client is in the build (`KRNL0_HEALTH_CLIENT_ID` / `_SECRET`) | Google caps an unverified project at **100 users, for its whole life**. Verification (a paid third-party security review) lifts it |
+| **Own** | Anyone, unlimited | The user's own Google Cloud project, made in a few guided steps (`krnl health setup`); KRNL0 reads the downloaded client file | None (it is their own project; they are its only user) |
+
+## Functional Requirements
+
+| # | Requirement |
+|---|---|
+| F1 | **Sign in (shared).** `krnl health connect` opens Google's sign-in in the system browser (loopback `127.0.0.1`, PKCE, `access_type=offline`) with the build's client. Scopes: `googlehealth.health_metrics_and_measurements.readonly` (required), `googlehealth.activity_and_fitness.readonly`, `googlehealth.sleep.readonly`, `googlehealth.settings.readonly`, plus `openid email`. Only the first is required; a missing optional scope turns off the views that need it, never the whole connection. |
+| F2 | **Own app.** `krnl health setup` prints the steps with direct console links (create project, enable Google Health API, consent screen External + **In production**, add the four scopes, create a Desktop OAuth client, download its JSON). `krnl health setup --client <file>` reads that JSON (`installed` or `web` client), checks it, seals it in the OS keychain and makes it this device's client. `krnl health connect own` signs in with it. The secret never travels in a command line. |
+| F3 | **Not linked yet.** When Google answers `ACCOUNT_NOT_LINKED`, the message says to open the Google Health (Fitbit) app once with that Google account, then connect again. |
+| F4 | **Sync.** Every 15 minutes while the app is open, and on `krnl health sync`: heart rate, HRV, steps (per minute), and the daily values (resting heart rate, nightly HRV, sleep with stages, breathing rate, SpO2, sleep temperature). The first sync reads the last 14 days (`--days` up to 90). Later syncs re-read from the last synced day (watches sync late). Whole UTC days are rebuilt, so a re-sync never doubles a value. |
+| F5 | **Stored per minute.** Raw samples are folded into minutes (mean / min / max / count of heart rate, steps, HRV) in `<boardDir>/health/minutes/YYYY-MM-DD.json` (UTC days), daily values in `health/daily.json`, sync state in `health/state.json`. `<boardDir>/health/` is shared by all boards of this folder (it is the person's, not a board's), is never sent to the KRNL0 server and is not part of board backups. Each worktree has its own (KRNL0_BOARD_DIR). |
+| F6 | **Device.** `krnl health status` shows the account, the mode, the paired devices (model, battery, last device sync), the last KRNL0 sync, how many days are stored and the granted scopes. |
+| F7 | **Still minutes.** A minute counts for load only when it has heart rate, no steps, and no minute with more than 20 steps in the 8 minutes before it (the heart needs time to settle after walking). Minutes inside a sleep period never count for the awake baseline. |
+| F8 | **Personal baseline.** From the last 28 days: still minutes outside work spans and outside sleep. Robust centre (median) and spread (MAD × 1.4826) per 4-hour block of the local day when a block has ≥ 60 minutes, else the whole-day value. Below 120 still minutes in total there is no baseline and nothing is scored ("still learning your baseline"). |
+| F9 | **Session score.** Each work span of 10 minutes or more: heart-rate coverage (still minutes with heart rate ÷ span minutes). Scored only with ≥ 40 % coverage and ≥ 8 still minutes. **Load** = the percentile of the session's median still heart rate within your own calm distribution (0–100, 50 = like resting at your desk), with its **elevation** in bpm. Bands: calm < 60, engaged 60–80, high 80–93, very high ≥ 93. Also: **peak** (90th percentile elevation), **drift** (Theil–Sen slope, bpm per 10 minutes; a long session that keeps climbing), **warm-up** (first 5 still minutes minus the session median), **recovery** (last 5 work minutes minus minutes 3–8 after the span, still minutes only), **movement** (steps during the span). |
+| F10 | **Readiness (per night).** Nightly HRV (RMSSD) on a log scale against its last 28 days: the 7-day rolling mean compared with the baseline's normal band (mean ± 0.5 SD). Resting heart rate against its 28-day median. Sleep minutes and efficiency against the personal median. A score 0–100 and a state: *recovered*, *normal*, *strained*, *unknown* (fewer than 5 nights), each with the reasons in words. |
+| F11 | **Findings.** Computed over a range (default 30 days), only when there is enough data, each with n, the effect and a confidence: load by tag (≥ 3 sessions per tag); load by time of day; session length and drift (the minute where load starts climbing); sleep and next-day load / focus minutes (Spearman, ≥ 7 days); readiness and focus output; break recovery; long sessions without a break. At most 6, strongest first. Wording never claims a cause. |
+| F12 | **AI brief.** `krnl health brief [--range N] [--json]` gives the in-app assistant everything it needs in about 60 lines: data status and quality, baseline, last night's readiness, the range in numbers, the findings with their evidence, the most loaded sessions, load per tag, and the commands to dig deeper. It never prints raw minute lists. `--json` gives the same as structured data. |
+| F13 | **Drill-down.** `health sessions [--range N] [--tag t]`, `health session <id>` (5-minute bins with a text sparkline), `health day [date]` (readiness, sleep, sessions, heart rate per hour), `health tags`, `health insights`, all with `--json`. They read files only, so they work without the window. |
+| F14 | **Probe.** `krnl health probe [--date d]` (app open) fetches one day of every type and prints the raw field shapes, so the first real sign-in checks the adapter in one step. |
+| F15 | **Your data.** `krnl health export --out <file.csv>` writes every stored minute with the session it belongs to. `krnl health forget --yes` deletes the stored health data. `krnl health disconnect` signs out and deletes the tokens (stored data stays until `forget`). |
+| F16 | **Demo data.** `krnl health demo [--days N]` writes synthetic minutes and nights around the board's real work spans (only when not connected), marked as demo everywhere, so the window can be designed and tested without a watch. `forget` removes it. |
+
+## Non-Functional Requirements
+
+| # | Requirement |
+|---|---|
+| NF1 | Tokens and an own client's secret are sealed with the OS keychain (`safeStorage`) in `userData/health-auth.json`. Nothing secret is in `health/`, the board or argv. |
+| NF2 | Every Google Health wire detail (paths, field names, filters, paging, error reasons) lives in one file, `src/main/health/googleHealth.ts`, and its parsers accept numbers as strings and unknown fields. |
+| NF3 | At most 5 requests a second per user (Google allows 300 a minute); 429 / 503 / 504 retry with backoff. A 14-day first sync is under 100 requests. |
+| NF4 | The analytics are pure functions (`src/shared/health/`) with no fs, no Electron, no React, shared by the CLI and the window. |
+| NF5 | A year of minutes is under 15 MB. Reading 30 days and scoring them takes under 300 ms. |
+| NF6 | TypeScript strict, no `any`; every F# has a test. |
+
+## Use Cases
+
+- **UC-H1 Connect (shared).** The user runs `krnl health connect` (or presses Connect in the window later), signs in with Google, comes back, and the first sync fills 14 days.
+- **UC-H2 Own app.** The user runs `krnl health setup`, follows six short steps in the Google console, then `krnl health setup --client ~/Downloads/client_secret_….json` and `krnl health connect own`.
+- **UC-H3 After a session.** The user ends a 50-minute "Thesis draft" session. Within 15 minutes of the watch syncing, `krnl health sessions` shows it: load 84 (high), +11 bpm, drift +1.8 bpm / 10 min.
+- **UC-H4 Ask the assistant.** "Which subject stresses me most, and should I study after a bad night?" The assistant runs `krnl health brief`, then `health tags` and `health insights`, and answers with the numbers and their confidence.
+- **UC-H5 Morning check.** `krnl health day` shows last night's readiness (strained: HRV under its band, resting HR +4) before planning the day.
+- **UC-H6 Leave.** `krnl health disconnect` then `krnl health forget --yes`.
+
+## User Stories
+
+- As a student, I want to see which subjects cost my body the most, so I can plan the hard ones for my best hours.
+- As a student, I want to know when a session stops paying off, so I take the break before my heart rate climbs.
+- As a user, I want the assistant to explain my data in plain words with the numbers behind them, without me reading thousands of samples.
+- As an open-source user, I want to connect with my own Google project in a few steps, so the 100-user limit never stops me.
+- As a user, I want my health data to stay on my computer and to be able to export or delete it.
+
+## Gherkin Scenarios (ATDD)
+
+```gherkin
+Feature: Connect Google Health
+  Scenario: F1 Partial consent still connects
+    Given Google grants only the health metrics scope
+    When the sign-in finishes
+    Then KRNL0 is connected
+    And status says sleep and steps are off because their boxes were not ticked
+
+  Scenario: F2 Own client file
+    Given a downloaded client JSON with an "installed" client
+    When I run "krnl health setup --client <file>"
+    Then the client is sealed on this device and "krnl health connect own" uses it
+
+  Scenario: F3 Account not linked
+    Given Google answers ACCOUNT_NOT_LINKED
+    When I connect
+    Then the message tells me to open the Google Health app with that account first
+
+Feature: Sync
+  Scenario: F4 Re-sync never doubles
+    Given a day already synced
+    When the same day is synced again with one more sample
+    Then each minute holds one value folded from all samples of that minute
+
+  Scenario: F5 Per-minute storage
+    Given heart-rate samples every 5 seconds
+    When they are stored
+    Then each minute keeps mean, min, max and count, and the day file is under 60 KB
+
+Feature: Session load
+  Scenario: F7 Walking is not stress
+    Given 30 steps at 10:00 and a heart rate of 110 at 10:03
+    Then 10:03 is not a still minute
+
+  Scenario: F8 No baseline yet
+    Given fewer than 120 still minutes outside work
+    Then no session is scored and the brief says the baseline is still being learned
+
+  Scenario: F9 A loaded session
+    Given a calm baseline of 62 bpm with a spread of 4
+    And a 50-minute session whose still heart rate is 72
+    Then the session's load is high and its elevation is about +10 bpm
+
+  Scenario: F9 Too little data
+    Given a session with heart rate on 20% of its minutes
+    Then it is listed as "not enough heart-rate data" and not scored
+
+Feature: Readiness
+  Scenario: F10 Strained night
+    Given nightly HRV under its normal band and resting HR 5 bpm over its median
+    Then readiness is strained and both reasons are listed
+
+Feature: Findings and AI brief
+  Scenario: F11 Tag needs three sessions
+    Given two sessions tagged "reading"
+    Then no finding about "reading" is made
+
+  Scenario: F12 Brief is compact
+    Given 30 days of data
+    When I run "krnl health brief"
+    Then it is under 80 lines and lists at most 6 findings, each with n
+
+Feature: Your data
+  Scenario: F15 Forget
+    When I run "krnl health forget --yes"
+    Then the health folder is empty and status says nothing is stored
+```

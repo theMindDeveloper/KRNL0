@@ -3143,3 +3143,28 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
 
+
+---
+
+## Decision 73 — Study biometrics: Google Health read into minutes, scored against your own calm (2026-12-10)
+
+**Status:** Proposed (backend built 2026-12-10; the window is the next step). Requirements: [health-biometrics.md](../06-requirements/health-biometrics.md).
+
+**Context.** The owner wants a biometric tracker for study sessions: the Fitbit Air's heart, sleep and steps beside what KRNL0 knows about the work. The Fitbit Web API was turned off on 2026-11-02; its successor is the Google Health API (`health.googleapis.com/v4`). An unverified Google Cloud project is capped at 100 users for its whole life, in Testing and in production; lifting the cap needs a paid third-party security review. In Testing, refresh tokens expire after 7 days. KRNL0 is open source and will not pay for verification now.
+
+**Decision.**
+1. **Two ways in.** *Shared*: the owner's client in the build (`KRNL0_HEALTH_CLIENT_ID` / `_SECRET`, a project apart from the calendar's so health never touches the calendar's verification or eats its 100 slots). *Own*: the user's own project, set up with `krnl health setup` and read from Google's downloaded client JSON (`installed` or `web`), sealed in the keychain. Both use the installed-app flow: system browser, loopback `127.0.0.1`, PKCE.
+2. **Read-only, narrow scopes.** `googlehealth.health_metrics_and_measurements.readonly` is required; activity, sleep and settings are optional and each turns off only what needs it.
+3. **One adapter file** (`src/main/health/googleHealth.ts`) holds every wire fact. `list` with a `filter` per UTC day, folded to minutes locally (the heart-rate roll-up's field names are not documented). Tolerant parsers. `krnl health probe` dumps the raw shapes of one day.
+4. **Stored per minute, outside the board.** `<boardDir>/health/`: minutes per UTC day, daily values, state. Shared by every board of the folder, never synced to the server, not in board backups. Tokens in `userData/health-auth.json`, sealed.
+5. **Load, not stress.** The session score is heart rate only: still minutes (no steps, 8 settled minutes after walking) compared with your own calm still minutes outside work and sleep (median and MAD per 4-hour block, 28 days), given as a percentile. Fitbit's HRV is taken at night, so HRV is readiness only (log RMSSD, 7-day mean against a 28-day band, after HRV-guided training practice); daytime HRV, if a device ever gives it, is an extra.
+6. **Pure analytics** (`src/shared/health/`), scored on read so late data is always counted. Findings need a minimum n, carry their effect size and confidence, never claim a cause, and are capped at 6.
+7. **AI reads a brief, not samples.** `krnl health brief` is the assistant's entry point (about 60 lines, or JSON), with drill-down commands (`sessions`, `session`, `day`, `tags`, `insights`). The in-app assistant's prompt and a skill say when to use which.
+
+**Not chosen.**
+- *The KRNL0 server holds one client and proxies Google:* the same 100-user cap, plus everyone's health data passing through a server.
+- *Paying for verification now:* $500–$5,000 a year for an open-source project not yet in production.
+- *Live heart rate over Bluetooth* (the Fitbit Air broadcasts it): a later step for the live session view; it gives no HRV or history.
+- *A stress score sold as such:* heart rate rises with caffeine, heat and illness; "load" says what it measures.
+
+**Consequences.** The shared mode serves at most 100 people ever; everyone else uses the own-app path, so it must stay easy. A Testing-mode project re-asks for sign-in every 7 days, so the guide says "In production". The window (a Health node or Analytics pages) is designed next on its own drafts.
