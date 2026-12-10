@@ -1,8 +1,9 @@
 // Pure FSM commands for the AnalyticsNode. Mutations route through onCommand
 // like every other node so undo/redo, board persistence, and replay work.
 
-import type { AnalyticsCardId, AnalyticsConfig, AnalyticsMetric, AnalyticsState, AnalyticsView } from './types';
-import { ANALYTICS_VIEWS } from './types';
+import type { AnalyticsCardId, AnalyticsConfig, AnalyticsEmphasis, AnalyticsMetric, AnalyticsState, AnalyticsView, ChapterId } from './types';
+import { ANALYTICS_VIEWS, CHAPTER_IDS, CHAPTER_VIEWS } from './types';
+import { VIEW_CHAPTER } from './guide';
 
 export const analyticsSetView = (
   state: AnalyticsState,
@@ -10,7 +11,37 @@ export const analyticsSetView = (
 ): AnalyticsState => {
   if (!ANALYTICS_VIEWS.includes(args.view)) return state;
   if (state.view === args.view) return state;
-  return { ...state, view: args.view };
+  // An older view name opens its chapter (Decision 73); the calendar view opens Rhythm on its year.
+  return { ...state, view: args.view, chapter: VIEW_CHAPTER[args.view], ...(args.view === 'calendar' ? { rhythmView: 'year' as const } : {}) };
+};
+
+// ── Decision 73 — chapters, their views, Compare, the period, emphasis ──────
+
+export const analyticsSetChapter = (state: AnalyticsState, args: { chapter: ChapterId }): AnalyticsState => {
+  if (!CHAPTER_IDS.includes(args.chapter) || state.chapter === args.chapter) return state;
+  return { ...state, chapter: args.chapter };
+};
+
+export const analyticsSetChapterView = (state: AnalyticsState, args: { chapter: ChapterId; view: string }): AnalyticsState => {
+  if (args.chapter === 'rhythm' && (CHAPTER_VIEWS.rhythm as readonly string[]).includes(args.view)) return state.rhythmView === args.view ? state : { ...state, rhythmView: args.view as NonNullable<AnalyticsState['rhythmView']> };
+  if (args.chapter === 'time' && (CHAPTER_VIEWS.time as readonly string[]).includes(args.view)) return state.timeView === args.view ? state : { ...state, timeView: args.view as NonNullable<AnalyticsState['timeView']> };
+  if (args.chapter === 'plans' && (CHAPTER_VIEWS.plans as readonly string[]).includes(args.view)) return state.plansView === args.view ? state : { ...state, plansView: args.view as NonNullable<AnalyticsState['plansView']> };
+  return state;
+};
+
+export const analyticsSetCompare = (state: AnalyticsState, args: { on: boolean }): AnalyticsState =>
+  (state.compare ?? false) === args.on ? state : { ...state, compare: args.on };
+
+/** Whole periods back from now; never into the future, at most five years back. */
+export const analyticsSetOffset = (state: AnalyticsState, args: { offset: number }): AnalyticsState => {
+  if (!Number.isFinite(args.offset)) return state;
+  const offset = Math.max(0, Math.min(Math.floor(1825 / Math.max(1, state.rangeDays)), Math.round(args.offset)));
+  return (state.offset ?? 0) === offset ? state : { ...state, offset };
+};
+
+export const analyticsSetEmphasis = (state: AnalyticsState, args: { emphasis: AnalyticsEmphasis | null }): AnalyticsState => {
+  const next = args.emphasis === 'focus' || args.emphasis === 'tasks' ? args.emphasis : null;
+  return (state.emphasis ?? null) === next ? state : { ...state, emphasis: next };
 };
 
 export const analyticsSetRangeDays = (
@@ -20,7 +51,8 @@ export const analyticsSetRangeDays = (
   if (!Number.isFinite(args.days)) return state;
   const days = Math.max(1, Math.min(365, Math.round(args.days)));
   if (days === state.rangeDays) return state;
-  return { ...state, rangeDays: days };
+  // A new range starts at now: an offset counted in the old range's periods means nothing in the new one.
+  return { ...state, rangeDays: days, offset: 0 };
 };
 
 export const analyticsSetMetric = (
@@ -116,7 +148,12 @@ export type AnalyticsCommand =
   | 'analytics.toggleCardHidden'
   | 'analytics.togglePinCard'
   | 'analytics.setSettingsOpen'
-  | 'analytics.resetCardLayout';
+  | 'analytics.resetCardLayout'
+  | 'analytics.setChapter'
+  | 'analytics.setChapterView'
+  | 'analytics.setCompare'
+  | 'analytics.setOffset'
+  | 'analytics.setEmphasis';
 
 export const ANALYTICS_COMMANDS: readonly AnalyticsCommand[] = [
   'analytics.setView',
@@ -128,6 +165,11 @@ export const ANALYTICS_COMMANDS: readonly AnalyticsCommand[] = [
   'analytics.togglePinCard',
   'analytics.setSettingsOpen',
   'analytics.resetCardLayout',
+  'analytics.setChapter',
+  'analytics.setChapterView',
+  'analytics.setCompare',
+  'analytics.setOffset',
+  'analytics.setEmphasis',
 ] as const;
 
 // Re-export configs for parity with other node modules.

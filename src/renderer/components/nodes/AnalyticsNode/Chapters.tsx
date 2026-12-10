@@ -1,0 +1,245 @@
+// The five Analytics chapters (Decision 73). Each: a row of four solid stat
+// cards, a title row with the chapter's own controls, then one picture that
+// fills the rest of the window. A short window keeps the cards and the
+// picture only; the rest comes back when it is taller.
+
+import type { ReactNode } from 'react';
+import { useElementSize } from '../../../analytics/useElementSize';
+import type { DayLine } from '../../../analytics/days';
+import { median } from '../../../analytics/days';
+import type { DayBucket, RangeArg, StreakResult, Totals } from '../../../analytics/types';
+import type { AnalyticsSummary } from '../../../analytics/summary';
+import type { EstimatesResult } from '../../../analytics/estimates';
+import type { TagBreakdown } from '../../../analytics/tags';
+import { UNTAGGED_ID } from '../../../analytics/tags';
+import type { AnalyticsCardId, AnalyticsEmphasis, ChapterId, PlansView, RhythmView, TimeView } from './types';
+import { ANALYTICS_CARD_LABELS } from './types';
+import { DayColumns, Dumbbells, HabitBeads, LightBoard, PlanDays, River, Spread, YearDots, type HabitInfo } from './charts';
+import { Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, type StatCard } from './kit';
+import { TimeLogHeatmap } from './TimeLogHeatmap';
+
+export interface ChapterCtx {
+  chapter: ChapterId;
+  rangeDays: number;
+  offset: number;
+  range: RangeArg;
+  /** The latest period is shown (offset 0): today is marked. */
+  latest: boolean;
+  lines: readonly DayLine[];
+  prevLines: readonly DayLine[];
+  byDay: readonly DayBucket[];
+  yearByDay: readonly DayBucket[];
+  tot: Totals;
+  prevTot: Totals;
+  summary: AnalyticsSummary;
+  streaks: StreakResult;
+  est: EstimatesResult | null;
+  tags: TagBreakdown | null;
+  habits: readonly HabitInfo[];
+  habitStreak: (id: string) => { current: number; best: number; unit: 'day' | 'week' };
+  compare: boolean;
+  emphasis: AnalyticsEmphasis | null;
+  rhythmView: RhythmView;
+  timeView: TimeView;
+  plansView: PlansView;
+  openDay: number | null;
+  setOpenDay: (i: number | null) => void;
+  isHidden: (id: AnalyticsCardId) => boolean;
+  run: (command: string, args: Record<string, unknown>) => void;
+  /** The window is short: cards without their notes, no title rows, no facts. */
+  short: boolean;
+  /** The window is narrow: the cards go two by two. */
+  narrow: boolean;
+}
+
+const CARD = {
+  focus: 'var(--an-card-focus)', tasks: 'var(--an-card-tasks)', habits: 'var(--an-card-habits)',
+  sessions: 'var(--an-card-sessions)', over: 'var(--an-card-over)', brk: 'var(--an-card-break)', plain: 'var(--an-card-plain)',
+} as const;
+
+function periodLabel(ctx: ChapterCtx): string {
+  if (ctx.offset === 0 && ctx.narrow) return ctx.rangeDays === 7 ? 'This week' : `Last ${ctx.rangeDays} days`;
+  const a = ctx.range.start, b = ctx.range.end;
+  const mon = (ymd: string): string => `${MON[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
+  return ctx.rangeDays >= 365 ? `${mon(a)} – ${mon(b)}` : `${dMonth(a)} – ${dMonth(b)}`;
+}
+function PeriodCtl({ ctx }: { ctx: ChapterCtx }) {
+  return <Period label={periodLabel(ctx)} unit={`${ctx.rangeDays} days`} earlier={ctx.offset < Math.floor(1825 / ctx.rangeDays)} later={ctx.offset > 0}
+    onEarlier={() => ctx.run('analytics.setOffset', { offset: ctx.offset + 1 })} onLater={() => ctx.run('analytics.setOffset', { offset: ctx.offset - 1 })} />;
+}
+
+/** Cards, a title row, and the picture measured into the rest of the room. */
+function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }) => ReactNode }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  return (
+    <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
+      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} />
+      {!ctx.short && <div className="an-head"><span className="an-head__t">{title}</span><span className="an-head__sp" />{controls}</div>}
+      <div ref={ref} className="an-body" style={ctx.short ? { marginTop: 10 } : undefined}>{size.width > 0 && size.height > 0 ? children(size) : null}</div>
+      {!ctx.short && facts}
+    </section>
+  );
+}
+
+function Hidden({ id }: { id: AnalyticsCardId }) {
+  return <p className="an-empty">&ldquo;{ANALYTICS_CARD_LABELS[id]}&rdquo; is hidden. Show it again in the settings (the gear).</p>;
+}
+
+// ── Overview ───────────────────────────────────────────────────────────────
+
+function Overview({ ctx }: { ctx: ChapterCtx }) {
+  const { tot, prevTot, summary } = ctx;
+  const cards: StatCard[] = [
+    { id: 'focus', label: 'Focus', value: hm(tot.focusMin), change: changeOf(tot.focusMin, prevTot.focusMin, hm, false), fill: CARD.focus, icon: 'focus', title: `${hm(prevTot.focusMin)} in the ${ctx.rangeDays} days before` },
+    { id: 'tasks', label: 'Tasks done', value: fmtN(tot.tasksDone), change: changeOf(tot.tasksDone, prevTot.tasksDone, null, true), fill: CARD.tasks, icon: 'tasks', title: `${prevTot.tasksDone} in the ${ctx.rangeDays} days before` },
+    { id: 'habits', label: 'Check-ins', value: fmtN(tot.habitCheckins), change: changeOf(tot.habitCheckins, prevTot.habitCheckins, null, true), fill: CARD.habits, icon: 'habits', title: `${prevTot.habitCheckins} in the ${ctx.rangeDays} days before` },
+    { id: 'sessions', label: 'Sessions', value: fmtN(tot.sessions), change: changeOf(tot.sessions, prevTot.sessions, null, true), fill: CARD.sessions, icon: 'sessions', title: `${prevTot.sessions} in the ${ctx.rangeDays} days before` },
+  ];
+  const b = summary.best;
+  const facts = ctx.isHidden('overview.totals') ? null : (
+    <Facts testId="analytics-facts" items={[
+      { label: 'Best day', value: b.dow !== null ? WDL[b.dow]! : '–' },
+      { label: 'Best hour', value: b.hour !== null ? hh(b.hour) : '–' },
+      ...(ctx.narrow ? [] : [{ label: 'Average day', value: hm(tot.focusMin / Math.max(1, ctx.rangeDays)) }, { label: 'Most in a day', value: hm(Math.max(0, ...ctx.byDay.map((d) => d.focusMin))) }]),
+      { label: 'Active days', value: `${b.activeDays} of ${ctx.rangeDays}` },
+      ...(ctx.narrow ? [] : [{ label: 'Best streak', value: b.streak ? `${b.streak.days} days` : '–', ...(b.streak ? { title: `${b.streak.label}, ${b.streak.days} days in a row` } : {}) }]),
+    ]} />
+  );
+  const keys = (
+    <span className="an-keys nodrag" role="group" aria-label="Bring a measure forward">
+      {(['focus', 'tasks'] as const).map((k) => {
+        const on = !ctx.emphasis || ctx.emphasis === k;
+        return (
+          <button key={k} type="button" className="an-key" aria-pressed={on} data-testid={`analytics-emphasis-${k}`}
+            onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); ctx.run('analytics.setEmphasis', { emphasis: ctx.emphasis === k ? null : k }); }}>
+            <span style={k === 'focus' ? { width: 6, height: 12, borderRadius: 9, background: on ? 'var(--an-focus)' : 'var(--an-quiet)' } : { width: 7, height: 7, borderRadius: '50%', background: on ? 'var(--an-tasks)' : 'var(--an-quiet)' }} />
+            {k === 'focus' ? 'Focus' : 'Task done'}
+          </button>
+        );
+      })}
+    </span>
+  );
+  const nothing = tot.focusMin + tot.tasksDone + tot.habitCheckins === 0;
+  return (
+    <Chapter ctx={ctx} testId="analytics-overview" cards={cards} title="Your days" controls={<>{!ctx.narrow && keys}<span className="an-head__sp" /><PeriodCtl ctx={ctx} /></>} facts={facts}>
+      {(size) => ctx.isHidden('overview.activity') ? <Hidden id="overview.activity" />
+        : nothing ? <p className="an-empty" data-testid="analytics-summary-hint">Your days show up here, hour by hour. <b>Start the Timer</b>, finish a task or tick a habit, and this page fills in by itself.</p>
+          : <DayColumns lines={ctx.lines} prev={ctx.compare ? ctx.prevLines : null} emphasis={ctx.emphasis} todayMarked={ctx.latest} openIndex={ctx.openDay} onOpen={ctx.setOpenDay} compact={ctx.short} width={size.width} height={size.height} habits={ctx.habits} />}
+    </Chapter>
+  );
+}
+
+// ── Rhythm ─────────────────────────────────────────────────────────────────
+
+function Rhythm({ ctx }: { ctx: ChapterCtx }) {
+  const b = ctx.summary.best, mins = ctx.byDay.map((d) => d.focusMin);
+  const dayAvg = (dow: number): number => { const ds = ctx.byDay.filter((d) => (new Date(`${d.date}T12:00:00`).getDay() + 6) % 7 === dow); return ds.length ? ds.reduce((a, d) => a + d.focusMin, 0) / ds.length : 0; };
+  const hourMin = (h: number): number => ctx.lines.reduce((a, l) => a + l.spans.reduce((s, x) => s + Math.max(0, Math.min(x.b, h + 1) - Math.max(x.a, h)) * 60, 0), 0);
+  const cards: StatCard[] = [
+    { id: 'best-day', label: 'Best day', value: b.dow !== null ? WDL[b.dow]! : '–', note: b.dow !== null ? `${hm(dayAvg(b.dow))} a day` : undefined, fill: CARD.focus, icon: 'day' },
+    { id: 'best-hour', label: 'Best hour', value: b.hour !== null ? hh(b.hour) : '–', note: b.hour !== null ? `${hm(hourMin(b.hour))} in all` : undefined, fill: CARD.sessions, icon: 'hour' },
+    { id: 'typical', label: 'Typical day', value: hm(median(mins)), note: `${fmtN(median(ctx.byDay.map((d) => d.taskCount)))} tasks done`, fill: CARD.tasks, icon: 'wave', title: 'The middle day: half the days had more focus (and finished more tasks), half less' },
+    { id: 'no-focus', label: 'No focus', value: `${mins.filter((m) => m === 0).length} days`, note: `of ${mins.length}`, fill: CARD.over, icon: 'off' },
+  ];
+  const view = ctx.short ? 'week' : ctx.rhythmView;
+  const titles: Record<RhythmView, string> = ctx.narrow ? { week: 'Your week', year: 'Your year', spread: 'Your days' } : { week: 'Each weekday, hour by hour', year: 'Your year, day by day', spread: 'How your days spread' };
+  const ids: Record<RhythmView, AnalyticsCardId> = { week: 'overview.dowHour', year: 'calendar.heatmap', spread: 'insights.histogramFocus' };
+  const controls = (
+    <>{view !== 'year' && !ctx.narrow && <PeriodCtl ctx={ctx} />}
+      <Seg label="View" testId="analytics-rhythm-view" value={view} options={[['week', 'Week'], ['year', 'Year'], ['spread', 'Spread']]} onPick={(v) => ctx.run('analytics.setChapterView', { chapter: 'rhythm', view: v })} /></>
+  );
+  return (
+    <Chapter ctx={ctx} testId="analytics-rhythm" cards={cards} title={titles[view]} controls={controls}>
+      {(size) => ctx.isHidden(ids[view]) ? <Hidden id={ids[view]} />
+        : view === 'week' ? <LightBoard lines={ctx.lines} best={b.dow !== null && b.hour !== null ? { dow: b.dow, hour: b.hour } : null} compact={ctx.short} width={size.width} height={size.height} />
+          : view === 'year' ? <YearDots days={ctx.yearByDay} compact={ctx.short} width={size.width} height={size.height} />
+            : <Spread days={ctx.byDay} lines={ctx.lines} width={size.width} height={size.height} />}
+    </Chapter>
+  );
+}
+
+// ── Time ───────────────────────────────────────────────────────────────────
+
+function Time({ ctx }: { ctx: ChapterCtx }) {
+  const t = ctx.tags;
+  const tags = (t?.tags ?? []).filter((x) => x.minutes > 0);
+  const named = tags.filter((x) => x.id !== UNTAGGED_ID);
+  const total = t?.totalMin ?? 0, untagged = tags.find((x) => x.id === UNTAGGED_ID)?.minutes ?? 0, tagged = total - untagged;
+  const top = named[0];
+  const tasks = (t?.items ?? []).filter((it) => it.key !== 'none' && !it.key.startsWith('label:'));
+  const topTask = tasks[0];
+  const tagColor = (id: string | undefined): string => (id ? tags.find((x) => x.id === id)?.color ?? CARD.plain : CARD.plain);
+  const cards: StatCard[] = [
+    { id: 'tagged', label: 'Tagged time', value: hm(tagged), note: total > 0 ? `${Math.round((tagged / total) * 100)}% of focus` : undefined, fill: CARD.focus, icon: 'focus' },
+    { id: 'top-tag', label: 'Top tag', value: top ? top.label : '–', note: top && tagged > 0 ? `${Math.round((top.minutes / tagged) * 100)}% of tagged` : undefined, fill: top ? top.color : CARD.plain, icon: 'tag' },
+    { id: 'tasks-worked', label: 'Tasks worked', value: fmtN(tasks.length), note: `in ${named.length} ${named.length === 1 ? 'tag' : 'tags'}`, fill: CARD.tasks, icon: 'list' },
+    { id: 'top-task', label: 'Top task', value: topTask ? hm(topTask.minutes) : '–', note: topTask?.label, fill: tagColor(topTask?.tagId), icon: 'star', title: topTask?.label },
+  ];
+  const view = ctx.short ? 'river' : ctx.timeView;
+  const controls = (
+    <>{view === 'river' && !ctx.narrow && <PeriodCtl ctx={ctx} />}
+      <Seg label="View" testId="analytics-time-view" value={view} options={[['river', 'River'], ['log', 'Log']]} onPick={(v) => ctx.run('analytics.setChapterView', { chapter: 'time', view: v })} /></>
+  );
+  return (
+    <Chapter ctx={ctx} testId="analytics-time" cards={cards} title={view === 'river' ? (ctx.narrow ? 'Your time' : 'Where your time flows') : (ctx.narrow ? 'Each task' : 'Each task, day by day')} controls={controls}>
+      {(size) => view === 'log'
+        ? (ctx.isHidden('time.log') ? <Hidden id="time.log" /> : <div className="an-log"><TimeLogHeatmap width={Math.max(140, size.width)} height={Math.max(160, size.height)} /></div>)
+        : ctx.isHidden('time.list') ? <Hidden id="time.list" />
+          : <River tags={tags} items={t?.items ?? []} days={t?.days ?? []} showDays={!ctx.isHidden('time.daily')} compact={ctx.short} width={size.width} height={size.height} />}
+    </Chapter>
+  );
+}
+
+// ── Plans ──────────────────────────────────────────────────────────────────
+
+function Plans({ ctx }: { ctx: ChapterCtx }) {
+  const k = ctx.est?.kpis;
+  const med = k?.medianRatio ?? null;
+  const planned = k?.plannedMin ?? 0, spent = k?.trackedMin ?? 0, over = k?.overCount ?? 0, all = over + (k?.underCount ?? 0);
+  const cards: StatCard[] = [
+    { id: 'ratio', label: 'Per plan hour', value: med === null ? '–' : hm(med * 60), change: med === null ? null : { text: med > 1.1 ? 'takes longer' : med < 0.9 ? 'takes less' : 'close to plan', dir: med > 1.1 ? 'up' : med < 0.9 ? 'down' : 'flat' }, fill: CARD.sessions, icon: 'target', title: med === null ? 'Not enough tracked tasks yet' : `The middle task took ${hm(med * 60)} for every hour you planned` },
+    { id: 'planned', label: 'Planned', value: hm(planned), fill: CARD.brk, icon: 'plan' },
+    { id: 'spent', label: 'Spent', value: hm(spent), note: planned > 0 ? (spent > planned ? `${hm(spent - planned)} over` : `${hm(planned - spent)} under`) : undefined, fill: CARD.focus, icon: 'focus' },
+    { id: 'over', label: 'Over plan', value: all > 0 ? `${over} of ${all}` : '–', note: all > 0 ? `${all - over} within plan` : undefined, fill: CARD.over, icon: 'over' },
+  ];
+  const view = ctx.short ? 'tasks' : ctx.plansView;
+  const controls = (
+    <>{!ctx.narrow && <PeriodCtl ctx={ctx} />}
+      <Seg label="View" testId="analytics-plans-view" value={view} options={[['tasks', 'Tasks'], ['days', 'Days']]} onPick={(v) => ctx.run('analytics.setChapterView', { chapter: 'plans', view: v })} /></>
+  );
+  return (
+    <Chapter ctx={ctx} testId="analytics-plans" cards={cards} title={view === 'tasks' ? (ctx.narrow ? 'Each task' : 'Each task, planned and spent') : (ctx.narrow ? 'Each day' : 'Each day, planned and worked')} controls={controls}>
+      {(size) => view === 'days'
+        ? (ctx.isHidden('estimates.daily') ? <Hidden id="estimates.daily" /> : <PlanDays days={ctx.est?.days ?? []} todayMarked={ctx.latest} width={size.width} height={size.height} />)
+        : ctx.isHidden('estimates.perTask') ? <Hidden id="estimates.perTask" />
+          : <Dumbbells tasks={ctx.est?.tasks ?? []} mix={ctx.isHidden('estimates.mix') ? null : ctx.est?.mix ?? null} compact={ctx.short} width={size.width} height={size.height} />}
+    </Chapter>
+  );
+}
+
+// ── Habits ─────────────────────────────────────────────────────────────────
+
+function Habits({ ctx }: { ctx: ChapterCtx }) {
+  const n = ctx.lines.length, H = ctx.habits.length;
+  const per = ctx.habits.map((h) => ({ h, s: ctx.habitStreak(h.id), cnt: ctx.lines.filter((l) => l.habits.includes(h.id)).length }));
+  const longest = per.reduce<(typeof per)[number] | null>((a, p) => (!a || p.s.best > a.s.best ? p : a), null);
+  const checks = ctx.tot.habitCheckins;
+  const cards: StatCard[] = [
+    { id: 'best-streak', label: 'Best streak', value: longest && longest.s.best > 0 ? `${longest.s.best} days` : '–', note: longest && longest.s.best > 0 ? longest.h.name : undefined, fill: longest ? longest.h.color : CARD.habits, icon: 'habits' },
+    { id: 'checkins', label: 'Check-ins', value: fmtN(checks), note: H > 0 ? `of ${fmtN(n * H)} possible` : undefined, fill: CARD.habits, icon: 'tasks' },
+    { id: 'ticked', label: 'Habits ticked', value: `${per.filter((p) => p.cnt > 0).length} of ${H}`, fill: CARD.brk, icon: 'list' },
+    { id: 'consistency', label: 'Consistency', value: H > 0 && n > 0 ? `${Math.round((checks / (n * H)) * 100)}%` : '–', fill: CARD.sessions, icon: 'pct' },
+  ];
+  return (
+    <Chapter ctx={ctx} testId="analytics-habits" cards={cards} title="Every day of each habit" controls={<PeriodCtl ctx={ctx} />}>
+      {(size) => ctx.isHidden('sources.list') ? <Hidden id="sources.list" />
+        : <HabitBeads habits={ctx.habits} lines={ctx.lines} streak={ctx.habitStreak} showWeek={!ctx.isHidden('sources.streaks')} compact={ctx.short} width={size.width} height={size.height} />}
+    </Chapter>
+  );
+}
+
+const RENDER: Record<ChapterId, (p: { ctx: ChapterCtx }) => JSX.Element> = { overview: Overview, rhythm: Rhythm, time: Time, plans: Plans, habits: Habits };
+export function AnalyticsChapter({ ctx }: { ctx: ChapterCtx }) {
+  const C = RENDER[ctx.chapter];
+  return <C ctx={ctx} />;
+}

@@ -1,305 +1,185 @@
 /**
- * AnalyticsNode — the Analytics window.
+ * AnalyticsNode — the Analytics window (Decision 73).
  *
- * Decision 72 (owner pick A, "Poster", with more colour, 2026-12-09): every
- * page is one whole screen with its finding as one big figure, one big chart
- * and up to three small charts in tiles (Pages.tsx). Each measure has its own
- * hue from the theme (analytics.css). The frame is unchanged: the standard
- * header with the range switch and settings, then the page icons with Done
- * and Focus (window-frame.md, Decision 59). Pages snap whole (PagedView).
+ * Five chapters, each one question with one picture: Overview (your days as
+ * columns of light), Rhythm (the week as a board of lights, the year, the
+ * spread), Time (a river from tags into tasks, the log), Plans (planned
+ * against spent) and Habits (strings of beads). Each opens with four solid,
+ * vibrant stat cards. The frame is the standard one (window-frame.md,
+ * Decision 59): the header with the range and the settings, then the row
+ * with the chapters and the range's Done and Focus.
  *
  * Read-only — no connectors, no node edges.
  */
 
 import { WindowName } from '../WindowName';
 import { SettingsIcon } from '../../ui/SettingsIcons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { NodeProps } from '../types';
 import { useBoardStore } from '../../../store/boardStore';
-import { PagedView } from '../../ui/PagedView';
 import { summarizeAnalytics } from '../../../analytics/summary';
-import { EASY_HIDDEN_PAGES, isPagedCard, pageOfCard, pageSelector, pagesFor, type PageId } from './guide';
-import { useEasyMode } from '../../../store/uiMode';
-import { PageNav } from './PageNav';
-import { AnalyticsSettings } from './AnalyticsSettings';
 import { computeEstimates } from '../../../analytics/estimates';
 import { computeTagBreakdown } from '../../../analytics/tags';
 import { addDays, lastNDays, todayLocal, useAnalytics } from '../../../analytics';
-import type { AnalyticsCardId, AnalyticsConfig, AnalyticsMetric, AnalyticsState, AnalyticsView } from './types';
-import { defaultAnalyticsState } from './types';
+import { dayLines } from '../../../analytics/days';
+import { useElementSize } from '../../../analytics/useElementSize';
 import { useLocalDay } from '../../../hooks/useLocalDay';
+import { useEasyMode } from '../../../store/uiMode';
 import { HABIT_COLORS } from '../HabitNode/types';
-import { AnalyticsPages, type PageCtx } from './Pages';
-import { hm } from './PosterCharts';
+import type { AnalyticsCardId, AnalyticsConfig, AnalyticsState, ChapterId } from './types';
+import { defaultAnalyticsState } from './types';
+import { VIEW_CHAPTER, chapterOfCard, chaptersFor, isChapterCard, EASY_HIDDEN_CHAPTERS } from './guide';
+import { AnalyticsSettings } from './AnalyticsSettings';
+import { AnalyticsChapter, type ChapterCtx } from './Chapters';
+import type { HabitInfo } from './charts';
+import { hm } from './kit';
 import './analytics.css';
-
-// The page each (older) view name opens: `krnl analytics show --view …` and
-// the saved view land on their page instead of always on Summary.
-const VIEW_PAGE: Record<AnalyticsView, PageId> = {
-  overview: 'summary',
-  calendar: 'year',
-  patterns: 'hours',
-  insights: 'insights',
-  estimates: 'estimates',
-  time: 'tags',
-  sources: 'habits',
-};
 
 const RANGE_PRESETS = [7, 30, 90, 365] as const;
 
 /** Habit hues in the order a board without its own colours gets them. */
 const HABIT_ROTATION = ['acid', 'cyan', 'purple', 'amber', 'rose', 'teal', 'lilac', 'moss', 'sand', 'plum'] as const;
-
-/** A named theme colour made readable on light and dark alike. */
-const readable = (name: string): string => (name === 'acid' ? 'var(--an-focus)' : `color-mix(in srgb, var(--${name}) 74%, var(--ink-2))`);
-
-// ── chrome ────────────────────────────────────────────────────────────────────
+/** A habit's colour as a mark on the window: readable on light and dark alike (--an-mark, analytics.css). */
+const named = (name: string): string => (name === 'ink' ? 'var(--an-ink-2)' : name === 'acid' ? 'var(--an-focus)' : `color-mix(in srgb, var(--${name}) var(--an-mark), var(--ink-2))`);
 
 const rootStyle: React.CSSProperties = {
-  width: '100%',
-  height: '100%',
-  // Flat, like every other window: its own top-to-bottom gradient read as a shadow under the header.
-  background: 'transparent',
-  // The window frame around it draws the border and the corner (a second
-  // border with its own, larger radius left a bright crescent in each corner).
-  border: 'none',
-  borderRadius: 'calc(var(--k-mother-radius, 8px) - 1px)',
-  boxShadow: 'none',
-  display: 'flex',
-  flexDirection: 'column',
-  boxSizing: 'border-box',
-  overflow: 'hidden',
+  width: '100%', height: '100%', background: 'transparent', border: 'none',
+  borderRadius: 'calc(var(--k-mother-radius, 8px) - 1px)', boxShadow: 'none',
+  display: 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden',
   color: 'var(--k-an-ink-1, var(--ink))',
 };
-
-// window-frame.md — size, spacing and type come from .kw-head; only the
-// Analytics colours are set here.
 // The same flat header as every window: no gradient, no shadow (window-frame.md).
-const titlebarStyle: React.CSSProperties = {
-  background: 'transparent',
-  boxShadow: 'none',
-};
-
+const titlebarStyle: React.CSSProperties = { background: 'transparent', boxShadow: 'none' };
 const dotStyle: React.CSSProperties = { background: 'var(--acid)' };
-
-// window-frame.md — the header's context is plain words (no pills).
-const summaryChipStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-read)',
-  fontSize: 12.5,
-  letterSpacing: 0,
-  textTransform: 'none',
-  whiteSpace: 'nowrap',
-  flexShrink: 0,
-};
-
 const toolbarStyle: React.CSSProperties = {
-  // The frame's time row in the Analytics' own colours: the page icons, then Done and Focus.
-  height: 'auto',
-  minHeight: 32,
-  flexWrap: 'wrap',
-  gap: '6px 8px',
-  padding: '5px 12px',
-  borderBottom: '1px solid var(--k-an-line-2, var(--paper-3))',
-  color: 'var(--k-an-ink-2, var(--ink-2))',
+  height: 'auto', minHeight: 36, gap: '6px 8px', padding: '4px 12px 5px',
+  borderBottom: '1px solid var(--k-an-line-2, var(--paper-3))', color: 'var(--k-an-ink-2, var(--ink-2))',
 };
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-// ── main ─────────────────────────────────────────────────────────────────────
+/** The longest run of consecutive days in a set of YYYY-MM-DD dates. */
+function longestRun(dates: readonly string[]): number {
+  const s = [...new Set(dates)].sort();
+  let best = 0, run = 0, prev = '';
+  for (const d of s) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return best;
+}
 
-export function AnalyticsNode({
-  node,
-  onCommand,
-}: NodeProps<AnalyticsState, AnalyticsConfig>) {
+export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, AnalyticsConfig>) {
   const state: AnalyticsState = { ...defaultAnalyticsState(), ...(node.state ?? {}) };
-  const view = state.view;
   const analytics = useAnalytics();
   const board = useBoardStore((s) => s.board);
+  const easy = useEasyMode();
+  const [rootRef, rootSize] = useElementSize<HTMLDivElement>();
 
-  // Re-derive the ranges at local midnight; otherwise a window left open
-  // overnight keeps charting a range that ends yesterday.
+  // Re-derive the ranges at local midnight; a window left open overnight otherwise keeps the old day.
   const today = useLocalDay();
-  const range = useMemo(() => lastNDays(state.rangeDays), [state.rangeDays, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const prevRange = useMemo(
-    () => ({ start: addDays(range.start, -state.rangeDays), end: addDays(range.start, -1) }),
-    [range.start, state.rangeDays],
-  );
-  const year = state.year ?? new Date(todayLocal() + 'T00:00:00').getFullYear();
-  // The year page always shows the last 365 days, whatever the range.
+  const rangeDays = state.rangeDays;
+  const offset = Math.max(0, state.offset ?? 0);
+  const range = useMemo(() => {
+    const end = addDays(todayLocal(), -offset * rangeDays);
+    return { start: addDays(end, -(rangeDays - 1)), end };
+  }, [rangeDays, offset, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevRange = useMemo(() => ({ start: addDays(range.start, -rangeDays), end: addDays(range.start, -1) }), [range.start, rangeDays]);
   const yearRange = useMemo(() => lastNDays(365), [today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [currentPage, setCurrentPage] = useState<PageId>('summary');
-  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const chapters = chaptersFor(easy);
+  let chapter: ChapterId = state.chapter ?? VIEW_CHAPTER[state.view] ?? 'overview';
+  if (easy && EASY_HIDDEN_CHAPTERS.has(chapter)) chapter = 'overview';
 
-  // Decision 59 — the pages snap whole (PagedView: one scroll, one page); a page icon reveals its page.
-  const onPageChange = useCallback((item: HTMLElement | null) => {
-    setCurrentPage((item?.getAttribute('data-page-id') as PageId | null) ?? 'summary');
-    setJumpTo(null);
-  }, []);
+  // An opened day belongs to the chapter, range and period it was opened in.
+  const [openDay, setOpenDay] = useState<number | null>(null);
+  useEffect(() => { setOpenDay(null); }, [chapter, rangeDays, offset]);
 
-  // Easy mode drops the link-based pages (plan vs actual, time by tag, time per task).
-  const easy = useEasyMode();
-  const pages = pagesFor(easy);
+  const run = useCallback((command: string, args: Record<string, unknown>) => onCommand(command, args), [onCommand]);
+  const hiddenCards = state.hiddenCards ?? [];
+  const isHidden = useCallback((id: AnalyticsCardId) => hiddenCards.includes(id) || !isChapterCard(id) || (easy && EASY_HIDDEN_CHAPTERS.has(chapterOfCard(id) ?? 'overview')), [hiddenCards, easy]);
 
-  // Open the saved / CLI-set view's page. Deferred a frame so the pager has
-  // measured its pages (and its first page report has passed).
-  // A page icon pressed before that frame wins: the saved page never pulls
-  // the window back from a page the user just picked.
-  const pickedRef = useRef(false);
-  useEffect(() => {
-    const page = view ? VIEW_PAGE[view] : undefined;
-    // A page Easy mode hides: stay where we are.
-    if (!page || !pagesFor(easy).some((p) => p.id === page)) return;
-    pickedRef.current = false;
-    const id = requestAnimationFrame(() => { if (!pickedRef.current) setJumpTo(pageSelector(page)); });
-    return () => cancelAnimationFrame(id);
-  }, [view, easy]);
-  const pickPage = useCallback((id: PageId) => { pickedRef.current = true; setJumpTo(pageSelector(id)); }, []);
+  const now = Date.now();
+  const events = analytics.events();
+  const lines = useMemo(() => dayLines(board, events, range, now), [board, events, range]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevLines = useMemo(() => (state.compare ? dayLines(board, events, prevRange, now) : []), [board, events, prevRange, state.compare]); // eslint-disable-line react-hooks/exhaustive-deps
+  const est = useMemo(() => (board && chapter === 'plans' ? computeEstimates(board, range, now) : null), [board, range, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tags = useMemo(() => (board && chapter === 'time' ? computeTagBreakdown(board, range, now) : null), [board, range, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Each habit keeps its own colour; a board whose habits all share one colour gets a hue per habit.
+  const habits = useMemo<HabitInfo[]>(() => {
+    const out: Array<{ id: string; name: string; color: string | undefined }> = [];
+    for (const n of board?.nodes ?? []) {
+      if (n.kind !== 'habit') continue;
+      const hs = (n.state as { habits?: Array<{ id: string; name?: string; archived?: boolean; kind?: string; color?: string }> } | undefined)?.habits ?? [];
+      for (const h of hs) if (!h.archived && h.kind !== 'routine') out.push({ id: h.id, name: h.name ?? 'Habit', color: typeof h.color === 'string' && (HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : undefined });
+    }
+    const allSame = new Set(out.map((h) => h.color ?? 'acid')).size <= 1;
+    return out.map((h, i) => ({ id: h.id, name: h.name, color: allSame || !h.color ? named(HABIT_ROTATION[i % HABIT_ROTATION.length]!) : named(h.color) }));
+  }, [board]);
+
+  const streaks = analytics.streaks();
+  const habitStreak = useCallback((id: string) => {
+    const s = streaks.perHabit.find((p) => p.habitId === id);
+    const dates = events.filter((e) => e.type === 'habit.checkin' && e.metadata?.['habitId'] === id).map((e) => e.date);
+    const current = s?.streak ?? 0;
+    return { current, best: Math.max(current, longestRun(dates)), unit: s?.unit === 'week' ? 'week' as const : 'day' as const };
+  }, [streaks, events]);
 
   const tot = analytics.totals(range);
-  const hiddenCards = state.hiddenCards ?? [];
-  const pinnedCards = state.pinnedCards ?? [];
+  const ctx: ChapterCtx = {
+    chapter, rangeDays, offset, range, latest: offset === 0,
+    lines, prevLines,
+    byDay: analytics.byDay(range), yearByDay: analytics.byDay(yearRange),
+    tot, prevTot: analytics.totals(prevRange),
+    summary: summarizeAnalytics(analytics, range, prevRange, rangeDays),
+    streaks, est, tags, habits, habitStreak,
+    compare: state.compare ?? false, emphasis: state.emphasis ?? null,
+    rhythmView: state.rhythmView ?? 'week', timeView: state.timeView ?? 'river', plansView: state.plansView ?? 'tasks',
+    openDay, setOpenDay, isHidden, run,
+    short: rootSize.height > 0 && rootSize.height < 380,
+    narrow: rootSize.width > 0 && rootSize.width < 470,
+  };
   const settingsOpen = state.settingsOpen ?? false;
 
-  const isHidden = useCallback(
-    (id: AnalyticsCardId) => {
-      if (hiddenCards.includes(id) || !isPagedCard(id)) return true;
-      const page = pageOfCard(id);
-      return easy && page !== null && EASY_HIDDEN_PAGES.has(page);
-    },
-    [hiddenCards, easy],
-  );
-  const isPinned = useCallback((id: AnalyticsCardId) => pinnedCards.includes(id), [pinnedCards]);
-  const toggleHidden = useCallback(
-    (id: AnalyticsCardId) => onCommand('analytics.toggleCardHidden', { cardId: id }),
-    [onCommand],
-  );
-  const setMetric = useCallback((m: AnalyticsMetric) => onCommand('analytics.setMetric', { metric: m }), [onCommand]);
-
-  const est = useMemo(() => (board ? computeEstimates(board, range, Date.now()) : null), [board, range]);
-  const tags = useMemo(() => (board ? computeTagBreakdown(board, range, Date.now()) : null), [board, range]);
-
-  // Each habit keeps its own colour; a board where every habit has the same
-  // one (the default) gets a hue per habit instead, so the rows tell apart.
-  const habitHue = useMemo(() => {
-    const own = new Map<string, string>();
-    for (const n of board?.nodes ?? []) {
-      if (n.kind !== 'habit') continue;
-      const habits = (n.state as { habits?: Array<{ id: string; color?: string }> } | undefined)?.habits ?? [];
-      for (const h of habits) own.set(h.id, typeof h.color === 'string' && (HABIT_COLORS as readonly string[]).includes(h.color) ? h.color : 'acid');
-    }
-    const ids = [...own.keys()];
-    const allSame = new Set(own.values()).size <= 1;
-    return (id: string): string => {
-      const i = ids.indexOf(id);
-      if (allSame || i < 0) return readable(HABIT_ROTATION[(i < 0 ? 0 : i) % HABIT_ROTATION.length]!);
-      const c = own.get(id)!;
-      return c === 'ink' ? 'var(--an-ink-2)' : readable(c);
-    };
-  }, [board]);
-
-  const habitList = useMemo(() => {
-    const out: Array<{ id: string; label: string }> = [];
-    for (const n of board?.nodes ?? []) {
-      if (n.kind !== 'habit') continue;
-      const habits = (n.state as { habits?: Array<{ id: string; name?: string; archived?: boolean; kind?: string }> } | undefined)?.habits ?? [];
-      for (const h of habits) if (!h.archived && h.kind !== 'routine') out.push({ id: h.id, label: h.name ?? 'Habit' });
-    }
-    return out;
-  }, [board]);
-
-  const ctx: PageCtx = {
-    rangeDays: state.rangeDays,
-    range,
-    metric: state.metric,
-    year,
-    byDay: analytics.byDay(range),
-    prevByDay: analytics.byDay(prevRange),
-    yearByDay: analytics.byDay(yearRange),
-    dow: analytics.byDayOfWeek(range),
-    hour: analytics.byHourOfDay(range),
-    months: analytics.byMonth(year),
-    tot,
-    prevTot: analytics.totals(prevRange),
-    streaks: analytics.streaks(),
-    events: analytics.events(),
-    summary: summarizeAnalytics(analytics, range, prevRange, state.rangeDays),
-    est,
-    tags,
-    habitHue,
-    habits: habitList,
-    isHidden,
-    isPinned,
-    setMetric,
-  };
-
   return (
-    <div data-testid="analytics-node-root" className="an-root" style={rootStyle}>
-      {/* Decision 59 — the header every window has (window-frame.md): the dot,
-          the name, the view switch at the right (here the range), one icon. */}
-      <div className="krnl-node-header an-head kw-head" style={titlebarStyle}>
+    <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle}>
+      {/* Decision 59 — the header every window has: the dot, the name, the range at the right, settings last. */}
+      <div className="krnl-node-header an-head-row kw-head" style={titlebarStyle}>
         <span className="kw-dot" style={dotStyle} aria-hidden />
         <WindowName>Analytics</WindowName>
         <span className="kw-sp" />
         <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch">
           {RANGE_PRESETS.map((days) => (
-            <button
-              key={days}
-              type="button"
-              data-testid={`analytics-range-${days}`}
-              aria-pressed={state.rangeDays === days}
-              title={`The last ${days} days`}
-              onClick={(e) => { e.stopPropagation(); onCommand('analytics.setRangeDays', { days }); }}
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              {days}d
-            </button>
+            <button key={days} type="button" data-testid={`analytics-range-${days}`} aria-pressed={rangeDays === days} title={`The last ${days} days`}
+              onClick={(e) => { stop(e); onCommand('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
           ))}
         </span>
-        <button
-          type="button"
-          data-testid="analytics-gear"
-          aria-label={settingsOpen ? 'Close settings' : 'Open settings'}
-          onClick={(e) => { e.stopPropagation(); onCommand('analytics.setSettingsOpen', { open: !settingsOpen }); }}
-          onMouseDown={(e) => e.stopPropagation()}
-          className="kw-btn"
-          aria-expanded={settingsOpen}
-          title={settingsOpen ? 'Done' : 'Show or hide charts'}
-        >
+        <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn" aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
+          onClick={(e) => { stop(e); onCommand('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
           {settingsOpen ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>
       </div>
 
-      {/* window-frame.md — the time row: which page (an icon each, the current one named), then the range's two numbers. */}
+      {/* Decision 73 — the second row: the chapters, then the range's Done and Focus. */}
       <div className="kw-range an-toolbar" style={toolbarStyle}>
-        <PageNav current={currentPage} pages={pages} onPick={pickPage} />
-        <span className="an-chip an-chip--done" style={{ ...summaryChipStyle, marginLeft: 'auto' }}>
-          <span style={{ color: 'var(--k-an-ink-3, var(--ink-3))', marginRight: 4 }}>Done</span>
-          <span style={{ color: 'var(--k-an-ink, var(--ink))' }}>{tot.tasksDone}</span>
-        </span>
-        <span className="an-chip an-chip--focus" style={summaryChipStyle}>
-          <span style={{ color: 'var(--k-an-ink-3, var(--ink-3))', marginRight: 4 }}>Focus</span>
-          <span style={{ color: 'var(--k-an-ink, var(--ink))' }}>{hm(tot.focusMin)}</span>
-        </span>
+        <div className="an-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
+          {chapters.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={c.id === chapter} data-testid={`analytics-chapter-${c.id}`} onMouseDown={stop}
+              onClick={(e) => { stop(e); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
+          ))}
+        </div>
+        <span className="an-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
       </div>
 
-      <div style={{ flex: 1, overflow: 'hidden', padding: '14px 16px 16px', display: 'flex', minHeight: 0, position: 'relative' }}>
-        {/* Decision 59 — whole pages that snap (PagedView). */}
-        <PagedView
-          testId="analytics-pages"
-          itemSelector="[data-page-item]"
-          fillItems
-          revealSelector={jumpTo}
-          onPageChange={onPageChange}
-          showPager={false}
-          style={{ flex: 1, minWidth: 0 }}
-          contentStyle={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-        >
-          <AnalyticsPages pages={pages} ctx={ctx} />
-        </PagedView>
-
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '12px 14px 12px', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0 }} data-testid="analytics-pages">
+          <AnalyticsChapter ctx={ctx} />
+        </div>
         {settingsOpen && (
           <AnalyticsSettings
             hiddenCards={hiddenCards}
-            onToggleHidden={toggleHidden}
+            easy={easy}
+            compare={state.compare ?? false}
+            rangeDays={rangeDays}
+            onCompare={(on) => onCommand('analytics.setCompare', { on })}
+            onToggleHidden={(id) => onCommand('analytics.toggleCardHidden', { cardId: id })}
             onReset={() => onCommand('analytics.resetCardLayout', {})}
             onClose={() => onCommand('analytics.setSettingsOpen', { open: false })}
           />
