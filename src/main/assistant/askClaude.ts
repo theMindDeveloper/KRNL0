@@ -34,11 +34,21 @@ export function claudeArgs(resume?: string): string[] {
     '--verbose',
     '--include-partial-messages',
     // Only krnl: it can read and change the board, nothing else on the computer.
-    // Decision 73: no file tools either (they need no permission in -p mode), so
-    // it cannot open board.json and reads the board only through krnl, which
-    // leaves Google Calendar data out.
+    // Decision 73: it reads the board only through krnl, which leaves Google
+    // Calendar data out. Checked live: without these, the owner's own Claude
+    // settings ("auto" mode, read-only commands like `cat`) and connectors
+    // (Gmail, Drive…) let it open board.json or send data elsewhere.
+    //   --tools Bash               no file, web or agent tools
+    //   --permission-mode dontAsk  anything not allowed below is refused, never asked
+    //   --setting-sources project  only KRNL0's claude/.claude/settings.json, not the owner's
+    //   --strict-mcp-config        no MCP servers (none are given)
+    //   --disallowedTools Read(…)  no file is read by any command (`cat`, `head`…)
     '--tools', 'Bash',
+    '--permission-mode', 'dontAsk',
+    '--setting-sources', 'project',
+    '--strict-mcp-config',
     '--allowedTools', 'Bash(krnl:*)',
+    '--disallowedTools', 'Read(//**)', 'Read(~/**)',
     '--append-system-prompt', ORB_STYLE,
     ...(resume && isSessionId(resume) ? ['--resume', resume] : []),
   ];

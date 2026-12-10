@@ -131,10 +131,16 @@ describe('Decision 73 — krnl leaves Google Calendar data out', () => {
     expect(res.message).toContain(GOOGLE_CALENDAR_LABEL);
   });
 
-  it('the assistant beside the board gets only Bash, limited to krnl', () => {
+  it('the assistant beside the board gets only Bash, limited to krnl, with none of the owner\'s settings or connectors', () => {
     const args = claudeArgs();
-    expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2)).toEqual(['--tools', 'Bash']);
-    expect(args.slice(args.indexOf('--allowedTools'), args.indexOf('--allowedTools') + 2)).toEqual(['--allowedTools', 'Bash(krnl:*)']);
+    const after = (flag: string, n = 1) => args.slice(args.indexOf(flag) + 1, args.indexOf(flag) + 1 + n);
+    expect(after('--tools')).toEqual(['Bash']);
+    expect(after('--permission-mode')).toEqual(['dontAsk']);
+    expect(after('--setting-sources')).toEqual(['project']);
+    expect(args).toContain('--strict-mcp-config');
+    expect(args).not.toContain('--mcp-config');
+    expect(after('--allowedTools')).toEqual(['Bash(krnl:*)']);
+    expect(after('--disallowedTools', 2)).toEqual(['Read(//**)', 'Read(~/**)']);
   });
 });
 
