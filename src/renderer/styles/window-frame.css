@@ -479,3 +479,11 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 }
 .pomo-foot--tight .pomo-btn__text { display: none; }
 .pomo-foot--tight .pomo-controls > button:not(:has(svg)) { display: none; }
+
+/* A very narrow Calendar header (iPad landscape, ~290 px, owner 2026-12-11 size
+   sweep): the dot steps aside and the view key drops its caret, so every key fits. */
+@container (max-width: 330px) {
+  .kw-head > .kw-dot:has(~ .cal-field) { display: none; }
+  .kw-head > .cal-viewbtn { padding: 0 10px; }
+  .kw-head > .cal-viewbtn svg { display: none; }
+}

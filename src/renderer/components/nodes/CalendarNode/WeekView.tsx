@@ -3138,7 +3138,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         {navSlot && !tinyDays && <button type="button" className="cal-rowarrow nodrag" style={{ left: GUTTER_WIDTH + 4 }} data-testid="week-prev" aria-label="Previous week" title="Previous week" onClick={handlePrev}><CalIcon name="prev" size={12} /></button>}
         {navSlot && !tinyDays && <button type="button" className="cal-rowarrow nodrag" style={{ right: sbW + 4 }} data-testid="week-next" aria-label="Next week" title="Next week" onClick={handleNext}><CalIcon name="next" size={12} /></button>}
         {/* The corner over the hours: the week's number, set like the hours below it. */}
-        <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, boxSizing: 'border-box', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }} title={`Week ${isoWeekOf(weekDays[0]!)}`}>
+        <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, boxSizing: 'border-box', fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 11, fontWeight: 500, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }} title={`Week ${isoWeekOf(weekDays[0]!)}`}>
           W{isoWeekOf(weekDays[0]!)}
         </div>
         {weekDays.map((dayYMD, dayIdx) => {
@@ -3153,15 +3153,19 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 flex: 1,
                 minWidth: 0,
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: tinyDays ? 3 : 6,
+                gap: 1,
                 // The first and last day make room for the week's arrows.
                 padding: `5px ${navSlot && !tinyDays && dayIdx === weekDays.length - 1 ? 28 : 0}px 5px ${navSlot && !tinyDays && dayIdx === 0 ? 28 : 0}px`,
-                fontFamily: 'var(--font-mono)',
+                // One calm line per day, the tracked time quietly under it (owner,
+                // 2026-12-11: the numbers at the top were "a bit cluttered").
+                fontFamily: 'var(--font-read, var(--font-sans))',
                 fontSize: 10.5,
+                fontWeight: 600,
                 color: isToday ? 'var(--acid-ink, var(--acid))' : ymdToIsoDow(dayYMD) >= 6 ? 'var(--ink-4)' : 'var(--ink-3)',
-                letterSpacing: '0.08em',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -3170,6 +3174,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               {/* The weekday small, the date large (owner, 2026-11-21: "MON 16" in
                   one small grey line was hard to read). Today's date sits in an
                   accent circle. A narrow day (the Station week) shows "S 7". */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: tinyDays ? 3 : 6 }}>
               <span>{tinyDays ? DAY_LABELS[ymdToIsoDow(dayYMD) - 1]!.slice(0, 1) : DAY_LABELS[ymdToIsoDow(dayYMD) - 1]}</span>
               <span
                 data-testid={`week-col-date-${dayYMD}`}
@@ -3195,6 +3200,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               >
                 {dayNum}
               </span>
+              </span>
               {(() => {
                 // The day's tracked total, beside its name (F29) — when it fits.
                 if (!layers.recorded) return null;
@@ -3202,8 +3208,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 if (colPxH < 110) return null;
                 const min = Math.round((realityByDay.get(dayYMD) ?? []).filter((s) => s.kind === 'work').reduce((a, s) => a + (s.endMin - s.startMin), 0));
                 // ^ this day's piece only: a span over midnight counts on each day for its own part
-                if (min <= 0) return null;
-                return <span data-testid={`week-col-tracked-${dayYMD}`} title="Tracked this day" style={{ letterSpacing: 0, textTransform: 'none', color: 'var(--ink-3)' }}>{fmtDur(min)}</span>;
+                // Every day keeps the line (empty when nothing was tracked), so the dates stay level.
+                return <span data-testid={min > 0 ? `week-col-tracked-${dayYMD}` : undefined} title={min > 0 ? 'Tracked this day' : undefined} style={{ letterSpacing: 0, textTransform: 'none', fontWeight: 500, fontSize: 10, lineHeight: '12px', height: 12, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }}>{min > 0 ? fmtDur(min) : ''}</span>;
               })()}
             </div>
           );
@@ -3229,7 +3235,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           ) : (
             /* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour).
                2026-12-10: only when the week has something with no hour (an empty band is just a slim drop strip). */
-            !anyItems ? null : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg>
+            // Owner, 2026-12-11: no icon here; the band explains itself by its chips (title on hover).
+            null
           )}</div>
           {weekDays.map((dayYMD) => (
             <div
@@ -3238,7 +3245,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               data-cal-anytime={dayYMD}
               className={`cal-anytime${anyHot === dayYMD ? ' is-hot' : ''}`}
               // One band with the day names above: no column lines, the chips sit under their day.
-              style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: anyItems ? '0 3px 4px' : 0 }}
+              style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: anyItems ? '3px 3px 5px' : 0 }}
             >
               {(dueByDay.get(dayYMD) ?? []).map((d) => d.kind === 'deadline' ? (
                 <div

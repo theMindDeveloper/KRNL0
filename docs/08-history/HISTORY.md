@@ -4223,3 +4223,17 @@ Typecheck clean; all tests pass.
 - Checked in the browser preview (Tonal, Station 1440 × 900): measured the Timer key and the Calendar menu.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Calmer Calendar day row; size sweep
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/WeekView.tsx`, `styles/window-frame.css`, `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Calendar week: the day row reads "MON 7" in the reading font, the tracked time small under it (not a third item on the line); quiet week number; no icon on the any-time band, which gets a little room above its chips.
+- Size sweep in the browser preview with the header / footer / clipping audit: Station 1440 × 900, wide Calendar 1100, iPad 820 × 1180 and 1180 × 820, phone 375 × 812 (web build: Today, Calendar). One fault found and fixed: at iPad landscape the Calendar header (286 px) overflowed by 26 px; under 330 px it now hides its dot and the view key's caret.
+
+Typecheck clean; all tests pass.
