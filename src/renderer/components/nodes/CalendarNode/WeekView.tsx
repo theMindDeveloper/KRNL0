@@ -253,6 +253,8 @@ interface WeekViewProps {
   navSlot?: HTMLElement | null;
   /** A narrow header: the day view's short label ("Thu 10", no recorded total). */
   navCompact?: boolean;
+  /** A tight header has no Today: pressing the date goes back (set only while away). */
+  navToday?: (() => void) | undefined;
 }
 
 export interface CalendarAddField {
@@ -346,7 +348,7 @@ type HabitScheduleKind = 'weekly' | 'daily';
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars, addField, navSlot, navCompact = false }: WeekViewProps) {
+export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars, addField, navSlot, navCompact = false, navToday }: WeekViewProps) {
   // Width of the per-day reality rail (left edge of each column), as a CSS
   // length so it scales with the column: wide in the day view (carries a
   // minutes label), at most 12% of a narrow week column (station panels can
@@ -3067,6 +3069,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const narrowDay = singleDay && gridW > 0 && gridW < 360;
   const useAgenda = singleDay && (layoutPref === 'list' || (layoutPref === 'auto' && narrowDay));
 
+  // Anything with no hour this week (plans for any time, deadlines): the any-time band shows it.
+  const anyItems = weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0);
   return (
     <div
       ref={rootRef}
@@ -3094,6 +3098,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           prevLabel={singleDay ? 'Previous day' : 'Previous week'}
           nextLabel={singleDay ? 'Next day' : 'Next week'}
           testIds={{ prev: 'week-prev', next: 'week-next', label: 'week-label' }}
+          minLabel={singleDay ? (navCompact ? '3.4em' : '7.4em') : (navCompact ? '3.6em' : '7.2em')}
+          {...(navToday ? { onLabel: navToday } : {})}
           label={singleDay ? (
             <>
               {navCompact
@@ -3109,6 +3115,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         />
         );
         // In the Calendar's header; a row of its own where there is no header (an embedded week).
+        // A week wide enough shows only its name there: its arrows are at the two ends of the day row.
+        if (navSlot && !singleDay && !tinyDays && !navToday) {
+          return createPortal(<DateNav bare label={weekRangeLabel(weekDays[0]!, weekDays[weekDays.length - 1]!, navCompact)} onPrev={handlePrev} onNext={handleNext} prevLabel="Previous week" nextLabel="Next week" minLabel={navCompact ? '3.6em' : '7.2em'} testIds={{ label: 'week-label' }} />, navSlot);
+        }
         return navSlot ? createPortal(nav, navSlot) : <div className="cal-subhead kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
       })()}
 
@@ -3116,18 +3126,22 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           gutter. In the day view the time row already names the day, so this row
           is not drawn there (window-frame.md: no repeated rows). */}
       {!singleDay && <div
+        className="cal-dayrow"
         style={{
           display: 'flex',
           flexShrink: 0,
-          borderBottom: '1px solid var(--paper-3)',
           paddingRight: sbW,
+          position: 'relative',
         }}
       >
+        {/* The week's arrows at the two ends of the day row (owner, 2026-12-10). */}
+        {navSlot && !tinyDays && <button type="button" className="cal-rowarrow nodrag" style={{ left: GUTTER_WIDTH + 4 }} data-testid="week-prev" aria-label="Previous week" title="Previous week" onClick={handlePrev}><CalIcon name="prev" size={12} /></button>}
+        {navSlot && !tinyDays && <button type="button" className="cal-rowarrow nodrag" style={{ right: sbW + 4 }} data-testid="week-next" aria-label="Next week" title="Next week" onClick={handleNext}><CalIcon name="next" size={12} /></button>}
         {/* The corner over the hours: the week's number, set like the hours below it. */}
         <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, boxSizing: 'border-box', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }} title={`Week ${isoWeekOf(weekDays[0]!)}`}>
           W{isoWeekOf(weekDays[0]!)}
         </div>
-        {weekDays.map((dayYMD) => {
+        {weekDays.map((dayYMD, dayIdx) => {
           const isToday = dayYMD === today;
           const dayNum = parseInt(dayYMD.slice(8, 10), 10);
           return (
@@ -3142,7 +3156,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: tinyDays ? 3 : 6,
-                padding: '5px 0',
+                // The first and last day make room for the week's arrows.
+                padding: `5px ${navSlot && !tinyDays && dayIdx === weekDays.length - 1 ? 28 : 0}px 5px ${navSlot && !tinyDays && dayIdx === 0 ? 28 : 0}px`,
                 fontFamily: 'var(--font-mono)',
                 fontSize: 10.5,
                 color: isToday ? 'var(--acid-ink, var(--acid))' : ymdToIsoDow(dayYMD) >= 6 ? 'var(--ink-4)' : 'var(--ink-3)',
@@ -3200,7 +3215,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           with no time; a chip dragged into the hours gets that time. Plans
           are solid chips, deadlines dashed flags. It grows with its content. */}
       {!useAgenda && (
-        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0) ? 26 : 18, paddingRight: sbW }}>
+        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: anyItems ? 26 : 12, paddingRight: sbW }}>
           <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: win.pages > 1 ? 4 : 7, boxSizing: 'border-box', color: 'var(--ink-3)' }} aria-label="Any time">{win.pages > 1 ? (
             // Zoomed week: the hour pager sits here (the day row's corner holds the week's arrows).
             <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 0 }}>
@@ -3212,8 +3227,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 onClick={() => flipHours(1)} style={hourPagerBtn(win.endHour >= rowCount)}><CalIcon name="chevDown" size={12} /></button>
             </span>
           ) : (
-            /* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour). */
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg>
+            /* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour).
+               2026-12-10: only when the week has something with no hour (an empty band is just a slim drop strip). */
+            !anyItems ? null : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg>
           )}</div>
           {weekDays.map((dayYMD) => (
             <div
@@ -3221,7 +3237,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               data-testid={`calendar-anytime-${dayYMD}`}
               data-cal-anytime={dayYMD}
               className={`cal-anytime${anyHot === dayYMD ? ' is-hot' : ''}`}
-              style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: '2px 3px', boxShadow: 'inset 1px 0 0 var(--paper-3)' }}
+              // One band with the day names above: no column lines, the chips sit under their day.
+              style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, padding: anyItems ? '0 3px 4px' : 0 }}
             >
               {(dueByDay.get(dayYMD) ?? []).map((d) => d.kind === 'deadline' ? (
                 <div

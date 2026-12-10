@@ -233,7 +233,7 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
   it('the Year view puts its arrows and year in the header, Today is the header\'s, and it names its colours', () => {
     const y = read('components/nodes/CalendarNode/YearView.tsx');
     expect(y).toContain('createPortal(nav, navSlot)');
-    expect(read('components/nodes/CalendarNode/index.tsx')).toContain('data-testid="week-today"');
+    expect(read('components/nodes/CalendarNode/index.tsx')).toContain("'week-today'");
     expect(y).toContain('data-testid="calendar-year-legend"');
   });
 });

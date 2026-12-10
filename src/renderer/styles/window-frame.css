@@ -397,3 +397,25 @@ button.k-datenav__label.is-away { color: var(--acid-ink, var(--acid)); }
 button.k-datenav__label:hover { background: var(--paper-3); }
 .kw-btn.clock-half-key { padding: 0 10px; background: var(--paper-2); color: var(--ink); font-weight: 600; }
 
+
+/* ── Nothing moves when you switch (owner, 2026-12-10) ─────────────────────────
+   A key that one mode has and another hasn't keeps its place, empty; a chip that
+   shows only sometimes (Today) keeps its room; the chosen segment of a switch is
+   lifted by its fill, not by a bolder (wider) font. */
+.kw-btn--placeholder { visibility: hidden; pointer-events: none; flex-shrink: 0; width: var(--k-ctl-h); min-width: var(--k-ctl-h); }
+.kw-views > button, html[data-dock] .kw-views > button { font-weight: 600; }
+.k-slot-hidden { visibility: hidden; pointer-events: none; }
+.kw-btn.clock-view-key { min-width: 64px; justify-content: center; }
+.kw-btn.clock-half-key { min-width: 44px; justify-content: center; }
+.k-datenav__label { justify-content: center; text-align: center; }
+/* Only the label (the arrows are on the day row): plain words, no pill. */
+.k-datenav--bare { background: transparent; padding: 0 6px; font-family: var(--font-read); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; justify-content: center; }
+/* The arrows at the two ends of a row of days. */
+.cal-rowarrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--k-ctl-radius, 6px);
+  background: var(--paper-2); color: var(--ink-2); display: inline-grid; place-items: center; cursor: pointer;
+}
+.cal-rowarrow:hover { background: var(--paper-3); color: var(--ink); }
+/* A folded search key: the date and the keys after it stay at the right (no gap at the top right). */
+.cal-navslot--after-fold { margin-left: auto; }

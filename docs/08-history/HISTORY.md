@@ -4155,3 +4155,21 @@ Typecheck clean; all tests pass (355 files).
 - **Checked by measurement** in Pro, Paper, Tonal and Digital at 1440×900 Station, the Free canvas, 480 and 351 px windows, and the web app's iPad (820×1180, 1180×820) and phone (375×812) shells: every header one height on one centre line, footer rows on one line, no cut text.
 
 Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — Nothing moves when you switch; Calendar arrows at the row ends; Tonal corners
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx`, `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/index.tsx`, `PomoNode/index.tsx`, `Station/StationCell.tsx`, `analytics/useElementSize.ts`, `styles/{window-frame,themes-2026,chassis}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Switching never moves a control: Clock Day/Week, Timer Sessions/Stopwatch and going to another Calendar week were measured before and after (same positions); switch segments no longer change width when chosen.
+- Calendar Week and Month: ‹ › at the two ends of the day-names row, the period's name in the header; the any-time strip is part of the day band; a narrow Calendar keeps its date and keys at the right (no gap at the top right).
+- Tonal: continuous corners on windows (first attempt bulged: its mask SVG had no size, so the browser assumed 300 × 150 — reverted at once and redone); the footer field and Timer buttons are 44 px with corners that nest in the window's (14 px) and even 12 px gaps.
+- Move grips show when you move over a window; the Station divider is a short rounded grip.
+- `useElementSize` follows its element when it is mounted again (a remounted header measured 0).
+- Measured in Tonal at the desktop Station and a wide Calendar: headers one height on one line, footers aligned, no cut text.
+
+Typecheck clean; all tests pass.

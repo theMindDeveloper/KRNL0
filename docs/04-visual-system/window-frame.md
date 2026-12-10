@@ -177,3 +177,13 @@ Every control in a header is **one height**: keys, switches, the Calendar's fiel
 - **The main action carries your accent** in every style (Tonal: the accent pill; Digital: a key tinted with it, its icon lit); quiet actions stay neutral.
 - **The Clock's dial comes first:** names beside it only where it keeps at least 90% of its full size; their lines start at the dial's edge and never cross a ring. The big-clock button is always there.
 - **Checked by measurement**, not by eye: a script measures each header's control heights and centres, each footer row's centre line, and any text cut by its box, in every style at 1440×900 Station, the Free canvas, 480 and 351 px windows and the web app's iPad and phone shells (see #335).
+
+## Nothing moves when you switch (owner, 2026-12-10)
+
+- A control one mode has and another hasn't keeps its place, empty: the Timer's settings key in Stopwatch, the Clock's day controls and big-clock key in Week. Today keeps its room while you are on today (in a tight header it folds into the date: press the date).
+- A switch's chosen segment is lifted by its fill, not a bolder font (bold made it wider).
+- Date labels have a least width, so the keys after them never shift as dates change.
+- **The Calendar's arrows:** Week and Month put ‹ › at the two ends of the day-names row, the period's name stays in the header; Day, Year and narrow weeks / months keep the header date control.
+- **The any-time band** is part of the day-names band (no line between them, no column lines); its icon shows only when the week has something with no hour.
+- **Tonal corners:** continuous (Apple) corners on the windows: a 26 px arc eased into the edges; inner corners nest (window radius minus the 12 px gap: 14 px for the footer field and Timer buttons, both 44 px tall).
+- **Grips** to move a window appear when you move over it; **the divider** between Station windows is a short rounded grip, not a full-height line.

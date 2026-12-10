@@ -3997,3 +3997,19 @@ body { counter-reset: krnl-mother; }
   outline: 2px solid var(--rust);
   outline-offset: 2px;
 }
+
+/* Owner, 2026-12-10: the grips should not sit over the windows all the time,
+   yet people must still find them. Hidden at rest; moving over a window shows
+   its grip (that is how you discover it); on the grip itself it lights up; a
+   keyboard focus shows it too. */
+.station-drag-handle { opacity: 0; }
+:is(.station-cell, .mother-frame):hover > .station-drag-handle { opacity: 0.6; }
+.station-drag-handle:hover, .station-drag-handle:focus-visible, .station-drag-handle[data-dragging='true'] { opacity: 1; }
+@media (hover: none) { .station-drag-handle { opacity: 0.5; } }
+
+/* The divider between Station windows: a short rounded grip in the gap, in the
+   window's own ink, instead of a full-height white line (owner, 2026-12-10). */
+.station-splitter[data-split-dir="row"]::after { top: 50%; bottom: auto; left: 3px; width: 4px; height: 40px; transform: translateY(-50%); border-radius: 2px; }
+.station-splitter[data-split-dir="column"]::after { left: 50%; right: auto; top: 3px; height: 4px; width: 40px; transform: translateX(-50%); border-radius: 2px; }
+.station-splitter::after { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.station-splitter[data-separator="active"]::after { background: var(--acid-ink, var(--acid)); }

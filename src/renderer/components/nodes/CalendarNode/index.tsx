@@ -120,6 +120,9 @@ export function CalendarNode({
       : config.view === 'month' ? anchor.slice(0, 7) !== today.slice(0, 7)
         : anchor.slice(0, 4) !== today.slice(0, 4);
 
+  // A tight header has no room for Today: pressing the date goes back instead.
+  const goToday = () => onCommand('calendar.setAnchor', { date: today });
+
   // The view menu ("Week ▾"): one button instead of four tabs.
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
   // Month and Year draw their arrows and label here (a portal), in the header line.
@@ -135,6 +138,7 @@ export function CalendarNode({
   const headTight = head.width > 0 && head.width < 400;
   const fieldFolded = headTight && slotFull && !focused && q === '';
   const searching = headTight && slotFull && (focused || q !== '');
+  const navToday = headTight && awayFromToday ? goToday : undefined;
 
   // Placeholder body — replaced by real views in Slices 2/3/4.
   const renderBody = () => {
@@ -151,6 +155,7 @@ export function CalendarNode({
             addField={addField}
             navSlot={navSlot}
             navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'week':
@@ -164,6 +169,7 @@ export function CalendarNode({
             addField={addField}
             navSlot={navSlot}
             navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'month':
@@ -174,10 +180,11 @@ export function CalendarNode({
             onCommand={onCommand}
             navSlot={navSlot}
             navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'year':
-        return <YearView state={node.state as CalendarState} onCommand={onCommand} navSlot={navSlot} />;
+        return <YearView state={node.state as CalendarState} onCommand={onCommand} navSlot={navSlot} navToday={navToday} />;
       default: {
         const _exhaustive: never = config.view;
         void _exhaustive;
@@ -226,12 +233,21 @@ export function CalendarNode({
             <button type="button" className="cal-field__clear" aria-label="Clear" onMouseDown={(e) => e.preventDefault()} onClick={clearField}><LineGlyph name="close" size={11} /></button>
           ) : !headNarrow ? <span className="kw-kbd" aria-hidden>↵</span> : null}
         </label>
-        <span ref={setNavSlot} data-compact={headNarrow ? 'true' : undefined} className="cal-navslot nodrag" onMouseDown={(e) => e.stopPropagation()} />
-        {awayFromToday && (
-          <button type="button" className="kw-btn nodrag cal-today" data-testid="week-today" title="Back to today" onMouseDown={(e) => e.stopPropagation()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>
-            Today
-          </button>
-        )}
+        <span ref={setNavSlot} data-compact={headNarrow ? 'true' : undefined} className={`cal-navslot nodrag${fieldFolded ? ' cal-navslot--after-fold' : ''}`} onMouseDown={(e) => e.stopPropagation()} />
+        {/* Today keeps its place, empty, while you are on today: going to another
+            week never moves the controls (owner, 2026-12-10). */}
+        {!headTight && <button
+          type="button"
+          className={`kw-btn nodrag cal-today${awayFromToday ? '' : ' k-slot-hidden'}`}
+          data-testid={awayFromToday ? 'week-today' : undefined}
+          aria-hidden={awayFromToday ? undefined : true}
+          tabIndex={awayFromToday ? undefined : -1}
+          title="Back to today"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => onCommand('calendar.setAnchor', { date: today })}
+        >
+          Today
+        </button>}
         <button
           type="button"
           className="kw-btn nodrag cal-viewbtn"

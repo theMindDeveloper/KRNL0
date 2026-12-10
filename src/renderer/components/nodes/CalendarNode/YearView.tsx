@@ -62,9 +62,11 @@ interface Props {
   onCommand: NodeProps<CalendarState, CalendarConfig>['onCommand'];
   /** The Calendar header's slot: the year's arrows and number go there. */
   navSlot?: HTMLElement | null;
+  /** A tight header has no Today: pressing the year goes back (set only while away). */
+  navToday?: (() => void) | undefined;
 }
 
-export function YearView({ state, onCommand, navSlot }: Props) {
+export function YearView({ state, onCommand, navSlot, navToday }: Props) {
   const anchor = state.anchorDate ?? ymd(new Date());
   const year = Number(anchor.slice(0, 4)) || new Date().getFullYear();
   const board = useBoardStore((s) => s.board);
@@ -123,7 +125,7 @@ export function YearView({ state, onCommand, navSlot }: Props) {
   return (
     <div data-testid="calendar-year" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 0 8px', gap: 8, overflow: 'hidden' }}>
       {(() => {
-        const nav = <DateNav label={String(year)} onPrev={() => stepYear(-1)} onNext={() => stepYear(1)} prevLabel="Previous year" nextLabel="Next year" testIds={{ label: 'calendar-year-label' }} />;
+        const nav = <DateNav label={String(year)} onPrev={() => stepYear(-1)} onNext={() => stepYear(1)} prevLabel="Previous year" nextLabel="Next year" testIds={{ label: 'calendar-year-label' }} {...(navToday ? { onLabel: navToday } : {})} />;
         // In the Calendar's header (two lines at most), or a row of their own without one.
         return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
       })()}

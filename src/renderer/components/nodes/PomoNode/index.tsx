@@ -427,6 +427,9 @@ export function PomoNode({
         >
           {gearOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>}
+        {/* Switching to Stopwatch must not move the header (owner, 2026-12-10): the
+            settings key's place is kept, empty. */}
+        {observe && <span aria-hidden className="kw-btn kw-btn--placeholder" />}
       </div>
 
       {/* Body — either settings panel OR vapor tube */}

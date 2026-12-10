@@ -15,18 +15,26 @@ export interface DateNavProps {
   title?: string;
   /** A tight header has no room for Today: the label itself goes back (and says so in its colour). */
   onLabel?: () => void;
+  /** The label's least width (e.g. '6.6em'), so the controls after it never shift as dates change. */
+  minLabel?: string;
+  /** Only the label: the arrows sit at the two ends of the day row instead (Calendar Week, Month). */
+  bare?: boolean;
 }
 
-export function DateNav({ label, onPrev, onNext, prevLabel, nextLabel, testIds, title, onLabel }: DateNavProps) {
+export function DateNav({ label, onPrev, onNext, prevLabel, nextLabel, testIds, title, onLabel, minLabel, bare }: DateNavProps) {
+  const lab = { minWidth: minLabel };
+  if (bare) {
+    return <span className="k-datenav k-datenav--bare kw-range__label" data-testid={testIds?.label} title={title} style={lab}>{label}</span>;
+  }
   return (
     <span className="k-datenav nodrag" role="group" aria-label="Date" onMouseDown={(e) => e.stopPropagation()}>
       <button type="button" className="k-datenav__btn" data-testid={testIds?.prev} aria-label={prevLabel} title={prevLabel} onClick={onPrev}>
         <LineGlyph name="chevronLeft" size={12} />
       </button>
       {onLabel ? (
-        <button type="button" className="k-datenav__label kw-range__label is-away" data-testid={testIds?.label} title="Back to today" onClick={onLabel}>{label}</button>
+        <button type="button" className="k-datenav__label kw-range__label is-away" data-testid={testIds?.label} title="Back to today" onClick={onLabel} style={lab}>{label}</button>
       ) : (
-        <span className="k-datenav__label kw-range__label" data-testid={testIds?.label} title={title}>{label}</span>
+        <span className="k-datenav__label kw-range__label" data-testid={testIds?.label} title={title} style={lab}>{label}</span>
       )}
       <button type="button" className="k-datenav__btn" data-testid={testIds?.next} aria-label={nextLabel} title={nextLabel} onClick={onNext}>
         <LineGlyph name="chevron" size={12} />

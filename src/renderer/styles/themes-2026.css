@@ -13,7 +13,9 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) [data-testid="statusbar"] { f
 html:is([data-dock="tonal"], [data-dock="cinema"]) ::selection { background: color-mix(in srgb, var(--acid) 30%, transparent); color: var(--ink); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid-ink, var(--acid)); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid-ink, var(--acid)); }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0.3; transition: opacity 140ms ease-out; }
+/* Grips: hidden at rest, shown when you move over the window (owner, 2026-12-10). */
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0; transition: opacity 140ms ease-out; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :is(.station-cell, .mother-frame):hover > .station-drag-handle { opacity: 0.6; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { opacity: 0.9; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame { border-color: transparent !important; }
 /* Each window its own colour (owner: "the app should have multiple colours"). */
@@ -141,3 +143,21 @@ html[data-dock="cinema"] :is(.kw-card, .krnl-popover, [role="dialog"]) :is(*, *:
    same 12 px above the window's edge (owner, 2026-12-10: "on another y-axis"). */
 html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(48px + var(--k-foot-inset)); padding-bottom: var(--k-foot-inset); box-sizing: border-box; }
 html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + var(--k-foot-inset)); }
+
+
+/* ── Tonal: continuous corners (owner, 2026-12-10: "Apple angles") ──────────────
+   Apple's shape: the same 26 px arc in the middle of the corner, eased into the
+   straight edge over 60% more length (no kink where the line meets the curve).
+   A 9-slice mask (its SVG has an exact size: without one the browser assumes
+   300 × 150 and the corners bulge). A chosen window's ring is drawn inside it,
+   as the mask would hide one outside. */
+html[data-dock="tonal"] .mother-frame { border-radius: 0 !important; -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='103.2' height='103.2' viewBox='0 0 103.200 103.200'%3E%3Cpath d='M41.600,0 L61.600,0 c14.561,0 21.842,0 27.404,2.834 a26.000,26.000 0 0 1 11.362,11.362 c2.834,5.562 2.834,12.842 2.834,27.404 L103.200,61.600 c0,14.561 0,21.842 -2.834,27.404 a26.000,26.000 0 0 1 -11.362,11.362 c-5.562,2.834 -12.842,2.834 -27.404,2.834 L41.600,103.200 c-14.561,0 -21.842,0 -27.404,-2.834 a26.000,26.000 0 0 1 -11.362,-11.362 c-2.834,-5.562 -2.834,-12.842 -2.834,-27.404 L0,41.600 c0,-14.561 0,-21.842 2.834,-27.404 a26.000,26.000 0 0 1 11.362,-11.362 c5.562,-2.834 12.842,-2.834 27.404,-2.834 Z' fill='black'/%3E%3C/svg%3E") 41.600 / 41.600px stretch; }
+html[data-dock="tonal"] .react-flow__node.selected:is(.krnl-kind-pomo, .krnl-kind-todo, .krnl-kind-habit, .krnl-kind-calendar, .krnl-kind-clock, .krnl-kind-analytics, .krnl-kind-terminal) > div:not(.react-flow__handle) { box-shadow: none !important; }
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame { box-shadow: inset 0 0 0 2px var(--acid) !important; }
+
+/* Tonal footer: one height for the add field and the Timer's buttons (44), 12 px
+   from the window's sides and bottom, and corners that nest in the window's:
+   its radius (26) minus the gap (12). */
+html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: calc(var(--k-mother-radius, 26px) - var(--k-foot-inset, 12px)); }
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(44px + var(--k-foot-inset)); }
+html[data-dock="tonal"] .pomo-foot .pomo-controls > button { height: 44px !important; border-radius: calc(var(--k-mother-radius, 26px) - var(--k-foot-inset, 12px)) !important; }

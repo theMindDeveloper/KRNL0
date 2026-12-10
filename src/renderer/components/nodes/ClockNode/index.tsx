@@ -513,13 +513,14 @@ export function ClockNode({
         {/* window-frame.md — the standard header: name, then one view switch. */}
         <div ref={headRef} className="krnl-node-header kw-head" style={{ margin: '-10px -14px 0', minWidth: 0 }}>
           <span aria-hidden className="kw-dot" style={{ background: isToday ? 'var(--cyan)' : 'var(--ink-4)', boxShadow: isToday ? '0 0 0 2px color-mix(in srgb, var(--cyan) 25%, transparent)' : 'none' }} />
-          {!(headNarrow && !weekView && !dialOnly) && <WindowName>Clock</WindowName>}
+          {!(headNarrow && !dialOnly) && <WindowName>Clock</WindowName>}
           {/* window-frame.md, one header line (owner, 2026-12-10): the day and its
               half sit in the header; the separate time row is gone. "Today" shows
               only when you are on another day or half. A narrow header drops the
               name and writes the day short. */}
-          {!weekView && !dialOnly && (
-            <span data-testid="clock-day-bar" className="nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, marginLeft: headNarrow ? 0 : 4, userSelect: 'none' }}>
+          {!dialOnly && (
+            // In Week view these keep their place, empty, so Day / Week never moves (owner, 2026-12-10).
+            <span data-testid="clock-day-bar" aria-hidden={weekView || undefined} className={weekView ? 'nodrag k-slot-hidden' : 'nodrag'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, marginLeft: headNarrow ? 0 : 4, userSelect: 'none' }}>
               <DateNav
                 label={headNarrow
                   ? `${selectedDateObj.toLocaleDateString(undefined, { weekday: 'short' })} ${selectedDateObj.getDate()}`
@@ -530,16 +531,19 @@ export function ClockNode({
                 nextLabel="Next day"
                 title="Click a day on the calendar to change"
                 testIds={{ prev: 'clock-day-prev', next: 'clock-day-next', label: 'clock-day-label' }}
+                minLabel={headNarrow ? '3.4em' : '6.8em'}
                 {...(headTiny && !atNow ? { onLabel: () => onCommand('clock.goNow', {}) } : {})}
               />
               <button
                 type="button"
-                className="kw-btn clock-day-today"
                 data-testid="clock-day-today"
                 data-state={isToday ? 'today' : 'other'}
                 onClick={() => onCommand('clock.goNow', {})}
                 title="Back to today, now"
-                style={{ display: atNow || headTiny ? 'none' : undefined }}
+                // Its place is kept while you are at now, so nothing after it moves.
+                className={`kw-btn clock-day-today${atNow ? ' k-slot-hidden' : ''}`}
+                aria-hidden={atNow || undefined}
+                style={{ display: headTiny ? 'none' : undefined }}
               >
                 Today
               </button>
@@ -567,7 +571,7 @@ export function ClockNode({
             // A very narrow header: one key to the other view (the tour presses it).
             <button
               type="button"
-              className="kw-btn nodrag clock-half-key"
+              className="kw-btn nodrag clock-half-key clock-view-key"
               data-testid="clock-week-toggle"
               title="Last 7 days at a glance"
               onClick={(e) => { e.stopPropagation(); onCommand('clock.setWeekView', { on: true }); }}
@@ -578,7 +582,7 @@ export function ClockNode({
           ) : headTiny && weekView ? (
             <button
               type="button"
-              className="kw-btn nodrag clock-half-key"
+              className="kw-btn nodrag clock-half-key clock-view-key"
               data-testid="clock-view-day"
               title="The day, with its schedule"
               onClick={(e) => { e.stopPropagation(); onCommand('clock.setWeekView', { on: false }); }}
@@ -612,7 +616,7 @@ export function ClockNode({
           )}
           {/* Decision 58 — the big clock is a quiet icon, not a third view: the
               dial takes the whole window, and the icon brings the list back. */}
-          {!weekView && (
+          {(weekView ? <span aria-hidden className="kw-btn kw-btn--placeholder clock-expand" /> : null)}{!weekView && (
             <button
               type="button"
               className="kw-btn nodrag clock-expand"
