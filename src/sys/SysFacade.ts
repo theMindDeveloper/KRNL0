@@ -664,6 +664,11 @@ export class SysFacade {
           ...(command.range !== undefined ? { range: command.range } : {}),
           ...(command.metric !== undefined ? { metric: command.metric } : {}),
           ...(command.year !== undefined ? { year: command.year } : {}),
+          ...(command.chapter !== undefined ? { chapter: command.chapter } : {}),
+          ...(command.chart !== undefined ? { chart: command.chart } : {}),
+          ...(command.compare !== undefined ? { compare: command.compare } : {}),
+          ...(command.offset !== undefined ? { offset: command.offset } : {}),
+          ...(command.emphasis !== undefined ? { emphasis: command.emphasis } : {}),
         });
         case 'mediaTitle': return windowCmd.mediaTitle(wctx, command.id, command.title);
         case 'imageAlt': return windowCmd.imageAlt(wctx, command.id, command.alt);

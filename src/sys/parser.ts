@@ -6,7 +6,7 @@ export type SysCommand =
   | { kind: 'window'; sub: 'move'; name: string | undefined; side: string | undefined; target: string | undefined }
   | { kind: 'window'; sub: 'size'; name: string | undefined; width: number | undefined; height: number | undefined }
   | { kind: 'pomoLabel'; text: string | undefined; tag: string | undefined }
-  | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined }
+  | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined; chapter?: string | undefined; chart?: string | undefined; compare?: string | undefined; offset?: number | undefined; emphasis?: string | undefined }
   | { kind: 'mediaTitle'; id: string | undefined; title: string | undefined }
   | { kind: 'imageAlt'; id: string | undefined; alt: string | undefined }
   | { kind: 'board'; sub: 'show' | 'summary' | 'stats'; json: boolean }
@@ -359,7 +359,7 @@ export class SysParser {
     if (cmd === 'pomo' && sub === 'label') return { kind: 'pomoLabel', text: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined, tag: flag(rest, 'tag') };
     if (cmd === 'analytics' && sub === 'set') {
       const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
-      return { kind: 'analyticsSet', view: flag(rest, 'view'), range: num(flag(rest, 'range')), metric: flag(rest, 'metric'), year: num(flag(rest, 'year')) };
+      return { kind: 'analyticsSet', view: flag(rest, 'view'), range: num(flag(rest, 'range')), metric: flag(rest, 'metric'), year: num(flag(rest, 'year')), chapter: flag(rest, 'chapter'), chart: flag(rest, 'chart'), compare: flag(rest, 'compare'), offset: num(flag(rest, 'offset')), emphasis: flag(rest, 'emphasis') };
     }
     if (cmd === 'media' && sub === 'title') return { kind: 'mediaTitle', id: rest[0], title: rest.slice(1).find((w) => !w.startsWith('--')) };
     if (cmd === 'image' && sub === 'alt') return { kind: 'imageAlt', id: rest[0], alt: rest.slice(1).find((w) => !w.startsWith('--')) };
