@@ -149,7 +149,11 @@
 /* The Timer's footer: its controls keep their own markup, at the standard size. */
 .pomo-foot > .pomo-controls { flex: 1; min-width: 0; }
 .pomo-foot .pomo-controls > button { height: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-.pomo-foot--tall { height: auto; padding-top: 8px; padding-bottom: 8px; }
+/* A card in the footer ("Are you done?", Away) is taller than the 48 px bar:
+   the bar grows to fit it and the face above shrinks. Two classes, so the
+   standard `.kw-foot { height: 48px }` further down cannot win (it did, and
+   the card hung out of the window's bottom edge). */
+.kw-foot.pomo-foot--tall { height: auto; padding-top: 8px; padding-bottom: 8px; }
 
 /* Todo rows stay on one line in a narrow window (window-frame.md, rows):
    the name, when and how long. The tag shrinks to its dot and the tracked

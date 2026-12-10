@@ -732,8 +732,8 @@ export function PomoNode({
           )}
 
           {/* Today as one line over the day strip, in both modes (hidden in a short window,
-              and while the Away card asks: its buttons need the room, #314). */}
-          {(observe || oneFace) && compact < 2 && !askRec && !away && (
+              and while the Away card or "Are you done?" asks: their buttons need the room, #314). */}
+          {(observe || oneFace) && compact < 2 && !askRec && !away && !promptDone && (
             <div style={{ marginTop: inStation ? 4 : 12 }}>
               <ObserveDash part="today" state={state} liveMs={observedMs} library={tagLibrary} nowMs={Date.now()} plain={easy} />
             </div>
@@ -742,7 +742,7 @@ export function PomoNode({
           {/* Observe mode: Start → (Break ⇄ Back to work) → Stop. Work and
               breaks are both recorded spans; there is no pause. */}
           {/* window-frame.md — the standard footer row: the main button(s). */}
-          <div className={`kw-foot pomo-foot${away ? ' pomo-foot--tall' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
+          <div className={`kw-foot pomo-foot${away || promptDone ? ' pomo-foot--tall' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
           {away ? (
             <div
               data-testid="pomo-away"
