@@ -29,11 +29,12 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="moth
    a minute ring for the Timer (PillTime). Signature: everything is a soft
    container, your colours included: an event is a tonal container of its
    colour; a window's dot is its own colour. */
+/* The control sizes (--k-ctl-h, --k-seg-h, --k-foot-inset) are tokens in each style's manifest (window-frame.md, "Sizes per style"). */
 html[data-dock="tonal"] .kw-head { height: 52px; padding: 0 12px 0 22px; border-bottom: 0; }
 html[data-dock="tonal"] .kw-title { font-size: 15px; font-weight: 580; letter-spacing: 0; }
 html[data-dock="tonal"] .kw-dot { width: 9px; height: 9px; }
-html[data-dock="tonal"] .kw-views { height: 36px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
-html[data-dock="tonal"] .kw-views > button { height: 30px; line-height: 30px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-views { height: 34px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
+html[data-dock="tonal"] .kw-views > button { height: 28px; line-height: 28px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-views > button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 html[data-dock="tonal"] .kw-views > button[aria-pressed='true'],
 html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: var(--k-sel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -136,3 +137,7 @@ html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-ope
 html[data-dock="cinema"] :is(.kw-action, .pomo-btn, .pomo-foot button) { height: 30px !important; min-height: 30px !important; }
 /* Square inside popups and cards too: their fields, chips and day dots (owner: "round"). */
 html[data-dock="cinema"] :is(.kw-card, .krnl-popover, [role="dialog"]) :is(*, *::before, *::after) { border-radius: 0 !important; }
+/* The Timer's buttons sit on the same line as the add fields beside it: the
+   same 12 px above the window's edge (owner, 2026-12-10: "on another y-axis"). */
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(48px + var(--k-foot-inset)); padding-bottom: var(--k-foot-inset); box-sizing: border-box; }
+html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + var(--k-foot-inset)); }

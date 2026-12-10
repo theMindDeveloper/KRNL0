@@ -364,7 +364,8 @@ const TONAL_DARK: TokenMap = {
   '--term-bg': '#0b0c0e', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
   '--grid': 'rgba(236, 238, 242, 0.04)', '--grid-strong': 'rgba(236, 238, 242, 0.08)',
   '--frame-edge': 'rgba(236, 238, 242, 0.20)',
-  '--btn-primary-bg': '#e8e9ed', '--btn-primary-bg-hover': '#ffffff', '--btn-primary-fg': '#16171b',
+  // The main action carries your accent (owner, 2026-12-10: "the colours are gone … you should know what's happening").
+  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'color-mix(in srgb, var(--acid) 86%, #ffffff)', '--btn-primary-fg': 'var(--ink-on-bright, #10130a)',
   '--k-status-bg': '#0b0c0e', '--k-now': 'var(--acid)', '--k-now-ink': '#10130a',
   '--k-cal-grid': '#2a2b30', '--k-cal-today': 'rgba(236, 238, 242, 0.03)',
   '--k-mother-radius': '26px',
@@ -376,6 +377,8 @@ const TONAL_DARK: TokenMap = {
   // Popups (ui/surface.ts): a raised soft surface, pills inside it.
   '--k-pop-bg': '#232428', '--k-pop-line': 'rgba(236, 238, 242, 0.06)', '--k-pop-shadow': '0 18px 48px rgba(0, 0, 0, 0.55)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
   '--k-pop-fill': '#2c2d32', '--k-pop-ctl': '#38393f', '--k-pop-sel': '#41434a', '--k-ctl-radius': '999px',
+  // window-frame.md, "Sizes per style": one control height in a header, segments a step smaller, the footer's inset.
+  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px',
 };
 const TONAL_LIGHT: TokenMap = {
   ...AN_THEMED, ...QUIET, ...YOUR_ACCENT_LIGHT,
@@ -385,7 +388,7 @@ const TONAL_LIGHT: TokenMap = {
   '--term-bg': '#121316', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
   '--grid': 'rgba(23, 24, 28, 0.05)', '--grid-strong': 'rgba(23, 24, 28, 0.10)',
   '--frame-edge': 'rgba(23, 24, 28, 0.25)',
-  '--btn-primary-bg': '#1c1d21', '--btn-primary-bg-hover': '#33353b', '--btn-primary-fg': '#ffffff',
+  '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'color-mix(in srgb, var(--acid) 86%, #000000)', '--btn-primary-fg': 'var(--ink-on-bright, #10130a)',
   '--k-status-bg': '#e4e5ea', '--k-now': 'var(--acid-ink)', '--k-now-ink': '#ffffff',
   '--k-cal-grid': '#e6e7ea', '--k-cal-today': 'rgba(23, 24, 28, 0.025)',
   '--k-mother-radius': '26px',
@@ -395,6 +398,8 @@ const TONAL_LIGHT: TokenMap = {
   '--k-dot-1': '#3b7be0', '--k-dot-2': '#e0674c', '--k-dot-3': '#2f9a66', '--k-dot-4': '#8a63d9', '--k-dot-5': '#c99a1c',
   '--k-pop-bg': '#ffffff', '--k-pop-line': 'rgba(23, 24, 28, 0.06)', '--k-pop-shadow': '0 18px 44px rgba(23, 24, 28, 0.16)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
   '--k-pop-fill': '#f1f2f4', '--k-pop-ctl': '#e4e5e9', '--k-pop-sel': '#e8e9ed', '--k-ctl-radius': '999px',
+  // window-frame.md, "Sizes per style": one control height in a header, segments a step smaller, the footer's inset.
+  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px',
 };
 
 /**
@@ -422,7 +427,8 @@ const CINEMA_DARK: TokenMap = {
   '--grid': 'rgba(237, 237, 237, 0.04)', '--grid-strong': 'rgba(237, 237, 237, 0.08)',
   '--frame-edge': 'rgba(237, 237, 237, 0.18)',
   // A key with its icon lit in your accent (themes-2026.css): the rest stays grey.
-  '--btn-primary-bg': '#454545', '--btn-primary-bg-hover': '#505050', '--btn-primary-fg': '#ffffff',
+  // A key tinted with your accent (its icon stays lit): the main action reads at a glance.
+  '--btn-primary-bg': '#66724a', '--btn-primary-bg-hover': '#5e6846', '--btn-primary-fg': '#ffffff',
   '--k-status-bg': '#1a1a1a', '--k-now': '#f2f2f2', '--k-now-ink': '#111111',
   '--k-cal-grid': '#2c2c2c', '--k-cal-today': 'rgba(237, 237, 237, 0.025)',
   '--k-clock-face': '#1b1b1b', '--k-clock-track': '#292929', '--k-clock-tick-major': '#d9d9d9', '--k-clock-tick-minor': '#404040',
@@ -435,6 +441,7 @@ const CINEMA_DARK: TokenMap = {
   // Popups (ui/surface.ts): a panel with square corners and a seam.
   '--k-pop-bg': '#2a2a2a', '--k-pop-line': '#000000', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.5)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
   '--k-pop-fill': '#222222', '--k-pop-ctl': '#383838', '--k-pop-sel': '#4a4a4a', '--k-ctl-radius': '0px',
+  '--k-ctl-h': '24px', '--k-seg-h': '20px', '--k-foot-inset': '0px',
 };
 const CINEMA_LIGHT: TokenMap = {
   ...CINEMA_SHARED, ...YOUR_ACCENT_LIGHT,
@@ -443,7 +450,7 @@ const CINEMA_LIGHT: TokenMap = {
   '--term-bg': '#141414', '--term-bg-2': '#232323', '--term-fg': '#d4d4d4', '--term-dim': '#979797',
   '--grid': 'rgba(22, 22, 22, 0.05)', '--grid-strong': 'rgba(22, 22, 22, 0.10)',
   '--frame-edge': 'rgba(22, 22, 22, 0.30)',
-  '--btn-primary-bg': '#d6d6d6', '--btn-primary-bg-hover': '#cbcbcb', '--btn-primary-fg': '#161616',
+  '--btn-primary-bg': '#d1dfb1', '--btn-primary-bg-hover': '#cadba2', '--btn-primary-fg': '#161616',
   '--k-status-bg': '#dedede', '--k-now': '#d93a2b', '--k-now-ink': '#ffffff',
   '--k-cal-grid': '#e0e0e0', '--k-cal-today': 'rgba(22, 22, 22, 0.025)',
   '--k-clock-face': '#fafafa', '--k-clock-track': '#e8e8e8', '--k-clock-tick-major': '#2b2b2b', '--k-clock-tick-minor': '#c4c4c4',
@@ -454,6 +461,7 @@ const CINEMA_LIGHT: TokenMap = {
   '--k-cin-toggles': '#cfcfcf', '--k-cin-row-hover': '#e6e6e6', '--k-ev-base': '#fafafa', '--k-cin-blockline': '#c8c8c8',
   '--k-pop-bg': '#f7f7f7', '--k-pop-line': '#a6a6a6', '--k-pop-shadow': '0 10px 28px rgba(0, 0, 0, 0.18)', '--k-pop-radius': '0px', '--k-pop-radius-sm': '0px',
   '--k-pop-fill': '#ececec', '--k-pop-ctl': '#dedede', '--k-pop-sel': '#ffffff', '--k-ctl-radius': '0px',
+  '--k-ctl-h': '24px', '--k-seg-h': '20px', '--k-foot-inset': '0px',
 };
 
 const themeFonts = {

@@ -4135,3 +4135,23 @@ Typecheck clean; all tests pass.
 - Checked in the browser preview: Calendar week / day / month / year at 1100×640 and 480×600, search and add; Clock at 760×520, 420×560, 360×520, 844×390; the whole Station at 1440×900; the web app's iPad shell at 820×1180.
 
 Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — One size standard for every header and footer, in every style
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx` (new), `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/{index,ClockRingLabels}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Why:** the owner uses Tonal, and the earlier checks ran only in the default style. In Tonal the new Calendar field was 28 px beside 34 px keys and 36 px switches; the Clock's day controls became big round keys; the Timer's buttons sat lower than the Todo field beside them; the main buttons had lost their colour.
+- **The standard:** one control height per style for everything in a header (base 28, Tonal 34, Digital 24; switch segments one step smaller), as manifest tokens `--k-ctl-h`, `--k-seg-h`, `--k-foot-inset`. Tonal's switch now matches its keys (34). The Timer's buttons sit 12 px above the edge like the add fields beside them. Table in window-frame.md, "Sizes per style".
+- **One date control** (`ui/DateNav.tsx`): ‹ label › as a single pill, in the Clock and every Calendar view (Week: "Dec 7 – 13" in the header, so the arrows are no longer crammed into the day row's corner). Today only when away; in a very narrow header it folds into the date. The Calendar field has a real magnifier, optically centred; it folds to a search key below 400 px.
+- **Calendar gutter:** the week number, the any-time icon and the hours share one right edge (measured: centres equal).
+- **Clock:** the dial comes first. Names stand beside it only if the dial keeps 90% of its full size (room only on the side that has names); otherwise no names and the dial fills the window. The under-the-dial list is gone; the big-clock button is back at every width; lines start at the dial's edge and never cross a ring; more space between the plan arcs and the day ring.
+- **Colour:** the main action carries the accent again (Tonal: accent pill; Digital: a key tinted with it, readable at 5.2:1).
+- **Narrow headers:** the existing narrow rule now wins in Tonal too (Analytics' range ran past its window); below 315 px a window's name gives way (the Timer on the iPad ran past its edge).
+- **Checked by measurement** in Pro, Paper, Tonal and Digital at 1440×900 Station, the Free canvas, 480 and 351 px windows, and the web app's iPad (820×1180, 1180×820) and phone (375×812) shells: every header one height on one centre line, footer rows on one line, no cut text.
+
+Typecheck clean; all tests pass (355 files).

@@ -6,6 +6,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DateNav } from '../../ui/DateNav';
 import { useBoardStore } from '../../../store/boardStore';
 import { allDayOn, linksOf, nextYMD, type CalendarLink } from '../../../../shared/calsync/types';
 import { calendarLayersOf } from './types';
@@ -122,14 +123,7 @@ export function YearView({ state, onCommand, navSlot }: Props) {
   return (
     <div data-testid="calendar-year" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 0 8px', gap: 8, overflow: 'hidden' }}>
       {(() => {
-        const nav = (
-          <>
-            <button type="button" className="kw-btn" aria-label="Previous year" onClick={() => stepYear(-1)}><LineGlyph name="chevronLeft" /></button>
-            <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
-            {/* Today is in the Calendar's header (it shows when another year is open). */}
-            <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>
-          </>
-        );
+        const nav = <DateNav label={String(year)} onPrev={() => stepYear(-1)} onNext={() => stepYear(1)} prevLabel="Previous year" nextLabel="Next year" testIds={{ label: 'calendar-year-label' }} />;
         // In the Calendar's header (two lines at most), or a row of their own without one.
         return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
       })()}

@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DateNav } from '../../ui/DateNav';
 import { beginCalendarDrag, registerCalendarSurface, type CalendarSurface } from './calendarDrag';
 import { useBoardStore } from '../../../store/boardStore';
 import { dayOnlyPlans } from './dayOnly';
@@ -389,17 +390,8 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
       {/* window-frame.md — the month's arrows and name: in the Calendar's header
           (owner, 2026-12-10: two lines at most), or a row of their own without one. */}
       {(() => {
-        const nav = (
-          <>
-            <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
-              <LineGlyph name="chevronLeft" size={13} />
-            </button>
-            <span data-testid="month-label" className="kw-range__label" style={{ minWidth: navSlot ? 0 : 110, textAlign: 'center', whiteSpace: 'nowrap' }}>{navCompact ? anchor.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : monthLabel}</span>
-            <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
-              <LineGlyph name="chevron" size={13} />
-            </button>
-          </>
-        );
+        const label = navCompact ? anchor.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : monthLabel;
+        const nav = <DateNav label={label} onPrev={handlePrev} onNext={handleNext} prevLabel="Previous month" nextLabel="Next month" testIds={{ prev: 'month-prev', next: 'month-next', label: 'month-label' }} />;
         return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
       })()}
 

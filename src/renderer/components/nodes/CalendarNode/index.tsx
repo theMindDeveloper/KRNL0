@@ -130,9 +130,11 @@ export function CalendarNode({
   const headNarrow = head.width > 0 && head.width < 470;
   // Day, Month and Year also carry their ‹ label › in the header: in a narrow one
   // the field folds to its search button and opens over the line while in use.
-  const slotFull = config.view !== 'week';
-  const fieldFolded = headNarrow && slotFull && !focused && q === '';
-  const searching = headNarrow && slotFull && (focused || q !== '');
+  const slotFull = true; // every view now has its ‹ date › in the header
+  // Below ~400 px the field folds to its search button (it still opens over the line).
+  const headTight = head.width > 0 && head.width < 400;
+  const fieldFolded = headTight && slotFull && !focused && q === '';
+  const searching = headTight && slotFull && (focused || q !== '');
 
   // Placeholder body — replaced by real views in Slices 2/3/4.
   const renderBody = () => {
@@ -160,6 +162,8 @@ export function CalendarNode({
             menuRef={weekMenu}
             onOtherCalendars={openOtherCals}
             addField={addField}
+            navSlot={navSlot}
+            navCompact={headNarrow}
           />
         );
       case 'month':
@@ -206,7 +210,7 @@ export function CalendarNode({
           data-testid="calendar-field"
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <MenuIcon name="find" size={13} />
+          <svg className="cal-field__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20 20" /></svg>
           <input
             ref={inputRef}
             data-testid="calendar-add-input"

@@ -17,6 +17,7 @@ import { startTransition, useContext, useMemo, useRef, useCallback, useState, us
 import { CalendarMinHourContext } from './minHour';
 import type { DragEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { DateNav } from '../../ui/DateNav';
 import { useReactFlow } from '@xyflow/react';
 import { useBoardStore } from '../../../store/boardStore';
 import { effectiveDraft, type PlanDraft, type PlanOverrides } from '../TodoNode/PlanAddCard';
@@ -3085,23 +3086,31 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       {/* Day view: the arrows, the day and its recorded total sit in the Calendar's
           header (owner, 2026-12-10: two lines at most); the hour pager is in the
           any-time row's corner, as in the week. */}
-      {singleDay && navSlot && createPortal(
-        <>
-          <button type="button" className="kw-btn" data-testid="week-prev" onClick={handlePrev} aria-label="Previous day"><CalIcon name="prev" size={13} /></button>
-          <span data-testid="week-label" className="kw-range__label" style={{ whiteSpace: 'nowrap' }}>
-            {navCompact
-              ? `${parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short' })} ${parseYMD(weekDays[0]!).getDate()}`
-              : parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-            {layers.recorded && !navCompact && (() => {
-              const day = weekDays[0]!;
-              const min = Math.round((realityByDay.get(day) ?? []).filter((x) => x.kind === 'work').reduce((acc, x) => acc + (x.endMin - x.startMin), 0));
-              return min > 0 ? <span data-testid={`week-col-tracked-${day}`} title="Recorded this day" style={{ marginLeft: 8, color: 'var(--ink-3)', fontWeight: 500 }}>{fmtDur(min)}</span> : null;
-            })()}
-          </span>
-          <button type="button" className="kw-btn" data-testid="week-next" onClick={handleNext} aria-label="Next day"><CalIcon name="next" size={13} /></button>
-        </>,
-        navSlot,
-      )}
+      {(() => {
+        const nav = (
+        <DateNav
+          onPrev={handlePrev}
+          onNext={handleNext}
+          prevLabel={singleDay ? 'Previous day' : 'Previous week'}
+          nextLabel={singleDay ? 'Next day' : 'Next week'}
+          testIds={{ prev: 'week-prev', next: 'week-next', label: 'week-label' }}
+          label={singleDay ? (
+            <>
+              {navCompact
+                ? `${parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short' })} ${parseYMD(weekDays[0]!).getDate()}`
+                : parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+              {layers.recorded && !navCompact && (() => {
+                const day = weekDays[0]!;
+                const min = Math.round((realityByDay.get(day) ?? []).filter((x) => x.kind === 'work').reduce((acc, x) => acc + (x.endMin - x.startMin), 0));
+                return min > 0 ? <span data-testid={`week-col-tracked-${day}`} title="Recorded this day" style={{ marginLeft: 8, color: 'var(--ink-3)', fontWeight: 500 }}>{fmtDur(min)}</span> : null;
+              })()}
+            </>
+          ) : weekRangeLabel(weekDays[0]!, weekDays[weekDays.length - 1]!, navCompact)}
+        />
+        );
+        // In the Calendar's header; a row of its own where there is no header (an embedded week).
+        return navSlot ? createPortal(nav, navSlot) : <div className="cal-subhead kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
+      })()}
 
       {/* Day names (Mon–Sun), with the hour pager in the corner above the time
           gutter. In the day view the time row already names the day, so this row
@@ -3114,11 +3123,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           paddingRight: sbW,
         }}
       >
-        {/* The week's arrows sit in the corner, on the day row (owner, 2026-12-10:
-            no "Week of …" row; the days are the time row). */}
-        <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-          <button type="button" className="nodrag cal-weeknav" data-testid="week-prev" onClick={handlePrev} aria-label="Previous week" title="Previous week"><CalIcon name="prev" size={12} /></button>
-          <button type="button" className="nodrag cal-weeknav" data-testid="week-next" onClick={handleNext} aria-label="Next week" title="Next week"><CalIcon name="next" size={12} /></button>
+        {/* The corner over the hours: the week's number, set like the hours below it. */}
+        <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, boxSizing: 'border-box', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }} title={`Week ${isoWeekOf(weekDays[0]!)}`}>
+          W{isoWeekOf(weekDays[0]!)}
         </div>
         {weekDays.map((dayYMD) => {
           const isToday = dayYMD === today;
@@ -3149,12 +3156,6 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                   one small grey line was hard to read). Today's date sits in an
                   accent circle. A narrow day (the Station week) shows "S 7". */}
               <span>{tinyDays ? DAY_LABELS[ymdToIsoDow(dayYMD) - 1]!.slice(0, 1) : DAY_LABELS[ymdToIsoDow(dayYMD) - 1]}</span>
-              {/* The month, where the week starts and where a new month begins (it replaced "Week of …"). */}
-              {!tinyDays && (dayYMD === weekDays[0] || dayYMD.endsWith('-01')) && (
-                <span data-testid={`week-col-month-${dayYMD}`} style={{ fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--ink-2)', marginRight: -2 }}>
-                  {parseYMD(dayYMD).toLocaleDateString('en-US', { month: 'short' })}
-                </span>
-              )}
               <span
                 data-testid={`week-col-date-${dayYMD}`}
                 style={{
@@ -3200,7 +3201,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           are solid chips, deadlines dashed flags. It grows with its content. */}
       {!useAgenda && (
         <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0) ? 26 : 18, paddingRight: sbW }}>
-          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: 'var(--ink-3)' }} aria-label="Any time">{win.pages > 1 ? (
+          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: win.pages > 1 ? 4 : 7, boxSizing: 'border-box', color: 'var(--ink-3)' }} aria-label="Any time">{win.pages > 1 ? (
             // Zoomed week: the hour pager sits here (the day row's corner holds the week's arrows).
             <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 0 }}>
               <button type="button" className="nodrag" aria-label={`Earlier hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
@@ -4159,3 +4160,20 @@ const navBtnStyle: React.CSSProperties = {
 };
 
 const iconBtn: React.CSSProperties = { width: 24, height: 24, borderRadius: 5, border: 'none', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
+
+/** ISO week number of a YYYY-MM-DD day. */
+function isoWeekOf(ymd: string): number {
+  const d = new Date(`${ymd}T00:00:00`);
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+  const jan4 = new Date(d.getFullYear(), 0, 4);
+  return 1 + Math.round(((d.getTime() - jan4.getTime()) / 864e5 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+}
+
+/** "Dec 7 – 13", "Dec 28 – Jan 3"; short: "7 – 13". */
+function weekRangeLabel(from: string, to: string, short: boolean): string {
+  const a = new Date(`${from}T00:00:00`);
+  const b = new Date(`${to}T00:00:00`);
+  if (short) return `${a.getDate()}–${b.getDate()}`;
+  const m = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' });
+  return a.getMonth() === b.getMonth() ? `${m(a)} ${a.getDate()} – ${b.getDate()}` : `${m(a)} ${a.getDate()} – ${m(b)} ${b.getDate()}`;
+}

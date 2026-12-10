@@ -104,6 +104,11 @@
 }
 .kw-range__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink-2); }
 
+/* The control standard (window-frame.md, "Sizes per style"): one height for every
+   control in a header (keys, switches, fields, the date group, the view button);
+   a switch's segments are one step smaller. Tonal and Digital set their own. */
+:root { --k-ctl-h: 28px; --k-seg-h: 24px; --k-foot-inset: 0px; }
+
 /* The bottom row: the one thing you do in this window. */
 .kw-foot {
   height: 44px;
@@ -285,9 +290,13 @@
 @container (max-width: 400px) {
   .kw-head:has(.kw-views) .kw-ctx { display: none; }
   .kw-title { flex-shrink: 0; overflow: visible; }
-  .kw-views > button { padding: 0 6px; font-size: 12px; }
+  .kw-views > button, html[data-dock] .kw-head .kw-views > button { padding: 0 6px; font-size: 12px; }
   .kw-range__label, .kw-range > span.kw-range__label { font-size: 12.5px; }
   .kw-range .kw-btn:not(:has(svg)) { padding: 0 6px; }
+}
+/* Narrower still: the name gives way (window-frame.md); the window's dot stays. */
+@container (max-width: 315px) {
+  .kw-head > .kw-title { display: none; }
 }
 /* A time row's label (a date, a week) is never cut (owner, 2026-11-25: the
    Clock's "Wed, Nov 25" lost its last letters in a narrow window on a phone
@@ -318,8 +327,8 @@
    One field in the header searches the calendar and adds events; the views are
    one "Week ▾" button; Today shows only when the Calendar is somewhere else. */
 .cal-field {
-  flex: 1 1 auto; min-width: 0; height: 28px; box-sizing: border-box;
-  display: flex; align-items: center; gap: 8px; margin: 0 4px 0 6px; padding: 0 4px 0 10px;
+  flex: 1 1 auto; min-width: 0; height: var(--k-ctl-h); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; margin: 0 2px 0 6px; padding: 0 4px 0 calc(var(--k-ctl-h) / 2 - 7.5px);
   border-radius: var(--k-ctl-radius, 8px); background: var(--paper-2); color: var(--ink-3);
   cursor: text; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 120ms ease-out, background 120ms ease-out;
 }
@@ -330,17 +339,15 @@
   font-family: var(--font-read); font-size: 13px; color: var(--ink); caret-color: var(--acid);
 }
 .cal-field input::placeholder { color: var(--ink-3); }
-.cal-field .kw-kbd { width: 20px; height: 20px; font-size: 11px; background: var(--paper-3); }
-.cal-field__clear { width: 22px; height: 22px; flex: 0 0 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--k-ctl-radius, 6px); background: transparent; color: var(--ink-3); cursor: pointer; }
+.cal-field .kw-kbd { width: calc(var(--k-ctl-h) - 8px); height: calc(var(--k-ctl-h) - 8px); font-size: 11px; background: var(--paper-3); border-radius: var(--k-ctl-radius, 6px); }
+.cal-field__icon { flex: 0 0 15px; display: block; }
+.cal-field__clear { width: calc(var(--k-ctl-h) - 8px); height: calc(var(--k-ctl-h) - 8px); flex: 0 0 auto; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--k-ctl-radius, 6px); background: transparent; color: var(--ink-3); cursor: pointer; }
 .cal-field__clear:hover { background: var(--paper-3); color: var(--ink); }
 .kw-btn.cal-viewbtn { display: inline-flex; align-items: center; gap: 6px; padding: 0 9px 0 11px; background: var(--paper-2); color: var(--ink); font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .kw-btn.cal-viewbtn:hover { background: var(--paper-3); }
 .kw-btn.cal-viewbtn svg { color: var(--ink-3); }
 .kw-btn.cal-today { padding: 0 10px; background: var(--paper-2); color: var(--ink-2); flex-shrink: 0; }
 .kw-btn.cal-today:hover { background: var(--paper-3); color: var(--ink); }
-/* The week's arrows in the corner of the day row. */
-.cal-weeknav { width: 20px; height: 22px; padding: 0; border: 0; border-radius: var(--k-ctl-radius, 6px); background: var(--paper-2); color: var(--ink-2); display: inline-grid; place-items: center; cursor: pointer; }
-.cal-weeknav:hover { background: var(--paper-3); color: var(--ink); }
 /* Search results under the field: a floating surface (ui/surface.ts tokens). */
 .cal-hits {
   box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 2px;
@@ -364,9 +371,29 @@
 /* Month and Year put their arrows and name in the header line. */
 .cal-navslot { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .cal-navslot:empty { display: none; }
-.cal-navslot .kw-range__label { padding: 0 4px; font-size: 13px; }
 /* A narrow Calendar header in Day / Month / Year: the field folds to its search
    button; in use it opens over the line and the date controls step aside. */
-.cal-field.is-folded { position: relative; flex: 0 0 28px; width: 28px; margin: 0 2px 0 4px; padding: 0; justify-content: center; cursor: pointer; }
+.cal-field.is-folded { position: relative; flex: 0 0 var(--k-ctl-h); width: var(--k-ctl-h); margin: 0 2px 0 4px; padding: 0; justify-content: center; cursor: pointer; }
 .cal-field.is-folded input, .cal-field.is-folded .kw-kbd { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
 .cal-head--searching .cal-navslot, .cal-head--searching .cal-today, .cal-head--searching .cal-viewbtn { display: none; }
+
+/* ── The date control (ui/DateNav.tsx): ‹ label › as one pill ─────────────── */
+.k-datenav {
+  display: inline-flex; align-items: center; flex-shrink: 0; height: var(--k-ctl-h); box-sizing: border-box;
+  padding: 0 2px; gap: 0; border-radius: var(--k-ctl-radius, 8px); background: var(--paper-2);
+}
+.k-datenav__btn {
+  width: calc(var(--k-ctl-h) - 4px); height: calc(var(--k-ctl-h) - 4px); flex: 0 0 auto; padding: 0; border: 0;
+  border-radius: var(--k-ctl-radius, 6px); background: transparent; color: var(--ink-3);
+  display: inline-grid; place-items: center; cursor: pointer;
+}
+.k-datenav__btn:hover { background: var(--paper-3); color: var(--ink); }
+.k-datenav__label.kw-range__label {
+  height: auto; padding: 0 6px; font-family: var(--font-read); font-size: 13px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1;
+}
+button.k-datenav__label { border: 0; background: transparent; cursor: pointer; height: calc(var(--k-ctl-h) - 4px); border-radius: var(--k-ctl-radius, 6px); }
+button.k-datenav__label.is-away { color: var(--acid-ink, var(--acid)); }
+button.k-datenav__label:hover { background: var(--paper-3); }
+.kw-btn.clock-half-key { padding: 0 10px; background: var(--paper-2); color: var(--ink); font-weight: 600; }
+

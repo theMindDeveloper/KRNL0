@@ -56,11 +56,18 @@ describe('clock ring labels', () => {
     expect(l.labels.filter((x) => x.side === 'right').every((x) => x.compact)).toBe(true);
   });
 
-  it('a narrow, tall window: the dial keeps the width and the names sit in a grid under it', () => {
+  it('no room beside a near-full dial: no names, the dial fills the window (owner: "the clock maximized")', () => {
     const l = layoutRing([task('a', 'Email', 14, 14.33), task('b', 'Groceries', 14.17, 14.5), task('c', 'Late coding', 22.5, 24)], 392, 520, 120, R);
-    expect(l.mode).toBe('below');
-    expect(l.dialPx).toBeGreaterThan(300);
-    for (const x of l.labels) expect(x.y).toBeGreaterThanOrEqual(l.dialPx);
+    expect(l.mode).toBe('none');
+    expect(l.labels).toHaveLength(0);
+    expect(l.dialPx).toBe(392);
+  });
+
+  it('names on one side only: room is kept on that side alone, the dial moves over', () => {
+    const l = layoutRing([task('a', 'FD', 14, 15.5)], 900, 400, 120, R);
+    expect(l.mode).toBe('sides');
+    expect(l.dialPx).toBe(400);
+    expect(l.cx).toBeLessThan(450);
   });
 
   it('draws one button per plan with its name and time, and a line to the arc', () => {

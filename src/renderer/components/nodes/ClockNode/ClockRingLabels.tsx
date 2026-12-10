@@ -1,6 +1,7 @@
 // The day's plans on the Clock: each plan's name and time stand in a column beside
 // the dial, joined to the middle of its arc by a thin line (owner pick "Ring",
-// 2026-12-10). The dial keeps its full size; the columns take the room beside it.
+// 2026-12-10). The dial always comes first: names show only where they fit beside
+// a dial that keeps 90% of its full size; otherwise the dial fills the window.
 
 import type { TaskEntry } from './dayModel';
 
@@ -63,14 +64,18 @@ export interface RingLabel {
 }
 
 export interface RingLayout {
-  /** sides: columns left and right of the dial, joined by lines. below: a narrow,
-   *  tall window, where the dial keeps the width and the names sit in a grid under it. */
-  mode: 'sides' | 'below';
+  /** sides: names in columns beside the dial, joined to their arcs. none: no room
+   *  beside a full-size dial, so the dial fills the window and the arcs carry the
+   *  names on hover (owner, 2026-12-10: "I want to see the clock maximized"). */
+  mode: 'sides' | 'none';
   dialPx: number;
   cx: number;
   cy: number;
   labels: RingLabel[];
 }
+
+/** The dial may give up at most this share of its full size to make room for names. */
+const KEEP = 0.9;
 
 /**
  * Lay the dial and its label columns out in a stage of `w` × `h` px.
@@ -78,39 +83,21 @@ export interface RingLayout {
  * (viewBox units: its lane), where its line starts.
  */
 export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: number, arcR: (t: TaskEntry) => number, fontPx = 13): RingLayout {
+  const full = Math.max(MIN_DIAL, Math.min(w, h));
+  const none: RingLayout = { mode: 'none', dialPx: full, cx: w / 2, cy: h / 2, labels: [] };
+  if (tasks.length === 0) return none;
   const angleOf = (t: TaskEntry) => (((((t.start + t.end) / 2) % 12) + 12) % 12) / 12 * Math.PI * 2;
   const sideOf = (t: TaskEntry): 'left' | 'right' => (Math.sin(angleOf(t)) >= -1e-9 ? 'right' : 'left');
   const nameFont = `600 ${fontPx}px Geist, system-ui, sans-serif`;
   const labelW = (t: TaskEntry) => Math.min(MAX_COL, Math.max(textW(t.name, nameFont) + 16, 92));
   const colW = { left: 0, right: 0 };
   for (const t of tasks) colW[sideOf(t)] = Math.max(colW[sideOf(t)], labelW(t));
-  const side = (s: 'left' | 'right') => (colW[s] > 0 ? colW[s] + GAP_X : 0);
-  // The dial keeps the full height unless the columns need some of the width.
-  const sideDial = Math.max(MIN_DIAL, Math.min(h, w - 2 * Math.max(side('left'), side('right'))));
-  // Too little room beside it (a narrow, tall window): the names go under the dial.
-  if (sideDial < Math.min(w, h) * 0.7 && h > w * 0.9) {
-    const cols = w >= 260 ? 2 : 1;
-    const sorted = [...tasks].sort((p, q) => p.realStart - q.realStart);
-    const rows = Math.ceil(sorted.length / cols);
-    let lh = FULL_H;
-    let dialPx = Math.min(w, h - rows * lh - 10);
-    // Names only when the dial would get smaller than ~45% of the window's height.
-    if (dialPx < h * 0.45) { lh = NAME_H; dialPx = Math.min(w, h - rows * lh - 10); }
-    dialPx = Math.max(MIN_DIAL, dialPx);
-    const gridW = Math.min(w - 8, cols * 200);
-    const cellW = (gridW - (cols - 1) * 12) / cols;
-    const x0 = (w - gridW) / 2;
-    const y0 = dialPx + 10;
-    return {
-      mode: 'below', dialPx, cx: w / 2, cy: dialPx / 2,
-      labels: sorted.map((t, i) => ({
-        t, side: 'right' as const, x: x0 + (i % cols) * (cellW + 12), y: y0 + Math.floor(i / cols) * lh,
-        w: cellW, h: lh, compact: lh < FULL_H, ax: 0, ay: 0,
-      })),
-    };
-  }
-  const dialPx = sideDial;
-  const cx = w / 2;
+  // Room only on the sides that have names; the dial moves over to keep its size.
+  const L = colW.left > 0 ? colW.left + GAP_X : 0;
+  const Rw = colW.right > 0 ? colW.right + GAP_X : 0;
+  const dialPx = Math.min(h, w - L - Rw);
+  if (dialPx < full * KEEP) return none;
+  const cx = L + (w - L - Rw - dialPx) / 2 + dialPx / 2;
   const cy = h / 2;
   const scale = dialPx / (half * 2);
 
@@ -123,6 +110,8 @@ export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: numbe
     }).sort((p, q) => p.ay - q.ay);
     if (col.length === 0) continue;
     const compact = col.length * FULL_H > h;
+    // More names than fit even on one line each: no names (the dial stays whole).
+    if (col.length * 16 > h) return none;
     const lh = compact ? Math.max(16, Math.min(NAME_H, h / col.length)) : FULL_H;
     // Each label wants its middle level with its arc; push them apart, keep the
     // stack centred on the arcs, then inside the stage.
@@ -135,7 +124,7 @@ export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: numbe
     if (over > 0) for (let i = 0; i < ys.length; i++) ys[i]! -= over;
     const under = -ys[0]!;
     if (under > 0) for (let i = 0; i < ys.length; i++) ys[i]! += under;
-    const cw = Math.max(0, Math.min(colW[s], (w - dialPx) / 2 - GAP_X));
+    const cw = colW[s];
     col.forEach((c, i) => {
       const x = s === 'right' ? cx + dialPx / 2 + GAP_X : cx - dialPx / 2 - GAP_X - cw;
       labels.push({ t: c.t, side: s, x, y: ys[i]!, w: cw, h: lh, compact, ax: c.ax, ay: c.ay });
@@ -150,7 +139,7 @@ export function RingLabels(p: PlanViewProps & { layout: RingLayout; width: numbe
   return (
     <>
       <svg aria-hidden width={p.width} height={p.height} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}>
-        {layout.mode === 'sides' && layout.labels.map((l) => {
+        {layout.labels.map((l) => {
           const ex = l.side === 'right' ? l.x - 4 : l.x + l.w + 4;
           const ey = l.y + (l.compact ? l.h / 2 : 11);
           const hot = p.hoverId === l.t.id;

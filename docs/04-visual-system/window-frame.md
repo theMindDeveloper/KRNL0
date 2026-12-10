@@ -160,3 +160,20 @@ The header chrome was taking most of a small Calendar: header, a "Week of …" r
 - **A narrow header gives way in this order:** the window's name, then long words (the date gets short, the field's example goes), then two-way switches become one chip (AM / PM → "PM"), then the big-clock icon. Nothing wraps to a third line.
 - **The Clock's plans** stand in columns beside the dial, each joined to the middle of its arc by a thin line; the dial keeps the full height. A side with more plans than fit shows names only. In a narrow, tall window the names sit in a grid under the dial instead.
 - **The any-time strip** under the day names stays (it is where a plan with no hour is dropped), slim when the week has nothing in it.
+
+## Sizes per style (owner, 2026-12-10)
+
+Every control in a header is **one height**: keys, switches, the Calendar's field, the date control (‹ label ›), the view button. A switch's segments are one step smaller. The values live in CSS variables (`--k-ctl-h`, `--k-seg-h`, `--k-foot-inset`; `styles/window-frame.css` and `styles/themes-2026.css`), never in a component.
+
+| Style | Header | Control (`--k-ctl-h`) | Switch segment (`--k-seg-h`) | Footer: field / Timer buttons | Footer inset from the window's edge |
+|---|---|---|---|---|---|
+| Pro, Paper (base) | 40 px | 28 px | 24 px | 48 px bar | 0 |
+| Tonal | 52 px | 34 px | 28 px | 48 px pill / 34 px pills | 12 px (`--k-foot-inset`) |
+| Digital | 32 px | 24 px | 20 px | 30 px keys | 0 |
+
+- **One centre line.** Every control in a header shares its vertical centre; footers of windows side by side share theirs (the Timer's buttons and the Todo / Habits add fields sit at the same height above the edge).
+- **Where in time is one control:** `ui/DateNav.tsx`, a single pill ‹ label › at control height, in the Clock and every Calendar view. Today is its own chip, shown only when you are elsewhere; in a very narrow header it folds into the date (press the date to go back).
+- **The Calendar's gutter is one column:** the week number over it, the any-time icon and the hour numbers share its right edge (8 px in).
+- **The main action carries your accent** in every style (Tonal: the accent pill; Digital: a key tinted with it, its icon lit); quiet actions stay neutral.
+- **The Clock's dial comes first:** names beside it only where it keeps at least 90% of its full size; their lines start at the dial's edge and never cross a ring. The big-clock button is always there.
+- **Checked by measurement**, not by eye: a script measures each header's control heights and centres, each footer row's centre line, and any text cut by its box, in every style at 1440×900 Station, the Free canvas, 480 and 351 px windows and the web app's iPad and phone shells (see #335).
