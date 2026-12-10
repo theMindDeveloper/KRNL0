@@ -1,4 +1,4 @@
-// The Analytics kit (Decision 73): formatters, icons, the stat cards, the facts
+// The Analytics kit (Decision 74): formatters, icons, the stat cards, the facts
 // row, the tooltip and the small switches every chapter shares.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';

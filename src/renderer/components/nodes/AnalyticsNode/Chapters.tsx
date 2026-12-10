@@ -1,4 +1,4 @@
-// The five Analytics chapters (Decision 73). Each: a row of four solid stat
+// The five Analytics chapters (Decision 74). Each: a row of four solid stat
 // cards, a title row with the chapter's own controls, then one picture that
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.

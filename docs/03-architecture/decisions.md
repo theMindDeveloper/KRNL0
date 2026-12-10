@@ -3143,8 +3143,24 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
 
+## Decision 73 — Google Calendar data never reaches an AI tool (2026-12-10)
 
-## Decision 73 — Analytics in five chapters: solid cards, one picture each (2026-12-10)
+**Status:** Accepted (owner, 2026-12-10: "prepare all of this … the calendar thing"). Requirement: [calendar-sync.md](../06-requirements/calendar-sync.md) F23, NF10, UC-C7.
+
+**Context.** Google's OAuth review of the KRNL0 Cloud project asked whether Google user data reaches third-party AI services that may train on it. KRNL0's assistant runs Claude Code on the user's own Claude account, and consumer Claude plans (Free, Pro, Max) may be used for training when the user allows it. KRNL0 cannot see that setting. `krnl board show --json` printed the whole board, Google events included, and the assistant could also open `board.json` with Claude Code's read-only file tools, which need no permission in `-p` mode.
+
+**Decision.**
+1. **Google data is defined once.** `src/shared/calsync/googlePrivacy.ts`: a Google link's name and events, and the board events made on Google's side in the two-way KRNL0 calendar (a mirror match keyed `e:<habitId>` whose UID KRNL0 did not make), plus the Google calendar names a sign-in lists during the command.
+2. **`krnl` leaves it out of every reply.** `SysFacade.run` reads the board as it is on disk before and after the command (never recovering or writing it) and filters the reply: JSON keeps its shape, a record carrying a Google event is dropped, a Google link keeps its row with no events, a calendar name reads "Google calendar", and a text line about a Google event is dropped with a one-line note. This covers the terminal, the RPC socket, the headless CLI and the assistant.
+3. **The window sees everything.** Only the window's own `sys:run` IPC sets `showGoogleData` (the Other calendars card needs names).
+4. **The assistant cannot go around it.** `askClaude` starts Claude Code with `--tools Bash`, `--permission-mode dontAsk`, `--setting-sources project`, `--strict-mcp-config`, `--allowedTools Bash(krnl:*)` and `--disallowedTools Read(//**) Read(~/**)`. A live check on 2026-12-10 showed why each is needed: with only the first and the krnl rule, the owner's own Claude settings ("auto" mode, auto-approved read-only commands such as `cat`) and connectors (Gmail, Drive) still let it read `board.json`; with all of them, `cat`, `type`, `python` and `Get-Content` were refused and `krnl` still ran. The shipped `claude/CLAUDE.md` says never to read board files; `claude/.claude/settings.json` denies reading the board folder to Claude started in KRNL0's terminal.
+5. **What stays.** KRNL0's own events and plans, iCloud and calendar-address links are not Google API data and stay visible. A KRNL0 item edited on Google's side keeps showing (it is the owner's KRNL0 item; Google holds a copy).
+
+**Not chosen.** (1) Sharing Google data only with AI accounts that do not train (API key, Team, Enterprise, local models): `claude auth status` reports the plan, but the rule would depend on a setting KRNL0 cannot audit, and most owners use a consumer plan. Possible later, with KRNL0-hosted AI under a business account. (2) Filtering per command: over 100 commands print board data, and a new one would leak. (3) Keeping Google events out of `board.json`: sync to the owner's server and the phone need them.
+
+**Consequences.** An assistant answering "what do I have next week" sees KRNL0's plans but not Google's events, and says so. A KRNL0 item with the same title as a Google event is also left out of command output (the safe side). One-letter titles are not matched.
+
+## Decision 74 — Analytics in five chapters: solid cards, one picture each (2026-12-10)
 
 **Status:** Accepted (owner, 2026-12-10: "complete overhaul … very good looking, very interactive, very structured … something creative"; design made as a working HTML page at the window's real sizes, `docs/design/analytics/index.html`, approved with "big improvement" and "yes, build it" after two rounds: solid colourful cards, less text). Requirements: [analytics-window.md](../06-requirements/analytics-window.md) F23–F31. Supersedes Decision 72's composition (posters, ten pages, the measure switch, ruled stat cells). Decision 59's frame stands.
 
@@ -3159,3 +3175,4 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 6. **Sizes**: a short window (< 380 px) keeps cards without their lines and the picture only; a narrow one (< 470 px) puts the cards two by two, shortens titles and moves the period control out of the title row.
 
 **Consequences.** `Pages.tsx`, `PosterCharts.tsx` and `PageNav.tsx` are gone, with the poster test. `TimeLogHeatmap` stays as the Time chapter's Log. A dev-only `?fixture=analytics` board (two months of sessions, tasks and habits) serves render checks in the browser preview.
+

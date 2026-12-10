@@ -1,4 +1,4 @@
-// The Analytics pictures (Decision 73). Each draws at its real pixel size
+// The Analytics pictures (Decision 74). Each draws at its real pixel size
 // (measured by the chapter), answers the pointer with one tooltip, and keeps
 // every label in its own clear space: a label that would collide is dropped,
 // never stacked.

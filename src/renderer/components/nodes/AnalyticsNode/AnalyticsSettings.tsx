@@ -1,4 +1,4 @@
-// Analytics settings (Decision 73) — a sheet opened by the gear. Compare as
+// Analytics settings (Decision 74) — a sheet opened by the gear. Compare as
 // its own explained tile; then a card per chapter in the chapter's colour,
 // each chart a row with a small drawing of it and a switch; then Show all and
 // the history wipe (hold to confirm).

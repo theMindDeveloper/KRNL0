@@ -4104,9 +4104,22 @@ Typecheck clean; all tests pass (354 files).
 
 ---
 
-## [2026-12-10] — Analytics in five chapters (Decision 73)
+## [2026-12-10] — Google Calendar data never reaches an AI tool (Decision 73)
+
+**Type:** Feature (privacy)
+**PRs/Commits:** branch `TMD/google-oauth-verification-384930`
+**Files changed:** `src/shared/calsync/googlePrivacy.ts` (new), `src/sys/SysFacade.ts`, `src/main/ipc/handlers.ts`, `src/main/assistant/askClaude.ts`, `claude/CLAUDE.md`, `claude/.claude/settings.json` (new), `.gitignore`, `electron-builder.json`, `tests/unit/main/googlePrivacy.test.ts` (new), `docs/03-architecture/decisions.md`, `docs/06-requirements/calendar-sync.md`
+
+**Summary:**
+- Google's OAuth review asked whether Google user data reaches AI services that may train on it. `krnl board show --json` printed Google events, and the assistant could open `board.json` with Claude Code's file tools.
+- `SysFacade.run` now leaves Google data out of every command's reply outside the window: a Google calendar reads "Google calendar" with no events, a record or line about a Google event is left out (with a one-line note), and names a Google sign-in lists are hidden. Events made in KRNL0, iCloud and address links are unchanged. The window's own `sys:run` still shows everything.
+- The assistant beside the board starts Claude Code with only Bash limited to `krnl`, `dontAsk`, KRNL0's own settings only, no MCP servers and no file reads (a live check showed the owner's "auto" mode and connectors otherwise let it `cat board.json`). The shipped Claude instructions say never to read board files, and `claude/.claude/settings.json` denies reading the board folder.
+- Requirement F23 / NF10 / UC-C7 with Gherkin scenarios; Decision 73. Website privacy page updated in krnl0-website PR #25 (merge after the release).
+
+## [2026-12-10] — Analytics in five chapters (Decision 74)
 
 **Type:** Feature (redesign)  
 **PRs / Commits:** PR #342 (closes #341), branch `TMD/kernel-zero-analytics-redesign-ad0779`  
-**Files changed:** `src/renderer/components/nodes/AnalyticsNode/` (index, Chapters, charts, kit, guide, types, commands, AnalyticsSettings, analytics.css; Pages, PosterCharts and PageNav removed), `src/renderer/analytics/days.ts` (new), `src/renderer/analytics/tags.ts`, `src/renderer/components/Canvas/commandDispatch.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/sys/commands/window.ts`, `src/sys/commands/analytics.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, tests, `docs/06-requirements/analytics-window.md` (F23–F31), `docs/03-architecture/decisions.md` (Decision 73), `docs/design/analytics/index.html` (the approved design page)  
+**Files changed:** `src/renderer/components/nodes/AnalyticsNode/` (index, Chapters, charts, kit, guide, types, commands, AnalyticsSettings, analytics.css; Pages, PosterCharts and PageNav removed), `src/renderer/analytics/days.ts` (new), `src/renderer/analytics/tags.ts`, `src/renderer/components/Canvas/commandDispatch.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/sys/commands/window.ts`, `src/sys/commands/analytics.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, tests, `docs/06-requirements/analytics-window.md` (F23–F31), `docs/03-architecture/decisions.md` (Decision 74), `docs/design/analytics/index.html` (the approved design page)  
 **Summary:** The ten poster pages became five chapters, each one question with one picture: Overview (every day as a column of light, focus at the hours it happened; click a day to open it), Rhythm (a weekday × hour board of lights, the year, the spread), Time (a river from tags into tasks, the log), Plans (planned ring to spent dot per task, plan days) and Habits (strings of beads, a streak fused into a bar). Every chapter opens with four solid, vibrant stat cards. Period stepping, Compare and the emphasis keys are new, each with a CLI flag on `analytics set`. Every old figure has a new home (the design page's coverage table). Checked with an overlap, clip and spill audit in the live app at 355, 540 (Free, zoomed) and 573 × 717 px, all ranges. The settings sheet was redesigned too: Compare as an explained tile, a solid-coloured card per chapter with each chart as a drawn row and a switch, two even columns, the sheet scrolling with its footer pinned (F32). The guided tour was rewritten; its voice is pending the owner's check. Issue #341.
+

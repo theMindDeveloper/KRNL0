@@ -451,7 +451,7 @@ export const TOURS: readonly Tour[] = [
   },
   {
     id: 'analytics',
-    // Decision 73 — five chapters; the new lines wait for the owner's check
+    // Decision 74 — five chapters; the new lines wait for the owner's check
     // before their voice is recorded.
     voicePending: true,
     examples: ['plan', 'recorded'],
@@ -479,7 +479,7 @@ export const TOURS: readonly Tour[] = [
   {
     id: 'modes',
     // Easy is retired (2026-11-25): no board is Easy, so this tour is never listed.
-    // Decision 73 rewrote its three Analytics lines (chapters, not pages): voice pending.
+    // Decision 74 rewrote its three Analytics lines (chapters, not pages): voice pending.
     voicePending: true,
     onlyIn: 'easy',
     examples: ['plan', 'recorded'],

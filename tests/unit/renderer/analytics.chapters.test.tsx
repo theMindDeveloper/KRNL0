@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Decision 73 — Analytics in five chapters (analytics-window F23–F31).
+ * Decision 74 — Analytics in five chapters (analytics-window F23–F31).
  * Solid stat cards, one picture per chapter, the day lines behind them,
  * the new commands, nothing hidden, Easy drops Time and Plans.
  */

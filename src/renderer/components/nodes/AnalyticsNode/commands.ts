@@ -11,11 +11,11 @@ export const analyticsSetView = (
 ): AnalyticsState => {
   if (!ANALYTICS_VIEWS.includes(args.view)) return state;
   if (state.view === args.view) return state;
-  // An older view name opens its chapter (Decision 73); the calendar view opens Rhythm on its year.
+  // An older view name opens its chapter (Decision 74); the calendar view opens Rhythm on its year.
   return { ...state, view: args.view, chapter: VIEW_CHAPTER[args.view], ...(args.view === 'calendar' ? { rhythmView: 'year' as const } : {}) };
 };
 
-// ── Decision 73 — chapters, their views, Compare, the period, emphasis ──────
+// ── Decision 74 — chapters, their views, Compare, the period, emphasis ──────
 
 export const analyticsSetChapter = (state: AnalyticsState, args: { chapter: ChapterId }): AnalyticsState => {
   if (!CHAPTER_IDS.includes(args.chapter) || state.chapter === args.chapter) return state;

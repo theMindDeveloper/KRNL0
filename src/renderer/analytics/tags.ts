@@ -34,7 +34,7 @@ export interface TagDay {
   minutes: Record<string, number>;
 }
 
-/** Decision 73 — one task's (or one session label's) time, under its tag: the Time chapter's river. */
+/** Decision 74 — one task's (or one session label's) time, under its tag: the Time chapter's river. */
 export interface TagItem {
   /** The task id, `label:<text>` for a session with only a label, or `none`. */
   key: string;

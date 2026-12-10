@@ -1,5 +1,5 @@
 /**
- * AnalyticsNode — the Analytics window (Decision 73).
+ * AnalyticsNode — the Analytics window (Decision 74).
  *
  * Five chapters, each one question with one picture: Overview (your days as
  * columns of light), Rhythm (the week as a board of lights, the year, the
@@ -157,7 +157,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
         </button>
       </div>
 
-      {/* Decision 73 — the second row: the chapters, then the range's Done and Focus. */}
+      {/* Decision 74 — the second row: the chapters, then the range's Done and Focus. */}
       <div className="kw-range an-toolbar" style={toolbarStyle}>
         <div className="an-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
           {chapters.map((c) => (
