@@ -64,8 +64,7 @@ import {
 } from './dayModel';
 import { halfOf, startupFollow, rolloverFollow, claimStartup, type ClockNowMark } from './follow';
 import { LineGlyph } from '../../ui/LineGlyph';
-import { PlanCard, PlanRail, RingLabels, type PlanViewProps } from './ClockPlanViews';
-import { CLOCK_PLAN_VIEWS, type ClockPlanView } from './types';
+import { RingLabels, type PlanViewProps } from './ClockRingLabels';
 
 // ── Geometry constants ─────────────────────────────────────────────────────────
 // CX / CY / R_FACE and the arc helpers live in dialGeometry.ts (shared with
@@ -154,7 +153,6 @@ export function ClockNode({
   const { viewWindow, selectedDate } = node.state;
   const dialOnly = node.state.dialOnly === true;
   const weekView = node.state.weekView === true;
-  const planView: ClockPlanView = node.state.planView ?? 'list';
   // ADR 0009 F6 — the frame style only restyles the dial; every feature stays.
   const clockSkin = useFrameTheme().manifest.components.clock;
 
@@ -458,11 +456,16 @@ export function ClockNode({
   // It hugs what is drawn (owner, 2026-12-09: "the clock looks really small, there are a lot of
   // gaps"): a fixed 120 left a sixth of the box empty around a dial with no outer lanes.
   const [stageRef, stage] = useElementSize<HTMLDivElement>();
-  const listShown = !dialOnly && tasks.length > 0 && planView !== 'ring';
-  const stageWide = listShown && stage.width >= 380 && stage.width > stage.height * 1.45;
   const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 10 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
   const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
+  const ringRoom = !dialOnly && tasks.length > 0;
+  // The dial box while the names are on the ring (60% of the stage's width, 50% in a
+  // narrow window so the names keep their room; 80% of its height) and the room
+  // beside it, for the labels' spacing and width.
+  const ringWidthShare = stage.width > 0 && stage.width < 520 ? 0.5 : 0.6;
+  const ringBoxPx = Math.max(140, Math.min(stage.width * ringWidthShare, stage.height * 0.8));
+  const ringSideRoomPx = (stage.width - ringBoxPx) / 2 + ringBoxPx * (1 - (ringR + 4) / dialHalf) / 2;
   const planProps: PlanViewProps = {
     tasks,
     activeIdx,
@@ -525,36 +528,6 @@ export function ClockNode({
               WEEK
             </button>
           </span>
-          {/* Trial (owner, 2026-12-10): how the plans show beside the dial — the
-              list, a card, names on the ring, or a 12-hour rail. */}
-          {!weekView && !dialOnly && (
-            <button
-              type="button"
-              className="kw-btn nodrag"
-              data-testid="clock-plan-view-menu"
-              aria-haspopup="menu"
-              title="How the plans show beside the dial"
-              style={{ padding: '0 8px', gap: 4, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                const r = e.currentTarget.getBoundingClientRect();
-                const names: Record<ClockPlanView, string> = { list: 'List', card: 'Card', ring: 'Names on the ring', rail: '12-hour rail' };
-                setCtxMenu({
-                  x: r.left,
-                  y: r.bottom + 4,
-                  items: CLOCK_PLAN_VIEWS.map((v) => ({
-                    label: names[v],
-                    ...(planView === v ? { hint: 'shown' } : {}),
-                    onSelect: () => { if (planView !== v) onCommand('clock.setPlanView', { view: v }); },
-                  })),
-                });
-              }}
-            >
-              {planView === 'list' ? 'List' : planView === 'card' ? 'Card' : planView === 'ring' ? 'Ring' : 'Rail'}
-              <LineGlyph name="caretDown" size={10} />
-            </button>
-          )}
           {/* Decision 58 — the big clock is a quiet icon, not a third view: the
               dial takes the whole window, and the icon brings the list back. */}
           {!weekView && (
@@ -657,8 +630,7 @@ export function ClockNode({
         <div
           ref={stageRef}
           data-testid="clock-stage"
-          data-wide={stageWide ? 'true' : undefined}
-          style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: stageWide ? 'row' : 'column', alignItems: stageWide ? 'center' : 'stretch', gap: stageWide ? 16 : 10 }}
+          style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
         >
         {/* Clock face — container wider than SVG viewBox so outward-growing
             train tracks don't clip on the parent div edge. Station mode:
@@ -678,11 +650,11 @@ export function ClockNode({
             minHeight: 140,
             // Decision 59 — the same in Free as in the Station: the dial grows
             // with the window (a 300 px cap left a tall canvas Clock half empty).
-            // Names on the ring need room around the dial for their labels.
-            maxHeight: planView === 'ring' && !dialOnly ? '80%' : '100%',
+            // The names on the ring need room around the dial (none in the big clock).
+            maxHeight: ringRoom ? '80%' : '100%',
             aspectRatio: '1 / 1',
-            maxWidth: planView === 'ring' && !dialOnly ? '60%' : '100%',
-            margin: planView === 'ring' && !dialOnly ? 'auto' : '0 auto',
+            maxWidth: ringRoom ? `${ringWidthShare * 100}%` : '100%',
+            margin: ringRoom ? 'auto' : '0 auto',
             overflow: 'visible',
           }}
         >
@@ -1212,115 +1184,12 @@ export function ClockNode({
           </svg>
           {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}
           <SweepSecondHand viewBox={dialViewBox} cx={CX} cy={CY} />
-          {planView === 'ring' && !dialOnly && <RingLabels {...planProps} half={dialHalf} labelR={ringR + 4} />}
+          {ringRoom && <RingLabels {...planProps} half={dialHalf} labelR={ringR + 4} boxPx={ringBoxPx} sideRoomPx={ringSideRoomPx} />}
 
           {/* HH:MM digital readout moved into the SVG (above) so it
               paints behind the hour/minute/second hands. */}
         </div>
 
-        {/* window-frame.md, no repeated rows — the week's rings and the "now" box
-            that sat here are gone: the WEEK view shows the week, and the list
-            below marks the plan that is running. */}
-        {/* Task list — pages of whole rows, never a scrollbar. */}
-        {/* Decision 58 — at the bottom, as tall as its rows (up to about four);
-            more scroll in place, so no gap opens between the dial and the list. */}
-        {/* The rail needs height for its names: a narrow window shows the card instead. */}
-        {(planView === 'card' || (planView === 'rail' && !stageWide)) && listShown && <PlanCard {...planProps} wide={stageWide} />}
-        {planView === 'rail' && stageWide && listShown && <PlanRail {...planProps} wide={stageWide} laneOf={(id) => laneByTaskId.get(id) ?? 0} lanes={trackTotalLanes} />}
-        <div
-          data-testid="clock-task-pages"
-          ref={(el) => {
-            // The plan going on now stays in view in a long list.
-            if (!el || activeIdx < 0) return;
-            const row = el.querySelectorAll<HTMLElement>('[data-testid="clock-task-row"]')[activeIdx];
-            if (row && (row.offsetTop < el.scrollTop || row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight)) el.scrollTop = row.offsetTop - 4;
-          }}
-          className="clock-list nowheel"
-          style={{ width: stageWide ? 'min(46%, 280px)' : '100%', flex: '0 0 auto', maxHeight: stageWide ? '100%' : 'min(132px, 34%)', overflowY: 'auto', overscrollBehavior: 'contain', display: dialOnly || tasks.length === 0 || planView !== 'list' ? 'none' : 'flex', flexDirection: 'column', gap: 1, fontFamily: 'var(--font-mono)', marginTop: stageWide ? 0 : 'auto' }}
-        >
-          {tasks.map((t, i) => {
-            const ended = isToday && nowFloat >= t.realEnd;
-            const on    = i === activeIdx;
-            // Strike through only what is actually done; a past task that is
-            // still open is just dimmed (striking it read as "finished").
-            const isDone = taskInfo.get(t.id)?.done === true;
-            return (
-              <div
-                key={t.id}
-                data-testid="clock-task-row"
-                onClick={(ev) => openTaskInfo(t.id, t.realStart, t.realEnd, ev)}
-                onContextMenu={(ev) => openTaskMenu(t.id, t.realStart, t.realEnd, ev)}
-                onPointerEnter={() => setHoverTaskId(t.id)}
-                onPointerLeave={() => setHoverTaskId((h) => (h === t.id ? null : h))}
-                style={{
-                  borderRadius: 4,
-                  background: hoverTaskId === t.id ? 'color-mix(in srgb, var(--ink) 6%, transparent)' : 'transparent',
-                  transition: 'background 120ms',
-                  display: 'grid',
-                  gridTemplateColumns: '4px 56px 1fr auto',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '4px 0',
-                  // Over: quieter ink, never faded below readable. Carried on
-                  // the Calendar: it steps back, as there.
-                  opacity: t.id === carriedId ? 0.45 : 1,
-                  position: 'relative',
-                }}
-              >
-                {/* The task's colour as a dot, as in the Todo rows (no left bar). */}
-                <span
-                  aria-hidden
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 999,
-                    background: t.colorVar,
-                    display: 'inline-block',
-                    alignSelf: 'center',
-                    opacity: ended ? 0.5 : 1,
-                  }}
-                />
-                {/* Start time */}
-                <span
-                  style={{
-                    color: on ? 'color-mix(in srgb, var(--rust) 75%, var(--ink))' : 'var(--ink-3)',
-                    fontSize: 11,
-                    letterSpacing: '0.02em',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {fmtTime(t.realStart)}
-                </span>
-                {/* Name */}
-                <span
-                  style={{
-                    color: ended ? 'var(--ink-3)' : 'var(--ink)',
-                    fontSize: 12,
-                    fontFamily: 'var(--font-sans)',
-                    fontWeight: on ? 600 : 400,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    textDecoration: isDone ? 'line-through' : 'none',
-                    textDecorationColor: 'var(--ink-4)',
-                  }}
-                >
-                  {t.name}
-                </span>
-                {/* Duration */}
-                <span
-                  style={{
-                    color: 'var(--ink-3)',
-                    fontSize: 11,
-                    letterSpacing: '0.02em',
-                  }}
-                >
-                  {fmtDur(t.end - t.start)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
         </div>
         {!dialOnly && dueItems.length > 0 && (
           <div

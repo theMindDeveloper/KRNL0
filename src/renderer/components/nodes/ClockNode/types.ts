@@ -9,13 +9,7 @@ export interface ClockState {
   dialOnly?: boolean;
   /** #207 — show the last 7 days as small static dials instead of one day. */
   weekView?: boolean;
-  /** How the day's plans show beside the dial (trial of three, owner 2026-12-10):
-   *  list (default), card, ring (names on their arcs), rail (a 12-hour strip). */
-  planView?: ClockPlanView;
 }
-
-export const CLOCK_PLAN_VIEWS = ['list', 'card', 'ring', 'rail'] as const;
-export type ClockPlanView = (typeof CLOCK_PLAN_VIEWS)[number];
 
 export type ClockConfig = Record<string, never>;
 

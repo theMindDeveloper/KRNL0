@@ -1116,7 +1116,6 @@ export class SysFacade {
         case 'half': return clockCmd.clockHalf(ctx, command.arg);
         case 'now':  return clockCmd.clockNow(ctx);
         case 'week': return clockCmd.clockWeek(ctx, command.arg);
-        case 'plans': return clockCmd.clockPlans(ctx, command.arg);
       }
     }
 

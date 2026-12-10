@@ -4104,16 +4104,15 @@ Typecheck clean; all tests pass (354 files).
 
 ---
 
-## [2026-12-10] — Clock: try the plans three ways (card, ring, rail)
+## [2026-12-10] — Clock: the plans are written on the ring
 
-**Type:** Feature (trial)
+**Type:** Feature
 **PRs/Commits:** `feat/clock-plan-views`
-**Files changed:** `src/renderer/components/nodes/ClockNode/ClockPlanViews.tsx` (new), `ClockNode/index.tsx`, `ClockNode/types.ts`, `ClockNode/commands.ts`, `Canvas/commandDispatch.ts`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/clock.ts`, `src/shared/cli/commandRegistry.ts`, `tests/unit/renderer/clockPlanViews.test.tsx`, `docs/08-history/HISTORY.md`
+**Files changed:** `src/renderer/components/nodes/ClockNode/ClockRingLabels.tsx` (new), `ClockNode/index.tsx`, `tests/unit/renderer/clockRingLabels.test.tsx`, `docs/08-history/HISTORY.md`
 
 **Summary:**
-- The owner did not like the day's plans floating as small grey text beside the dial, and asked to see the three drafted alternatives in the app before choosing (design board "KRNL0 window headers", Clock 1 / 2 / 3).
-- A "Plans" menu in the Clock's header (List ▾) switches between: **List** (as before), **Card** (one filled card: "This afternoon", the plans with times and lengths, then "Now 21:10 · free until 22:30"), **Ring** (each plan's name and time beside its arc; labels on one side are spaced apart and kept centred on their arcs), **Rail** (a 12-hour strip beside the dial with the elapsed part and the now line; names in a column level with their blocks). In a narrow window the rail shows the card.
-- Saved per board as `clock.state.planView`; `sys clock plans <list|card|ring|rail>`.
-- Checked in the browser preview at 760×520 and 440×600.
+- The owner did not like the day's plans floating as small grey text beside the dial. Three drafts (a card, names on the ring, a 12-hour rail) were tried in the app behind a temporary menu; the owner kept **Ring**. The menu, the card and the rail were removed again.
+- Each plan's name and time now sits right beside its arc, outside the dial; the list under/beside the dial is gone. Labels on one side are spaced apart in real pixels (never touching), kept centred on their arcs and inside the window; a side with more plans than fit drops the times and shows names only. Labels are as wide as the room to the window's edge (the dial takes 60% of the width, 50% in a narrow window). Click, right-click and hover work as on the arcs. The big clock (dial only) shows no labels.
+- Checked in the browser preview at 760×520, 420×560, 844×390 and 1100×700.
 
-Typecheck clean; all tests pass (355 files).
+Typecheck clean; all tests pass.
