@@ -347,6 +347,8 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const facade = new SysFacade({
       ...(sync ? { sync } : {}),
       ...(calendars ? { calendars } : {}),
+      // Decision 73: the window's own calls show Google calendar data (the window shows it anyway).
+      showGoogleData: true,
       boardPath: BOARD_PATH,
       hasOpenRenderer,
       onBoardChanged: notifyBoardChanged,
