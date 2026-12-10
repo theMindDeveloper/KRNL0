@@ -11,7 +11,8 @@ export const WindowPickContext = createContext<((anchor: HTMLElement) => void) |
 
 export function WindowName({ children, testId }: { children: ReactNode; testId?: string }): JSX.Element {
   const pick = useContext(WindowPickContext);
-  if (!pick) return <span className="kw-title" data-testid={testId}>{children}</span>;
+  // In the narrowest windows the name may end in an ellipsis: the full name stays in its tooltip.
+  if (!pick) return <span className="kw-title" data-testid={testId} title={typeof children === 'string' ? children : undefined}>{children}</span>;
   return (
     <button
       type="button"

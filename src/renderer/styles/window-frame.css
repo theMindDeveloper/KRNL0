@@ -289,6 +289,18 @@
   .kw-range__label, .kw-range > span.kw-range__label { font-size: 12.5px; }
   .kw-range .kw-btn:not(:has(svg)) { padding: 0 6px; }
 }
+/* The buttons at the right never leave the window: below 300 px, where even
+   the tightest views and the whole name cannot both fit, the name gives way
+   (an ellipsis, the full name in its tooltip) before anything runs over the edge. */
+.kw-head > .kw-btn { flex-shrink: 0; }
+@container (max-width: 340px) {
+  /* The views already sit at the right (margin-left: auto): the spacer and an
+     empty fact would only cost a gap each. */
+  .kw-head:has(> .kw-views) > .kw-sp, .kw-head > .kw-ctx:empty { display: none; }
+}
+@container (max-width: 299px) {
+  .kw-head .kw-title { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; min-width: 28px; }
+}
 /* A time row's label (a date, a week) is never cut (owner, 2026-11-25: the
    Clock's "Wed, Nov 25" lost its last letters in a narrow window on a phone
    held sideways). It is an inline-flex box, so text-overflow never showed an
