@@ -184,9 +184,24 @@
   .hw-stat { min-height: 60px; }
   .hw-legend span:nth-child(n+2) { display: none; }
 }
+/* narrow and short (a Station cell): the four stats share one compact row, the chart and lists keep the height */
+@container hw (max-width: 470px) and (max-height: 620px) {
+  .hw-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .hw-stat { min-height: 0; padding: 7px 8px; grid-template-columns: minmax(0, 1fr); row-gap: 2px; border-radius: 11px; }
+  .hw-stat .hw-ic { display: none; }
+  .hw-k { font-size: 11.5px; }
+  .hw-v { font-size: 15px; }
+  .hw-v small { font-size: 11px; margin-left: 2px; }
+}
+/* short windows: the cards fit whole (smaller device art, tighter rows) */
+@container hw (max-height: 620px) {
+  .hw-card { padding: 12px 14px; gap: 10px; }
+  .hw-cardart { height: clamp(64px, calc(100cqh - 390px), 150px); }
+  .hw-line { min-height: 35px; padding: 4px 12px; }
+}
 /* short windows: the device strip folds away; lists scroll inside their panel */
 @container hw (max-height: 560px) and (max-width: 759px) {
-  .hw-v-day { grid-template-rows: auto minmax(110px, 1fr) minmax(0, auto); }
+  .hw-v-day { grid-template-rows: auto minmax(120px, 1.25fr) minmax(88px, 1fr); }
   .hw-v-day > .hw-device { display: none; }
 }
 /* wide windows: chart on the left, device and sessions on the right */
@@ -207,5 +222,26 @@
   .hw-v-pat > .hw-tags { grid-column: 1; grid-row: 2; }
   .hw-v-pat > .hw-climbpan { display: grid; grid-column: 1; grid-row: 3; }
   .hw-v-pat > .hw-finds { grid-column: 2; grid-row: 2 / 4; }
+}
+/* short, not wide: every panel keeps a share of the height and scrolls inside itself */
+@container hw (max-height: 620px) and (max-width: 759px) {
+  .hw-stat { min-height: 0; padding-block: 8px; }
+  .hw-v-ngt { grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr); }
+  .hw-v-pat { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.25fr); }
+  .hw-v-pat > .hw-tags { overflow: auto; }
+}
+/* very short (a low Station cell): the chart and the list share what is left */
+@container hw (max-height: 400px) and (max-width: 759px) {
+  .hw-body { padding: 8px; gap: 8px; }
+  /* every session stays a clickable label on the chart, so the chart takes the height */
+  .hw-v-day { grid-template-rows: auto minmax(0, 1fr); }
+  .hw-v-day > .hw-sess { display: none; }
+  .hw-chartpan, .hw-sess { grid-template-rows: 28px minmax(0, 1fr); }
+  .hw-facts, .hw-finds { grid-template-rows: 28px; }
+  .hw-ph { height: 28px; }
+}
+/* wide but short: the device panel keeps room for the watch */
+@container hw (min-width: 760px) and (max-height: 560px) {
+  .hw-v-day { grid-template-rows: auto minmax(100px, 1fr) minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .hw-nowhr .hw-v .hw-i { animation: none; } .hw-go, .hw-quiet { transition: none; } }

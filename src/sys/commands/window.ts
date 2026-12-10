@@ -223,6 +223,32 @@ export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: numb
   return { ok: true, message: `Analytics: ${String(s['view'] ?? 'overview')} · ${String(s['rangeDays'] ?? 30)} days · ${String(s['metric'] ?? 'taskCount')}` };
 }
 
+/** `krnl health window [--view day|nights|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 73). */
+export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysResult {
+  const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
+  const view = flag('view');
+  const rangeRaw = flag('range');
+  const range = rangeRaw !== undefined ? Number(rangeRaw) : undefined;
+  const stage = flag('stage');
+  if (view !== undefined && !['day', 'nights', 'patterns'].includes(view)) return { ok: false, message: '--view must be day, nights or patterns' };
+  if (range !== undefined && ![14, 30, 90].includes(range)) return { ok: false, message: '--range must be 14, 30 or 90' };
+  if (stage !== undefined && !['lime', 'dark'].includes(stage)) return { ok: false, message: '--stage must be lime or dark' };
+  if (view === undefined && range === undefined && stage === undefined) return { ok: false, message: 'health window needs --view, --range or --stage' };
+  const board = load(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  const node = board.nodes.find((n) => n.kind === 'health' && n.isMother === true);
+  if (!node) return { ok: false, message: 'No Health window on the board' };
+  node.state = {
+    ...(node.state ?? {}),
+    ...(view !== undefined ? { view } : {}),
+    ...(range !== undefined ? { rangeDays: range } : {}),
+    ...(stage !== undefined ? { stage } : {}),
+  };
+  save(ctx, board);
+  const s = node.state;
+  return { ok: true, message: `Health: ${String(s['view'] ?? 'day')}, ${String(s['rangeDays'] ?? 30)} days, ${String(s['stage'] ?? 'lime')} stage` };
+}
+
 function findByRef(board: RawBoard, kind: string, ref: string | undefined): AnyNode | string {
   if (!ref) return `needs a ${kind} id`;
   const exact = board.nodes.find((n) => n.kind === kind && n.id === ref);

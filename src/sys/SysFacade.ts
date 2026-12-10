@@ -678,6 +678,9 @@ export class SysFacade {
       }
     }
 
+    if (command.kind === 'health' && command.sub === 'window') {
+      return windowCmd.healthWindowSet({ boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) }, command.args);
+    }
     if (command.kind === 'health') {
       return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}), ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.sub, command.args);
     }

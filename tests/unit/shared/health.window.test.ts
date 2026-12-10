@@ -6,7 +6,7 @@ import { buildDayDetail } from '../../../src/shared/health/dayDetail';
 import { buildHealthReport } from '../../../src/shared/health/engine';
 import { makeDemo } from '../../../src/shared/health/synthetic';
 import { addDaysYMD, localYMD } from '../../../src/shared/ymd';
-import { LAYOUT_WINDOWS, parseWindow } from '../../../src/shared/splitLayout';
+import { LAYOUT_WINDOWS, contains, parseWindow, showWindow, type SplitLayout } from '../../../src/shared/splitLayout';
 import { STATION_WINDOWS, CLASSIC_HIDDEN } from '../../../src/shared/stationLayouts';
 
 type N = { id: string; kind: string; isMother?: boolean; config?: Record<string, unknown>; state?: Record<string, unknown> };
@@ -28,6 +28,15 @@ describe('F18 the Health window on the board', () => {
     expect(CLASSIC_HIDDEN.has('health')).toBe(true);
     expect(parseWindow('fitbit')).toBe('health');
     expect(parseWindow('Watch')).toBe('health');
+  });
+});
+
+describe('F18 boards saved before Health', () => {
+  it('a saved split without health in it shows Health when asked, and keeps the rest', () => {
+    const saved: SplitLayout = { tree: { dir: 'row', parts: [{ share: 0.5, item: { window: 'calendar' } }, { share: 0.5, item: { window: 'clock' } }] }, hidden: {} };
+    const shown = showWindow(saved, 'health');
+    expect(contains(shown.tree, 'health')).toBe(true);
+    expect(contains(shown.tree, 'calendar') && contains(shown.tree, 'clock')).toBe(true);
   });
 });
 

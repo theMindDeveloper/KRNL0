@@ -5,6 +5,8 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { SysFacade } from '../../../src/sys/SysFacade';
 import { HealthStore } from '../../../src/main/health/store';
+import { healthWindowData } from '../../../src/main/health/report';
+import { addDaysYMD, localYMD } from '../../../src/shared/ymd';
 import { findClientFile } from '../../../src/sys/commands/health';
 import type { HealthPort } from '../../../src/shared/health/port';
 
@@ -52,6 +54,25 @@ describe('krnl health', () => {
     const data = JSON.parse(j.message) as { findings: unknown[]; topSessions: Array<Record<string, unknown>> };
     expect(data.findings.length).toBeLessThanOrEqual(6);
     expect(data.topSessions[0]).not.toHaveProperty('bins');
+  });
+
+  it('F21: the window data (main process) from stored demo data', async () => {
+    const { sys, boardPath } = board();
+    await sys.run(['health', 'demo', '--days', '21']);
+    const today = localYMD(new Date());
+    const yesterday = addDaysYMD(today, -1);
+    const w = healthWindowData(boardPath, { date: yesterday, rangeDays: 30 });
+    expect(w.state.demo).toBe(true);
+    expect(w.storedDays).toBeGreaterThanOrEqual(21);
+    expect(w.report.days.length).toBe(30);
+    expect(Object.keys(w.stages)).toHaveLength(w.report.days.length);
+    expect(w.day.date).toBe(yesterday);
+    expect(w.day.curve).toHaveLength(288);
+    expect(w.day.curve.some((v) => v !== null)).toBe(true);
+    expect(w.day.sessions.every((x) => localYMD(new Date(x.start)) === yesterday)).toBe(true);
+    // A day after today is read as today; a short range still reads two weeks.
+    expect(healthWindowData(boardPath, { date: addDaysYMD(today, 3), rangeDays: 14 }).day.date).toBe(today);
+    expect(healthWindowData(boardPath, { date: today, rangeDays: 14 }).report.days.length).toBe(14);
   });
 
   it('F13: sessions, one session by id prefix, day, tags, nights, insights', async () => {
