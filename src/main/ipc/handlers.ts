@@ -770,7 +770,7 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const motd = process.env['KRNL0_NO_MOTD'] === '1'
       ? ''
       : renderMotd({ version: APP_VERSION, sessionId, cols, rows });
-    return { sessionId, motd };
+    return { sessionId, motd, cwd };
   });
 
   // pty:write — send keystrokes directly to the PTY (not stdin.write)

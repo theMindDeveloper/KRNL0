@@ -265,9 +265,33 @@ export function installPreviewBridge(): void {
     boardSave: async (data: unknown) => { board = data; },
     boardReset: async () => (board = build()),
     boardSaveViewport: noop,
-    ptyCreate: async () => ({ sessionId: 'preview', motd: 'preview mode — no shell' }),
+    ptyCreate: async () => ({ sessionId: 'preview', motd: 'preview mode — no shell', cwd: 'C:/Users/you/Documents/krnl0' }),
     ptyWrite: noop, ptyResize: noop, ptyKill: noop,
-    onPtyData: () => () => {}, onPtyExit: () => () => {},
+    // Render checks: a sample session with the short prompt (OSC 7), `krnl` output in the
+    // app's colours and enough lines to scroll. `?term=ended` ends the shell.
+    onPtyData: (_id: string, cb: (d: string) => void) => {
+      const P = '\x1b]7;file://localhost/C:/Users/you/Documents/krnl0\x07\x1b[92m\u203a\x1b[0m ';
+      const lines = [
+        P + 'krnl todo list',
+        '\x1b[31m!\x1b[0m Study math       \x1b[34m09:00\x1b[0m \x1b[90m1h\x1b[0m',
+        '\x1b[31m!\x1b[0m Read chapter A   \x1b[90m45m\x1b[0m',
+        '\x1b[90m·\x1b[0m Read chapter B   \x1b[90m30m\x1b[0m',
+        '\x1b[90m·\x1b[0m Summarize notes  \x1b[90m30m\x1b[0m',
+        '\x1b[90m·\x1b[0m Call with Sam    \x1b[34m10:15\x1b[0m',
+        '\x1b[90m·\x1b[0m Email            \x1b[34m14:00\x1b[0m',
+        '\x1b[90m  7 open · 2 overdue\x1b[0m', '',
+        P + 'krnl pomo start', '\x1b[32m✓\x1b[0m Timer started \x1b[90m· 25:00\x1b[0m', '',
+        P + 'git status', 'On branch \x1b[36mmain\x1b[0m', '\x1b[32mnothing to commit\x1b[0m', '',
+        P,
+      ];
+      const t = setTimeout(() => cb(lines.join('\r\n')), 400);
+      return () => clearTimeout(t);
+    },
+    onPtyExit: (_id: string, cb: () => void) => {
+      if (new URLSearchParams(location.search).get('term') !== 'ended') return () => {};
+      const t = setTimeout(cb, 900);
+      return () => clearTimeout(t);
+    },
     assetWrite: async () => ({ assetId: 'none', ext: 'png' }),
     assetRead: async () => null,
     assetDelete: noop,

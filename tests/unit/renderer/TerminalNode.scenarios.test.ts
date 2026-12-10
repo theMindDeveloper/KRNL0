@@ -165,7 +165,7 @@ describe('F1 — Header anatomy', () => {
     expect(LIVE_BADGE_TEXT).toBe('LIVE');
   });
 
-  it('the Terminal has the standard window header: its name, the shell as context, a menu; no traffic lights, no LIVE badge, no block logo (owner, 2026-12-10)', () => {
+  it('the Terminal has the standard window header: its name, the shell as context, a menu; no traffic lights, no LIVE badge, no banner (owner, 2026-12-10)', () => {
     // TerminalNode is imported statically above; xterm is mocked via vitest alias.
     // We render with react-dom/server (Node-safe, no jsdom needed).
     const fakeNode = {
@@ -188,12 +188,13 @@ describe('F1 — Header anatomy', () => {
 
     expect(html).toContain('kw-head');
     expect(html).toContain('>Terminal<');
-    expect(html).toContain('data-testid="term-context"');
     expect(html).toContain('aria-label="Terminal menu"');
     expect(html).not.toContain('#c8553d');
     expect(html).not.toContain(LIVE_BADGE_TEXT);
     expect(html).not.toContain('██');
-    expect(html).toContain('data-testid="term-motd"');
+    // No banner at all: the shell starts on its prompt (approved draft, 2026-12-10).
+    expect(html).not.toContain('data-testid="term-motd"');
+    expect(html).toContain('term-screen');
   });
 });
 

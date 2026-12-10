@@ -361,7 +361,8 @@ const TONAL_DARK: TokenMap = {
   ...ramp('#0b0c0e', '#27282d', '#33343a', '#1c1d21', ['#eceef2', '#cdd0d6', '#a7abb3', '#8f939c']),
   ...font("'Roboto Flex Variable', 'Roboto', system-ui, sans-serif"),
   '--rust': '#ecb877', '--rust-deep': '#d9a160', '--cyan': '#86d3e0', '--cyan-glow': '#a9e2ec', '--purple': '#c3b8f5',
-  '--term-bg': '#0b0c0e', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
+  // The Terminal window is its own dark surface, a step above the board (owner, 2026-12-10).
+  '--term-bg': '#121316', '--term-bg-2': '#1c1d21', '--term-fg': '#cdd0d6', '--term-dim': '#8f939c',
   '--grid': 'rgba(236, 238, 242, 0.04)', '--grid-strong': 'rgba(236, 238, 242, 0.08)',
   '--frame-edge': 'rgba(236, 238, 242, 0.20)',
   // The main action carries your accent (owner, 2026-12-10: "the colours are gone … you should know what's happening").
@@ -469,7 +470,7 @@ const themeFonts = {
 };
 const plainClock: ClockSkin = { bezel: 'none', hand: 'line', readoutWindow: false };
 const xtermOf = (bg: string, fg: string, cursor: string): XtermColors => ({ background: bg, foreground: fg, cursor, cursorAccent: bg });
-const TONAL: ThemeManifest = { tokens: { light: TONAL_LIGHT, dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: { digits: 'pill' }, clock: plainClock, terminal: { xterm: { light: xtermOf('#121316', '#cdd0d6', '#c9f158'), dark: xtermOf('#0b0c0e', '#cdd0d6', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
+const TONAL: ThemeManifest = { tokens: { light: TONAL_LIGHT, dark: TONAL_DARK }, loadFonts: themeFonts.tonal, components: { pomo: { digits: 'pill' }, clock: plainClock, terminal: { xterm: { light: xtermOf('#121316', '#cdd0d6', '#c9f158'), dark: xtermOf('#121316', '#cdd0d6', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
 const CINEMA: ThemeManifest = { tokens: { light: CINEMA_LIGHT, dark: CINEMA_DARK }, components: { pomo: { digits: 'segments' }, clock: { bezel: 'none', hand: 'line', readoutWindow: true }, terminal: { xterm: { light: xtermOf('#141414', '#d4d4d4', '#c9f158'), dark: xtermOf('#141414', '#d4d4d4', '#c9f158') } } }, slots: { panelToggles: 'topbar' } };
 
 export const MANIFESTS: Record<FrameStyleId, ThemeManifest> = {

@@ -4189,3 +4189,20 @@ Typecheck clean; all tests pass.
 - Checked in the browser preview (Tonal): Station at 1440×900, a small Timer, the Terminal.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Terminal rebuilt from the approved draft
+
+**Type:** Design fix (owner review: "the terminal design is really bad")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `TerminalNode/{index,session,liveTerminals}.tsx/ts`, `TerminalNode/MotdBanner.tsx` (removed), `bin/krnl-init.ps1`, `src/main/ipc/handlers.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/dev/previewBridge.ts`, `themes/manifests.ts`, `styles/window-frame.css`, tests (`TerminalNode.scenarios`, new `terminalShellMeta`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- The draft was shown as an HTML page first and approved; this builds it.
+- One dark surface: the window is the terminal, the standard header sits on it; the inset well and the banner line are gone.
+- The header shows the folder the shell reports (OSC 7 from a short `›` PowerShell prompt; the spawn folder until then) and "Claude is working" / "Running" while a command runs, with an amber dot.
+- The shell uses the app's colours (dot palette, accent cursor, prompt and selection). Thin hover scrollbar; a "Latest" key when scrolled up; a "Start again" card when the shell ends; the menu adds New shell, What krnl can do, Larger / Smaller text.
+- Checked in the browser preview (Tonal): 540 × 540, 300 × 420, 300 × 240, ended, scrolled up.
+
+Typecheck clean; all tests pass.
