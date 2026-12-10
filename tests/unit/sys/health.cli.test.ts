@@ -1,0 +1,105 @@
+/** Decision 73 — `krnl health …` (health-biometrics F12, F13, F15, F16; hard rule 8). */
+import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import { SysFacade } from '../../../src/sys/SysFacade';
+import { HealthStore } from '../../../src/main/health/store';
+import { findClientFile } from '../../../src/sys/commands/health';
+
+vi.mock('electron', () => ({
+  app: { getName: vi.fn(() => 'krnl0-test'), getAppPath: vi.fn(() => tmpdir()), getPath: vi.fn(() => tmpdir()), on: vi.fn() },
+  BrowserWindow: { getAllWindows: vi.fn(() => []) },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
+}));
+
+function board() {
+  const dir = mkdtempSync(join(tmpdir(), 'krnl0-hcli-'));
+  const boardPath = join(dir, 'board.json');
+  writeFileSync(boardPath, '{"nodes":[],"edges":[]}');
+  return { dir, boardPath, sys: new SysFacade({ boardPath, hasOpenRenderer: () => false }) };
+}
+
+describe('krnl health', () => {
+  it('reads work without the app; connecting says it needs the app', async () => {
+    const { sys } = board();
+    expect((await sys.run(['health', 'status'])).message).toMatch(/Not connected/);
+    const c = await sys.run(['health', 'connect']);
+    expect(c.ok).toBe(false);
+    expect(c.message).toMatch(/KRNL0 app/);
+  });
+
+  it('setup without a file prints the steps with links', async () => {
+    const { sys } = board();
+    const r = await sys.run(['health', 'setup']);
+    expect(r.ok).toBe(true);
+    expect(r.message).toContain('health.googleapis.com');
+    expect(r.message).toContain('In production');
+  });
+
+  it('F16 → F12: demo data, then a compact brief with at most six findings', async () => {
+    const { sys } = board();
+    const d = await sys.run(['health', 'demo', '--days', '21']);
+    expect(d.ok).toBe(true);
+    const b = await sys.run(['health', 'brief', '--range', '21']);
+    expect(b.ok).toBe(true);
+    expect(b.message).toMatch(/DEMO DATA/);
+    expect(b.message).toMatch(/not a measure of how you feel/);
+    expect(b.message.split('\n').length).toBeLessThan(80);
+    const j = await sys.run(['health', 'brief', '--json']);
+    const data = JSON.parse(j.message) as { findings: unknown[]; topSessions: Array<Record<string, unknown>> };
+    expect(data.findings.length).toBeLessThanOrEqual(6);
+    expect(data.topSessions[0]).not.toHaveProperty('bins');
+  });
+
+  it('F13: sessions, one session by id prefix, day, tags, nights, insights', async () => {
+    const { sys } = board();
+    await sys.run(['health', 'demo']);
+    const list = JSON.parse((await sys.run(['health', 'sessions', '--range', '14', '--json'])).message) as Array<{ id: string }>;
+    expect(list.length).toBeGreaterThan(5);
+    const one = await sys.run(['health', 'session', `#${list[0]!.id}`]);
+    expect(one.ok).toBe(true);
+    expect(one.message).toMatch(/every 5 min/);
+    expect((await sys.run(['health', 'day', 'yesterday'])).message).toMatch(/hour {2}hr/);
+    expect((await sys.run(['health', 'tags'])).ok).toBe(true);
+    expect((await sys.run(['health', 'nights', '--range', '3'])).message.split('\n')).toHaveLength(3);
+    expect((await sys.run(['health', 'insights'])).ok).toBe(true);
+    expect((await sys.run(['health', 'sessions', '--range', '0'])).ok).toBe(false);
+  });
+
+  it('F15: export writes every minute with its session; forget needs --yes and empties the store', async () => {
+    const { sys, dir } = board();
+    await sys.run(['health', 'demo', '--days', '3']);
+    const out = join(dir, 'h.csv');
+    const e = await sys.run(['health', 'export', '--out', out, '--range', '3']);
+    expect(e.ok).toBe(true);
+    const csv = readFileSync(out, 'utf8').split('\n');
+    expect(csv[0]).toBe('utc_time,local_time,heart_rate,steps,hrv_rmssd,still,session_id,task,tag');
+    expect(csv.some((l) => /demo-/.test(l))).toBe(true);
+    expect((await sys.run(['health', 'forget'])).ok).toBe(false);
+    expect((await sys.run(['health', 'forget', '--yes'])).ok).toBe(true);
+    const store = new HealthStore(join(dir, 'health'));
+    expect(store.listDays()).toEqual([]);
+    expect(store.readState().demo).toBeUndefined();
+    expect(existsSync(join(dir, 'health', 'demo-spans.json'))).toBe(false);
+  });
+
+  it('F16: no demo while connected', async () => {
+    const { sys, dir } = board();
+    new HealthStore(join(dir, 'health')).patchState({ connected: true });
+    expect((await sys.run(['health', 'demo'])).ok).toBe(false);
+  });
+
+  it('appears in help', async () => {
+    const { sys } = board();
+    expect((await sys.run(['help'])).message).toMatch(/health/);
+    expect((await sys.run(['health'])).message).toMatch(/brief/);
+  });
+
+  it('setup --find picks the newest client file in a folder', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'krnl0-dl-'));
+    writeFileSync(join(dir, 'client_secret_1.apps.googleusercontent.com.json'), '{}');
+    expect(findClientFile(dir)).toMatch(/client_secret_1/);
+    expect(findClientFile(join(dir, 'nope'))).toBeNull();
+  });
+});

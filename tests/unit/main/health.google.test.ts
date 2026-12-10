@@ -1,0 +1,207 @@
+/** Decision 73 — Google Health adapter, client files and the sync service (health-biometrics F1–F6, F14, NF1–NF3). */
+import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import {
+  GoogleHealthClient, HEALTH_SCOPES, NotLinkedError, parseDaily, parseDevice, parseHeartRate, parseHrv, parseSleep, parseSteps, scopeKeysOf,
+} from '../../../src/main/health/googleHealth';
+import { parseClientJson } from '../../../src/main/health/oauth';
+import { HealthService } from '../../../src/main/health/service';
+import { HealthStore } from '../../../src/main/health/store';
+import type { HealthScopeKey } from '../../../src/shared/health/types';
+
+vi.mock('electron', () => ({ app: { getPath: vi.fn(() => tmpdir()) }, safeStorage: {}, shell: {} }));
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+describe('parsers (NF2: numbers as strings, unknown fields ignored)', () => {
+  it('heart rate with motion context', () => {
+    expect(parseHeartRate({ heartRate: { sampleTime: { physicalTime: '2026-04-20T08:00:00Z', utcOffset: '0s' }, beatsPerMinute: '72', metadata: { motionContext: 'SEDENTARY' } }, extra: 1 }))
+      .toEqual({ t: Date.parse('2026-04-20T08:00:00Z'), bpm: 72, moving: false });
+    expect(parseHeartRate({ heartRate: { sampleTime: { physicalTime: '2026-04-20T08:00:00Z' }, beatsPerMinute: '120', metadata: { motionContext: 'ACTIVE' } } })!.moving).toBe(true);
+    expect(parseHeartRate({ heartRate: {} })).toBeNull();
+  });
+
+  it('HRV, steps, devices', () => {
+    expect(parseHrv({ heartRateVariability: { sampleTime: { physicalTime: '2026-04-20T03:00:00Z' }, rootMeanSquareOfSuccessiveDifferencesMilliseconds: 41.5 } })!.rmssd).toBe(41.5);
+    expect(parseSteps({ steps: { interval: { startTime: '2026-03-04T10:00:00Z', endTime: '2026-03-04T10:01:00Z' }, count: '40' } })!.count).toBe(40);
+    expect(parseDevice({ name: 'users/me/pairedDevices/1', deviceVersion: 'Fitbit Air', batteryLevel: 88, lastSyncTime: '2026-12-10T08:00:00Z' }))
+      .toMatchObject({ model: 'Fitbit Air', battery: 88 });
+  });
+
+  it('daily values by civil date', () => {
+    expect(parseDaily('restingHr', { dailyRestingHeartRate: { date: { year: 2026, month: 3, day: 4 }, beatsPerMinute: '56' } })).toEqual(['2026-03-04', { restingHr: 56 }]);
+    expect(parseDaily('hrv', { dailyHeartRateVariability: { date: '2026-03-04', averageHeartRateVariabilityMilliseconds: 44.2, nonRemHeartRateBeatsPerMinute: '54' } }))
+      .toEqual(['2026-03-04', { hrvRmssd: 44.2, nonRemHr: 54 }]);
+  });
+
+  it('a main sleep with stages, booked on the day it ends', () => {
+    const r = parseSleep({ sleep: {
+      interval: { startTime: '2026-03-03T23:00:00Z', endTime: '2026-03-04T07:00:00Z' },
+      metadata: { main: true },
+      summary: { minutesInSleepPeriod: '480', minutesAsleep: '440', minutesAwake: '40', stagesSummary: [{ type: 'DEEP', minutes: '70' }, { type: 'AWAKE', minutes: '40', count: '5' }] },
+    } }, (ms) => new Date(ms).toISOString().slice(0, 10))!;
+    expect(r[0]).toBe('2026-03-04');
+    expect(r[1]).toMatchObject({ minutesAsleep: 440, deepMin: 70, wakeCount: 5 });
+    expect(r[1].efficiency).toBeCloseTo(440 / 480);
+    expect(parseSleep({ sleep: { interval: { startTime: '2026-03-04T13:00:00Z', endTime: '2026-03-04T13:30:00Z' }, metadata: { main: false }, summary: { minutesAsleep: '25' } } }, () => 'x')).toBeNull();
+  });
+
+  it('scope keys from what Google granted', () => {
+    expect(scopeKeysOf(`openid ${HEALTH_SCOPES.metrics} ${HEALTH_SCOPES.sleep}`)).toEqual(['metrics', 'sleep']);
+  });
+});
+
+describe('client (NF3)', () => {
+  const noSleep = { sleep: async () => {} };
+
+  it('follows pages and sends the filter', async () => {
+    const urls: string[] = [];
+    const fetchFn = vi.fn(async (u: string | URL | Request) => {
+      urls.push(String(u));
+      return urls.length === 1 ? json(200, { dataPoints: [1, 2], nextPageToken: 'p2' }) : json(200, { dataPoints: [3] });
+    }) as unknown as typeof fetch;
+    const c = new GoogleHealthClient({ token: async () => 'tok', fetchFn, ...noSleep });
+    const pts = await c.minuteData('heartRate', Date.parse('2026-03-04T00:00:00Z'), Date.parse('2026-03-05T00:00:00Z'));
+    expect(pts).toEqual([1, 2, 3]);
+    expect(new URL(urls[0]!).searchParams.get('filter')).toContain('heart_rate.sample_time.physical_time >= "2026-03-04T00:00:00.000Z"');
+    expect(urls[1]).toContain('pageToken=p2');
+  });
+
+  it('retries 429 with backoff, then succeeds', async () => {
+    let n = 0;
+    const fetchFn = (async () => (++n < 3 ? json(429, {}) : json(200, { dataPoints: [] }))) as unknown as typeof fetch;
+    const c = new GoogleHealthClient({ token: async () => 'tok', fetchFn, ...noSleep });
+    await expect(c.listAll('steps', 'f', 10)).resolves.toEqual([]);
+    expect(n).toBe(3);
+  });
+
+  it('F3: ACCOUNT_NOT_LINKED is its own error', async () => {
+    const fetchFn = (async () => json(400, { error: { status: 'FAILED_PRECONDITION', message: 'x', details: [{ reason: 'ACCOUNT_NOT_LINKED' }] } })) as unknown as typeof fetch;
+    const c = new GoogleHealthClient({ token: async () => 'tok', fetchFn, ...noSleep });
+    await expect(c.identity()).rejects.toBeInstanceOf(NotLinkedError);
+  });
+
+  it('daily filter: snake case first, camel case after a 400', async () => {
+    const filters: string[] = [];
+    const fetchFn = (async (u: string | URL | Request) => {
+      const f = new URL(String(u)).searchParams.get('filter')!;
+      filters.push(f);
+      return f.startsWith('daily_') ? json(400, { error: { message: 'bad filter' } }) : json(200, { dataPoints: ['ok'] });
+    }) as unknown as typeof fetch;
+    const c = new GoogleHealthClient({ token: async () => 'tok', fetchFn, ...noSleep });
+    await expect(c.dailyData('restingHr', '2026-03-01', '2026-03-05')).resolves.toEqual(['ok']);
+    expect(filters[1]).toMatch(/^dailyRestingHeartRate\.date >= "2026-03-01"/);
+  });
+});
+
+describe('F2 own client file', () => {
+  const id = '123-abc.apps.googleusercontent.com';
+  it('reads a Desktop client', () => {
+    expect(parseClientJson(JSON.stringify({ installed: { client_id: id, client_secret: 's', redirect_uris: ['http://localhost'] } }))).toEqual({ id, secret: 's', kind: 'installed' });
+  });
+  it('reads a Web client with a loopback redirect', () => {
+    expect(parseClientJson(JSON.stringify({ web: { client_id: id, client_secret: 's', redirect_uris: ['https://x.com/cb', 'http://127.0.0.1:47823/callback'] } })))
+      .toMatchObject({ kind: 'web', redirect: { port: 47823, path: '/callback' } });
+  });
+  it('explains what is wrong with other files', () => {
+    expect(() => parseClientJson('nope')).toThrow(/not JSON/);
+    expect(() => parseClientJson('{"type":"service_account"}')).toThrow(/Desktop app/);
+    expect(() => parseClientJson(JSON.stringify({ web: { client_id: id, redirect_uris: ['https://x.com/cb'] } }))).toThrow(/loopback/);
+  });
+});
+
+/** A pretend Google Health for the service. */
+function fakeGoogle(opts: { notLinked?: boolean } = {}) {
+  const calls: string[] = [];
+  const fetchFn = (async (u: string | URL | Request) => {
+    const url = new URL(String(u));
+    calls.push(url.pathname);
+    if (url.pathname.endsWith('/identity')) return opts.notLinked ? json(400, { error: { details: [{ reason: 'ACCOUNT_NOT_LINKED' }] } }) : json(200, { healthUserId: '42' });
+    if (url.pathname.endsWith('/pairedDevices')) return json(200, { pairedDevices: [{ name: 'users/me/pairedDevices/1', deviceVersion: 'Fitbit Air', batteryLevel: 70 }] });
+    if (url.pathname.includes('/heart-rate/')) {
+      const f = url.searchParams.get('filter')!;
+      const from = Date.parse(/>= "([^"]+)"/.exec(f)![1]!);
+      return json(200, { dataPoints: [0, 1, 2].map((k) => ({ heartRate: { sampleTime: { physicalTime: new Date(from + 3600_000 + k * 5000).toISOString() }, beatsPerMinute: String(60 + k) } })) });
+    }
+    if (url.pathname.includes('/daily-resting-heart-rate/')) return json(200, { dataPoints: [{ dailyRestingHeartRate: { date: { year: 2026, month: 12, day: 9 }, beatsPerMinute: '55' } }] });
+    if (url.pathname.endsWith('/revoke') || url.hostname === 'oauth2.googleapis.com') return json(200, {});
+    return json(200, { dataPoints: [] });
+  }) as unknown as typeof fetch;
+  return { fetchFn, calls };
+}
+
+function service(scopes: HealthScopeKey[], g = fakeGoogle()) {
+  const dir = mkdtempSync(join(tmpdir(), 'krnl0-health-'));
+  const boardPath = join(dir, 'board.json');
+  writeFileSync(boardPath, '{"nodes":[],"edges":[]}');
+  const userData = mkdtempSync(join(tmpdir(), 'krnl0-health-ud-'));
+  process.env['KRNL0_HEALTH_CLIENT_ID'] = 'shared.apps.googleusercontent.com';
+  const svc = new HealthService({
+    boardPath: () => boardPath, userDataDir: userData,
+    secrets: { available: () => true, seal: (t) => Buffer.from(t).toString('base64'), open: (s) => Buffer.from(s, 'base64').toString() },
+    openBrowser: async () => {}, fetchFn: g.fetchFn, sleep: async () => {},
+    now: () => Date.parse('2026-12-10T12:00:00Z'),
+    signInFn: async () => ({ refreshToken: 'r1', email: 'me@example.com', scopes, accessToken: 'a1', expiresAt: Date.now() + 3600_000 }),
+  });
+  return { svc, dir, userData, store: new HealthStore(join(dir, 'health')), g };
+}
+
+describe('service', () => {
+  it('F1/F4/F6: connect signs in, syncs, stores minutes, nights and the device; tokens are sealed, never in health/', async () => {
+    const { svc, store, userData, dir } = service(['metrics', 'settings']);
+    const r = await svc.connect('shared', { days: 2 });
+    expect(r.ok).toBe(true);
+    const st = store.readState();
+    expect(st).toMatchObject({ connected: true, mode: 'shared', account: 'me@example.com', healthUserId: '42' });
+    expect(st.devices![0]!.model).toBe('Fitbit Air');
+    expect(store.listDays()).toEqual(['2026-12-09', '2026-12-10']);
+    expect(store.readDay('2026-12-09')!.hr[60]).toBe(61);
+    expect(store.readDaily().days['2026-12-09']!.restingHr).toBe(55);
+    const auth = readFileSync(join(userData, 'health-auth.json'), 'utf8');
+    expect(auth).not.toContain('r1');
+    expect(JSON.stringify(st)).not.toContain('r1');
+    expect(existsSync(join(dir, 'health', 'state.json'))).toBe(true);
+  });
+
+  it('F1: without the sleep and steps scopes it connects and never asks for them', async () => {
+    const { svc, g } = service(['metrics']);
+    const r = await svc.connect('shared', { days: 1 });
+    expect(r.ok).toBe(true);
+    expect(r.message).toMatch(/Not allowed: activity, sleep, settings/);
+    expect(g.calls.some((c) => c.includes('/steps/') || c.endsWith('/sleep/dataPoints'))).toBe(false);
+  });
+
+  it('F3: not linked → a plain message and no sign-in kept', async () => {
+    const { svc, store } = service(['metrics'], fakeGoogle({ notLinked: true }));
+    const r = await svc.connect('shared');
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/Google Health \(Fitbit\) app/);
+    expect(store.readState().connected).toBe(false);
+  });
+
+  it('F2: own mode needs a client first', async () => {
+    const { svc } = service(['metrics']);
+    const r = await svc.connect('own');
+    expect(r).toMatchObject({ ok: false, reason: 'notSetUp' });
+  });
+
+  it('F15: disconnect forgets the tokens and keeps the data', async () => {
+    const { svc, store } = service(['metrics']);
+    await svc.connect('shared', { days: 1 });
+    await svc.disconnect();
+    expect(store.readState().connected).toBe(false);
+    expect(store.listDays().length).toBeGreaterThan(0);
+    expect((await svc.sync()).ok).toBe(false);
+  });
+
+  it('F14: probe reports each type', async () => {
+    const { svc } = service(['metrics']);
+    await svc.connect('shared', { days: 1 });
+    const r = await svc.probe('2026-12-09');
+    const types = (r.data as { types: Record<string, { count?: number }> }).types;
+    expect(types['heart-rate']!.count).toBe(3);
+    expect(Object.keys(types)).toContain('sleep');
+  });
+});

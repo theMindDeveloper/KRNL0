@@ -307,6 +307,15 @@ krnl analytics show|totals|streaks  [--json]
 krnl log tail|stats                 [--json]      # renderer-only
 ```
 
+### Health: the watch beside study sessions (Decision 73)
+Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes; drill down only as far as the question needs. Read [`skills/health.md`](skills/health.md) before answering any health question.
+```
+krnl health brief [--range N] [--json]          # start here
+krnl health sessions|tags|insights|nights [--range N] [--json]
+krnl health session <id> · health day [YYYY-MM-DD|today|yesterday]
+krnl health status · connect [shared|own] · setup [--client <file>|--find] · sync · disconnect
+```
+
 ### Board / Node / Cal / Clock / Info / Settings / Term / Viewport / Theme / Voice
 ```
 krnl board show|summary|stats|save|load
@@ -528,6 +537,7 @@ Skills are detailed playbooks for specific scenarios. Read the relevant one befo
 - [`skills/frame-grouping.md`](skills/frame-grouping.md) — create + size frames, tint, how childIds works
 - [`skills/pipelines.md`](skills/pipelines.md) — multi-step authoring patterns (parallel, addNext, chain, schedule, frames, habits) in the right order
 - [`skills/analytics-and-log.md`](skills/analytics-and-log.md) — what queries are available, when to use which
+- [`skills/health.md`](skills/health.md) — reading the watch data: what load means, which command for which question, how to talk about it safely
 
 ---
 

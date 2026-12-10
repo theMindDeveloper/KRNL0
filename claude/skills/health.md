@@ -1,0 +1,63 @@
+# Skill: Health, the watch beside study sessions
+
+Use this when the user asks things like:
+- "Which subject stresses me the most?" / "Is physics harder on me than reading?"
+- "How long should my sessions be?" / "When should I take a break?"
+- "I slept badly. Should I study the hard stuff today?"
+- "How was yesterday?" / "Why was that session so hard?"
+- "Is my Fitbit connected?" / "Connect my watch"
+
+The data: heart rate (per minute), steps, nightly HRV, resting heart rate and sleep from Google Health (Fitbit Air and other Fitbit devices), next to KRNL0's own record of every study session (the time log: task, tag, start, end). Everything is computed on the user's computer.
+
+---
+
+## What the numbers mean (explain them this way)
+
+| Term | Meaning | Say it like |
+|---|---|---|
+| **Calm baseline** | The user's own heart rate while sitting still, awake, not studying (last 28 days, per time of day) | "your calm, sitting heart rate" |
+| **Elevation** | Session's median still heart rate minus the calm baseline, bpm | "+10 bpm over your calm" |
+| **Load** 0–100 | Elevation on a curve: +5 bpm = 34, +10 = 57, +20 = 81. Bands: calm < 25, engaged < 50, high < 75, very high ≥ 75 | "load 57, high" |
+| **Drift** | How fast the heart climbs during a session, bpm per 10 min | "it kept climbing, +2 bpm every 10 minutes" |
+| **Recovery** | Drop from the last 5 minutes of work to minutes 3–8 after | "it came down 10 bpm after you stopped" |
+| **Readiness** | Last night: HRV's 7-night average against its usual band, resting heart rate against its usual, sleep against the usual | "your body looks strained this morning because…" |
+| **Coverage** | Share of the session's minutes with a still, measured heart rate | under 40 % the session is not scored |
+
+Only **still** minutes count (no walking, and 8 minutes to settle after walking), so moving around is never read as stress.
+
+---
+
+## Which command for which question
+
+| Question | Run |
+|---|---|
+| Anything general, or the first health question in a conversation | `krnl health brief` (add `--range 30` for "this month") |
+| "Which subject / tag…" | `krnl health tags --range 30` then `health insights` |
+| "How long / when to break" | `krnl health insights` (the climb finding) and `health sessions --range 14` |
+| "Last night / today" | `krnl health day today` (or `yesterday`), `health nights --range 7` |
+| "That session" | `krnl health sessions --range 3` → `health session <id>` |
+| Connection, battery, last sync | `krnl health status` |
+| Data for your own analysis | add `--json` to any read; never ask for raw minutes, the brief and the views already summarize them |
+
+Reads work without the window. `connect`, `sync` and `probe` need the app.
+
+---
+
+## How to talk about it (rules)
+
+1. **Load is not stress and not a feeling.** Say "your heart rate was higher", "your body was working harder". Caffeine, heat, illness, posture and excitement raise it too. If the user says they felt fine, believe them.
+2. **Give the number and how sure it is.** Every finding has `n` and a confidence (low / medium / high). Say "in 12 sessions" and "this is still a weak pattern" for low confidence.
+3. **Never claim a cause.** "After shorter nights your sessions run hotter" is a pattern, not proof that sleep caused it.
+4. **No diagnosis, no medical advice.** Never name a condition. If the user worries about their heart, sleep or mental health, or readiness has been strained for a week or more, suggest they talk to a doctor, kindly and once.
+5. **Turn it into a plan.** The point is better study: suggest when to put the heavy subject, how long to make sessions, when to break. Offer to make those changes on the board (`krnl task schedule …`, a pomo length), and ask first.
+6. **Demo data is not the user's.** If the brief says DEMO DATA, say so before anything else.
+7. **Not connected?** Shared (`krnl health connect`) works for the first 100 people on the KRNL0 project; anyone can use their own free Google project: `krnl health setup` shows the steps.
+
+---
+
+## Example
+
+**User:** "Should I do the physics exam prep this afternoon? I slept like 5 hours."
+
+1. `krnl health brief`: readiness strained (slept 5h31, HRV a little under its usual band); finding "physics sessions load your body the most (71 vs 44, 9 sessions, high)"; finding "least strain in the morning".
+2. Answer: "Your body looks strained today: short night, HRV a bit low. Physics is also your heaviest subject (load 71 against 44 for everything else, over 9 sessions). If you can, do the lighter reading this afternoon and move physics to tomorrow morning, when your load is usually lowest. Want me to move it?"
