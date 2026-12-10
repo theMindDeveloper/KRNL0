@@ -123,8 +123,8 @@
 .hw-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
 .hw-bv { font-family: var(--font-mono); font-size: 13px; text-align: right; white-space: nowrap; }
 .hw-bv span { color: var(--ink-3); }
-.hw-finds { display: grid; grid-template-rows: 34px; grid-auto-rows: minmax(54px, 1fr); padding-bottom: 4px; overflow: auto; }
-.hw-find { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; padding: 4px 12px; }
+.hw-finds { display: grid; grid-template-rows: 34px; grid-auto-rows: auto; align-content: start; padding-bottom: 4px; overflow: auto; }
+.hw-find { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 12px; }
 .hw-find + .hw-find { box-shadow: 0 -1px 0 var(--paper-3); }
 .hw-find p { margin: 0; font-size: 13.5px; line-height: 1.35; }
 .hw-find small { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }

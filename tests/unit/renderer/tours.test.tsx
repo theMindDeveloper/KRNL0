@@ -24,7 +24,7 @@ describe('Easy and Advanced tour — retired with Easy mode (Decision 66)', () =
 
 describe('tour catalogue', () => {
   it('has a tour for each part of the app', () => {
-    expect(TOURS.map((t) => t.id)).toEqual(['first-day', 'welcome', 'pomo', 'todo', 'calendar', 'clock', 'habits', 'routines', 'calendars', 'layout', 'on-track', 'plans-change', 'analytics', 'modes', 'board', 'boards', 'sync', 'backups', 'services', 'terminal']);
+    expect(TOURS.map((t) => t.id)).toEqual(['first-day', 'welcome', 'pomo', 'todo', 'calendar', 'clock', 'habits', 'routines', 'calendars', 'layout', 'on-track', 'plans-change', 'analytics', 'modes', 'board', 'boards', 'sync', 'backups', 'services', 'health', 'terminal']);
     for (const t of TOURS) {
       expect(t.steps.length).toBeGreaterThan(1);
       for (const s of t.steps) expect(s.text.length).toBeGreaterThan(10);

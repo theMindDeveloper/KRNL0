@@ -207,6 +207,7 @@ const CLOCK = '[data-tour="mother-clock"]';
 const HABIT = '[data-tour="mother-habit"]';
 const ANALYTICS = '[data-tour="mother-analytics"]';
 const TERM = '[data-tour="mother-term"]';
+const HEALTH = '[data-tour="mother-health"]';
 const ORB = '[aria-label^="AI assistant"]';
 const GEAR = '[data-testid="topbar-settings"]';
 const BOARDS = '[data-testid="topbar-canvas-switcher"]';
@@ -579,6 +580,22 @@ export const TOURS: readonly Tour[] = [
       { say: "Press New key.", press: GEAR, target: SERVICE_NEW, badge: 'PRESS', text: 'Press **New key**.', waitFor: { click: SERVICE_NEW }, hint: 'Waiting for New key…' },
       { say: "Name it after the screen, and tick what it may read: today, the week, or only the timer. It never reads notes, links, files or other boards.", press: SERVICE_NEW, target: '[data-testid="services-new-form"]', badge: 'NAME · WHAT IT READS', text: 'Name it after the screen and tick what it may read: **Today**, **Week** or only the **Timer**. It never reads notes, links, files or other boards.' },
       { say: "Make the key shows it once, with the address. Paste both into Terminus or your own backend. When it reads for the first time, the box says it works. Hold to delete a key any time, and it stops at once.", press: SERVICE_NEW, target: '[data-testid="services-make"]', badge: 'SHOWN ONCE', text: '**Make the key** shows it **once**, with the address: paste both into Terminus or your own backend. When it reads for the first time, the box says **it works**. **Hold to delete** a key any time and it stops at once.' },
+    ],
+  },
+  {
+    // Decision 73 — the Health window. Works connected or not: a step whose
+    // part is missing (no views before connecting) rings the window instead.
+    id: 'health',
+    desktopOnly: true,
+    voicePending: true,
+    title: 'Health — your body while you work',
+    summary: 'Your watch, your sessions, your nights',
+    steps: [
+      { say: "Health reads your Fitbit Air, or any watch on Google Health, and puts your heart rate next to your work sessions.", node: 'mother-health', target: HEALTH, badge: 'HEALTH', text: 'Health reads your **Fitbit Air** (or any watch on Google Health) and puts your **heart rate next to your work sessions**.' },
+      { say: "Connect and manage your watch here. You can use kernel zero's own sign-in, or your own Google project. Your health data stays on this computer.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'YOUR WATCH', text: 'Connect and manage your watch here: **KRNL0\u2019s sign-in** or **your own Google project**. Your health data **stays on this computer**.' },
+      { say: "Once connected, three views. Day: your heart rate with your sessions on it. Nights: your sleep. Patterns: what stands out over weeks.", node: 'mother-health', target: '[data-testid="health-views"]', badge: 'THREE VIEWS', text: 'Once connected, three views. **Day**: your heart rate with your sessions on it. **Nights**: your sleep. **Patterns**: what stands out over weeks.' },
+      { say: "Load is how far your heart rose above your calm while you worked. Calm is your own resting level, learned from your quiet hours.", node: 'mother-health', target: '[data-testid="health-stats"]', badge: 'LOAD', text: '**Load** is how far your heart rose above **your calm** while you worked. Calm is your own resting level, learned from your quiet hours.' },
+      { say: "The assistant can read a short summary of this, but it asks you once first. You can change your answer here at any time.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'ASSISTANT', text: 'The assistant can read **a short summary** of this, but **asks you once** first. Change your answer here at any time.' },
     ],
   },
   {

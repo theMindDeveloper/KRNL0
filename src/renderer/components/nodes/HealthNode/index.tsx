@@ -106,7 +106,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <HIcon name="sync" size={15} />
         </button>
       )}
-      <button type="button" className="kw-btn nodrag" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}>
+      <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}>
         <HIcon name="sliders" size={15} />
       </button>
     </div>
@@ -172,7 +172,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <div className="hw-dmeta">{deviceMeta}</div>
           {nowEl}
         </div>
-        <div className="hw-stats">
+        <div className="hw-stats" data-testid="health-stats">
           <Stat c={V.lime} icon="timer" k="Study" v={dur(study)} />
           <Stat c={avg === null ? V.sand : heatV(avg)} icon="activity" k="Load" v={avg ?? '–'} unit={avg === null ? '' : bandOf(avg)} />
           <Stat c={V.cyan} icon="heart" k="Calm" v={d.calm !== null ? Math.round(d.calm) : '–'} unit="bpm" />
@@ -208,7 +208,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     ] : [];
     body = (
       <div className="hw-body hw-v-ngt">
-        <div className="hw-stats">
+        <div className="hw-stats" data-testid="health-stats">
           <Stat c={V.peri} icon="activity" k="HRV" v={r?.hrv.avg7 ?? '–'} unit="ms" />
           <Stat c={V.coral} icon="heart" k="Resting" v={r?.restingHr.tonight ?? '–'} unit="bpm" />
           <Stat c={V.sky} icon="moon" k="Sleep" v={slept.length ? dur(mean(slept)) : '–'} />
@@ -242,7 +242,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const tags = report!.tags.filter((t) => t.meanLoad !== null).slice(0, 5);
     body = (
       <div className="hw-body hw-v-pat">
-        <div className="hw-stats">
+        <div className="hw-stats" data-testid="health-stats">
           <Stat c={V.lime} icon="timer" k="Sessions" v={report!.quality.sessions} />
           <Stat c={avg === null ? V.sand : heatV(avg)} icon="activity" k="Load" v={avg ?? '–'} unit={avg === null ? '' : bandOf(avg)} />
           <Stat c={V.coral} icon="up" k="Climbs at" v={climbAt ?? '–'} unit={climbAt !== null ? 'min' : ''} />
@@ -292,6 +292,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           {device?.battery !== undefined && <div className="hw-line"><HIcon name="battery" /><span>Battery</span><span className="hw-lv"><span className="hw-batt"><i style={{ width: `${device.battery}%` }} /></span>{device.battery}%</span></div>}
           <div className="hw-line"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
           {data.state.account && <div className="hw-line"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
+          <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>
           <div className="hw-line"><HIcon name="layers" /><span>Stage</span><span className="hw-seg">{(['lime', 'dark'] as const).map((s) => <button key={s} type="button" aria-pressed={state.stage === s} onClick={(e) => { stop(e); set({ stage: s }); }}>{cap(s)}</button>)}</span></div>
         </div>
         {connected
