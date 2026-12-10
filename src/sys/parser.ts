@@ -59,6 +59,7 @@ export type SysCommand =
   | { kind: 'clock'; sub: 'half'; arg: string | undefined }
   | { kind: 'clock'; sub: 'now' }
   | { kind: 'clock'; sub: 'week'; arg: string | undefined }
+  | { kind: 'clock'; sub: 'plans'; arg: string | undefined }
   | { kind: 'cal'; sub: 'zoom'; zoom: number | undefined }
   | { kind: 'cal'; sub: 'layers'; layer: string | undefined; on: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'lineup'; refs: string[]; json: boolean }
@@ -778,6 +779,7 @@ export class SysParser {
       if (sub === 'half') return { kind: 'clock', sub: 'half', arg: rest[0] };
       if (sub === 'now') return { kind: 'clock', sub: 'now' };
       if (sub === 'week') return { kind: 'clock', sub: 'week', arg: rest[0] };
+      if (sub === 'plans') return { kind: 'clock', sub: 'plans', arg: rest[0] };
       if (sub === 'show' || sub === undefined) {
         return { kind: 'clock', sub: 'show', json: hasFlag(rest, 'json') };
       }

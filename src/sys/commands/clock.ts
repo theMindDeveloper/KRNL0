@@ -6,9 +6,10 @@ import type { SysResult } from '../SysFacade';
 import {
   clockSetSelectedDate,
   clockAdvanceDay,
-  clockGoToday, clockGoNow, clockSetDialOnly, clockSetViewWindow, clockSetWeekView,
+  clockGoToday, clockGoNow, clockSetDialOnly, clockSetViewWindow, clockSetWeekView, clockSetPlanView,
 } from '../../renderer/components/nodes/ClockNode/commands';
 import type { ClockState } from '../../renderer/components/nodes/ClockNode/types';
+import { CLOCK_PLAN_VIEWS } from '../../renderer/components/nodes/ClockNode/types';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { ScheduledTaskPlacement } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
@@ -135,6 +136,18 @@ export async function clockWeek(ctx: ClockCtx, arg: string | undefined): Promise
   updateNode(board, clockNode.id, { ...clockNode, state: nextState });
   saveBoard(ctx, board);
   return { ok: true, message: `Clock week view ${nextState.weekView ? 'on' : 'off'}.`, data: { weekView: !!nextState.weekView } };
+}
+
+/** `krnl clock plans [list|card|ring|rail]` — how the day's plans show beside the dial. */
+export async function clockPlans(ctx: ClockCtx, arg: string | undefined): Promise<SysResult> {
+  if (arg === undefined || !(CLOCK_PLAN_VIEWS as readonly string[]).includes(arg)) return { ok: false, message: `clock plans takes ${CLOCK_PLAN_VIEWS.join('|')}` };
+  const board = loadBoard(ctx);
+  const clockNode = findClockMother(board);
+  if (!clockNode) return { ok: false, message: 'No clock mother node found in board.' };
+  const nextState = clockSetPlanView(clockNode.state as ClockState, { view: arg });
+  updateNode(board, clockNode.id, { ...clockNode, state: nextState });
+  saveBoard(ctx, board);
+  return { ok: true, message: `Clock plans shown as ${nextState.planView}.`, data: { planView: nextState.planView } };
 }
 
 /** `krnl clock dial [on|off]` — dial-only view (toggles without an argument). */

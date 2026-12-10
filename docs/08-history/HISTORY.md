@@ -4101,3 +4101,19 @@ Typecheck clean; all tests pass (354 files).
 - v0.20.0 published on GitHub with the Windows installer, `latest.yml`, the web app, and the Mac `.dmg` built on the owner's Mac. Installed apps update from it.
 - The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged. 0.3.1's release build stopped at `npm audit` (minimatch, low, GHSA-3924-r96c-gp9w) and was never released; the fix shipped as server **0.3.2** (krnl0-server PR #43), published with `:latest` on the signed digest from its `release.json`.
 - No website change and no in-app What's new slides this time (owner, 2026-12-09).
+
+---
+
+## [2026-12-10] — Clock: try the plans three ways (card, ring, rail)
+
+**Type:** Feature (trial)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `src/renderer/components/nodes/ClockNode/ClockPlanViews.tsx` (new), `ClockNode/index.tsx`, `ClockNode/types.ts`, `ClockNode/commands.ts`, `Canvas/commandDispatch.ts`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/clock.ts`, `src/shared/cli/commandRegistry.ts`, `tests/unit/renderer/clockPlanViews.test.tsx`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- The owner did not like the day's plans floating as small grey text beside the dial, and asked to see the three drafted alternatives in the app before choosing (design board "KRNL0 window headers", Clock 1 / 2 / 3).
+- A "Plans" menu in the Clock's header (List ▾) switches between: **List** (as before), **Card** (one filled card: "This afternoon", the plans with times and lengths, then "Now 21:10 · free until 22:30"), **Ring** (each plan's name and time beside its arc; labels on one side are spaced apart and kept centred on their arcs), **Rail** (a 12-hour strip beside the dial with the elapsed part and the now line; names in a column level with their blocks). In a narrow window the rail shows the card.
+- Saved per board as `clock.state.planView`; `sys clock plans <list|card|ring|rail>`.
+- Checked in the browser preview at 760×520 and 440×600.
+
+Typecheck clean; all tests pass (355 files).

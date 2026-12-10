@@ -281,6 +281,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'day', usage: 'clock day <YYYY-MM-DD|today|+1|-1>', summary: 'Set the clock selected date (absolute, today, or ±1 day)' },
       { name: 'dial', usage: 'clock dial [on|off]', summary: 'Dial-only view: the clock face as big as the window allows (toggles without an argument)' },
       { name: 'half', usage: 'clock half [am|pm]', summary: 'Which half of the day the dial shows (toggles without an argument)' },
+      { name: 'plans', usage: 'clock plans <list|card|ring|rail>', summary: 'How the day\'s plans show beside the dial: list, card, names on the ring, or a 12-hour rail' },
       { name: 'week', usage: 'clock week [on|off]', summary: 'Last 7 days as small clock faces (toggles without an argument)' },
       { name: 'now', usage: 'clock now', summary: 'Show today and the 12-hour half that contains now' },
       { name: 'show', usage: 'clock show [--json]', summary: 'Show scheduled tasks for the clock\'s selected date and view window' },

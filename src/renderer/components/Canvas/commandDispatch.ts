@@ -162,7 +162,7 @@ import type { CalendarConfig, CalendarState } from '../nodes/CalendarNode/types'
 // ── Clock ─────────────────────────────────────────────────────────────
 import {
   clockLinkTodo,
-  clockSetViewWindow, clockSetDialOnly, clockSetWeekView,
+  clockSetViewWindow, clockSetDialOnly, clockSetWeekView, clockSetPlanView,
   clockSetSelectedDate,
   clockAdvanceDay,
   clockGoToday,
@@ -494,6 +494,8 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
           return { state: clockSetDialOnly(clockState, args as never) };
         case 'clock.setWeekView':
           return { state: clockSetWeekView(clockState, args as never) };
+        case 'clock.setPlanView':
+          return { state: clockSetPlanView(clockState, args as never) };
         // ADR 0004 §3.2 — day-selector commands.
         case 'clock.setSelectedDate':
           return { state: clockSetSelectedDate(clockState, args as never) };

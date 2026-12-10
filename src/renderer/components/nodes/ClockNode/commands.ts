@@ -1,5 +1,5 @@
-import type { ClockState } from './types';
-import { todayLocalYMD } from './types';
+import type { ClockPlanView, ClockState } from './types';
+import { CLOCK_PLAN_VIEWS, todayLocalYMD } from './types';
 import { isValidYMD } from '../../../../shared/ymd';
 
 export const clockLinkTodo = (
@@ -55,6 +55,12 @@ export const clockSetDialOnly = (s: ClockState, args: { on?: boolean }): ClockSt
   ...s,
   dialOnly: args?.on === undefined ? !s.dialOnly : !!args.on,
 });
+
+/** How the day's plans show beside the dial. Unknown values fall back to the list. */
+export const clockSetPlanView = (s: ClockState, args: { view?: string }): ClockState => {
+  const v = (CLOCK_PLAN_VIEWS as readonly string[]).includes(args?.view ?? '') ? (args.view as ClockPlanView) : 'list';
+  return { ...s, planView: v };
+};
 
 /** #207 — Week view: the last 7 days as small static dials (toggles without
  *  `on`). Opening it leaves dial-only so the week fits the panel. */
