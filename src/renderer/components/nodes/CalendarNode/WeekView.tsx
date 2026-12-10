@@ -243,7 +243,7 @@ interface WeekViewProps {
   /** window-frame.md — where the Calendar's menu button goes: a slot in the
    *  window's header (the header is drawn by the Calendar window itself). */
   /** The Calendar's header menu button opens this view's menu through it. */
-  menuRef?: { current: ((x: number, y: number) => void) | null };
+  menuRef?: { current: ((x: number, y: number, anchor?: { left: number; right: number; top: number; bottom: number }) => void) | null };
   /** Decision 64 — the menu's "Other calendars…" opens the Calendar's card there. */
   onOtherCalendars?: (x: number, y: number) => void;
   /** The Calendar's header field (owner, 2026-12-10: search or add at the top).
@@ -898,7 +898,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const [eventsOpen, setEventsOpen] = useState<{ x: number; y: number } | null>(null);
   // window-frame.md — the Calendar's one menu (header, last button): what it
   // shows besides your plans, the repeating events, the zoom.
-  const [calMenu, setCalMenu] = useState<{ x: number; y: number } | null>(null);
+  const [calMenu, setCalMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   const listedEvents = useMemo((): Habit[] => {
     const today = todayYMD();
     const nodes = boardForCal?.nodes ?? [];
@@ -1200,7 +1200,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // The Calendar's header menu (in every view, Decision 63): this view's items.
   useEffect(() => {
     if (!menuRef) return undefined;
-    menuRef.current = (x, y) => setCalMenu({ x, y });
+    menuRef.current = (x, y, anchor) => setCalMenu({ x, y, ...(anchor ? { anchor } : {}) });
     return () => { menuRef.current = null; };
   }, [menuRef]);
   // Asked for from the Month or Year menu: the events list opens here.
@@ -3594,6 +3594,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <ContextMenu
           x={calMenu.x}
           y={calMenu.y}
+          anchor={calMenu.anchor ?? null}
+          align="end"
           onDismiss={() => setCalMenu(null)}
           items={[
             // Decision 64 (owner, 2026-11-22: "highlighted so people actually use it"): first, tinted.

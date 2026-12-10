@@ -194,3 +194,10 @@ Every control in a header is **one height**: keys, switches, the Calendar's fiel
 - **The Timer's time stands on the window** (Tonal drew a pill behind it).
 - **A small Timer shows the time first:** below ~295 px of height the row under the time goes and the actions become small round keys with their icons; words and text-only keys step aside.
 - **The Terminal** (approved draft, 2026-12-10): the window *is* the terminal, one dark surface in every style (`--term-bg`, edge `--k-term-border`), with light inks scoped to it. The standard header on it: the dot (amber while a command runs), Terminal, the folder the shell reports, "Claude is working" / "Running" while busy, one menu (Copy, Paste, Select all, Clear, New shell, What krnl can do, Larger / Smaller text). No traffic lights, LIVE badge or banner. The shell's colours are the app's dot colours; bright green is the accent. PowerShell's default prompt becomes `›` and reports its folder with OSC 7 (`bin/krnl-init.ps1`; a profile's own prompt stays; `KRNL0_KEEP_PROMPT=1` opts out). Scrolled up, a "Latest" key; an ended shell shows "Start again".
+
+## Menus at their key, cards off the windows, a quieter Clock (owner, 2026-12-11)
+
+- **A menu opens at the key that opened it:** `ContextMenu` takes `anchor` (the key's box, `anchorOf(el)`) and `align` ('end' for keys at a window's right). It opens 6 px under the key, lined up with its edge, above it when there is no room. Never place a menu by a guessed width (`r.right - 200`).
+- **No card is drawn under a window:** on load, after an AI / CLI change and when a window is resized, any card that touches a drawn window moves to the nearest free spot (`clearCardsOffWindows`, spawnPlace.ts). Cards inside a frame stay with it.
+- **Header keys keep the corner:** a key's kept-empty place (Timer's settings in Stopwatch) sits before the last key, so the last key stays in the window's corner.
+- **Clock header:** the date (press it to come back to now when away), Day / Week, the full-dial key. Morning or afternoon is chosen on the dial (AM / PM under the hub).

@@ -11,7 +11,7 @@ import { getLiveTerminal, setLiveTerminal, type LiveTerminal } from './liveTermi
 import { fitAndSyncPty } from './fitGuard';
 import { WindowName } from '../WindowName';
 import { MenuIcon } from '../../ui/menuIcons';
-import { ContextMenu } from '../../ContextMenu';
+import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { xtermFor } from '../../../themes/applyFrameTheme';
 
@@ -48,7 +48,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
     });
   };
 
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   // The shell ran and is gone (exit / crash): the badge says so until Enter
   // starts a new one (session.ts).
@@ -369,7 +369,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
             aria-label="Terminal menu"
             aria-haspopup="menu"
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 200, y: r.bottom + 6 }); }}
+            onClick={(e) => { e.stopPropagation(); const a = anchorOf(e.currentTarget); setMenu({ x: a.right, y: a.bottom, anchor: a }); }}
           >
             <MenuIcon name="list" size={12} />
           </button>
@@ -467,6 +467,8 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           <ContextMenu
             x={menu.x}
             y={menu.y}
+            anchor={menu.anchor ?? null}
+            align="end"
             onDismiss={() => setMenu(null)}
             items={[
               { label: 'Copy', onSelect: () => { copySelection(); focusTerm(); }, disabled: !termRef.current?.getSelection() },

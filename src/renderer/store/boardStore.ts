@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { resizeMotherIn } from '../../shared/motherLayout';
-import { placeClear, type PlaceNode } from '../../shared/spawnPlace';
+import { placeClear, clearCardsOffWindows, type PlaceNode } from '../../shared/spawnPlace';
 import { isStationHidden } from '../components/Station/stationVisibility';
 import { presetOf, presetRows, swapInRows, withPreset } from '../../shared/stationLayouts';
 import { saveBoard, setLiveViewportSource } from './eventLog';
@@ -212,6 +212,13 @@ function clampZoom(zoom: number): number {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 }
 
+/** A board with every card clear of the windows (spawnPlace.ts, clearCardsOffWindows). */
+function offWindows(board: Board): Board {
+  if (!board?.nodes) return board;
+  const nodes = clearCardsOffWindows(board.nodes, isStationHidden as (n: PlaceNode) => boolean);
+  return nodes === board.nodes ? board : { ...board, nodes: nodes as Board['nodes'] };
+}
+
 export const useBoardStore = create<BoardStore>((set) => ({
   board: null,
   viewport: INITIAL_VIEWPORT,
@@ -224,11 +231,12 @@ export const useBoardStore = create<BoardStore>((set) => ({
   setHoveredNodeId: (id) => set({ hoveredNodeId: id }),
 
   // Decision 35: adopting a loaded board is not a change to time-log.
-  setBoard: (board) => withoutTimeLog(() => set({ board, viewport: board.viewport, history: [], future: [] })),
+  setBoard: (board) => withoutTimeLog(() => set({ board: offWindows(board), viewport: board.viewport, history: [], future: [] })),
 
   // A reload adopts a CLI write main has already time-logged.
-  reloadBoard: (board) => withoutTimeLog(() =>
+  reloadBoard: (loaded) => withoutTimeLog(() =>
     set((s) => {
+      const board = offWindows(loaded);
       if (!s.board) return { board, viewport: board.viewport, history: [], future: [] };
       const same =
         JSON.stringify(s.board.nodes) === JSON.stringify(board.nodes) &&
@@ -362,8 +370,10 @@ export const useBoardStore = create<BoardStore>((set) => ({
   resizeMother: (id, width, height, opts) =>
     set((s) => {
       if (!s.board) return s;
-      const nodes = resizeMotherIn(s.board.nodes, id, width, height);
-      if (nodes.every((n, i) => n === s.board!.nodes[i])) return s;
+      const resized = resizeMotherIn(s.board.nodes, id, width, height);
+      if (resized.every((n, i) => n === s.board!.nodes[i])) return s;
+      // A window grown over cards moves them aside.
+      const nodes = clearCardsOffWindows(resized, isStationHidden as (n: PlaceNode) => boolean) as typeof resized;
       return { ...(opts?.skipHistory ? {} : pushHistory(s)), board: { ...s.board, nodes } };
     }),
 

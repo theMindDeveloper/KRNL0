@@ -345,7 +345,11 @@ describe('Removed elements are absent', () => {
     renderClockNode(makeClockState());
     expect(document.querySelector('[data-testid="clock-day-next"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="clock-day-prev"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="clock-day-today"]')).not.toBeNull();
+    // Owner, 2026-12-11: no separate Today key; the date label brings you back,
+    // and morning / afternoon is chosen on the dial.
+    expect(document.querySelector('[data-testid="clock-day-today"]')).toBeNull();
+    expect(document.querySelector('[data-testid="clock-window-am"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="clock-window-pm"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="clock-day-label"]')).not.toBeNull();
     // No competing in-clock date picker — the calendar node is the picker.
     expect(document.querySelector('[data-testid="clock-day-input"]')).toBeNull();

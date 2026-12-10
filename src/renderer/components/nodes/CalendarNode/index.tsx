@@ -17,7 +17,7 @@ import { searchCalendar, hitWhen, type CalendarHit } from './calendarSearch';
 import { useElementSize } from '../../../analytics/useElementSize';
 import { Z } from '../../ui/layers';
 import { todayYMD as todayYmd } from '../../../../shared/ymd';
-import { ContextMenu } from '../../ContextMenu';
+import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { MenuIcon } from '../../ui/menuIcons';
 import { LineGlyph } from '../../ui/LineGlyph';
 import { useEasyMode } from '../../../store/uiMode';
@@ -35,8 +35,8 @@ export function CalendarNode({
   // The Calendar's menu button is in the header in every view (it never comes
   // and goes when the view changes): the day and week views fill it with their
   // items; Month and Year have their own.
-  const weekMenu = useRef<((x: number, y: number) => void) | null>(null);
-  const [ownMenu, setOwnMenu] = useState<{ x: number; y: number } | null>(null);
+  const weekMenu = useRef<((x: number, y: number, anchor?: { left: number; right: number; top: number; bottom: number }) => void) | null>(null);
+  const [ownMenu, setOwnMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   // Decision 64 (Manage A): the Other calendars card, opened from the menu.
   // `n` remounts the card on every open, so it always starts on its list.
   const [otherCals, setOtherCals] = useState<{ x: number; y: number; n: number } | null>(null);
@@ -61,9 +61,10 @@ export function CalendarNode({
   const easy = useEasyMode();
   const hasLinks = useBoardStore((s) => Array.isArray((s.board as { calendarLinks?: unknown[] } | null)?.calendarLinks) && ((s.board as { calendarLinks?: unknown[] }).calendarLinks?.length ?? 0) > 0);
   const layers = calendarLayersOf(node.state as CalendarState);
-  const openMenu = (x: number, y: number) => {
-    if ((config.view === 'week' || config.view === 'day') && weekMenu.current) weekMenu.current(x, y);
-    else setOwnMenu({ x, y });
+  // Opens right under the menu key, lined up with its right edge (ContextMenu anchor).
+  const openMenu = (anchor: { left: number; right: number; top: number; bottom: number }) => {
+    if ((config.view === 'week' || config.view === 'day') && weekMenu.current) weekMenu.current(anchor.right, anchor.bottom, anchor);
+    else setOwnMenu({ x: anchor.right, y: anchor.bottom, anchor });
   };
 
   // ── The header field (owner, 2026-12-10): search the calendar, or add an event ──
@@ -124,7 +125,7 @@ export function CalendarNode({
   const goToday = () => onCommand('calendar.setAnchor', { date: today });
 
   // The view menu ("Week ▾"): one button instead of four tabs.
-  const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
+  const [viewMenu, setViewMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   // Month and Year draw their arrows and label here (a portal), in the header line.
   const [navSlot, setNavSlot] = useState<HTMLSpanElement | null>(null);
   const VIEW_NAMES = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' } as const;
@@ -256,7 +257,7 @@ export function CalendarNode({
           aria-label={`View: ${VIEW_NAMES[config.view]}`}
           title="Day, week, month or year"
           onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setViewMenu({ x: r.left, y: r.bottom + 4 }); }}
+          onClick={(e) => { e.stopPropagation(); const a = anchorOf(e.currentTarget); setViewMenu({ x: a.left, y: a.bottom, anchor: a }); }}
         >
           {VIEW_NAMES[config.view]}
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -270,7 +271,7 @@ export function CalendarNode({
           aria-haspopup="menu"
           title={easy ? 'Repeating events' : config.view === 'month' ? 'What the month shows, repeating events' : config.view === 'year' ? 'Repeating events' : 'What the Calendar shows, repeating events, zoom'}
           onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 200, r.bottom + 4); }}
+          onClick={(e) => { e.stopPropagation(); openMenu(anchorOf(e.currentTarget)); }}
         >
           <MenuIcon name="list" size={12} />
         </button>
@@ -279,6 +280,7 @@ export function CalendarNode({
         <ContextMenu
           x={viewMenu.x}
           y={viewMenu.y}
+          anchor={viewMenu.anchor ?? null}
           onDismiss={() => setViewMenu(null)}
           items={(['day', 'week', 'month', 'year'] as const).map((view) => ({
             label: VIEW_NAMES[view],
@@ -339,6 +341,8 @@ export function CalendarNode({
         <ContextMenu
           x={ownMenu.x}
           y={ownMenu.y}
+          anchor={ownMenu.anchor ?? null}
+          align="end"
           onDismiss={() => setOwnMenu(null)}
           items={[
             // Decision 64 — first and tinted, so people find it.

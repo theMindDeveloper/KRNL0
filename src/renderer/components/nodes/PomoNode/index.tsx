@@ -399,18 +399,6 @@ export function PomoNode({
             );
           })}
         </div>}
-        {/* Span log — every recorded span, to find and delete misclicks. */}
-        <button
-          type="button"
-          className="pomo-gear-btn kw-btn"
-          data-testid="pomo-log-toggle"
-          aria-pressed={logOpen}
-          title={logOpen ? 'Back to the timer' : 'Recorded spans — see and delete them'}
-          onClick={(e) => { e.stopPropagation(); setGearOpen(false); setLogOpen((o) => !o); }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {logOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="menu" size={12} />}
-        </button>
         {/* A.2 — Decision 22 F9 — Gear icon, disabled while session in-flight.
             Observe (and Easy) has no session settings, so no gear there. */}
         {!observe && <button
@@ -432,7 +420,21 @@ export function PomoNode({
         </button>}
         {/* Switching to Stopwatch must not move the header (owner, 2026-12-10): the
             settings key's place is kept, empty. */}
+        {/* Stopwatch has no settings: its place is kept, empty, before the list key,
+            so switching moves nothing and the list key stays in the corner (owner, 2026-12-11). */}
         {observe && <span aria-hidden className="kw-btn kw-btn--placeholder" />}
+        {/* Span log — every recorded span, to find and delete misclicks. */}
+        <button
+          type="button"
+          className="pomo-gear-btn kw-btn"
+          data-testid="pomo-log-toggle"
+          aria-pressed={logOpen}
+          title={logOpen ? 'Back to the timer' : 'Recorded spans — see and delete them'}
+          onClick={(e) => { e.stopPropagation(); setGearOpen(false); setLogOpen((o) => !o); }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {logOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="menu" size={12} />}
+        </button>
       </div>
 
       {/* Body — either settings panel OR vapor tube */}

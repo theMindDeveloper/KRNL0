@@ -514,10 +514,9 @@ export function ClockNode({
         <div ref={headRef} className="krnl-node-header kw-head" style={{ margin: '-10px -14px 0', minWidth: 0 }}>
           <span aria-hidden className="kw-dot" style={{ background: isToday ? 'var(--cyan)' : 'var(--ink-4)', boxShadow: isToday ? '0 0 0 2px color-mix(in srgb, var(--cyan) 25%, transparent)' : 'none' }} />
           {!(headNarrow && !dialOnly) && <WindowName>Clock</WindowName>}
-          {/* window-frame.md, one header line (owner, 2026-12-10): the day and its
-              half sit in the header; the separate time row is gone. "Today" shows
-              only when you are on another day or half. A narrow header drops the
-              name and writes the day short. */}
+          {/* window-frame.md, one header line, simplified (owner, 2026-12-11): the
+              date (press it to come back to now), then Day / Week. Morning or
+              afternoon is chosen on the dial itself. */}
           {!dialOnly && (
             // In Week view these keep their place, empty, so Day / Week never moves (owner, 2026-12-10).
             <span data-testid="clock-day-bar" aria-hidden={weekView || undefined} className={weekView ? 'nodrag k-slot-hidden' : 'nodrag'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, marginLeft: headNarrow ? 0 : 4, userSelect: 'none' }}>
@@ -532,38 +531,10 @@ export function ClockNode({
                 title="Click a day on the calendar to change"
                 testIds={{ prev: 'clock-day-prev', next: 'clock-day-next', label: 'clock-day-label' }}
                 minLabel={headNarrow ? '3.4em' : '6.8em'}
-                {...(headTiny && !atNow ? { onLabel: () => onCommand('clock.goNow', {}) } : {})}
+                // Away from now, the date itself is the way back (owner, 2026-12-11: the
+                // header's separate Today and AM / PM keys felt "out of place").
+                {...(!atNow ? { onLabel: () => onCommand('clock.goNow', {}) } : {})}
               />
-              <button
-                type="button"
-                data-testid="clock-day-today"
-                data-state={isToday ? 'today' : 'other'}
-                onClick={() => onCommand('clock.goNow', {})}
-                title="Back to today, now"
-                // Its place is kept while you are at now, so nothing after it moves.
-                className={`kw-btn clock-day-today${atNow ? ' k-slot-hidden' : ''}`}
-                aria-hidden={atNow || undefined}
-                style={{ display: headTiny ? 'none' : undefined }}
-              >
-                Today
-              </button>
-              {headNarrow ? (
-                // Narrow: one key that names the half shown and flips it.
-                <button
-                  type="button"
-                  className="kw-btn clock-half-key"
-                  data-testid="clock-window-swap"
-                  title={viewWindow === 1 ? 'Noon to midnight: press for the morning' : 'Midnight to noon: press for the afternoon'}
-                  onClick={() => onCommand('clock.setViewWindow', { window: viewWindow === 1 ? 0 : 1 })}
-                >
-                  {viewWindow === 1 ? 'PM' : 'AM'}
-                </button>
-              ) : (
-                <span className="kw-views" role="group" aria-label="Half of the day">
-                  <button type="button" data-testid="clock-window-am" aria-pressed={viewWindow === 0} title="Midnight to noon" onClick={() => onCommand('clock.setViewWindow', { window: 0 })}>AM</button>
-                  <button type="button" data-testid="clock-window-pm" aria-pressed={viewWindow === 1} title="Noon to midnight" onClick={() => onCommand('clock.setViewWindow', { window: 1 })}>PM</button>
-                </span>
-              )}
             </span>
           )}
           <span className="kw-sp" />
@@ -1183,6 +1154,7 @@ export function ClockNode({
               {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}
             </text>
 
+
             {/* Hour hand: short and broad, stops before the numerals. */}
             <g transform={`rotate(${hourAng - 90} ${CX} ${CY})`}>
               <Hand kind={clockSkin.hand} back={8} len={clockSkin.hand === 'line' ? 46 : 38} width={clockSkin.hand === 'line' ? 4.6 : 3.2} />
@@ -1202,6 +1174,36 @@ export function ClockNode({
             {/* Its own small red hub on top. */}
             <circle cx={CX} cy={CY} r={1.9} fill="var(--rust)" />
             <circle cx={CX} cy={CY} r={0.75} fill="var(--k-clock-face, var(--node-bg))" />
+            </g>
+
+            {/* Morning or afternoon, chosen on the dial (owner, 2026-12-11): the
+                half shown is bright, press the other to switch. */}
+            <g className="clock-dial-half nodrag" role="group" aria-label="Half of the day">
+              {([0, 1] as const).map((w) => {
+                const on = viewWindow === w;
+                return (
+                  <g
+                    key={w}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={on}
+                    data-testid={w === 0 ? 'clock-window-am' : 'clock-window-pm'}
+                    style={{ cursor: on ? 'default' : 'pointer', pointerEvents: 'auto' }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => { e.stopPropagation(); if (!on) onCommand('clock.setViewWindow', { window: w }); }}
+                    onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !on) { e.preventDefault(); onCommand('clock.setViewWindow', { window: w }); } }}
+                  >
+                    <title>{w === 0 ? 'Midnight to noon' : 'Noon to midnight'}</title>
+                    <rect x={w === 0 ? CX - 22 : CX + 1} y={CY + 21} width={21} height={14} rx={7}
+                      fill={on ? 'var(--k-sel, var(--paper-3))' : 'transparent'} />
+                    <text x={w === 0 ? CX - 11.5 : CX + 11.5} y={CY + 28.5} textAnchor="middle" dominantBaseline="central"
+                      fontFamily="var(--font-read, system-ui)" fontSize={7.5} fontWeight={600} letterSpacing="0.4"
+                      fill={on ? 'var(--k-clock-hand, var(--ink))' : 'var(--k-clock-readout, var(--ink-4))'}>
+                      {w === 0 ? 'AM' : 'PM'}
+                    </text>
+                  </g>
+                );
+              })}
             </g>
           </svg>
           {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}

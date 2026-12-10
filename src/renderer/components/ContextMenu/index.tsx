@@ -94,9 +94,21 @@ export interface ContextMenuProps {
   y: number;
   items: ContextMenuItem[];
   onDismiss: () => void;
+  /** The key that opened it (owner, 2026-12-11: menus "go outside, very far away"):
+   *  the menu opens right under it, lined up with its edge (`align`), above it
+   *  when there is no room below. x / y are then ignored. */
+  anchor?: { left: number; right: number; top: number; bottom: number } | null;
+  /** Which edge of the key the menu lines up with: 'end' for keys at a window's right. */
+  align?: 'start' | 'end';
 }
 
-export function ContextMenu({ x, y, items, onDismiss }: ContextMenuProps) {
+/** A key's box, for `anchor`. */
+export const anchorOf = (el: Element): { left: number; right: number; top: number; bottom: number } => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+};
+
+export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   // Keep the menu fully on screen: flip it left / up when it would overflow.
   const [pos, setPos] = useState({ left: x, top: y });
@@ -107,11 +119,19 @@ export function ContextMenu({ x, y, items, onDismiss }: ContextMenuProps) {
     const el = menuRef.current;
     const w = el?.offsetWidth ?? 0;
     const h = el?.offsetHeight ?? 0;
+    if (anchor) {
+      const GAP = 6;
+      const wantLeft = align === 'end' ? anchor.right - w : anchor.left;
+      const below = anchor.bottom + GAP;
+      const top = below + h > window.innerHeight - 4 && anchor.top - GAP - h > 4 ? anchor.top - GAP - h : Math.min(below, Math.max(4, window.innerHeight - h - 4));
+      setPos({ left: Math.max(4, Math.min(wantLeft, window.innerWidth - w - 4)), top });
+      return;
+    }
     setPos({
       left: w && x + w > window.innerWidth - 4 ? Math.max(4, x - w) : x,
       top: h && y + h > window.innerHeight - 4 ? Math.max(4, window.innerHeight - h - 4) : y,
     });
-  }, [x, y, items.length, sub]);
+  }, [x, y, items.length, sub, anchor?.left, anchor?.right, anchor?.top, anchor?.bottom, align]);
 
   useEffect(() => {
     // Capture-phase listeners fire before any target's bubbling handlers.

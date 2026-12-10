@@ -4206,3 +4206,20 @@ Typecheck clean; all tests pass.
 - Checked in the browser preview (Tonal): 540 × 540, 300 × 420, 300 × 240, ended, scrolled up.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Cards stay off windows; menus open at their key; Timer corner; quieter Clock header
+
+**Type:** Bug fix + design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/spawnPlace.ts`, `store/boardStore.ts`, `ContextMenu/index.tsx`, `CalendarNode/{index,WeekView}.tsx`, `TerminalNode/index.tsx`, `PomoNode/index.tsx`, `ClockNode/index.tsx`, tests (`shared/clearCardsOffWindows`, `ClockNode.scenarios`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Cards no longer sit under the Calendar: the Calendar is drawn 1400 px tall, and cards from the AI, older boards or a window resize could land under it. On load, reload and resize every such card moves to the nearest free spot.
+- Menus opened from a header key open right under that key, lined up with its edge (Calendar menu, Calendar view menu, Terminal menu), instead of at a guessed offset.
+- Timer: in Stopwatch the empty settings place now sits before the list key, so the list key stays in the corner.
+- Clock header simplified to the date and Day / Week; the separate Today and AM / PM keys are gone (the date brings you back to now; AM / PM sits on the dial).
+- Checked in the browser preview (Tonal, Station 1440 × 900): measured the Timer key and the Calendar menu.
+
+Typecheck clean; all tests pass.
