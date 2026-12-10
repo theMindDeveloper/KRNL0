@@ -308,7 +308,7 @@ krnl log tail|stats                 [--json]      # renderer-only
 ```
 
 ### Health: the watch beside study sessions (Decision 73)
-Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes; drill down only as far as the question needs. Read [`skills/health.md`](skills/health.md) before answering any health question.
+Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes; drill down only as far as the question needs. The user is asked once before you may read it (exit code 3 = ask them; never run `krnl health assistant allow` yourself). Read [`skills/health.md`](skills/health.md) before answering any health question.
 ```
 krnl health brief [--range N] [--json]          # start here
 krnl health sessions|tags|insights|nights [--range N] [--json]

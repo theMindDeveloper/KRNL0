@@ -88,7 +88,11 @@ if (!socketPath || !token) {
 }
 
 const id = crypto.randomUUID();
-const request = JSON.stringify({ v: 1, token, id, argv }) + '\n';
+// Decision 73: say when an AI assistant runs this command (Claude Code sets
+// CLAUDECODE, other agents AI_AGENT), so the app can ask the user once before
+// the assistant reads their health data. A privacy guard, not a security wall.
+const assistant = ['CLAUDECODE', 'AI_AGENT', 'CODEX_SANDBOX', 'GEMINI_CLI', 'KRNL0_ASSISTANT'].some((k) => !!process.env[k]);
+const request = JSON.stringify({ v: 1, token, id, argv, ...(assistant ? { caller: 'assistant' } : {}) }) + '\n';
 
 rpcCall(socketPath, token, id, argv);
 

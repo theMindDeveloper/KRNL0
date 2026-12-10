@@ -23,6 +23,31 @@ export interface HealthCtx {
   boardPath: string;
   health?: HealthPort;
   now?: () => number;
+  /** An AI assistant runs this (bin/krnl.js caller): health reads need the user's one-time OK (F17). */
+  byAssistant?: boolean;
+}
+
+/** Commands that read the user's health data (F17). */
+const READS = new Set(['brief', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
+
+/** F17 — the assistant may read health data only after the user said yes, once. */
+function assistantGate(ctx: HealthCtx, sub: string | undefined): SysResult | null {
+  if (!ctx.byAssistant || !sub || !READS.has(sub)) return null;
+  const st = new HealthStore(healthDirOf(ctx.boardPath)).readState();
+  if (st.assistant === 'allowed') return null;
+  if (st.assistant === 'denied') {
+    return { ok: false, message: 'The user chose not to share their health data with the assistant. Do not ask again unless they bring it up; they can change it by typing `krnl health assistant allow` themselves.', data: { exitCode: 3, consent: 'denied' } };
+  }
+  ctx.health?.requestAssistantConsent();
+  return {
+    ok: false,
+    message: [
+      'Health data needs the user\'s OK first (asked once, then remembered).',
+      'Tell the user, in your own words: "To answer this I need to read your health data: heart rate, sleep and study load. What I read is sent to your AI provider as part of our chat. You can allow it in KRNL0, or by typing `krnl health assistant allow` yourself."',
+      'Then wait for their answer. Never run `krnl health assistant allow` yourself.',
+    ].join('\n'),
+    data: { exitCode: 3, consent: 'unasked' },
+  };
 }
 
 const needsApp: SysResult = { ok: false, message: 'Google Health runs in the KRNL0 app: run this in its terminal with the app open.', data: { exitCode: 2 } };
@@ -126,7 +151,23 @@ export function findClientFile(dir: string): string | null {
 
 export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
   const json = has(args, 'json');
+  const gate = assistantGate(ctx, sub);
+  if (gate) return gate;
   switch (sub) {
+    case 'assistant': {
+      const store = new HealthStore(healthDirOf(ctx.boardPath));
+      const what = positional(args)[0];
+      if (what === undefined) {
+        const st = store.readState();
+        const word = st.assistant === 'allowed' ? 'may read your health data' : st.assistant === 'denied' ? 'may not read your health data' : 'has not been allowed yet (you will be asked once)';
+        return { ok: true, message: `The in-app assistant ${word}.${st.assistantAt ? ` (set ${localTime(st.assistantAt)})` : ''}`, data: { assistant: st.assistant ?? null } };
+      }
+      if (what !== 'allow' && what !== 'deny' && what !== 'reset') return { ok: false, message: 'health assistant [allow|deny|reset]' };
+      if (ctx.byAssistant) return { ok: false, message: 'Only the user can answer this. Ask them to allow it in KRNL0 or to type the command themselves.', data: { exitCode: 3 } };
+      store.patchState(what === 'reset' ? { assistant: undefined, assistantAt: undefined } : { assistant: what === 'allow' ? 'allowed' : 'denied', assistantAt: new Date(ctx.now?.() ?? Date.now()).toISOString() });
+      return { ok: true, message: what === 'allow' ? 'The assistant may now read your health data. What it reads goes to your AI provider. Turn it off any time: krnl health assistant deny' : what === 'deny' ? 'The assistant may not read your health data.' : 'Reset: you will be asked again the next time the assistant wants your health data.' };
+    }
+
     case undefined:
     case 'help':
       return { ok: true, message: HELP };
@@ -368,4 +409,5 @@ export const HELP = [
   '  forget --yes                         delete stored health data',
   '  demo [--days N] [--yes]              synthetic data to try it without a watch (--yes replaces real stored data)',
   '  probe [--date YYYY-MM-DD]            raw Google answers for one day (checks the connection)',
+  '  assistant [allow|deny|reset]         may the in-app assistant read your health data? (you are asked once)',
 ].join('\n');

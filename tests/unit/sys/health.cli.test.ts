@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { SysFacade } from '../../../src/sys/SysFacade';
 import { HealthStore } from '../../../src/main/health/store';
 import { findClientFile } from '../../../src/sys/commands/health';
+import type { HealthPort } from '../../../src/shared/health/port';
 
 vi.mock('electron', () => ({
   app: { getName: vi.fn(() => 'krnl0-test'), getAppPath: vi.fn(() => tmpdir()), getPath: vi.fn(() => tmpdir()), on: vi.fn() },
@@ -114,5 +115,61 @@ describe('krnl health', () => {
     writeFileSync(join(dir, 'client_secret_1.apps.googleusercontent.com.json'), '{}');
     expect(findClientFile(dir)).toMatch(/client_secret_1/);
     expect(findClientFile(join(dir, 'nope'))).toBeNull();
+  });
+
+  describe('F17: the assistant asks once', () => {
+    function withAssistant() {
+      const b = board();
+      let asked = 0;
+      const port: HealthPort = {
+        connect: async () => ({ ok: true, message: '' }), useOwnClient: async () => ({ ok: true, message: '' }),
+        clients: () => ({ shared: true, own: null }), sync: async () => ({ ok: true, message: '' }),
+        disconnect: async () => ({ ok: true, message: '' }), probe: async () => ({ ok: true, message: '' }),
+        requestAssistantConsent: () => { asked++; },
+      };
+      const ai = new SysFacade({ boardPath: b.boardPath, hasOpenRenderer: () => false, health: port, byAssistant: true });
+      return { ...b, ai, asked: () => asked };
+    }
+
+    it('not answered: assistant reads are refused (exit 3) and the window is asked; the user is never gated', async () => {
+      const { sys, ai, asked } = withAssistant();
+      await sys.run(['health', 'demo']);
+      const r = await ai.run(['health', 'brief']);
+      expect(r.ok).toBe(false);
+      expect((r.data as { exitCode: number }).exitCode).toBe(3);
+      expect(r.message).toMatch(/AI provider/);
+      expect(asked()).toBe(1);
+      expect((await sys.run(['health', 'brief'])).ok).toBe(true);
+      expect((await ai.run(['health', 'status'])).ok).toBe(true);
+    });
+
+    it('the assistant cannot answer for the user', async () => {
+      const { ai } = withAssistant();
+      expect((await ai.run(['health', 'assistant', 'allow'])).ok).toBe(false);
+      expect((await ai.run(['health', 'brief'])).ok).toBe(false);
+    });
+
+    it('allowed by the user: reads work; denied: refused without asking again; reset asks again', async () => {
+      const { sys, ai, asked } = withAssistant();
+      await sys.run(['health', 'demo']);
+      expect((await sys.run(['health', 'assistant', 'allow'])).ok).toBe(true);
+      expect((await ai.run(['health', 'brief'])).ok).toBe(true);
+      await sys.run(['health', 'assistant', 'deny']);
+      const d = await ai.run(['health', 'sessions']);
+      expect(d.ok).toBe(false);
+      expect(d.message).toMatch(/chose not to share/);
+      expect(asked()).toBe(0);
+      await sys.run(['health', 'assistant', 'reset']);
+      expect((await sys.run(['health', 'assistant'])).message).toMatch(/asked once/);
+      expect((await ai.run(['health', 'day'])).ok).toBe(false);
+      expect(asked()).toBe(1);
+    });
+
+    it('forget keeps the answer', async () => {
+      const { sys, dir } = withAssistant();
+      await sys.run(['health', 'assistant', 'allow']);
+      await sys.run(['health', 'forget', '--yes']);
+      expect(new HealthStore(join(dir, 'health')).readState().assistant).toBe('allowed');
+    });
   });
 });

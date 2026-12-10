@@ -2,7 +2,8 @@
 // keychain and the system browser. Everything else goes through
 // `krnl health …` (sys:run), the CLI's own path (hard rule 8).
 
-import { app, safeStorage, shell } from 'electron';
+import { app, ipcMain, safeStorage, shell } from 'electron';
+import { getMainWindow } from '../mainWindow';
 import { writeFileSync } from 'fs';
 import { HealthService } from './service';
 import { setHealth } from './registry';
@@ -28,7 +29,14 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
       await shell.openExternal(url);
     },
     log: (m) => console.log(m),
+    // F17: the window shows the one-time question (its design comes with the Health window).
+    askConsent: () => {
+      const w = getMainWindow();
+      if (w && !w.isDestroyed()) w.webContents.send('health:assistantConsentRequested');
+    },
   });
+  const svc = service;
+  ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
   setHealth(service);
   service.start();
   return service;

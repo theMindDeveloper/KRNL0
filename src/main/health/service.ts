@@ -47,6 +47,8 @@ export interface HealthServiceDeps {
   /** Tests: skip the browser and hand back tokens. */
   signInFn?: (client: HealthClient) => Promise<{ refreshToken: string; email?: string; scopes: HealthScopeKey[]; accessToken?: string; expiresAt?: number }>;
   sleep?: (ms: number) => Promise<void>;
+  /** Ask the window to show the one-time "may the assistant read your health data?" question. */
+  askConsent?: () => void;
 }
 
 export class HealthService implements HealthPort {
@@ -337,6 +339,22 @@ export class HealthService implements HealthPort {
       message: `Synced ${summary.minuteDays} day${summary.minuteDays === 1 ? '' : 's'} (${hours} h of heart rate) and ${summary.nights} night${summary.nights === 1 ? '' : 's'}${errors.length ? ` · ${errors.length} part${errors.length === 1 ? '' : 's'} failed (krnl health status)` : ''}.`,
       data: summary,
     };
+  }
+
+  // ── assistant consent (F17) ─────────────────────────────────────────────
+
+  private consentAsked = false;
+
+  /** Tell the window to ask the user (once per run; the answer is kept in health/state.json). */
+  requestAssistantConsent(): void {
+    if (this.consentAsked) return;
+    this.consentAsked = true;
+    this.deps.askConsent?.();
+  }
+
+  /** The window's answer (IPC health:assistantConsent). */
+  setAssistantConsent(allowed: boolean): void {
+    this.store().patchState({ assistant: allowed ? 'allowed' : 'denied', assistantAt: new Date(this.now()).toISOString() });
   }
 
   // ── probe (F14) ───────────────────────────────────────────────────────────

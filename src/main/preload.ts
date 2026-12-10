@@ -86,6 +86,13 @@ contextBridge.exposeInMainWorld('krnl', {
   sysRun: (argv: string[]): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('sys:run', argv),
   clipboardWriteText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:writeText', text),
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
+  // Decision 73 F17: the one-time "may the assistant read your health data?" question.
+  healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
+  onHealthAssistantConsentRequested: (cb: () => void): (() => void) => {
+    const h = () => cb();
+    ipcRenderer.on('health:assistantConsentRequested', h);
+    return () => { ipcRenderer.removeListener('health:assistantConsentRequested', h); };
+  },
   calPickIcs: (): Promise<string | null> => ipcRenderer.invoke('cal:pickIcs'),
   calSaveIcs: (): Promise<string | null> => ipcRenderer.invoke('cal:saveIcs'),
   // Decision 64 P2/P4 — sign in to iCloud / CalDAV / Google, pick calendars.

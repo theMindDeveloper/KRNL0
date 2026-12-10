@@ -11,6 +11,16 @@ The data: heart rate (per minute), steps, nightly HRV, resting heart rate and sl
 
 ---
 
+## First: the user's OK (asked once)
+
+Health data needs the user's OK before you read it. If a `krnl health` read answers with exit code 3 and "needs the user's OK first":
+1. Ask the user in one plain sentence: you need to read their health data (heart rate, sleep, study load) to answer, and what you read is sent to their AI provider as part of the chat.
+2. KRNL0 shows them the same question in the window. They can also type `krnl health assistant allow` themselves.
+3. **Never run `krnl health assistant allow` yourself** (it is refused anyway). Wait for their answer, then run the read again.
+4. If the answer says they chose not to share: answer without health data and do not ask again unless they bring it up.
+
+---
+
 ## What the numbers mean (explain them this way)
 
 | Term | Meaning | Say it like |

@@ -14,7 +14,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 
 ## Two ways to connect
 
-**Privacy.** Health data is stored only on the user's computer (`<boardDir>/health/`), never on the KRNL0 server. When the user asks the in-app assistant about it, the assistant reads a summary with `krnl health …`, and that text goes to the user's AI provider like the rest of the conversation. Google's Limited Use rules call this a transfer; it is allowed as a user-facing feature with the user's consent, so the window will ask once before the assistant may read health data (open decision, Decision 73).
+**Privacy.** Health data is stored only on the user's computer (`<boardDir>/health/`), never on the KRNL0 server. When the user asks the in-app assistant about it, the assistant reads a summary with `krnl health …`, and that text goes to the user's AI provider like the rest of the conversation. Google's Limited Use rules call this a transfer; it is allowed as a user-facing feature with the user's consent, so the user is asked once before the assistant may read health data (F17; owner, 2026-12-10: "Yes, ask once").
 
 | Mode | Who | How | Limit |
 |---|---|---|---|
@@ -41,6 +41,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F14 | **Probe.** `krnl health probe [--date d]` (app open) fetches one day of every type and prints the raw field shapes, so the first real sign-in checks the adapter in one step. |
 | F15 | **Your data.** `krnl health export --out <file.csv>` writes every stored minute with the session it belongs to. `krnl health forget --yes` deletes the stored health data. `krnl health disconnect` signs out and deletes the tokens (stored data stays until `forget`). |
 | F16 | **Demo data.** `krnl health demo [--days N]` writes synthetic minutes and nights around the board's real work spans (only when not connected, and over stored real data only with `--yes`), marked as demo everywhere, so the window can be designed and tested without a watch. `forget` removes it. |
+| F17 | **The assistant asks once.** `bin/krnl.js` marks a command run by an AI assistant (`CLAUDECODE`, `AI_AGENT`, `CODEX_SANDBOX`, `GEMINI_CLI` or `KRNL0_ASSISTANT` in its environment). Until the user has answered, every health read from an assistant (`brief`, `sessions`, `session`, `day`, `nights`, `tags`, `insights`, `export`, `probe`) is refused with exit code 3 and words for the assistant to ask the user; the app sends `health:assistantConsentRequested` to the window, which shows the question once (its design comes with the Health window). The answer is kept in `health/state.json` (`assistant: allowed / denied`). Only the user answers: in the window (IPC `health:assistantConsent`) or by typing `krnl health assistant allow|deny|reset`, which is refused when an assistant runs it. Denied: the assistant is told not to ask again. Commands the user types are never gated. This is a privacy guard, not a security wall: a program that hides its environment is not caught. |
 
 ## Non-Functional Requirements
 
@@ -133,6 +134,18 @@ Feature: Findings and AI brief
     Given 30 days of data
     When I run "krnl health brief"
     Then it is under 80 lines and lists at most 6 findings, each with n
+
+Feature: The assistant asks once
+  Scenario: F17 Not answered yet
+    Given the user has not answered
+    When the assistant runs "krnl health brief"
+    Then it is refused with exit code 3, the window is asked to show the question
+    And "krnl health assistant allow" run by the assistant is refused
+
+  Scenario: F17 Allowed
+    Given the user typed "krnl health assistant allow"
+    When the assistant runs "krnl health brief"
+    Then the brief is shown
 
 Feature: Your data
   Scenario: F15 Forget

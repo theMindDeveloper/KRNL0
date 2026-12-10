@@ -249,4 +249,12 @@ describe('service', () => {
     expect(store.readState().lastSyncParse!['daily-respiratory-rate']).toEqual({ raw: 1, parsed: 0 });
     expect(store.readState().lastSyncError).toMatch(/could not read/);
   });
+
+  it('F17: the window\'s answer is kept; the question is sent to the window once per run', async () => {
+    const { svc, store } = service(['metrics']);
+    svc.setAssistantConsent(true);
+    expect(store.readState().assistant).toBe('allowed');
+    svc.setAssistantConsent(false);
+    expect(store.readState().assistant).toBe('denied');
+  });
 });

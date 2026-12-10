@@ -105,6 +105,8 @@ export interface SysFacadeDeps {
   calendars?: CalendarLinksPort;
   /** Decision 73: Google Health (main only; absent in tests / headless: reads still work from files). */
   health?: HealthPort;
+  /** The command came from an AI assistant (bin/krnl.js caller); health reads need the user's OK. */
+  byAssistant?: boolean;
   /** Decision 37: the floating pocket timer (main only; absent in tests / headless). */
   pocket?: PocketPort;
   /** Decision 38: launch info and app prefs (main only; absent in tests / headless). */
@@ -160,6 +162,7 @@ export class SysFacade {
       ...(deps?.sync ? { sync: deps.sync } : {}),
       ...(deps?.calendars ? { calendars: deps.calendars } : {}),
       ...(deps?.health ? { health: deps.health } : {}),
+      ...(deps?.byAssistant ? { byAssistant: true } : {}),
       ...(deps?.pocket ? { pocket: deps.pocket } : {}),
       ...(deps?.appState ? { appState: deps.appState } : {}),
     };
@@ -676,7 +679,7 @@ export class SysFacade {
     }
 
     if (command.kind === 'health') {
-      return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}) }, command.sub, command.args);
+      return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}), ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.sub, command.args);
     }
 
     if (command.kind === 'analytics') {

@@ -29,6 +29,8 @@ interface RpcRequest {
   token: string;
   id: string;
   argv: string[];
+  /** Set by bin/krnl.js when an AI assistant runs the command (Decision 73). */
+  caller?: 'assistant';
 }
 
 interface RpcFrame {
@@ -103,6 +105,7 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
         // Capture for closure
         const reqId = req.id;
         const argv = req.argv;
+        const byAssistant = req.caller === 'assistant';
 
         chain = chain.then(async () => {
           const dispatch = getDispatch?.() ?? null;
@@ -121,6 +124,7 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
             ...(sync ? { sync } : {}),
             ...(calendars ? { calendars } : {}),
             ...(health ? { health } : {}),
+            byAssistant,
             ...(pocket ? { pocket } : {}),
             appState: appStatePort,
           });

@@ -26,6 +26,8 @@ export interface HealthPort {
   sync(opts?: { days?: number }): Promise<HealthResult>;
   /** F15 — sign out and delete the tokens (stored data stays). */
   disconnect(): Promise<HealthResult>;
+  /** F17 — the assistant asked for health data and the user has not answered yet: the window asks once. */
+  requestAssistantConsent(): void;
   /** F14 — one day of every type, raw shapes. */
   probe(date?: string): Promise<HealthResult>;
 }

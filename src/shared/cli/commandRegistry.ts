@@ -177,6 +177,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'forget', usage: 'health forget --yes', summary: 'Delete the stored health data on this computer' },
       { name: 'demo', usage: 'health demo [--days N] [--seed n]', summary: 'Synthetic data (marked demo) to try it without a watch; not while connected' },
       { name: 'probe', usage: 'health probe [--date YYYY-MM-DD]', summary: 'Raw Google answers for one UTC day, to check the connection' },
+      { name: 'assistant', usage: 'health assistant [allow|deny|reset]', summary: 'May the in-app assistant read your health data? Asked once; only the user can change it (refused when an assistant runs it)' },
     ],
   },
   {

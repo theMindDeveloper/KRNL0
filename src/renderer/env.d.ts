@@ -69,6 +69,9 @@ interface KrnlBridge {
   calSaveIcs?: () => Promise<string | null>
   /** Decision 64 P2/P4 — sign in to a calendar account (the result is a ConnectResult). */
   calConnect?: (kind: 'apple' | 'caldav' | 'google', a?: string, b?: string, c?: string) => Promise<unknown>
+  /** Decision 73 F17: answer the one-time question; and hear when the assistant asks. */
+  healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
+  onHealthAssistantConsentRequested?: (cb: () => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>
   calAddAccount?: (accountId: string, show: string[], send: boolean) => Promise<{ ok: boolean; message: string }>
   calAccountHelp?: (which: 'apple') => Promise<void>

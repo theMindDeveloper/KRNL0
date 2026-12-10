@@ -97,6 +97,9 @@ export interface HealthState {
   minutesThrough?: string;
   /** Last civil day read for daily types. */
   dailyThrough?: string;
+  /** Decision 73: may the in-app assistant read health data? Unset = not asked yet. */
+  assistant?: 'allowed' | 'denied';
+  assistantAt?: string;
   /** Data came from krnl health demo. */
   demo?: boolean;
 }
