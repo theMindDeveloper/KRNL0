@@ -257,6 +257,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     summary: 'Calendar view of cascade-scheduled tasks (ADR 0003/0005)',
     subcommands: [
       { name: 'view', usage: 'cal view <day|week|month|year> [--date YYYY-MM-DD]', summary: 'Switch the Calendar view (year = 12 mini-months with focus heat)' },
+      { name: 'search', usage: 'cal search <words> [--json]', summary: 'Find plans and events on the calendar by name (as the Calendar\'s header field does): when each is, and the day to show' },
       { name: 'zoom', usage: 'cal zoom <1-6>', summary: 'Week / day view hour height (1 = hourly grid … 6 = 5-minute grid), as the zoom buttons'},
       { name: 'layers', usage: 'cal layers [recorded|habits|routines|linked on|off] [--json]', summary: 'Show or hide the recorded rail, the habit pills, the routine bands and the events of other calendars, as the header switches' },
       { name: 'lineup', usage: 'cal lineup <task> <task> [...] [--json]', summary: 'Put plans that clash one after another, in start order, from the first (never in the past), as the Fix overlap button on the Calendar' },

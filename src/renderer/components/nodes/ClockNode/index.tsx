@@ -64,7 +64,7 @@ import {
 } from './dayModel';
 import { halfOf, startupFollow, rolloverFollow, claimStartup, type ClockNowMark } from './follow';
 import { LineGlyph } from '../../ui/LineGlyph';
-import { RingLabels, type PlanViewProps } from './ClockRingLabels';
+import { RingLabels, layoutRing, type PlanViewProps } from './ClockRingLabels';
 
 // ── Geometry constants ─────────────────────────────────────────────────────────
 // CX / CY / R_FACE and the arc helpers live in dialGeometry.ts (shared with
@@ -460,12 +460,18 @@ export function ClockNode({
   const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
   const ringRoom = !dialOnly && tasks.length > 0;
-  // The dial box while the names are on the ring (60% of the stage's width, 50% in a
-  // narrow window so the names keep their room; 80% of its height) and the room
-  // beside it, for the labels' spacing and width.
-  const ringWidthShare = stage.width > 0 && stage.width < 520 ? 0.5 : 0.6;
-  const ringBoxPx = Math.max(140, Math.min(stage.width * ringWidthShare, stage.height * 0.8));
-  const ringSideRoomPx = (stage.width - ringBoxPx) / 2 + ringBoxPx * (1 - (ringR + 4) / dialHalf) / 2;
+  // The header line holds the day too: below ~540 px it drops the window's name.
+  const [headRef, head] = useElementSize<HTMLDivElement>();
+  const headNarrow = head.width > 0 && head.width < 540;
+  // A very narrow header (a phone) leaves out the big-clock icon too.
+  const headTiny = head.width > 0 && head.width < 410;
+  const atNow = isToday && viewWindow === (new Date().getHours() < 12 ? 0 : 1);
+  // The names stand beside the dial in columns (ClockRingLabels): the dial keeps
+  // the full height and gives up only the width the columns need.
+  const ringFont = stage.height >= 380 ? 13.5 : stage.height >= 260 ? 13 : 12;
+  const ring = ringRoom && stage.width > 0 && stage.height > 0
+    ? layoutRing(tasks, stage.width, stage.height, dialHalf, (t) => trackBaseR + (laneByTaskId.get(t.id) ?? 0) * (TRACK_STROKE + TRACK_LANE_GAP) + TRACK_STROKE / 2 + 1, ringFont)
+    : null;
   const planProps: PlanViewProps = {
     tasks,
     activeIdx,
@@ -502,9 +508,73 @@ export function ClockNode({
         }}
       >
         {/* window-frame.md — the standard header: name, then one view switch. */}
-        <div className="krnl-node-header kw-head" style={{ margin: '-10px -14px 0' }}>
+        <div ref={headRef} className="krnl-node-header kw-head" style={{ margin: '-10px -14px 0', minWidth: 0 }}>
           <span aria-hidden className="kw-dot" style={{ background: isToday ? 'var(--cyan)' : 'var(--ink-4)', boxShadow: isToday ? '0 0 0 2px color-mix(in srgb, var(--cyan) 25%, transparent)' : 'none' }} />
-          <WindowName>Clock</WindowName>
+          {!(headNarrow && !weekView && !dialOnly) && <WindowName>Clock</WindowName>}
+          {/* window-frame.md, one header line (owner, 2026-12-10): the day and its
+              half sit in the header; the separate time row is gone. "Today" shows
+              only when you are on another day or half. A narrow header drops the
+              name and writes the day short. */}
+          {!weekView && !dialOnly && (
+            <span data-testid="clock-day-bar" className="nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, marginLeft: headNarrow ? 0 : 6, userSelect: 'none' }}>
+              <button
+                type="button"
+                className="kw-btn"
+                data-testid="clock-day-prev"
+                onClick={() => onCommand('clock.advanceDay', { delta: -1 })}
+                title="Previous day"
+                aria-label="Previous day"
+              ><LineGlyph name="chevronLeft" /></button>
+              <span
+                className="kw-range__label"
+                data-state={isToday ? 'today' : 'other'}
+                data-testid="clock-day-label"
+                title="Click a day on the calendar to change"
+                style={{ whiteSpace: 'nowrap', color: 'var(--ink)', fontWeight: 600, fontSize: 13 }}
+              >
+                {headNarrow
+                  ? `${selectedDateObj.toLocaleDateString(undefined, { weekday: 'short' })} ${selectedDateObj.getDate()}`
+                  : selectedDateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+              </span>
+              <button
+                type="button"
+                className="kw-btn"
+                data-testid="clock-day-next"
+                onClick={() => onCommand('clock.advanceDay', { delta: 1 })}
+                title="Next day"
+                aria-label="Next day"
+              ><LineGlyph name="chevron" /></button>
+              <button
+                type="button"
+                className="kw-btn clock-day-today"
+                data-testid="clock-day-today"
+                data-state={isToday ? 'today' : 'other'}
+                onClick={() => onCommand('clock.goNow', {})}
+                title="Back to today, now"
+                style={{ display: atNow ? 'none' : undefined }}
+              >
+                Today
+              </button>
+              {headNarrow ? (
+                // Narrow: one chip that names the half shown and flips it.
+                <button
+                  type="button"
+                  className="kw-btn"
+                  data-testid="clock-window-swap"
+                  title={viewWindow === 1 ? 'Noon to midnight: press for the morning' : 'Midnight to noon: press for the afternoon'}
+                  onClick={() => onCommand('clock.setViewWindow', { window: viewWindow === 1 ? 0 : 1 })}
+                  style={{ padding: '0 9px', background: 'var(--paper-2)', color: 'var(--ink)', fontWeight: 600, marginLeft: 2 }}
+                >
+                  {viewWindow === 1 ? 'PM' : 'AM'}
+                </button>
+              ) : (
+                <span className="kw-views" role="group" aria-label="Half of the day" style={{ marginLeft: 4 }}>
+                  <button type="button" data-testid="clock-window-am" aria-pressed={viewWindow === 0} title="Midnight to noon" onClick={() => onCommand('clock.setViewWindow', { window: 0 })}>AM</button>
+                  <button type="button" data-testid="clock-window-pm" aria-pressed={viewWindow === 1} title="Noon to midnight" onClick={() => onCommand('clock.setViewWindow', { window: 1 })}>PM</button>
+                </span>
+              )}
+            </span>
+          )}
           <span className="kw-sp" />
           <span className="kw-views nodrag" role="group" aria-label="Clock view" data-testid="clock-view-switch">
             <button
@@ -530,7 +600,7 @@ export function ClockNode({
           </span>
           {/* Decision 58 — the big clock is a quiet icon, not a third view: the
               dial takes the whole window, and the icon brings the list back. */}
-          {!weekView && (
+          {!weekView && (!headTiny || dialOnly) && (
             <button
               type="button"
               className="kw-btn nodrag clock-expand"
@@ -558,79 +628,13 @@ export function ClockNode({
         )}
         <div style={{ display: weekView ? 'none' : 'contents' }}>
 
-        {/* Day selector — ADR 0004 §3.3. Lets the user page through days
-            (← / →), jump to any date via native picker (covers month/year),
-            and snap back to today. Disabled when already on today.
-            Buttons share a single `clock-day-btn` class so hover/focus
-            polish lives in tokens.css (rather than 5 inline copies). */}
-        {/* window-frame.md — the standard time row. */}
-        <div
-          data-testid="clock-day-bar"
-          className="kw-range"
-          style={{ display: dialOnly ? 'none' : 'flex', justifyContent: 'center', margin: '-10px -14px 0', userSelect: 'none' }}
-        >
-          <button
-            type="button"
-            className="kw-btn"
-            data-testid="clock-day-prev"
-            onClick={() => onCommand('clock.advanceDay', { delta: -1 })}
-            title="Previous day"
-            aria-label="Previous day"
-          ><LineGlyph name="chevronLeft" /></button>
-          {/* Static date label.
-              The native <input type="date"> picker was removed in favour of
-              the canonical day-selection path: click a day in the Calendar
-              node, which mirrors to every clock via calendar.selectDate
-              (commandDispatch.ts). Two date pickers competing on one screen
-              was the wrong UX — the calendar IS the picker. */}
-          <span
-            className="kw-range__label"
-            data-state={isToday ? 'today' : 'other'}
-            data-testid="clock-day-label"
-            title="Click a day on the calendar to change"
-          >
-            {selectedDateObj.toLocaleDateString(undefined, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-            })}
-          </span>
-          <button
-            type="button"
-            className="kw-btn clock-day-today"
-            data-testid="clock-day-today"
-            data-state={isToday ? 'today' : 'other'}
-            // One button: today, and the half of the day that holds this hour
-            // (it was two, Today and Now).
-            onClick={() => onCommand('clock.goNow', {})}
-            disabled={isToday && viewWindow === (new Date().getHours() < 12 ? 0 : 1)}
-            title="Back to today, now"
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className="kw-btn"
-            data-testid="clock-day-next"
-            onClick={() => onCommand('clock.advanceDay', { delta: 1 })}
-            title="Next day"
-            aria-label="Next day"
-          ><LineGlyph name="chevron" /></button>
-          {/* window-frame.md — the dial's half of the day, in the time row (was a row of its own). */}
-          <span className="kw-views" role="group" aria-label="Half of the day" style={{ marginLeft: 6 }}>
-            <button type="button" data-testid="clock-window-am" aria-pressed={viewWindow === 0} title="Midnight to noon" onClick={() => onCommand('clock.setViewWindow', { window: 0 })}>AM</button>
-            <button type="button" data-testid="clock-window-pm" aria-pressed={viewWindow === 1} title="Noon to midnight" onClick={() => onCommand('clock.setViewWindow', { window: 1 })}>PM</button>
-          </span>
-        </div>
-
-
         {/* The stage: the dial and its plan list. A wide window puts the list beside
             the dial, so the dial takes the full height (owner, 2026-12-09: "maximize the
             clock without the node size … the list under the clock must not fight it"). */}
         <div
           ref={stageRef}
           data-testid="clock-stage"
-          style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
+          style={{ position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
         >
         {/* Clock face — container wider than SVG viewBox so outward-growing
             train tracks don't clip on the parent div edge. Station mode:
@@ -651,10 +655,11 @@ export function ClockNode({
             // Decision 59 — the same in Free as in the Station: the dial grows
             // with the window (a 300 px cap left a tall canvas Clock half empty).
             // The names on the ring need room around the dial (none in the big clock).
-            maxHeight: ringRoom ? '80%' : '100%',
+            maxHeight: '100%',
             aspectRatio: '1 / 1',
-            maxWidth: ringRoom ? `${ringWidthShare * 100}%` : '100%',
-            margin: ringRoom ? 'auto' : '0 auto',
+            maxWidth: '100%',
+            margin: ring ? `${Math.max(0, ring.cy - ring.dialPx / 2)}px auto 0` : '0 auto',
+            ...(ring ? { flex: '0 0 auto', width: ring.dialPx, height: ring.dialPx } : {}),
             overflow: 'visible',
           }}
         >
@@ -1184,11 +1189,11 @@ export function ClockNode({
           </svg>
           {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}
           <SweepSecondHand viewBox={dialViewBox} cx={CX} cy={CY} />
-          {ringRoom && <RingLabels {...planProps} half={dialHalf} labelR={ringR + 4} boxPx={ringBoxPx} sideRoomPx={ringSideRoomPx} />}
 
           {/* HH:MM digital readout moved into the SVG (above) so it
               paints behind the hour/minute/second hands. */}
         </div>
+        {ring && <RingLabels {...planProps} layout={ring} width={stage.width} height={stage.height} fontPx={ringFont} />}
 
         </div>
         {!dialOnly && dueItems.length > 0 && (

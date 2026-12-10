@@ -5,6 +5,7 @@
 // (node positions, pomo state, etc.) do not re-render this component.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { beginCalendarDrag, registerCalendarSurface, type CalendarSurface } from './calendarDrag';
 import { useBoardStore } from '../../../store/boardStore';
 import { dayOnlyPlans } from './dayOnly';
@@ -61,6 +62,8 @@ interface MonthViewProps {
   state: CalendarState;
   config: CalendarConfig;
   onCommand: (command: string, args?: Record<string, unknown>) => void;
+  /** The Calendar header's slot: the month's arrows and name go there (no row of their own). */
+  navSlot?: HTMLElement | null;
 }
 
 // Week day header labels (Monday-start).
@@ -137,7 +140,7 @@ function formatMonthLabel(anchor: Date): string {
   return anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-export function MonthView({ state, config, onCommand }: MonthViewProps) {
+export function MonthView({ state, config, onCommand, navSlot }: MonthViewProps) {
   const anchor = parseAnchorDate(state.anchorDate);
   // Re-renders at midnight, so the today cell moves with the clock.
   const todayYMD = useLocalDay();
@@ -381,16 +384,22 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
         userSelect: 'none',
       }}
     >
-      {/* window-frame.md — the standard time row. */}
-      <div className="kw-range" style={{ justifyContent: 'center' }}>
-        <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
-          <LineGlyph name="chevronLeft" size={13} />
-        </button>
-        <span data-testid="month-label" className="kw-range__label" style={{ minWidth: 110, textAlign: 'center' }}>{monthLabel}</span>
-        <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
-          <LineGlyph name="chevron" size={13} />
-        </button>
-      </div>
+      {/* window-frame.md — the month's arrows and name: in the Calendar's header
+          (owner, 2026-12-10: two lines at most), or a row of their own without one. */}
+      {(() => {
+        const nav = (
+          <>
+            <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
+              <LineGlyph name="chevronLeft" size={13} />
+            </button>
+            <span data-testid="month-label" className="kw-range__label" style={{ minWidth: navSlot ? 0 : 110, textAlign: 'center', whiteSpace: 'nowrap' }}>{monthLabel}</span>
+            <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
+              <LineGlyph name="chevron" size={13} />
+            </button>
+          </>
+        );
+        return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
+      })()}
 
       {/* PR7 — Today's tasks strip. Sits between the month header and the
           weekday row so today's agenda is visible without hunting the grid

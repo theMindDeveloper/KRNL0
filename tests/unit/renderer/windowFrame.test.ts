@@ -25,10 +25,12 @@ describe('Every window uses the standard header', () => {
 });
 
 describe('Views sit in the header as one switch', () => {
-  it('Calendar: DAY / WEEK / MONTH / YEAR in the header, no tabs at the bottom', () => {
+  it('Calendar: DAY / WEEK / MONTH / YEAR as one "Week ▾" menu in the header (owner pick C+, 2026-12-10)', () => {
     const s = src('CalendarNode/index.tsx');
     expect(s).toContain('data-testid="calendar-view-switch"');
-    expect(s).toContain('kw-views');
+    expect(s).toContain('aria-haspopup="menu"');
+    for (const v of ['day', 'week', 'month', 'year']) expect(s).toContain(`'${v}'`);
+    expect(s).toContain('testId: `calendar-view-${view}`');
     expect(s).not.toContain('View toggle buttons');
   });
   it('Clock: one switch (DAY / BIG CLOCK / WEEK), not loose buttons', () => {
@@ -46,16 +48,16 @@ describe('The thing you do sits in the footer', () => {
   it('Todo, Habits, Calendar and the Timer each have the standard footer row', () => {
     expect(src('TodoNode/index.tsx')).toContain('todo-add kw-foot');
     expect(src('HabitNode/index.tsx')).toContain('habit-add kw-foot');
-    expect(src('CalendarNode/WeekView.tsx')).toContain('className="kw-foot"');
+    // The Calendar adds from its header field instead (owner pick C+, 2026-12-10).
+    expect(src('CalendarNode/WeekView.tsx')).not.toContain('className="kw-foot"');
     expect(src('PomoNode/index.tsx')).toContain('kw-foot pomo-foot');
   });
-  it('the Calendar adds from its footer, not from a + in the time row', () => {
-    const s = src('CalendarNode/WeekView.tsx');
-    // Decision 58 — the footer is a field like Todo's; "add a plan" opens it.
-    const foot = s.slice(s.indexOf('className="kw-foot"'));
-    expect(foot.slice(0, 5000)).toContain('data-testid="calendar-add-input"');
-    expect(foot.slice(0, 5000)).toContain('data-testid="calendar-new"');
-    expect(s.split('data-testid="calendar-new"').length - 1).toBe(1);
+  it('the Calendar adds from one field in its header that also searches (owner pick C+, 2026-12-10)', () => {
+    const s = src('CalendarNode/index.tsx');
+    const head = s.slice(s.indexOf('className="krnl-node-header kw-head"'));
+    expect(head.slice(0, 4000)).toContain('data-testid="calendar-add-input"');
+    expect(s).toContain('searchCalendar(');
+    expect(src('CalendarNode/WeekView.tsx')).not.toContain('data-testid="calendar-new"');
   });
   it('"log past time" is a button in the Timer footer, not a link under START', () => {
     const s = src('PomoNode/PomoTimeLinks.tsx');
@@ -228,9 +230,10 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(p).toContain("aria-label=\"Kind of work\"");
     expect(p).toContain("fontFamily: 'var(--font-read)'");
   });
-  it('the Year view has the standard time row and names its colours', () => {
+  it('the Year view puts its arrows and year in the header, Today is the header\'s, and it names its colours', () => {
     const y = read('components/nodes/CalendarNode/YearView.tsx');
-    expect(y).toContain('data-testid="calendar-year-today"');
+    expect(y).toContain('createPortal(nav, navSlot)');
+    expect(read('components/nodes/CalendarNode/index.tsx')).toContain('data-testid="week-today"');
     expect(y).toContain('data-testid="calendar-year-legend"');
   });
 });

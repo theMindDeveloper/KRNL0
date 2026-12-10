@@ -223,8 +223,8 @@ const EXAMPLE_MISSED_TEXT = 'Example: Read chapter 2';
 const EXAMPLE_PLAN_TEXT = 'Example: Read chapter 3';
 const MODE = '[role="radiogroup"][aria-label="Easy or Advanced"]';
 const LAYOUT_MENU = '[data-testid="layout-menu"]';
-// The Calendar's field: its button, or the field itself while you type in it.
-const EVENT_FIELD = '[data-testid="calendar-new"], [data-testid="calendar-add-input"]';
+// The Calendar's field in its header (it searches and adds).
+const EVENT_FIELD = '[data-testid="calendar-add-input"]';
 
 export const TOURS: readonly Tour[] = [
   // engagement.md F12 — one story through the whole loop. The orb's first
@@ -368,9 +368,11 @@ export const TOURS: readonly Tour[] = [
     id: 'routines',
     title: 'Events — once or every week',
     summary: 'An appointment once, a class every week; never ticked',
+    // The "type it" step moved to the header field (2026-12-10): its clip is to record.
+    voicePending: true,
     steps: [
       { say: "An appointment, an exam, a class, a shift: those are events. They happen, and they're never ticked or missed. Habits are the things you tick.", node: 'mother-calendar', target: CAL, badge: 'JUST HAPPENS', text: 'An appointment, an exam, a class, a shift: those are **events**. They happen; they are never ticked or "missed". **Habits** are the things you tick.' },
-      { say: "Click add an event at the bottom of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'TYPE IT', text: 'Click **add an event** at the bottom of the Calendar and type **Dentist fri 15:00**. Press **Enter**: it is on Friday at 15:00.', waitFor: { board: oneTimeAdded }, hint: 'Waiting for a new event…' },
+      { say: "Click the field at the top of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'TYPE IT', text: 'Click the **field at the top** of the Calendar and type **Dentist fri 15:00**. Press **Enter**: it is on Friday at 15:00.', waitFor: { board: oneTimeAdded }, hint: 'Waiting for a new event…' },
       { say: "Now type Class, with no time. Its card opens. Pick Repeats, its days and its time, and press Enter.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'EVERY WEEK', text: 'Now type **Class** with no time. Its card opens: pick **Repeats**, its days and time, and press **Enter**.', waitFor: { board: repeatingAdded }, hint: 'Waiting for a repeating event…' },
       { say: "Each event has a card on the board too. Its page shows the next date, with Skip this one, and Show, which takes you straight to it.", target: '[data-card="event"]', badge: 'ON THE BOARD', text: 'Each event has a **card on the board** too: its page shows the **next date**, with **Skip this one** and **Show**, which takes you straight to it on the Calendar.' },
       { say: "On the Calendar, an event is a calm card with its time and room, and your plans sit beside it. The menu button in the header lists them all, and can hide them.", onlyIn: 'advanced', node: 'mother-calendar', target: CAL, event: 'krnl:calendar-show-routines', badge: 'ON YOUR WEEK', text: 'On the Calendar an event is a calm card with its time and room; your plans sit beside it. The **menu** button in the Calendar\'s header lists them all and can hide them.' },

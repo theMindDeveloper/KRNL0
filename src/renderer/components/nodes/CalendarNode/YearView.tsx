@@ -5,6 +5,7 @@
 // day to open it in the day view; ‹ › step a year.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBoardStore } from '../../../store/boardStore';
 import { allDayOn, linksOf, nextYMD, type CalendarLink } from '../../../../shared/calsync/types';
 import { calendarLayersOf } from './types';
@@ -58,9 +59,11 @@ const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 interface Props {
   state: CalendarState;
   onCommand: NodeProps<CalendarState, CalendarConfig>['onCommand'];
+  /** The Calendar header's slot: the year's arrows and number go there. */
+  navSlot?: HTMLElement | null;
 }
 
-export function YearView({ state, onCommand }: Props) {
+export function YearView({ state, onCommand, navSlot }: Props) {
   const anchor = state.anchorDate ?? ymd(new Date());
   const year = Number(anchor.slice(0, 4)) || new Date().getFullYear();
   const board = useBoardStore((s) => s.board);
@@ -118,16 +121,18 @@ export function YearView({ state, onCommand }: Props) {
 
   return (
     <div data-testid="calendar-year" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 0 8px', gap: 8, overflow: 'hidden' }}>
-      {/* window-frame.md — the standard time row. */}
-      <div className="kw-range">
-        {/* The same row as the week and month: earlier at the left, the label in the middle, later at the right. */}
-        <button type="button" className="kw-btn" aria-label="Previous year" onClick={() => stepYear(-1)}><LineGlyph name="chevronLeft" /></button>
-        <div style={{ flex: 1 }} />
-        <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
-        <button type="button" className="kw-btn" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
-        <div style={{ flex: 1 }} />
-        <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>
-      </div>
+      {(() => {
+        const nav = (
+          <>
+            <button type="button" className="kw-btn" aria-label="Previous year" onClick={() => stepYear(-1)}><LineGlyph name="chevronLeft" /></button>
+            <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
+            {/* Today is in the Calendar's header (it shows when another year is open). */}
+            <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>
+          </>
+        );
+        // In the Calendar's header (two lines at most), or a row of their own without one.
+        return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
+      })()}
 
       {/* 12 months in even rows (2, 3, 4 or 6 across by width — container
           query in reactflow-theme.css), square day cells, centred. */}

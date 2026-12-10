@@ -983,6 +983,9 @@ export class SysFacade {
       if (command.sub === 'show') {
         return calCmd.calShow(ctx, command.from, command.to, command.json);
       }
+      if (command.sub === 'search') {
+        return calCmd.calSearch(ctx, command.query, command.json);
+      }
       if (command.sub === 'zoom') {
         return calCmd.calZoom(
           { ...ctx, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) },

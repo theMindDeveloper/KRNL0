@@ -4116,3 +4116,20 @@ Typecheck clean; all tests pass (354 files).
 - Checked in the browser preview at 760×520, 420×560, 844×390 and 1100×700.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Calendar and Clock: two header lines at most; search in the Calendar
+
+**Type:** Feature / redesign
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/{index,WeekView,MonthView,YearView,EventCard}.tsx`, `CalendarNode/calendarSearch.ts` (new), `ClockNode/{index,ClockRingLabels}.tsx`, `styles/window-frame.css`, `Tour/tours.ts`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/cal.ts`, `src/shared/cli/commandRegistry.ts`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Calendar (owner pick C+ from the header board):** the header line is name · one field that **searches and adds** · Today (only when away) · "Week ▾" view menu · menu. Typing finds plans and events by name (results under the field; a click or Enter shows that day); typing an event with a time opens its card under the field and Enter adds it, as the old add bar did. The "Week of …" row and the add bar at the bottom are gone; the week's ‹ › sit in the corner of the day-names row and the month shows on the first day. Day, Month and Year put their ‹ label › in the header (no row of their own). The empty any-time strip is slimmer. A small Calendar went from ~180 px of chrome to ~70.
+- **Clock:** one header line (‹ day › Today when away, AM / PM, Day / Week, big clock); a narrow header drops the name, writes "Thu 10", makes AM / PM one chip, and below ~410 px leaves out the big-clock icon. The plans stand in columns beside the dial, each joined to its arc by a thin line; the dial keeps the full height again. A crowded side shows names only; a narrow, tall window puts the names in a grid under the dial.
+- `sys cal search <words> [--json]` searches like the field.
+- The events tour now says "the field at the top"; that step is silent until its voice clip is recorded (`voicePending` on the routines tour).
+- Checked in the browser preview: Calendar week / day / month / year at 1100×640 and 480×600, search and add; Clock at 760×520, 420×560, 360×520, 844×390; the whole Station at 1440×900; the web app's iPad shell at 820×1180.
+
+Typecheck clean; all tests pass (355 files).

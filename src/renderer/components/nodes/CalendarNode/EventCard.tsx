@@ -43,7 +43,9 @@ interface Props {
    * follows the words (`value`), changes go back through `onChange`, and it
    * sits above the field (`anchorAbove`) with no backdrop.
    */
-  attached?: { value: EventDraft; onChange: (d: EventDraft) => void; anchorAbove: { left: number; top: number } };
+  attached?: { value: EventDraft; onChange: (d: EventDraft) => void; anchorAbove?: { left: number; top: number };
+    /** Under a field at the top of a window (the Calendar's header field). */
+    anchorBelow?: { left: number; top: number } };
 }
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -89,8 +91,9 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
 
   const W = CARD_W;
   const H = 330;
-  const ax = attached ? attached.anchorAbove.left : x;
-  const ay = attached ? attached.anchorAbove.top - H - 8 : y;
+  const anchor = attached?.anchorBelow ?? attached?.anchorAbove;
+  const ax = attached && anchor ? anchor.left : x;
+  const ay = attached && anchor ? (attached.anchorBelow ? anchor.top + 8 : anchor.top - H - 8) : y;
   const left = Math.max(8, Math.min(ax, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(ay, window.innerHeight - H - 8));
   const toggleDay = (n: number) => setD((p) => ({ ...p, days: p.days.includes(n) ? p.days.filter((v) => v !== n) : [...p.days, n] }));

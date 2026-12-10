@@ -245,6 +245,21 @@ interface WeekViewProps {
   menuRef?: { current: ((x: number, y: number) => void) | null };
   /** Decision 64 — the menu's "Other calendars…" opens the Calendar's card there. */
   onOtherCalendars?: (x: number, y: number) => void;
+  /** The Calendar's header field (owner, 2026-12-10: search or add at the top).
+   *  Its words drive the add card here; `api.submit` adds what the card shows. */
+  addField?: CalendarAddField;
+  /** The Calendar header's slot: the day view's arrows and day go there. */
+  navSlot?: HTMLElement | null;
+}
+
+export interface CalendarAddField {
+  text: string;
+  setText: (t: string) => void;
+  /** The field's box: the card opens under it and a click inside it keeps the card. */
+  anchor: { current: HTMLElement | null };
+  /** False while search results are shown instead of the card. */
+  cardOn: boolean;
+  api: { current: { submit: () => boolean } | null };
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -328,7 +343,7 @@ type HabitScheduleKind = 'weekly' | 'daily';
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars }: WeekViewProps) {
+export function WeekView({ state, config, onCommand, singleDay = false, menuRef, onOtherCalendars, addField, navSlot }: WeekViewProps) {
   // Width of the per-day reality rail (left edge of each column), as a CSS
   // length so it scales with the column: wide in the day view (carries a
   // minutes label), at most 12% of a narrow week column (station panels can
@@ -1190,8 +1205,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   }, []);
   const DAY_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const daysOf = (h: Habit): number[] => !h.schedule || h.schedule.kind === 'daily' ? [1, 2, 3, 4, 5, 6, 7] : h.schedule.kind === 'weekdays' ? [1, 2, 3, 4, 5] : [...h.schedule.days];
-  const [calAdding, setCalAdding] = useState(false);
-  const [calAddText, setCalAddText] = useState('');
+  // The words come from the Calendar's header field (no field of its own here).
+  const calAddText = addField?.text ?? '';
+  const setCalAddText = (t: string) => addField?.setText(t);
+  const calAdding = calAddText.trim() !== '' && (addField?.cardOn ?? false);
   // Decision 59 — one rule with Todo and Habits: while you type, the plan
   // card shows above the field, filled from the words; Enter adds.
   const [calOv, setCalOv] = useState<PlanOverrides>({});
@@ -1231,7 +1248,21 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     setCalOv({});
     setCalEvOv({});
   };
-  const calAddRowRef = useRef<HTMLDivElement>(null);
+  const calAddRowRef = addField?.anchor ?? { current: null };
+  // Typing again brings a hidden card back.
+  useEffect(() => { setCalCardHidden(false); if (!calAddText.trim()) { setCalEvOv({}); setCalOv({}); } }, [calAddText]);
+  useEffect(() => {
+    if (!addField) return undefined;
+    addField.api.current = {
+      submit: () => {
+        const ev = calEventDraft();
+        if (!ev) return false;
+        submitCalEvent(ev.draft, ev.day);
+        return true;
+      },
+    };
+    return () => { addField.api.current = null; };
+  });
   useEffect(() => {
     const ev = calAdding && !calCardHidden ? calEventDraft() : null;
     if (!ev || ev.draft.mode !== 'once' || !weekDays.includes(ev.day)) {
@@ -1243,8 +1274,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     setCalendarGhost({ day: ev.day, startMin, endMin, name: ev.draft.name, times: ghostTimes(startMin, endMin), tone: 'var(--acid)', testId: 'calendar-add-ghost', refKind: 'event' });
   }, [calAdding, calAddText, calCardHidden, calEvOv, weekDays.join(',')]);
   useEffect(() => () => { if (calendarGhost()?.testId === 'calendar-add-ghost') setCalendarGhost(null); }, []);
-  useDismissOutside(calAdding && calAddText.trim() !== '' && !calCardHidden, ['[data-testid="event-card"]', '[data-testid="when-popover"]', calAddRowRef], () => setCalCardHidden(true));
-  const calAddInputRef = useRef<HTMLInputElement>(null);
+  useDismissOutside(calAdding && !calCardHidden, ['[data-testid="event-card"]', '[data-testid="when-popover"]', calAddRowRef as React.RefObject<HTMLElement>], () => setCalCardHidden(true));
   const openNewAt = (dayYMD: string, minute: number, x: number, y: number) => {
     const step = dragStepFor(rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1));
     const snapMin = Math.max(0, Math.min(1440 - step, Math.floor(minute / step) * step));
@@ -3050,61 +3080,24 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     >
       {/* Sub-header: [←] Week of {Month D} [→] — parts give way to its width (cal-subhead in CSS). */}
       {/* window-frame.md — the standard time row. */}
-      <div className="cal-subhead kw-range">
-        <button type="button" className="kw-btn" data-testid="week-prev" onClick={handlePrev} aria-label="Previous">
-          <CalIcon name="prev" size={13} />
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-          <span
-            data-testid="week-label"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--ink-1)',
-              letterSpacing: '0.04em',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              minWidth: 0,
-            }}
-          >
-            {/* Narrow: "Nov 2", never a cut "Nove…" (new-user review 1.6). */}
-            {singleDay ? weekLabel : <><span className="cal-weekof">Week of </span><span className="cal-wl-long">{weekLabel}</span><span className="cal-wl-short">{parseYMD(baseYMD).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></>}
-            {singleDay && layers.recorded && (() => {
+      {/* Day view: the arrows, the day and its recorded total sit in the Calendar's
+          header (owner, 2026-12-10: two lines at most); the hour pager is in the
+          any-time row's corner, as in the week. */}
+      {singleDay && navSlot && createPortal(
+        <>
+          <button type="button" className="kw-btn" data-testid="week-prev" onClick={handlePrev} aria-label="Previous day"><CalIcon name="prev" size={13} /></button>
+          <span data-testid="week-label" className="kw-range__label" style={{ whiteSpace: 'nowrap' }}>
+            {parseYMD(weekDays[0]!).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+            {layers.recorded && (() => {
               const day = weekDays[0]!;
               const min = Math.round((realityByDay.get(day) ?? []).filter((x) => x.kind === 'work').reduce((acc, x) => acc + (x.endMin - x.startMin), 0));
-              return min > 0 ? <span data-testid={`week-col-tracked-${day}`} title="Recorded this day" style={{ marginLeft: 8, color: 'var(--ink-3)' }}>{fmtDur(min)}</span> : null;
+              return min > 0 ? <span data-testid={`week-col-tracked-${day}`} title="Recorded this day" style={{ marginLeft: 8, color: 'var(--ink-3)', fontWeight: 500 }}>{fmtDur(min)}</span> : null;
             })()}
           </span>
-
-
-
-          {/* #9 — jump to the current week (like the clock's "now"). */}
-          <button
-            type="button"
-            data-testid="week-today"
-            onClick={setToday}
-            title="Jump to this week"
-            className="kw-btn"
-          >
-            Today
-          </button>
-
-        </div>
-        {singleDay && !useAgenda && win.pages > 1 && (
-          <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
-            <button type="button" className="kw-btn nodrag" aria-label={`Earlier hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
-              title="Earlier hours" disabled={win.startHour === 0}
-              onClick={() => flipHours(-1)}><CalIcon name="chevUp" size={12} /></button>
-            <button type="button" className="kw-btn nodrag" aria-label={`Later hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
-              title="Later hours" disabled={win.endHour >= rowCount}
-              onClick={() => flipHours(1)}><CalIcon name="chevDown" size={12} /></button>
-          </span>
-        )}
-        <button type="button" className="kw-btn" data-testid="week-next" onClick={handleNext} aria-label="Next">
-          <CalIcon name="next" size={13} />
-        </button>
-      </div>
+          <button type="button" className="kw-btn" data-testid="week-next" onClick={handleNext} aria-label="Next day"><CalIcon name="next" size={13} /></button>
+        </>,
+        navSlot,
+      )}
 
       {/* Day names (Mon–Sun), with the hour pager in the corner above the time
           gutter. In the day view the time row already names the day, so this row
@@ -3117,20 +3110,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           paddingRight: sbW,
         }}
       >
-        <div
-          data-testid="calendar-hour-pager"
-          style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0 }}
-        >
-          {!useAgenda && win.pages > 1 && (
-            <>
-              <button type="button" className="nodrag" aria-label={`Earlier hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
-                title="Earlier hours" disabled={win.startHour === 0}
-                onClick={() => flipHours(-1)} style={hourPagerBtn(win.startHour === 0)}><CalIcon name="chevUp" size={12} /></button>
-              <button type="button" className="nodrag" aria-label={`Later hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
-                title="Later hours" disabled={win.endHour >= rowCount}
-                onClick={() => flipHours(1)} style={hourPagerBtn(win.endHour >= rowCount)}><CalIcon name="chevDown" size={12} /></button>
-            </>
-          )}
+        {/* The week's arrows sit in the corner, on the day row (owner, 2026-12-10:
+            no "Week of …" row; the days are the time row). */}
+        <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+          <button type="button" className="nodrag cal-weeknav" data-testid="week-prev" onClick={handlePrev} aria-label="Previous week" title="Previous week"><CalIcon name="prev" size={12} /></button>
+          <button type="button" className="nodrag cal-weeknav" data-testid="week-next" onClick={handleNext} aria-label="Next week" title="Next week"><CalIcon name="next" size={12} /></button>
         </div>
         {weekDays.map((dayYMD) => {
           const isToday = dayYMD === today;
@@ -3161,6 +3145,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                   one small grey line was hard to read). Today's date sits in an
                   accent circle. A narrow day (the Station week) shows "S 7". */}
               <span>{tinyDays ? DAY_LABELS[ymdToIsoDow(dayYMD) - 1]!.slice(0, 1) : DAY_LABELS[ymdToIsoDow(dayYMD) - 1]}</span>
+              {/* The month, where the week starts and where a new month begins (it replaced "Week of …"). */}
+              {!tinyDays && (dayYMD === weekDays[0] || dayYMD.endsWith('-01')) && (
+                <span data-testid={`week-col-month-${dayYMD}`} style={{ fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--ink-2)', marginRight: -2 }}>
+                  {parseYMD(dayYMD).toLocaleDateString('en-US', { month: 'short' })}
+                </span>
+              )}
               <span
                 data-testid={`week-col-date-${dayYMD}`}
                 style={{
@@ -3205,8 +3195,21 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           with no time; a chip dragged into the hours gets that time. Plans
           are solid chips, deadlines dashed flags. It grows with its content. */}
       {!useAgenda && (
-        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: 26, paddingRight: sbW }}>
-          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: 'var(--ink-3)' }} aria-label="Any time">{/* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour). */}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg></div>
+        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0) ? 26 : 18, paddingRight: sbW }}>
+          <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: 'var(--ink-3)' }} aria-label="Any time">{win.pages > 1 ? (
+            // Zoomed week: the hour pager sits here (the day row's corner holds the week's arrows).
+            <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 0 }}>
+              <button type="button" className="nodrag" aria-label={`Earlier hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
+                title="Earlier hours" disabled={win.startHour === 0}
+                onClick={() => flipHours(-1)} style={hourPagerBtn(win.startHour === 0)}><CalIcon name="chevUp" size={12} /></button>
+              <button type="button" className="nodrag" aria-label={`Later hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}
+                title="Later hours" disabled={win.endHour >= rowCount}
+                onClick={() => flipHours(1)} style={hourPagerBtn(win.endHour >= rowCount)}><CalIcon name="chevDown" size={12} /></button>
+            </span>
+          ) : (
+            /* Owner, 2026-12-09: an icon instead of the words ANY TIME, in every theme: a clock with an open, dotted rim (no set hour). */
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-testid="calendar-anytime-icon"><circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 3" /><path d="M12 7.5V12l3 2" /></svg>
+          )}</div>
           {weekDays.map((dayYMD) => (
             <div
               key={dayYMD}
@@ -3600,81 +3603,39 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         />
       )}
       {/* Decision 62 — the Calendar adds only events (once or repeating); tasks
-          come from the Todo node. You type at the bottom, as in Todo: a time in
-          the words ("Dentist fri 15:00 1h") adds the event at once (its ghost
-          shows where while you type); without one, the event card opens with
-          the name in it; "every …" opens it on Repeats. */}
-      <div className="kw-foot" ref={calAddRowRef}>
-        {calAdding ? (
-          <>
-            <input
-              ref={calAddInputRef}
-              data-testid="calendar-add-input"
-              aria-label="Add an event to the Calendar"
-              autoFocus
-              value={calAddText}
-              placeholder="Add an event — try: Dentist fri 15:00 1h"
-              onChange={(e) => { setCalAddText(e.target.value); setCalCardHidden(false); if (!e.target.value.trim()) setCalEvOv({}); }}
-              onFocus={() => setCalCardHidden(false)}
-              onClick={() => setCalCardHidden(false)}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.key === 'Escape') { setCalAdding(false); setCalAddText(''); setCalOv({}); setCalEvOv({}); return; }
-                if (e.key !== 'Enter') return;
-                // Decision 62 — Enter adds what the card above shows (as in Todo).
-                const ev = calEventDraft();
-                if (ev) submitCalEvent(ev.draft, ev.day);
-              }}
-              onBlur={() => { if (!calAddText.trim()) setCalAdding(false); }}
-              style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', caretColor: 'var(--acid)' }}
-            />
-            {calAddText.trim() !== '' && !calCardHidden && (() => {
-              // Decision 62 — the event card, live while you type (the same
-              // standard as Todo's card): filled from the words, changed with
-              // the mouse, added with Enter or its button.
-              const ev = calEventDraft();
-              if (!ev) return null;
-              const r = calAddRowRef.current?.getBoundingClientRect();
-              return (
-                <EventCard
-                  x={0}
-                  y={0}
-                  dayLabel={new Date(`${ev.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
-                  initial={ev.draft}
-                  allowOnce
-                  attached={{
-                    value: ev.draft,
-                    onChange: (next) => {
-                      const words = ev.words;
-                      const ov: Partial<EventDraft> = {};
-                      if (next.mode !== words.mode) ov.mode = next.mode;
-                      if (next.days.join() !== words.days.join()) ov.days = next.days;
-                      if (next.time !== words.time) ov.time = next.time;
-                      if (next.lengthMin !== words.lengthMin) ov.lengthMin = next.lengthMin;
-                      setCalEvOv(ov);
-                    },
-                    anchorAbove: r ? { left: r.left + 8, top: r.top } : { left: 8, top: window.innerHeight - 60 },
-                  }}
-                  onSubmit={(d) => submitCalEvent(d, ev.day)}
-                  onClose={() => setCalCardHidden(true)}
-                />
-              );
-            })()}
-          </>
-        ) : (
-          <button
-            type="button"
-            className="kw-add"
-            data-testid="calendar-new"
-            title="Add an event: type it here (or double-click empty hours). Tasks come from Todo."
-            aria-label="Add an event to the Calendar"
-            onClick={() => setCalAdding(true)}
-          >
-            add an event
-          </button>
-        )}
-        <span className="kw-kbd" aria-hidden>↵</span>
-      </div>
+          come from the Todo node. You type in the header field (owner,
+          2026-12-10: search or add at the top, no footer): a time in the words
+          ("Dentist fri 15:00 1h") shows its ghost where it goes, and its card
+          opens under the field; Enter adds it; "every …" opens it on Repeats. */}
+      {calAdding && !calCardHidden && (() => {
+        const ev = calEventDraft();
+        if (!ev) return null;
+        const r = calAddRowRef.current?.getBoundingClientRect();
+        return (
+          <EventCard
+            x={0}
+            y={0}
+            dayLabel={new Date(`${ev.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
+            initial={ev.draft}
+            allowOnce
+            attached={{
+              value: ev.draft,
+              onChange: (next) => {
+                const words = ev.words;
+                const ov: Partial<EventDraft> = {};
+                if (next.mode !== words.mode) ov.mode = next.mode;
+                if (next.days.join() !== words.days.join()) ov.days = next.days;
+                if (next.time !== words.time) ov.time = next.time;
+                if (next.lengthMin !== words.lengthMin) ov.lengthMin = next.lengthMin;
+                setCalEvOv(ov);
+              },
+              anchorBelow: r ? { left: r.left, top: r.bottom } : { left: 8, top: 60 },
+            }}
+            onSubmit={(d) => submitCalEvent(d, ev.day)}
+            onClose={() => setCalCardHidden(true)}
+          />
+        );
+      })()}
 
       {/* F28 — while a plan from this calendar is dragged: drop it here to
           take it off the calendar (it goes back to Todo). */}

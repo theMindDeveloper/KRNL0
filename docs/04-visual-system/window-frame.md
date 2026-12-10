@@ -46,8 +46,8 @@ Each window used to be built on its own. Switching views sat in four different p
 
 **The Timer is a clock first** (owner pick A, 2026-11-19). The stopwatch face is the time, large and centred; its state in words under it (Not running, Recording, On break); then today as one line over the day strip ("2h 35m recorded · 15m break"). There are no total tiles. The face sits in the middle of the room the window has, in both modes. When a plan is due now and the Timer is not running, its card (the plan's name and **Start on it**) is the one choice shown; "pick something else" hides it and the picker line comes back.
 | Todo | name with the open count, overdue count | — | add a plan |
-| Calendar | name; DAY / WEEK / MONTH / YEAR; one menu (what it shows besides plans, repeating events, zoom) | ‹ week or day › Today; in the day view also the day's recorded total and the hour arrows | add a plan (day and week views) |
-| Clock | name ("Clock"); DAY / BIG CLOCK / WEEK | ‹ day › Today (back to today and this half of the day), AM / PM | — (under the dial: only the day's list) |
+| Calendar | name; **one field that searches and adds**; Day / Month / Year: ‹ the day, month or year › in the header; **Today** only when away; the view as one **Week ▾** menu; one menu | none (week: ‹ › sit in the corner of the day-names row, the month on the first day) | none: the header field adds (day and week views) |
+| Clock | name; ‹ day › Today (only when away from now), AM / PM; DAY / WEEK; big clock | none | — (the plans are written beside the dial, each joined to its arc) |
 | Habits | name with the week; WEEK / MONTH / YEAR; settings | — | add a habit |
 | Analytics | name; totals as plain words; settings | the page icons (one each, the current page named beside them), then the range switch; the range moves to a second line in a narrow window | — |
 | Terminal | traffic lights, label, live badge | — | — |
@@ -148,3 +148,15 @@ The "01 · spine · 05" badge that sat over a window's header in the Free layout
 - **Deadline** opens in place under its line, the way Date does: Today, Tomorrow, In a week, None, then the month. Only one month is open at a time. There is no "back to When".
 - **Habit card:** no helper sentence under Goal (it is the Tick button's tooltip) and no link under the main button. A repeating event is made from the Calendar's + (Repeats).
 - **Log time:** no "Fill a gap" chips. When the time overlaps something recorded, one tinted line says so, with a filled button: "Use 00:15–00:55".
+
+## Two lines at most (owner, 2026-12-10)
+
+The header chrome was taking most of a small Calendar: header, a "Week of …" row, day names, the any-time strip and an add bar. The rule now:
+
+- **Line 1 is the header and holds where you are in time.** ‹ › and the day, month or year sit in it (Clock, Calendar Day / Month / Year). **Today** is shown only when you are somewhere else.
+- **Line 2 is only for a row the content itself needs**: the Calendar week's day names (its ‹ › sit in that row's corner, so the columns stay over their hours). No separate time row.
+- **The Calendar's field** is in line 1: type a word to find plans and events (results under the field; Enter or a click shows that day); type a time ("Dentist fri 15:00") and its card opens under the field; Enter adds it. `sys cal search <words>` does the same search. There is no add bar at the bottom.
+- **Views with more than two choices are one menu button** ("Week ▾"); two choices (Day / Week, AM / PM) stay a switch.
+- **A narrow header gives way in this order:** the window's name, then long words (the date gets short, the field's example goes), then two-way switches become one chip (AM / PM → "PM"), then the big-clock icon. Nothing wraps to a third line.
+- **The Clock's plans** stand in columns beside the dial, each joined to the middle of its arc by a thin line; the dial keeps the full height. A side with more plans than fit shows names only. In a narrow, tall window the names sit in a grid under the dial instead.
+- **The any-time strip** under the day names stays (it is where a plan with no hour is dropped), slim when the week has nothing in it.

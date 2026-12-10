@@ -8,6 +8,7 @@ import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vite
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { WeekView } from '../WeekView';
+import { WeekWithField } from './weekWithField';
 import { useBoardStore } from '../../../../store/boardStore';
 import { setCalendarGhost } from '../DropGhost';
 import type { CalendarState, CalendarConfig } from '../types';
@@ -45,24 +46,24 @@ afterEach(() => {
 });
 
 function typeInField(text: string) {
-  fireEvent.click(document.querySelector('[data-testid="calendar-new"]')!);
   const input = document.querySelector('[data-testid="calendar-add-input"]') as HTMLInputElement;
   fireEvent.change(input, { target: { value: text } });
   return input;
 }
 
 describe('the Calendar adds only events (Decision 62)', () => {
-  it('its field says so', () => {
+  it('its field says so: search or add (in the header, owner 2026-12-10)', () => {
     seed();
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
-    expect(document.querySelector('[data-testid="calendar-new"]')!.textContent).toBe('add an event');
+    render(<WeekWithField state={state} config={config} />);
     const input = typeInField('');
-    expect(input.placeholder).toContain('Add an event');
+    expect(input.placeholder).toContain('Search or add');
+    // No add bar at the bottom any more.
+    expect(document.querySelector('[data-testid="calendar-new"]')).toBeNull();
   });
 
   it('"Dentist thu 15:00 1h" adds a one-time event on Thursday — and nothing to Todo', async () => {
     seed();
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
+    render(<WeekWithField state={state} config={config} />);
     const input = typeInField('Dentist thu 15:00 1h');
     // While typing, the event's ghost shows where it lands.
     await settle();
@@ -78,7 +79,7 @@ describe('the Calendar adds only events (Decision 62)', () => {
 
   it('the event card shows while you type (as in Todo): Once, filled from the words; Enter adds it — never a task', async () => {
     seed();
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
+    render(<WeekWithField state={state} config={config} />);
     const input = typeInField('Dentist thu');
     await settle();
     expect(document.querySelector('[data-testid="event-card"]')).toBeTruthy();
@@ -95,7 +96,7 @@ describe('the Calendar adds only events (Decision 62)', () => {
 
   it('a change on the card is kept: Repeats with its days, then Enter', async () => {
     seed();
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
+    render(<WeekWithField state={state} config={config} />);
     const input = typeInField('Choir thu 19:00');
     await settle();
     fireEvent.click(document.querySelector('[data-testid="event-mode-repeat"]')!);
@@ -109,7 +110,7 @@ describe('the Calendar adds only events (Decision 62)', () => {
 
   it('"every monday 10:00" shows the card on Repeats', async () => {
     seed();
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
+    render(<WeekWithField state={state} config={config} />);
     typeInField('Class every monday 10:00');
     await settle();
     expect(document.querySelector('[data-testid="event-mode-repeat"]')!.getAttribute('aria-selected')).toBe('true');
