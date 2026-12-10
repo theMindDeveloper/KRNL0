@@ -419,3 +419,31 @@ button.k-datenav__label:hover { background: var(--paper-3); }
 .cal-rowarrow:hover { background: var(--paper-3); color: var(--ink); }
 /* A folded search key: the date and the keys after it stay at the right (no gap at the top right). */
 .cal-navslot--after-fold { margin-left: auto; }
+
+/* ── The Terminal (owner, 2026-12-10: "redesign it") ─────────────────────────────
+   The standard header; the shell is a dark well inside the window, inset like
+   the footers and with corners nested in the window's. */
+.term-well {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  margin: 0 var(--k-foot-inset, 8px) var(--k-foot-inset, 8px);
+  padding: 10px 4px 4px 12px; box-sizing: border-box;
+  background: var(--term-bg); overflow: hidden;
+  border-radius: calc(var(--k-mother-radius, 8px) - var(--k-foot-inset, 8px));
+}
+:root:not([data-dock="tonal"]) .term-well { margin: 0 8px 8px; border-radius: 6px; }
+.term-well .term-body { background: transparent !important; }
+.term-motd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 0 0 8px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.4; color: var(--term-dim, #8f939c); white-space: nowrap; overflow: hidden; }
+.term-motd__name { color: var(--accent-on-dark, var(--acid)); font-weight: 600; letter-spacing: 0.04em; }
+.term-motd__cmd { color: var(--term-fg, #cdd0d6); background: color-mix(in srgb, var(--term-fg, #cdd0d6) 10%, transparent); padding: 0 5px; border-radius: 4px; }
+.term-ended { font-family: var(--font-read); font-size: 12px; color: var(--ink-3); background: var(--paper-2); height: var(--k-ctl-h); line-height: var(--k-ctl-h); padding: 0 10px; border-radius: var(--k-ctl-radius, 6px); white-space: nowrap; }
+
+/* A small Timer (owner, 2026-12-10): the time first; the actions are small round
+   keys with their icons, centred; words and text-only keys step aside. */
+.pomo-foot--tight > .pomo-controls { justify-content: center; gap: 10px; }
+.pomo-foot--tight .pomo-controls > button,
+html[data-dock] .pomo-foot--tight .pomo-controls > button {
+  flex: 0 0 auto !important; width: var(--k-ctl-h) !important; min-width: 0 !important; height: var(--k-ctl-h) !important; min-height: 0 !important;
+  padding: 0 !important; border-radius: 50% !important; justify-content: center; gap: 0;
+}
+.pomo-foot--tight .pomo-btn__text { display: none; }
+.pomo-foot--tight .pomo-controls > button:not(:has(svg)) { display: none; }

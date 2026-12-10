@@ -5,11 +5,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import type { NodeProps } from '../types';
 import type { TermState, TermConfig } from './types';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
-import { HEADER_LABEL, LIVE_BADGE_TEXT, TERM_CLEAR_EVENT } from './constants';
+import { TERM_CLEAR_EVENT } from './constants';
 import { startTerminalSession } from './session';
 import { getLiveTerminal, setLiveTerminal, type LiveTerminal } from './liveTerminals';
 import { fitAndSyncPty } from './fitGuard';
 import { MotdBanner } from './MotdBanner';
+import { WindowName } from '../WindowName';
+import { MenuIcon } from '../../ui/menuIcons';
 import { ContextMenu } from '../../ContextMenu';
 import pkg from '../../../../../package.json';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
@@ -97,7 +99,11 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
 
   // `krnl term setTitle` — a custom title replaces the default header label.
   const customTitle = node.state?.title;
-  const headerLabel = customTitle && customTitle !== 'Terminal' ? customTitle : HEADER_LABEL;
+  // The header's quiet context: your own title, else the shell this platform runs
+  // (the fixed "claude-code · ~/krnl0 · zsh" was wrong on Windows).
+  const platformShell = typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent) ? 'PowerShell'
+    : typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent) ? 'zsh' : 'bash';
+  const headerLabel = customTitle && customTitle !== 'Terminal' ? customTitle : platformShell;
 
   const copySelection = () => {
     const sel = termRef.current?.getSelection() ?? '';
@@ -296,15 +302,9 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       slotIndex={slotIndex}
       slotTotal={slotTotal}
       width={MOTHER_WIDTH}
-      background="var(--term-bg)"
       position={node.position}
     >
       <style>{`
-        @keyframes term-live-pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.35; }
-        }
-        .term-live-dot { animation: term-live-pulse 1.4s ease-in-out infinite; }
         /* Override global body { user-select: none } so the DOM-renderer fallback
            path can natively select text. WebGL/Canvas renderers use xterm's own
            selection logic and ignore this, but it doesn't hurt them. */
@@ -314,7 +314,6 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       <div
         onClick={focusTerm}
         style={{
-          borderRadius: 5,
           overflow: 'hidden',
           flex: 1,
           display: 'flex',
@@ -322,70 +321,32 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           minHeight: 0,
         }}
       >
-        {/* Header — .term-head */}
-        <div
-          // window-frame.md — the standard header size; the terminal keeps its own colours.
-          className="term-head krnl-node-header kw-head"
-          style={{
-            background: 'var(--term-bg-2)',
-            borderBottom: '1px solid var(--k-term-border, #2a241c)',
-            textTransform: 'none',
-          }}
-        >
-          {/* Traffic lights — .lights */}
-          <div className="lights" style={{ display: 'flex', gap: 5 }}>
-            <span className="light r" style={{ width: 9, height: 9, borderRadius: '50%', background: '#c8553d', display: 'inline-block' }} />
-            <span className="light y" style={{ width: 9, height: 9, borderRadius: '50%', background: '#c9a455', display: 'inline-block' }} />
-            <span className="light g" style={{ width: 9, height: 9, borderRadius: '50%', background: '#7ba87b', display: 'inline-block' }} />
-          </div>
-          {/* Centre label */}
-          <span
-            className="label"
-            style={{
-              flex: 1,
-              textAlign: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--term-dim)',
-              letterSpacing: '0.04em',
-            }}
+        {/* window-frame.md — the same header as every window (owner, 2026-12-10: the
+            traffic lights, the centred path and the LIVE badge are gone): the dot,
+            the name, where the shell is as quiet context, and one menu. A shell
+            that ended says so in one chip. */}
+        <div className="term-head krnl-node-header kw-head">
+          <span className="kw-dot" style={{ background: ended ? 'var(--ink-4)' : 'var(--accent-on-dark, var(--acid))' }} />
+          <WindowName>Terminal</WindowName>
+          <span className="kw-ctx" data-testid="term-context" title={headerLabel} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ink-3)' }}>{headerLabel}</span>
+          <span className="kw-sp" />
+          {ended && (
+            <span data-testid="term-badge" className="term-ended" title="The shell exited: press Enter in the terminal to start a new one">Ended · Enter to restart</span>
+          )}
+          <button
+            type="button"
+            className="kw-btn nodrag"
+            aria-label="Terminal menu"
+            aria-haspopup="menu"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 180, y: r.bottom + 4 }); }}
           >
-            {headerLabel}
-          </span>
-          {/* LIVE badge */}
-          <div
-            className="badge"
-            data-testid="term-badge"
-            title={ended ? 'The shell exited — press Enter in the terminal to start a new one' : undefined}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              // The terminal is dark in every theme: use the accent that stays
-              // light on dark (Macintosh light's --acid is near-black).
-              color: ended ? 'var(--ink-3)' : 'var(--term-bg)',
-              background: ended ? 'transparent' : 'var(--accent-on-dark)',
-              border: ended ? '1px solid var(--ink-4)' : '1px solid transparent',
-              padding: '2px 6px',
-              borderRadius: 3,
-              fontWeight: 600,
-              letterSpacing: '0.03em',
-            }}
-          >
-            <span
-              className="term-live-dot"
-              style={{
-                width: 4, height: 4, borderRadius: '50%',
-                background: 'var(--term-bg)', flexShrink: 0,
-                display: ended ? 'none' : undefined,
-              }}
-            />
-            {ended ? 'EXITED' : LIVE_BADGE_TEXT}
-          </div>
+            <MenuIcon name="list" size={12} />
+          </button>
         </div>
 
+        {/* The terminal itself: a dark well inside the window, its corners nested in the window's. */}
+        <div className="term-well" style={{ boxShadow: 'inset 0 0 0 1px var(--k-term-border, #2a241c)' }}>
         {/* MOTD banner — rendered as React above xterm so PowerShell/PSReadLine
             can't clear it on startup. See MotdBanner.tsx header for rationale. */}
         <MotdBanner version={pkg.version} sessionId={activeSessionId} {...(bodyHeightPx !== undefined ? { bodyHeightPx } : {})} />
@@ -442,6 +403,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           onKeyUp={(e) => e.stopPropagation()}
           style={{ width: '100%', flex: 1, minHeight: 0, background: 'var(--term-bg)', position: 'relative' }}
         />
+        </div>
 
         {/* The app's shared menu: portalled to <body> (MotherFrame's
             containment trapped the old click-away blanket) and kept inside
@@ -455,6 +417,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
               { label: 'Copy', onSelect: () => { copySelection(); focusTerm(); }, disabled: !termRef.current?.getSelection() },
               { label: 'Paste', onSelect: () => { void pasteClipboard(); focusTerm(); } },
               { label: 'Select All', onSelect: () => { selectAll(); focusTerm(); } },
+              { label: 'Clear', divider: true, onSelect: () => { termRef.current?.clear(); focusTerm(); } },
             ]}
           />
         )}

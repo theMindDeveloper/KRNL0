@@ -4173,3 +4173,19 @@ Typecheck clean; all tests pass (355 files).
 - Measured in Tonal at the desktop Station and a wide Calendar: headers one height on one line, footers aligned, no cut text.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Hybrid corners, the small Timer, the Terminal redesigned
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,PillTime}.tsx`, `TerminalNode/{index,MotdBanner}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, `tests/unit/renderer/TerminalNode.scenarios.test.ts`, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Tonal corners: the eased (Apple) corner read smaller than the old 26 px round one; now a 30 px arc with eased ends (`--k-mother-radius` 30). One nested radius for everything at a window's bottom (`--k-inner-radius` 18): add fields, Timer keys, Log past time.
+- Timer: no backing behind Tonal's time; a small Station Timer keeps the time large and shows the actions as small round icon keys (the row under the time steps aside).
+- Terminal redesigned: standard header with the real shell (PowerShell / zsh / bash) or your title, one menu (Copy, Paste, Select all, Clear); a dark inset well; one quiet line instead of the block logo; no traffic lights, no LIVE badge.
+- Checked in the browser preview (Tonal): Station at 1440×900, a small Timer, the Terminal.
+
+Typecheck clean; all tests pass.

@@ -82,7 +82,7 @@ html[data-dock="tonal"] .cal-linked { border-radius: 9px !important; }
    a pill or a circle; a tile inside a card is the card's curve minus its gap. */
 html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"]) { border-radius: 22px !important; }
 html[data-dock="tonal"] [data-testid="event-card-date"] { border-radius: 12px !important; }
-html[data-dock="tonal"] .krnl-frame-node { border-radius: 26px !important; }
+html[data-dock="tonal"] .krnl-frame-node { border-radius: 30px !important; }
 html[data-dock="tonal"] :is(.pomo-btn, [data-testid="pomo-discard"], .task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"], .kw-kbd) { border-radius: 999px !important; }
 
 /* ═══ Digital (id `cinema`) — a sharp pro studio ═════════════════════════════
@@ -146,18 +146,20 @@ html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + 
 
 
 /* ── Tonal: continuous corners (owner, 2026-12-10: "Apple angles") ──────────────
-   Apple's shape: the same 26 px arc in the middle of the corner, eased into the
-   straight edge over 60% more length (no kink where the line meets the curve).
+   Apple's shape: a 30 px arc in the middle of the corner (the old 26 px round
+   corner's size, which an eased corner needs to read as large), eased into
+   the straight edge over 60% more length (no kink where the line meets the curve).
    A 9-slice mask (its SVG has an exact size: without one the browser assumes
    300 × 150 and the corners bulge). A chosen window's ring is drawn inside it,
    as the mask would hide one outside. */
-html[data-dock="tonal"] .mother-frame { border-radius: 0 !important; -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='103.2' height='103.2' viewBox='0 0 103.200 103.200'%3E%3Cpath d='M41.600,0 L61.600,0 c14.561,0 21.842,0 27.404,2.834 a26.000,26.000 0 0 1 11.362,11.362 c2.834,5.562 2.834,12.842 2.834,27.404 L103.200,61.600 c0,14.561 0,21.842 -2.834,27.404 a26.000,26.000 0 0 1 -11.362,11.362 c-5.562,2.834 -12.842,2.834 -27.404,2.834 L41.600,103.200 c-14.561,0 -21.842,0 -27.404,-2.834 a26.000,26.000 0 0 1 -11.362,-11.362 c-2.834,-5.562 -2.834,-12.842 -2.834,-27.404 L0,41.600 c0,-14.561 0,-21.842 2.834,-27.404 a26.000,26.000 0 0 1 11.362,-11.362 c5.562,-2.834 12.842,-2.834 27.404,-2.834 Z' fill='black'/%3E%3C/svg%3E") 41.600 / 41.600px stretch; }
+html[data-dock="tonal"] .mother-frame { border-radius: 0 !important; -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='black'/%3E%3C/svg%3E") 48.000 / 48.000px stretch; }
 html[data-dock="tonal"] .react-flow__node.selected:is(.krnl-kind-pomo, .krnl-kind-todo, .krnl-kind-habit, .krnl-kind-calendar, .krnl-kind-clock, .krnl-kind-analytics, .krnl-kind-terminal) > div:not(.react-flow__handle) { box-shadow: none !important; }
 html[data-dock="tonal"] .react-flow__node.selected .mother-frame { box-shadow: inset 0 0 0 2px var(--acid) !important; }
 
 /* Tonal footer: one height for the add field and the Timer's buttons (44), 12 px
    from the window's sides and bottom, and corners that nest in the window's:
    its radius (26) minus the gap (12). */
-html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: calc(var(--k-mother-radius, 26px) - var(--k-foot-inset, 12px)); }
+/* One radius for everything that sits at the window's bottom: the window's (30) minus the gap (12). */
+html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: var(--k-inner-radius); }
 html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(44px + var(--k-foot-inset)); }
-html[data-dock="tonal"] .pomo-foot .pomo-controls > button { height: 44px !important; border-radius: calc(var(--k-mother-radius, 26px) - var(--k-foot-inset, 12px)) !important; }
+html[data-dock="tonal"] .pomo-foot :is(button, .kw-action, .pomo-btn) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }

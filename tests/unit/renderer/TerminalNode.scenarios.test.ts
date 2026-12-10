@@ -165,7 +165,7 @@ describe('F1 — Header anatomy', () => {
     expect(LIVE_BADGE_TEXT).toBe('LIVE');
   });
 
-  it('TerminalNode header renders three traffic-light spans, the label, and the LIVE badge', () => {
+  it('the Terminal has the standard window header: its name, the shell as context, a menu; no traffic lights, no LIVE badge, no block logo (owner, 2026-12-10)', () => {
     // TerminalNode is imported statically above; xterm is mocked via vitest alias.
     // We render with react-dom/server (Node-safe, no jsdom needed).
     const fakeNode = {
@@ -186,20 +186,14 @@ describe('F1 — Header anatomy', () => {
       }),
     );
 
-    // Three traffic-light elements (red, yellow, green)
-    expect(html).toContain('#c8553d'); // red
-    expect(html).toContain('#c9a455'); // yellow
-    expect(html).toContain('#7ba87b'); // green
-
-    // Centre label text
-    expect(html).toContain(HEADER_LABEL);
-
-    // LIVE badge text
-    expect(html).toContain(LIVE_BADGE_TEXT);
-
-    // Accent background on the badge — the on-dark accent, since the terminal
-    // is dark in every theme (Macintosh light's --acid is near-black).
-    expect(html).toContain('var(--accent-on-dark)');
+    expect(html).toContain('kw-head');
+    expect(html).toContain('>Terminal<');
+    expect(html).toContain('data-testid="term-context"');
+    expect(html).toContain('aria-label="Terminal menu"');
+    expect(html).not.toContain('#c8553d');
+    expect(html).not.toContain(LIVE_BADGE_TEXT);
+    expect(html).not.toContain('██');
+    expect(html).toContain('data-testid="term-motd"');
   });
 });
 

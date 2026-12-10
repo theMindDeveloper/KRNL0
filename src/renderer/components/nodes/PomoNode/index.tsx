@@ -87,6 +87,9 @@ export function PomoNode({
     return () => ro.disconnect();
   }, [inStation, bodyEl]);
   const bodyGap = inStation ? 10 : 16;
+  // A small Timer shows the time first (owner, 2026-12-10): the row under it goes
+  // and the actions become small round keys, so the figures keep their size.
+  const tight = compact >= 2;
 
   // Gear panel local UI state (Decision 22 F9).
   const [gearOpen, setGearOpen] = useState(false);
@@ -636,7 +639,7 @@ export function PomoNode({
               Start / Continue / Back to work record it. */}
           {/* window-frame.md, Timer A — one row under the time: the state as a small
               marker, the session dots, then what you are on. No line of words. */}
-          <div className="pomo-what" data-testid="pomo-what" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
+          <div className="pomo-what" data-testid="pomo-what" style={{ display: tight ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
           {oneFace && compact < 3 && (
             <span
               data-testid="pomo-pips"
@@ -745,7 +748,7 @@ export function PomoNode({
           {/* Observe mode: Start → (Break ⇄ Back to work) → Stop. Work and
               breaks are both recorded spans; there is no pause. */}
           {/* window-frame.md — the standard footer row: the main button(s). */}
-          <div className={`kw-foot pomo-foot${away ? ' pomo-foot--tall' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
+          <div className={`kw-foot pomo-foot${away ? ' pomo-foot--tall' : tight ? ' pomo-foot--tight' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
           {away ? (
             <div
               data-testid="pomo-away"
@@ -833,7 +836,7 @@ export function PomoNode({
                   : 'Stop — record this span and end'}
               >
                 <PomoIcon kind={state.status === 'idle' || state.status === 'done' ? 'play' : 'stop'} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="pomo-btn__text" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {state.status === 'idle' || state.status === 'done'
                     ? continueName ? `Continue ${truncate(continueName, 18)}` : 'Start'
                     : 'Stop'}
@@ -893,7 +896,7 @@ export function PomoNode({
                 title={primaryTooltip(state.status)}
               >
                 <PomoIcon kind={state.status === 'running' ? 'pause' : state.status === 'break' ? 'skip' : 'play'} />
-                {buttonLabel}
+                <span className="pomo-btn__text">{buttonLabel}</span>
               </button>
             </div>
           )}

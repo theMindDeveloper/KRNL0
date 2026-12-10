@@ -368,7 +368,7 @@ const TONAL_DARK: TokenMap = {
   '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'color-mix(in srgb, var(--acid) 86%, #ffffff)', '--btn-primary-fg': 'var(--ink-on-bright, #10130a)',
   '--k-status-bg': '#0b0c0e', '--k-now': 'var(--acid)', '--k-now-ink': '#10130a',
   '--k-cal-grid': '#2a2b30', '--k-cal-today': 'rgba(236, 238, 242, 0.03)',
-  '--k-mother-radius': '26px',
+  '--k-mother-radius': '30px',
   '--k-clock-face': '#24252a', '--k-clock-track': '#2e2f35', '--k-clock-tick-major': '#d4d6dc', '--k-clock-tick-minor': '#45474e',
   '--k-clock-num': '#a7abb3', '--k-clock-hand': '#eceef2', '--k-clock-readout': '#a7abb3',
   // themes-2026.css: the chosen pill, the ground events are mixed into, the Timer pill, each window's dot.
@@ -378,7 +378,7 @@ const TONAL_DARK: TokenMap = {
   '--k-pop-bg': '#232428', '--k-pop-line': 'rgba(236, 238, 242, 0.06)', '--k-pop-shadow': '0 18px 48px rgba(0, 0, 0, 0.55)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
   '--k-pop-fill': '#2c2d32', '--k-pop-ctl': '#38393f', '--k-pop-sel': '#41434a', '--k-ctl-radius': '999px',
   // window-frame.md, "Sizes per style": one control height in a header, segments a step smaller, the footer's inset.
-  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px',
+  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px', '--k-inner-radius': '18px',
 };
 const TONAL_LIGHT: TokenMap = {
   ...AN_THEMED, ...QUIET, ...YOUR_ACCENT_LIGHT,
@@ -391,7 +391,7 @@ const TONAL_LIGHT: TokenMap = {
   '--btn-primary-bg': 'var(--acid)', '--btn-primary-bg-hover': 'color-mix(in srgb, var(--acid) 86%, #000000)', '--btn-primary-fg': 'var(--ink-on-bright, #10130a)',
   '--k-status-bg': '#e4e5ea', '--k-now': 'var(--acid-ink)', '--k-now-ink': '#ffffff',
   '--k-cal-grid': '#e6e7ea', '--k-cal-today': 'rgba(23, 24, 28, 0.025)',
-  '--k-mother-radius': '26px',
+  '--k-mother-radius': '30px',
   '--k-clock-face': '#f1f2f4', '--k-clock-track': '#e4e5e9', '--k-clock-tick-major': '#33353b', '--k-clock-tick-minor': '#c4c6cc',
   '--k-clock-num': '#55585f', '--k-clock-hand': '#17181c', '--k-clock-readout': '#55585f',
   '--k-sel': '#ffffff', '--k-ev-base': '#ffffff', '--k-pill-bg': '#eeeff2', '--k-pill-track': 'rgba(23, 24, 28, 0.08)',
@@ -399,7 +399,7 @@ const TONAL_LIGHT: TokenMap = {
   '--k-pop-bg': '#ffffff', '--k-pop-line': 'rgba(23, 24, 28, 0.06)', '--k-pop-shadow': '0 18px 44px rgba(23, 24, 28, 0.16)', '--k-pop-radius': '24px', '--k-pop-radius-sm': '18px',
   '--k-pop-fill': '#f1f2f4', '--k-pop-ctl': '#e4e5e9', '--k-pop-sel': '#e8e9ed', '--k-ctl-radius': '999px',
   // window-frame.md, "Sizes per style": one control height in a header, segments a step smaller, the footer's inset.
-  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px',
+  '--k-ctl-h': '34px', '--k-seg-h': '28px', '--k-foot-inset': '12px', '--k-inner-radius': '18px',
 };
 
 /**

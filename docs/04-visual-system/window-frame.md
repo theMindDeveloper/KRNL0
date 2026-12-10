@@ -187,3 +187,10 @@ Every control in a header is **one height**: keys, switches, the Calendar's fiel
 - **The any-time band** is part of the day-names band (no line between them, no column lines); its icon shows only when the week has something with no hour.
 - **Tonal corners:** continuous (Apple) corners on the windows: a 26 px arc eased into the edges; inner corners nest (window radius minus the 12 px gap: 14 px for the footer field and Timer buttons, both 44 px tall).
 - **Grips** to move a window appear when you move over it; **the divider** between Station windows is a short rounded grip, not a full-height line.
+
+## Corners, the small Timer and the Terminal (owner, 2026-12-10)
+
+- **Tonal corners are a hybrid:** the old corner's size (a 30 px arc, so it reads as large as the old 26 px round corner) with Apple's eased ends. Everything at a window's bottom uses one nested radius, the window's minus the gap: `--k-inner-radius` 18 px (add fields, every Timer key, Log past time).
+- **The Timer's time stands on the window** (Tonal drew a pill behind it).
+- **A small Timer shows the time first:** below ~295 px of height the row under the time goes and the actions become small round keys with their icons; words and text-only keys step aside.
+- **The Terminal** has the standard header (dot, Terminal, the shell or your title as context, one menu with Copy, Paste, Select all, Clear); the shell is a dark well inside the window with nested corners; one quiet line (KRNL0, the version, `krnl help`) replaces the block logo; a shell that ended says so in one chip. No traffic lights, no LIVE badge.
