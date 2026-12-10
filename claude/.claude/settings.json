@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/Documents/krnl0/**)",
+      "Edit(~/Documents/krnl0/**)",
+      "Read(~/AppData/Roaming/krnl0/**)",
+      "Read(~/Library/Application Support/krnl0/**)",
+      "Read(~/.config/krnl0/**)"
+    ]
+  }
+}

@@ -34,6 +34,10 @@ export function claudeArgs(resume?: string): string[] {
     '--verbose',
     '--include-partial-messages',
     // Only krnl: it can read and change the board, nothing else on the computer.
+    // Decision 73: no file tools either (they need no permission in -p mode), so
+    // it cannot open board.json and reads the board only through krnl, which
+    // leaves Google Calendar data out.
+    '--tools', 'Bash',
     '--allowedTools', 'Bash(krnl:*)',
     '--append-system-prompt', ORB_STYLE,
     ...(resume && isSessionId(resume) ? ['--resume', resume] : []),

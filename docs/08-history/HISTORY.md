@@ -4101,3 +4101,17 @@ Typecheck clean; all tests pass (354 files).
 - v0.20.0 published on GitHub with the Windows installer, `latest.yml`, the web app, and the Mac `.dmg` built on the owner's Mac. Installed apps update from it.
 - The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged. 0.3.1's release build stopped at `npm audit` (minimatch, low, GHSA-3924-r96c-gp9w) and was never released; the fix shipped as server **0.3.2** (krnl0-server PR #43), published with `:latest` on the signed digest from its `release.json`.
 - No website change and no in-app What's new slides this time (owner, 2026-12-09).
+
+---
+
+## [2026-12-10] — Google Calendar data never reaches an AI tool (Decision 73)
+
+**Type:** Feature (privacy)
+**PRs/Commits:** branch `TMD/google-oauth-verification-384930`
+**Files changed:** `src/shared/calsync/googlePrivacy.ts` (new), `src/sys/SysFacade.ts`, `src/main/ipc/handlers.ts`, `src/main/assistant/askClaude.ts`, `claude/CLAUDE.md`, `claude/.claude/settings.json` (new), `.gitignore`, `electron-builder.json`, `tests/unit/main/googlePrivacy.test.ts` (new), `docs/03-architecture/decisions.md`, `docs/06-requirements/calendar-sync.md`
+
+**Summary:**
+- Google's OAuth review asked whether Google user data reaches AI services that may train on it. `krnl board show --json` printed Google events, and the assistant could open `board.json` with Claude Code's file tools.
+- `SysFacade.run` now leaves Google data out of every command's reply outside the window: a Google calendar reads "Google calendar" with no events, a record or line about a Google event is left out (with a one-line note), and names a Google sign-in lists are hidden. Events made in KRNL0, iCloud and address links are unchanged. The window's own `sys:run` still shows everything.
+- The assistant beside the board starts Claude Code with `--tools Bash` (krnl only), so it cannot read files. The shipped Claude instructions say never to read board files, and `claude/.claude/settings.json` denies reading the board folder.
+- Requirement F23 / NF10 / UC-C7 with Gherkin scenarios; Decision 73. Website privacy page updated in krnl0-website PR #25 (merge after the release).

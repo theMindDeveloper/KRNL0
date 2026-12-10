@@ -9,10 +9,12 @@
     "out/**/*",
     "bin/**/*",
     "build/icon.*",
-    "claude/**/*"
+    "claude/**/*",
+    "claude/.claude/**/*"
   ],
   "asarUnpack": [
-    "claude/**/*"
+    "claude/**/*",
+    "claude/.claude/**/*"
   ],
   "afterPack": "build/afterPack.js",
   "publish": [

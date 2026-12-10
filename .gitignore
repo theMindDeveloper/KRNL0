@@ -22,6 +22,8 @@ Thumbs.db
 
 # Claude Code internal
 .claude/
+# Decision 73: the in-app Claude's settings ship with the app (it may not open board.json).
+!claude/.claude/
 .agents/
 skills-lock.json
 CLAUDE.md
