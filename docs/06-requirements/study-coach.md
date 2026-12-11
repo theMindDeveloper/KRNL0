@@ -12,7 +12,7 @@ KRNL0 already records how you work: every block, every break, its tag, the plan,
 
 | Signal | Where it lives | What the coach takes from it | Tier |
 |---|---|---|---|
-| Work and break spans | Time log, `<boardDir>/timelog/YYYY-MM.jsonl`, `span.closed` / `span.edited` / `span.retagged` / `span.deleted` / `history.cleared` (Decision 35), folded by `foldTimeLog` into `FoldedSpan` | Blocks, breaks, tags, tasks, time of day, minutes per day | Timer |
+| Work and break spans | Time log of the open board, `<boardDir>/timelog/YYYY-MM.jsonl` (per board, Decision 49), `span.closed` / `span.edited` / `span.retagged` / `span.deleted` / `history.cleared` (Decision 35), folded by `foldTimeLog` into `FoldedSpan` | Blocks, breaks, tags, tasks, time of day, minutes per day | Timer |
 | Timer settings and mode | Pomo mother node state/config on the board: `PomoConfig.sessionMin`, `shortBreakMin`, `longBreakMin`, `longBreakEvery`, `mode` (`pomodoro` / `observe`); `PomoState.history[].completed` | The block length set at the time (see F4), whether a block reached its threshold | Timer |
 | The running block | Pomo `PomoState` (`status`, `startedAt`, `sessionWorkSec`, `label`, `tag`, `activeTaskId`), passed by the renderer like `LiveSpanInput` (health F35) | Live suggestions (break now) | Timer |
 | Plans | Time log `plan.set` / `plan.cleared`; task `scheduledFor`, `plannedMin`, `tag` | Today's planned work, which tasks are hard, free time inside your best hours | Timer |
@@ -40,8 +40,8 @@ KRNL0 already records how you work: every block, every break, its tag, the plan,
 |---|---|
 | F1 | **Sources and tiers.** The coach reads the sources in the table above through one pure input object (`CoachInput`, F35). Each suggestion kind declares the tier it needs; a missing source turns off only what needs it. The output says which tier it ran at (`tier: 'timer' \| 'sleep' \| 'watch'`). |
 | F2 | **Only real, clean history teaches it.** Spans come from the folded time log, so edits, retags, deletions and "Clear focus history" are already applied. Manual spans (`manual: true`) count for minutes per day and hours of the day but not for block length or breaks (their target and exact times are unknown). Work spans over 4 hours (a timer left running) are left out ⟦product default⟧. Demo health data (health F16) is never learned from: with demo data the coach computes a sandboxed answer marked `demo: true` and writes nothing to its log. Live effort is used only when its newest minute is at most 10 minutes old (`dataAgeMin`, ⟦R8⟧); otherwise live rules fall back to time. |
-| F3 | **Blocks.** A block is one stretch of work: consecutive work spans on the same local day with gaps under 3 minutes between them (a pause, a quick retag) ⟦product default⟧. A block carries: start, minutes worked, minutes from start to end, dominant tag and task, target length (F4), mode, the break after it (minutes until the next block the same day, `null` when over 60 minutes or the last block of the day), the minutes of focus already done that day before it started, and with a watch its load, its load in the last 10 minutes, whether it crossed your climb point, and its recovery. Blocks under 10 minutes are "abandoned" when a break or nothing follows and still count as abandoned blocks of their target. |
-| F4 | **The target length of a block.** What the timer was set to when the block ran, from (1) a new optional `targetMin` on `span.closed`, written by the Pomo when it closes a work span in pomodoro mode (additive, older entries and older apps simply lack it, no schema bump; **owner decision O1**), else (2) the Pomo history record with the same id (`completed` tells whether it reached the threshold), else (3) the `sessionMin` the coach saw in force at that time (its log records `config.seen` whenever the setting changes, F37), else unknown. Observe-mode blocks have no target. Blocks with an unknown target count for hours, volume and breaks, not for block length. |
+| F3 | **Blocks.** A block is one stretch of work: consecutive work spans on the same local day with gaps under 3 minutes between them (a pause, a quick retag) ⟦product default⟧. A block carries: start, minutes worked, minutes from start to end, dominant tag and task, target length (F4), mode, the break after it (minutes until the next block the same day, `null` when over 60 minutes or the last block of the day), the minutes of focus already done that day before it started, and with a watch its load, its load in the last 10 minutes, whether it crossed your climb point, and its recovery. Blocks under 10 minutes are "abandoned" when a break or nothing follows and still count as abandoned blocks of their target. Blocks on a go-easy day (F18) are left out of block length and break length (bad days would make short blocks look worse) and count only for go easy's own verdict; experiment days (F33) count normally, because their length was assigned by lot. |
+| F4 | **The target length of a block.** What the timer was set to when the block ran, from (1) a new optional `targetMin` on `span.closed`, written by the Pomo when it closes a work span in pomodoro mode (additive, older entries and older apps simply lack it, no schema bump; **owner decision O1**), else (2) the Pomo history record with the same id (a `span.closed` is written from the Pomo history record and carries its id; `completed` tells whether it reached the threshold), else (3) the `sessionMin` the coach saw in force at that time (its log records `config.seen` whenever the setting changes, F37), else unknown. Observe-mode blocks have no target. Blocks with an unknown target count for hours, volume and breaks, not for block length. |
 | F5 | **A good block.** In pomodoro mode: it ran at least 90 % of its target ⟦R5⟧ and was not abandoned. In observe mode: it ran at least 20 minutes ⟦R5⟧. Other outcomes kept per block: the break after it, whether the next block was good, and with a watch whether its last 10 minutes were very high (load ≥ 75, ⟦R7⟧). |
 
 ### Personal models
@@ -49,7 +49,7 @@ KRNL0 already records how you work: every block, every break, its tag, the plan,
 | # | Requirement |
 |---|---|
 | F6 | **Running counts that forget slowly.** Every model is a set of running counts over blocks (or days), each weighted `w = 0.5^(age in days / H)`, half-life `H` = 21 days ⟦R1⟧, so last week counts about twice as much as three weeks ago. Rates (a block was good) are a Beta count `a`, `b` started from your own overall rate with a weight of 4 blocks (`a0 = 4m`, `b0 = 4(1 − m)`, `m` = your decayed good-block rate over all blocks), so one lucky block never decides anything. Amounts (effort, minutes) are a weighted mean and variance. The effective amount of data is `n_eff = (Σw)² / Σw²`. Comparing two options uses the normal approximation of the difference of their means: `P(better) = Φ(Δ / sd)`. No randomness anywhere: the same input always gives the same output. |
-| F7 | **Block length.** For each target length you have used (rounded to 5 minutes, 15 to 90 ⟦R4⟧): `p(L)` = chance a block of that length is good (F6), and **good focus per hour** `G(L) = 60 · p(L) · L / (L + B(L))`, where `B(L)` is your median break after blocks of that length (else your short-break setting). With a watch `G(L)` is multiplied by `1 − λ · h(L)`, `h(L)` the share of those blocks whose last 10 minutes were very high, `λ` = 0.5 ⟦R7⟧. An option needs `n_eff ≥ 6` ⟦R3⟧. The best length is the one with the highest `G`; it is suggested only per F14. In observe mode the same model runs on how long blocks actually lasted, and its answer is used only by break now (F15). |
+| F7 | **Block length.** For each target length you have used (rounded to 5 minutes, 15 to 90 ⟦R4⟧): `p(L)` = chance a block of that length is good (F6), and **good focus per hour** `G(L) = 60 · p(L) · L / (L + B(L))`, where `B(L)` is your median break after blocks of that length (else your short-break setting). With a watch `G(L)` is multiplied by `1 − λ · h(L)`, `h(L)` the share of those blocks whose last 10 minutes were very high, `λ` = 0.5 ⟦R7⟧. An option needs `n_eff ≥ 6` ⟦R3⟧. The best length is the one with the highest `G`; it is suggested only per F14. In observe mode the same model runs on how long blocks actually lasted, and its answer is used only by break now (F15). **One length only** (the usual case: you always use 25): the evidence at that length decides. Its *run-over rate* (blocks that went 5 minutes or more past the target, Extend included, since F3 merges them) and its *early-stop rate* (blocks stopped under 90 % of the target): when either is above 30 % with `P ≥ 0.9` ⟦R4⟧, the coach proposes to **try** one step (10 minutes ⟦R4⟧) in that direction (F14). The try is then judged like any change (F30). |
 | F8 | **Best hours.** Per hour of the local day (06 to 23): the decayed good-block rate of blocks starting in that hour (timer tier) and, with a watch, the average effort while working (`bestHoursOf`, health F31). An hour needs `n_eff ≥ 4` blocks ⟦R12⟧ (or 30 measured minutes for effort). The best window is the 2 to 3 hours with every hour known and the best average (highest good-block rate; with a watch, lowest effort among hours whose good-block rate is not below your average). Your hardest kind of work is F11's. |
 | F9 | **Break length.** Breaks between two blocks on the same day, in bins under 3, 3 to 7, 8 to 12, 13 to 20 and 21 to 40 minutes ⟦R6⟧. Outcome: the next block was good; with a watch also its recovery. The best break is the shortest bin within 5 points of the best bin's rate ⟦R6⟧ (short breaks keep the day moving, so ties go to the shorter one). |
 | F10 | **Sleep and readiness** (sleep tier). Next-day good-block rate and, with a watch, next-day effort by hours slept (the bins of health F34, 4 nights per bin ⟦R10⟧); your sleep need (the shortest bin within 6 % of the best, health F34); your usual sleep start (median over 28 nights); today's readiness (`readinessFor`). |
@@ -63,14 +63,14 @@ Each suggestion has a **kind**, a **moment** when it may appear, the **tier** it
 
 | # | Kind | Moment | Tier | Trigger | Gain | Action | Words (example) |
 |---|---|---|---|---|---|---|---|
-| F14 | `block.length` | When a block ends, the timer is idle, Patterns, brief | Timer | Pomodoro mode; best `L*` differs from the current setting by ≥ 5 min; `G(L*) − G(current) ≥ 3` good-focus minutes per hour ⟦R14⟧; `P(better) ≥ 0.9` ⟦R14⟧. A change is at most ±15 minutes from the current setting ⟦R4⟧; never over 90 ⟦R9⟧ | `ΔG / 10`, at most 1 | `krnl pomo config --session L` | "Try 40-minute blocks." Why: "Your 40-minute blocks ran their course 82 % of the time, your 25-minute ones 61 %. That is about 6 more minutes of focus an hour (31 blocks, last 3 weeks)." |
-| F15 | `break.now` | While a block runs, not before minute 20 ⟦R8⟧ | Timer (watch adds effort) | Observe mode past your best length (F7), or pomodoro mode extended past its target by 10 minutes ⟦R8⟧, or (watch, fresh reading) effort high or more for 10 minutes and above your usual session at this minute (`usualOf`) ⟦R8⟧, or past your climb point (health F32) | `0.5 + (minutes past the trigger) / 30`, at most 1 | `krnl pomo break` (the timer's Break) | "A break fits now." Why: "You have worked 52 minutes. Your blocks usually go best when you stop around 45." / "Your effort has been high for 10 minutes." With a watch the card also offers **Breathe** (health F41). |
+| F14 | `block.length` | When a block ends, the timer is idle, Patterns, brief | Timer | Pomodoro mode, and either (a) compare: best `L*` differs from the current setting by ≥ 5 min, `G(L*) − G(current) ≥ 3` good-focus minutes per hour ⟦R14⟧, `P(better) ≥ 0.9` ⟦R14⟧; or (b) try: the one-length rule of F7. A change is at most ±15 minutes from the current setting ⟦R4⟧; never over 90 ⟦R9⟧ | (a) `ΔG / 10`, at most 1; (b) `0.4` | `krnl pomo config --session L` | (a) "Try 40-minute blocks." Why: "Your 40-minute blocks ran their course 82 % of the time, your 25-minute ones 61 %. That is about 10 more minutes of focus an hour (31 blocks, last 3 weeks)." (b) "Your blocks often run past 25 minutes. Try 35?" Why: "14 of your last 20 blocks went on after the bell." |
+| F15 | `break.now` | While a block runs, not before minute 20 ⟦R8⟧ | Timer (watch adds effort) | Observe mode past your best length (F7), or pomodoro mode extended past its target by 10 minutes ⟦R8⟧, or (watch, fresh reading) effort high or more for 10 minutes and above your usual session at this minute (`usualOf`) ⟦R8⟧, or past your climb point (health F32) | `0.5 + (minutes past the trigger) / 30`, at most 1 | `krnl pomo break` in pomodoro mode; `krnl pomo stop` in observe mode (it has no breaks, only Start and Stop) | "A break fits now." Why: "You have worked 52 minutes. Your blocks usually go best when you stop around 45." / "Your effort has been high for 10 minutes." With a watch the card also offers **Breathe** (health F41). |
 | F16 | `break.length` | Timer idle, Patterns, brief | Timer | Your short-break setting is outside the best bin (F9); its rate beats the setting's bin by ≥ 8 points ⟦R6⟧ with `P ≥ 0.9` | `Δrate / 20` | `krnl pomo config --short B` | "Take 10-minute breaks." Why: "After breaks of 8 to 12 minutes your next block went well 80 % of the time; after under 3 minutes, 55 % (40 breaks)." |
 | F17 | `hard.best` | Planning: the first look at the day, or up to 30 minutes before your best hours, if today has open work of your hardest kind (F11) not placed in them | Timer (watch sharpens it) | Best hours known (F8) and at least 45 free minutes inside them today (no event, no plan) | `0.6` | `krnl task schedule <task> --at <YYYY-MM-DDTHH:MM>` into the free slot | "Put 'Thesis chapter' at 09:00." Why: "Writing is your hardest work, and your blocks go best from 09:00 to 12:00." |
 | F18 | `day.easy` | The first look at the day | Sleep | Readiness `strained`, or last night ≥ 60 minutes under your usual ⟦R11⟧, and your next-day rate after such nights is lower (F10) | `0.8` | Shorter blocks for today only: the coach runs `krnl pomo config --session S` and puts the old value back the next morning (`S` = ⅔ of your setting, at least 20 ⟦R11⟧) | "Go easy today: 25-minute blocks." Why: "You slept 5 h 40, an hour under your usual. After short nights your long blocks finish less often." |
 | F19 | `day.enough` | When a block ends, after your day's limit (F12) | Timer | Focus today is past the limit and the last two blocks were not good, or (watch) the last block's effort was very high | `0.5` | None (Okay) | "You have done a lot today." Why: "After about 4 hours of focus your blocks rarely go well (2 of 9). Tomorrow's first block is usually a good one." |
 | F20 | `sleep.tonight` | From 2 hours before your usual sleep start ⟦R10⟧, once | Sleep | Sleep need known (F10) and tomorrow is heavy: planned work ≥ your 75th-percentile day, or an event tagged exam-like ⟦R10⟧, or last night was short | `0.4`, `0.7` before a heavy day | None (Okay) | "Aim for 7 h+ tonight." Why: "Tomorrow has 4 h planned. After nights over 7 h your next day goes easier." |
-| F21 | `experiment.offer` | Patterns, brief; never while a block runs | Timer | Two block (or break) lengths are both plausible but too close to call (`0.3 < P(better) < 0.9`) or only your current one has data while a watch shows your climb is ≥ 15 minutes past it; no experiment in the last 30 days | `0.3` | `krnl coach experiment start block.length --a 25 --b 40` | "Not sure if 25 or 40 suits you better. Try both for 10 days?" |
+| F21 | `experiment.offer` | Patterns, brief; never while a block runs | Timer | Two block (or break) lengths both have data (`n_eff ≥ 6`) but are too close to call (`0.3 < P(better) < 0.9`); or only your current length has data and a try (F7) was answered Not now, or a watch shows your climb is ≥ 15 minutes past your setting; no experiment in the last 30 days | `0.3` | `krnl coach experiment start block.length --a 25 --b 40` | "Not sure if 25 or 40 suits you better. Try both for 10 days?" |
 
 | # | Requirement |
 |---|---|
@@ -80,8 +80,22 @@ Each suggestion has a **kind**, a **moment** when it may appear, the **tier** it
 
 | # | Requirement |
 |---|---|
-| F23 | **Score.** A candidate whose moment does not match the surface (F24) or whose gates fail is dropped. The rest score `gain × certainty × trust × freshness`: `certainty = clamp((P − 0.8) / 0.2, 0, 1)`; `trust` = 0.5 + the kind's helped rate (F31), 1.0 at first; `freshness = 0.5^(times this kind was dismissed in the last 30 days)`. Ties go in this order: break now, go easy, block length, hardest work, break length, enough for today, sleep tonight, experiment. The confidence word: `high` when `P ≥ 0.97` and `n_eff` ≥ twice the minimum, `medium` when `P ≥ 0.9`, else `low` ⟦R14⟧. The window never shows `low`; the CLI does with `--all`. |
-| F24 | **Surfaces and limits.** The output lists suggestions per surface: `now` (the running block: at most 1), `today` (at most 1), `patterns` (at most 2), `brief` (at most 2). A suggestion appears when its score reaches 0.25 and stays while it is above 0.15 for the same moment ⟦product default⟧, so it does not flicker as numbers move. "Nothing to say" is a normal answer (`suggestions: []`). |
+| F23 | **Gates decide, the score ranks.** A candidate is *eligible* when its moment matches the surface (F24), its trigger holds (F14 to F21) and its own `P` reaches its gate (below); nothing else can keep an eligible suggestion out except the quiet rules (F25 to F28). Eligible candidates are ranked by `gain × certainty × trust × freshness`: `certainty` per kind as below; `trust` = 0.5 + the kind's helped rate (F31), 1.0 at first; `freshness = 0.5^(times this kind was dismissed in the last 30 days)`. Ties go in this order: break now, go easy, block length, hardest work, break length, enough for today, sleep tonight, experiment. Each kind's `P` and `certainty` are in the table below. The confidence word: `high` when `P ≥ 0.97` and `n_eff` ≥ twice the minimum, `medium` when `P ≥ 0.9` ⟦R14⟧; observations (break now) and experiment offers are `medium` by definition. Candidates under their gate are `low`: never in the window, listed by `coach list --all` with why. |
+
+| Kind | Its `P` (gate) | `certainty` |
+|---|---|---|
+| block length | (a) `P(G(L*) > G(current))`; (b) `P(run-over or early-stop rate > 30 %)` (≥ 0.9) | `P` |
+| break now | Pomodoro overrun and fresh effort are observations (no gate); observe mode: `P(blocks ended past this length were followed by worse blocks)` (≥ 0.9) | 1 for observations, else `P` |
+| break length | `P(best bin's rate > the setting's bin)` (≥ 0.9) | `P` |
+| hardest work | the smaller of `P(best hours beat your other hours)` and `P(the hardest kind differs from your average)` (≥ 0.9) | `P` |
+| go easy | `P(next-day rate after such nights is lower)` (≥ 0.9) | `P` |
+| enough for today | `P(the rate past your limit is lower)` (F12, ≥ 0.9) | `P` |
+| sleep tonight | `P(next day is easier above your sleep need than below it)` (≥ 0.9) | `P` |
+| experiment | none: it is offered *because* the answer is unclear | `1 − abs(2P − 1)` (highest at P = 0.5); 0.5 for one-length evidence |
+
+| # | Requirement |
+|---|---|
+| F24 | **Surfaces and limits.** The output lists suggestions per surface: `now` (the running block: at most 1), `today` (at most 1), `patterns` (at most 2), `brief` (at most 2). Once shown, a suggestion stays for the rest of its moment while its `P` stays within 0.05 of its gate and its trigger holds ⟦product default⟧, so it does not flicker as numbers move. "Nothing to say" is a normal answer (`suggestions: []`). |
 
 ### Staying quiet
 
@@ -105,7 +119,7 @@ Each suggestion has a **kind**, a **moment** when it may appear, the **tier** it
 | # | Requirement |
 |---|---|
 | F32 | **Start.** An experiment compares two block lengths or two break lengths. It starts only with your yes: the offer's action, or `krnl coach experiment start <block.length\|break.length> --a X --b Y [--days N]` (N from 8 to 20, default 10 ⟦R16⟧). One experiment at a time; `krnl coach experiment stop` ends it. |
-| F33 | **Schedule.** Days alternate between A and B in shuffled pairs (each pair is AB or BA), seeded from the experiment's id so it is the same on every run and every device. Each morning the coach sets the timer to that day's value (`krnl pomo config`), and the timer and Now show "Experiment, day 3 of 10: 40-minute blocks". A day without work does not count and adds a day, up to twice the planned length. The day's value counts as followed only if most of that day's blocks used it. |
+| F33 | **Schedule.** Days alternate between A and B in shuffled pairs (each pair is AB or BA), seeded from the experiment's id so it is the same on every run. Each morning the coach sets the timer to that day's value (`krnl pomo config`), and the timer and Now show "Experiment, day 3 of 10: 40-minute blocks". A day without work does not count and adds a day, up to twice the planned length. The day's value counts as followed only if most of that day's blocks used it. |
 | F34 | **Result.** After the last day: the day measure (`G` per day) of A days against B days, with an exact randomization test over every possible A/B assignment of those days (at most 184,756 for 20 days, cached; deterministic). The result in words: "40-minute blocks gave you about 5 more minutes of focus an hour than 25 (10 days). Keep 40?" with **Keep 40** / **Keep 25**, or "No clear difference: keep the one you like." The result also feeds F7's counts like any other blocks. |
 
 ### Output, one voice, storage
@@ -114,7 +128,7 @@ Each suggestion has a **kind**, a **moment** when it may appear, the **tier** it
 |---|---|
 | F35 | **The output object.** One pure function `coachOf(input: CoachInput): CoachOutput` (shape below) is the only thing the window, the timer, the CLI and the assistant's brief read. Its suggestions are the shared `Suggestion` slot of the analytics CLI standard, so `krnl analytics brief` and `krnl health brief` carry them in `data.suggestions` unchanged. |
 | F36 | **One voice.** The coach becomes the only part of KRNL0 that tells you to do something. The Health window's advice line (health F21, `adviceOf`) and the Now coach line (health F37) show the coach's suggestion for their surface; `adviceOf`'s rules move into the coach as break now, hardest work and block length. Health findings (`Finding.suggestion`) stay as descriptions; `krnl health brief` prints the coach's suggestions under `## What to try` and no longer prints the findings' own suggestions, so the window, the brief and `krnl coach` never disagree. |
-| F37 | **Its memory.** `<boardDir>/coach/log.jsonl`, append-only, one event per line (zod, `v: 1`, `id`, `at`): `shown`, `acted` (`applied`, `notNow`, `mute`), `unmuted`, `followed`, `verdict`, `config.seen`, `experiment.started`, `experiment.day`, `experiment.stopped`, `experiment.result`, `revertDue` / `reverted` (go easy), `reset`. The coach's state is folded from it. Everything else (models, candidates) is derived on read, never stored as truth. Each worktree has its own (`KRNL0_BOARD_DIR`, AGENTS.md rule 10). It is not sent to the KRNL0 server in v1 (**owner decision O4**). Shown events come only from the window and the timer, never from a CLI read: an assistant reading suggestions does not use up their cooldowns. |
+| F37 | **Its memory.** `<boardDir>/coach/log.jsonl`, append-only, one event per line (zod, `v: 1`, `id`, `at`): `shown`, `acted` (`applied`, `notNow`, `mute`), `unmuted`, `followed`, `verdict`, `config.seen`, `experiment.started`, `experiment.day`, `experiment.stopped`, `experiment.result`, `revertDue` / `reverted` (go easy), `healthForgotten`, `reset`. Every event says whether health fed it (`usesHealth`). The coach's state is folded from it; everything else (models, candidates) is derived on read, never stored as truth. **Who writes.** User answers (`acted`, `unmuted`, experiment start and stop, `reset`) come from the window through IPC `coach:act` or from `krnl coach` commands the user runs. `shown` comes only from the window and the timer, never from a CLI read, so an assistant reading suggestions does not use up their cooldowns. Derived events (`followed`, `verdict`, `config.seen`, `experiment.day`, `experiment.result`, `revertDue`, `reverted`) are written by the coach service in the main process when the fold shows one is due and missing; their id is a hash of their content, so writing twice is harmless. Without the app, CLI reads compute them on the fly and write nothing. **Where.** The memory belongs to the board like the time log it learns from (Decision 49: parked in `boards/<id>/coach/` with the board; **owner decision O8**); each worktree has its own (`KRNL0_BOARD_DIR`, AGENTS.md rule 10). It is not sent to the KRNL0 server in v1 (**owner decision O4**). **Forget.** `krnl health forget` appends `healthForgotten`; the fold then drops the words and numbers of every earlier event marked `usesHealth` (it keeps only that something was shown, for cooldowns). |
 | F38 | **Effort summaries.** So that months of history never re-read minute files, the health side keeps `<boardDir>/health/summaries.json`: per scored session, the fields the coach needs (`id`, start, end, tag, `load`, load in the last 10 minutes, the minute it crossed your climb, `recovery`). It is rebuilt for the days a sync touched, rebuilt in full when missing or when the baseline changes enough to matter, and deleted by `krnl health forget`. The coach reads it, never minute files. |
 
 ### The terminal and the assistant
@@ -122,7 +136,7 @@ Each suggestion has a **kind**, a **moment** when it may appear, the **tier** it
 | # | Requirement |
 |---|---|
 | F39 | **CLI** (AGENTS.md rule 8; the same JSON envelope, flags and glossary as the analytics CLI standard, `docs/06-requirements/analytics-cli.md` on the analytics-cli branch). `krnl coach` (the suggestions now, every surface), `coach list [--all] [--surface now\|today\|patterns]` (`--all` adds the candidates that did not make it, with why: gate, cooldown, muted, too unsure), `coach why <id>` (the evidence in numbers), `coach explain [<kind>\|<param>]` (every threshold and definition with its value and source, printed from the glossary the engine uses, NF7), `coach models` (your numbers: best length and its G, best hours, best break, day limit, sleep need, kinds of work, each with n and confidence), `coach history [--range N]` (what it said, what you did, verdicts), `coach apply <id>`, `coach dismiss <id> [--mute]`, `coach mute <kind>` / `unmute <kind>`, `coach experiment start\|status\|stop`, `coach on\|off`, `coach reset --yes` (forgets the log, keeps your data). Every read takes `--json` (bare JSON, `CoachOutput`). Writes go through the app when it runs and straight to the log otherwise (rule 5: never `board.json`; settings changes through `krnl pomo config`). |
-| F40 | **The assistant asks once, here too** (health F17). When an AI assistant runs a coach read and the user has not allowed health reads, the coach runs at the timer tier only: sleep and effort are left out of the computation, not just hidden, so no word of it ("after short nights") reaches the assistant. The output carries `withheld: ['health']` and one line: "Suggestions from your health data are hidden from the assistant until you allow it." It is not refused (exit code 0): timer data is not gated. This is stricter than dropping the suggestions marked `usesHealth`: a timer-only suggestion is also computed without effort, so nothing about health shapes what the assistant sees. Reads the user types are never gated. |
+| F40 | **The assistant asks once, here too** (health F17). When an AI assistant runs a coach read and the user has not allowed health reads, the coach runs at the timer tier only: sleep and effort are left out of the computation, not just hidden, so no word of it ("after short nights") reaches the assistant. The output carries `withheld: ['health']` and one line: "Suggestions from your health data are hidden from the assistant until you allow it." It is not refused (exit code 0): timer data is not gated. This is stricter than dropping the suggestions marked `usesHealth`: a timer-only suggestion is also computed without effort, so nothing about health shapes what the assistant sees. The same holds for `coach history`, `coach models`, `coach why` and the `verdicts` in the output: events and model fields marked `usesHealth` (sleep need, climb, effort-based best hours and hardest work, go easy and sleep verdicts) are left out of an assistant's read and counted in `withheld`. Reads the user types are never gated. |
 | F41 | **The brief.** `krnl coach --json` is what the in-app assistant reads to answer "how should I study today?". `krnl health brief` and `krnl analytics show --view summary` point to it. The assistant prompt (`Codex/AGENTS.md`) and the krnl0 skill say when to use it. |
 
 ### Where it shows (words only; designed later)
@@ -292,7 +306,7 @@ Every value below is a **provisional default** so the design is complete; the on
 ## Use Cases
 
 - **UC-C1 First weeks.** A new user records blocks for a week. `krnl coach` and Patterns say "Still learning your rhythm: 9 of 15 blocks" and nothing else.
-- **UC-C2 Longer blocks.** After four weeks of 25-minute blocks that keep running over with Extend and 40-minute ones that went well on busy days, a block ends and the timer shows "Next block: 40 min? · Use · Not now". The user presses Use; the timer is set to 40.
+- **UC-C2 Longer blocks.** The user has only ever used 25-minute blocks, and 14 of the last 20 ran past the bell with Extend. A block ends and the timer shows "Your blocks often run past 25 minutes. Try 35? · Use · Not now". The user presses Use; the timer is set to 35. Weeks later, with data at 25 and 35, the comparison rule (F14 a) can suggest 40.
 - **UC-C3 It looks like it helped.** Two weeks later, Patterns shows "Since you switched to 40-minute blocks, 78 % of them ran their course (61 % before). Looks like it helped."
 - **UC-C4 Break now, no watch.** In Observe mode the user is 52 minutes into "Thesis". Their blocks go best when they stop around 45. The timer shows "A break fits now · Take a break".
 - **UC-C5 Break now, with a watch.** Effort has been high for 10 minutes and above the usual curve at minute 35. Now's coach line: "Your effort has been high for 10 minutes · Take a break · Breathe".
@@ -385,6 +399,11 @@ Feature: Suggestions
     When a block ends
     Then "Try 40-minute blocks." is shown with the action "krnl pomo config --session 40"
 
+  Scenario: F14 One length only
+    Given I have only used 25-minute blocks and 14 of the last 20 ran 5 minutes or more past the bell
+    When a block ends
+    Then "Your blocks often run past 25 minutes. Try 35?" is suggested
+
   Scenario: F14 Never a big jump
     Given the best length is 60 and the timer is at 25
     Then the suggestion is 40
@@ -392,6 +411,10 @@ Feature: Suggestions
   Scenario: F15 Break now never too early
     Given effort has been high since minute 5
     Then no break-now suggestion appears before minute 20
+
+  Scenario: F15 Observe mode stops
+    Given observe mode and 52 minutes into a block past my best length of 45
+    Then break now offers "krnl pomo stop"
 
   Scenario: F15 Stale effort is not used
     Given the newest heart-rate minute is 25 minutes old
@@ -429,6 +452,10 @@ Feature: Suggestions
     Then no text or why contains bpm, ms, HRV, load or strained
 
 Feature: Ranking and quiet
+  Scenario: F23 Every kind can appear
+    Given each kind's trigger holds and its P is exactly at its gate
+    Then each kind is eligible and shown when no quiet rule stops it
+
   Scenario: F23 Kinds that do not help speak less
     Given block length suggestions had 0 helped verdicts out of 4
     Then their trust is below 1
@@ -438,9 +465,10 @@ Feature: Ranking and quiet
     Then Now shows only the highest scored
 
   Scenario: F24 No flicker
-    Given a suggestion shown with score 0.3
-    When its score drops to 0.2
-    Then it stays for this moment
+    Given a suggestion shown with P 0.91 against a gate of 0.9
+    When its P drops to 0.87 in the same moment
+    Then it stays
+    But at 0.84 it goes
 
   Scenario: F25 Daily cap
     Given 3 suggestions were shown today
@@ -499,6 +527,11 @@ Feature: Output and storage
     When an assistant runs "krnl coach"
     Then no "shown" event is written
 
+  Scenario: F37 Forget reaches the coach's memory
+    Given a go-easy verdict in the coach log
+    When I run "krnl health forget --yes"
+    Then "krnl coach history" no longer shows its words or numbers
+
   Scenario: F38 Forget removes summaries
     When I run "krnl health forget --yes"
     Then health/summaries.json is gone and the coach falls back to the timer tier
@@ -512,6 +545,11 @@ Feature: The terminal and the assistant
     Given the user has not allowed health reads
     When an assistant runs "krnl coach --json"
     Then the tier is "timer", withheld lists "health" and the exit code is 0
+    And "krnl coach history --json" run by the assistant leaves out every event marked usesHealth
+
+  Scenario: F41 The assistant's entry point
+    When I ask the assistant "how should I study today?"
+    Then it runs "krnl coach --json" and answers with the suggestions and their numbers
 
 Feature: Where it shows
   Scenario: F42 The timer without a watch
@@ -547,7 +585,9 @@ Feature: Speed
 - **O1** May the timer write the block's target length (`targetMin`) into the time log? It is an extra field older apps ignore, and it makes block-length learning exact from day one. Without it the coach relies on the timer's history and its own record of the setting.
 - **O2** Where should people without a watch see the coach? Proposed: a slim line under the timer face. Also on the Analytics Summary?
 - **O3** May **Use** change the timer setting in one click, and may an experiment set the timer each morning by itself?
-- **O4** Should the coach's memory (what you dismissed, experiments) follow you to your other devices through the KRNL0 server, or stay on each computer like health data?
+- **O4** Should the coach's memory (what you dismissed, experiments) follow you to your other devices through the KRNL0 server, or stay on each computer like health data? Note: the timer setting itself syncs, so an experiment run on one computer also changes the timer on the others; kept local, only the computer that started it sets the timer each morning.
 - **O5** A one-tap "How did that block go?" would make outcomes more accurate but asks you something after blocks. Proposed: no.
 - **O6** Coach on by default (quiet, at most 3 a day), or off until turned on?
 - **O7** Its name in the app: "Coach", "For you", or something else? The CLI is `krnl coach`.
+- **O8** Should the coach learn per board (like the time log: each board its own rhythm and memory) or per person (like health: one rhythm across boards)? Proposed: per board, since its data is the board's time log.
+- **O9** Habits are left out of v1 (they have a date but no time, and linking many habits to focus finds chance patterns). Want them in a later version ("On days you tick Walk, your afternoon blocks go better")?
