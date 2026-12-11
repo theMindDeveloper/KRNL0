@@ -35,6 +35,8 @@ export interface FoldedSpan {
   startedAt: string;
   endedAt: string;
   manual: boolean;
+  /** The timer's length when it ran (pomodoro work spans; study-coach F4). */
+  targetMin?: number;
   /** Whole minutes of the span (all of it, also the part outside the range). */
   minutes: number;
 }
@@ -160,6 +162,7 @@ export function foldTimeLog(
         spans.set(e.spanId, {
           spanId: e.spanId, taskId: e.taskId, taskText: e.taskText, tag: e.tag, kind: e.kind,
           startedAt: e.startedAt, endedAt: e.endedAt, manual: e.manual === true,
+          ...(typeof e.targetMin === 'number' ? { targetMin: e.targetMin } : {}),
           minutes: Math.max(0, Math.round((endMs - startMs) / 60_000)),
           deleted: false,
         });
