@@ -3,6 +3,7 @@
 // data quality first, then the numbers, then the findings with their
 // evidence, then where to dig. Never raw minute lists. Pure.
 
+import { hhmm, meaningOf, type HealthMeaning } from './meaning';
 import type { HealthReport, DaySummary } from './engine';
 import { fmtH, type Readiness } from './readiness';
 import type { SessionBin, SessionScore } from './session';
@@ -57,11 +58,24 @@ export function statusLines(st: HealthState, storedDays: number): string[] {
 }
 
 /** F12: the brief, about 60 lines. */
+/** The window's answers (F29-F34), in the same words: what the data means for work. */
+export function meaningLines(m: HealthMeaning): string[] {
+  const L: string[] = ['## What it means for work (the Health window says the same)'];
+  L.push(`  today: ${m.verdict.title}${m.verdict.reasons.length ? ` (${m.verdict.reasons.map((x) => x.text).join('; ')})` : ''}`);
+  L.push(`  best hours: ${m.best ? `${hhmm(m.best.from)} to ${hhmm(m.best.to)} (calmest while working)` : 'not known yet'}`);
+  L.push(`  take a break after: ${m.breakAfter !== null ? `about ${m.breakAfter} minutes (effort starts climbing then)` : 'no climb seen yet'}`);
+  if (m.tags.length) L.push(`  effort by kind of work: ${m.tags.map((t) => `${t.tag} ${t.effort}`).join(' · ')}`);
+  L.push(`  sleep needed: ${m.sleepNeedH !== null ? `${m.sleepNeedH} h or more (shorter nights make the next day's work harder)` : 'not known yet'}`);
+  if (m.advice) L.push(`  now: ${m.advice.lead} ${m.advice.text}`);
+  return L;
+}
+
 export function briefText(r: HealthReport, st: HealthState, storedDays: number): string {
   const L: string[] = [];
   L.push(`# KRNL0 health brief · ${r.from} → ${r.to}`);
   L.push(DISCLAIMER);
   L.push('');
+  if (r.sessions.length) { L.push(...meaningLines(meaningOf(r, r.to))); L.push(''); }
   L.push('## Status');
   L.push(...statusLines(st, storedDays));
   L.push(`  data: heart rate on ${r.quality.daysWithHeartRate} days · ${r.quality.sessions} study sessions, ${r.quality.scored} scored, ${r.quality.insufficient} with too little heart-rate data${r.quality.workCoverage !== null ? ` · ${Math.round(r.quality.workCoverage * 100)}% of study minutes measured still` : ''}`);

@@ -11,6 +11,7 @@
 import { makeDemo } from '../../shared/health/synthetic';
 import { buildHealthReport } from '../../shared/health/engine';
 import { buildDayDetail } from '../../shared/health/dayDetail';
+import { meaningOf } from '../../shared/health/meaning';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 
 type Json = Record<string, unknown>;
@@ -166,7 +167,7 @@ function stressBoard(): Json {
     span('r8', at(15, 0, -4), at(16, 10, -4), 'work', null, ''),
   ];
   // Decision 73 — the Health window (hidden until the toolbar shows it; `?health=show` shows it).
-  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'day', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: new URLSearchParams(location.search).get('health') !== 'show' } });
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'today', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: new URLSearchParams(location.search).get('health') !== 'show' } });
   nodes.push({
     // Decision 32 — analytics is the seventh mother (slot 'main').
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
@@ -229,7 +230,7 @@ function richBoard(): Json {
 function freshBoard(): Json {
   seq = 0;
   const nodes = mothers();
-  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'day', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: true } });
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'today', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: true } });
   nodes.push({
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
     state: { view: 'estimates', rangeDays: 7, metric: 'taskCount', width: 540, height: 540, hiddenCards: [], pinnedCards: [], settingsOpen: false },
@@ -258,6 +259,7 @@ function previewHealth(date: string, rangeDays: number, off: boolean): unknown {
     storedDays: off ? 0 : demo.days.length,
     report,
     day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
+    meaning: meaningOf(report, date, now),
     stages,
   };
 }

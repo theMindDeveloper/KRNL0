@@ -4,6 +4,7 @@
 import type { HealthReport } from './engine';
 import type { SessionScore } from './session';
 import type { HealthState } from './types';
+import type { HealthMeaning } from './meaning';
 
 /** What the Health window draws for one local day (F21). */
 export interface HealthDayDetail {
@@ -29,6 +30,8 @@ export interface HealthWindowData {
   storedDays: number;
   report: HealthReport;
   day: HealthDayDetail;
+  /** What it means for work (F29-F34): verdict, session rows, advice, patterns. */
+  meaning: HealthMeaning;
   /** Sleep stage minutes per night of the report's days. */
   stages: Record<string, { deep: number | null; rem: number | null; light: number | null }>;
 }

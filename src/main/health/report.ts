@@ -12,6 +12,7 @@ import { BASELINE_DAYS, buildHealthReport, type HealthReport } from '../../share
 import { workSpansOf } from '../../shared/health/spans';
 import { utcDateOf } from '../../shared/health/minutes';
 import { buildDayDetail } from '../../shared/health/dayDetail';
+import { meaningOf } from '../../shared/health/meaning';
 import { DAY_MS, type WorkSpan } from '../../shared/health/types';
 import type { HealthDayDetail, HealthWindowData } from '../../shared/health/window';
 
@@ -80,6 +81,7 @@ export function healthWindowData(boardPath: string, opts: { date: string; rangeD
     storedDays: loaded.store.listDays().length,
     report: loaded.report,
     day: healthDayDetail(boardPath, to, loaded, now),
+    meaning: meaningOf(loaded.report, to, now),
     stages,
   };
 }

@@ -14,6 +14,7 @@ import { foldTimeLog } from '../../shared/timelog';
 import { addDaysYMD, isValidYMD, localYMD } from '../../shared/ymd';
 import { BASELINE_DAYS, buildHealthReport, prepare, type HealthReport } from '../../shared/health/engine';
 import { workSpansOf } from '../../shared/health/spans';
+import { meaningOf } from '../../shared/health/meaning';
 import { briefText, dayText, DISCLAIMER, localTime, readinessLine, sessionDetailText, sessionLine, statusLines } from '../../shared/health/digest';
 import { utcDateOf } from '../../shared/health/minutes';
 import { makeDemo } from '../../shared/health/synthetic';
@@ -209,6 +210,7 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
         const data = {
           note: DISCLAIMER, from: report.from, to: report.to, demo: report.demo, status: store.readState(), baseline: report.baseline, quality: report.quality,
           lastNight: [...report.days].reverse().find((d) => d.readiness.state !== 'unknown')?.readiness ?? null,
+          meaning: (({ rows: _rows, hours: _hours, through: _through, ...rest }) => rest)(meaningOf(report, report.to)),
           findings: report.findings, tags: report.tags,
           topSessions: report.sessions.filter((s) => s.status === 'scored').sort((a, b) => b.load! - a.load!).slice(0, 8).map(compactSession),
           days: report.days.map((d) => ({ date: d.date, focusMin: d.focusMin, sessions: d.sessions, meanLoad: d.meanLoad, sleepMin: d.sleepMin, restingHr: d.restingHr, hrv: d.hrv, readiness: d.readiness.state, readinessScore: d.readiness.score })),
@@ -377,7 +379,7 @@ export const HELP = [
   '  export --out <file.csv> [--range N]  every stored minute with its session',
   '  forget --yes                         delete stored health data',
   '  demo [--days N] [--yes]              synthetic data to try it without a watch (--yes replaces real stored data)',
-  '  window [--view v] [--range 14|30|90] [--stage lime|dark]   the Health window: Day, Nights or Patterns',
+  '  window [--view today|patterns] [--range 14|30|90] [--stage lime|dark]   the Health window: Today or Patterns',
   '  probe [--date YYYY-MM-DD]            raw Google answers for one day (checks the connection)',
   '  assistant [allow|deny|reset]         may the in-app assistant read your health data? (you are asked once)',
 ].join('\n');

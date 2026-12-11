@@ -48,16 +48,22 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | # | Requirement |
 |---|---|
 | F18 | **A window of its own.** A fixed window `mother-health` (like Analytics): Station toolbar toggle **Health**, Free canvas node (540 x 700), My layout, phone window slot, `krnl window show health`, `krnl show health`; `krnl health window --view … --range … --stage …` sets what it shows. Hidden by default in the Classic Station layout. Older boards get it by migration. |
-| F19 | **The frame standard.** Header: status dot, **Health**, the view switch **Day / Nights / Patterns**, Sync, Device and settings. Time row: the day (Day), the last 14 nights (Nights), 14 / 30 / 90 days (Patterns). No footer except when not connected. |
+| F19 | **The frame standard.** Header: status dot, **Health**, the view switch **Today / Patterns** (owner, 2026-12-11: what the data means for work, not technical numbers), Sync, Device. A time row under it (the day with ‹ › and Today; on Patterns the range 14 / 30 / 90 days). No footer unless not connected. |
 | F20 | **Every view fits its window.** Rows add up to the window: no clipping and no empty bands from a 300 px Station cell to a wide window. Wide windows (760 px and up) put the chart on the left and the device and sessions on the right. Short windows fold the device strip and put the stats in one row; long lists scroll inside their own panel; at 400 px and under the Day chart takes the height (every session stays a clickable label on it). Cards always fit whole. |
-| F21 | **Day.** The device panel (the Fitbit Air turning on the KRNL0-lime stage, name, last sync, battery, steps, heart rate now), four solid stat cards (Study, Load, Calm, Night), the heartline (5-minute heart rate, the calm line, each session's lift filled from calm to hot with its load badge, sleep and walks marked, a reading on hover), and the day's sessions (tag icon, time, length, bpm over calm, load pill). A session opens its card (5-minute bars, time, load, over calm, climb, came down after). |
-| F22 | **Nights.** Four stat cards (HRV, Resting, Sleep, Strained), 14 nights of sleep stages with the HRV line over its usual band and a readiness dot per night, and last night's reasons. |
-| F23 | **Patterns.** Four stat cards (Sessions, Load, Climbs at, Recovery), load by tag, where sessions start to climb (wide windows), and the findings with their confidence. |
+| F21 | **Today.** A verdict on the stage with the Fitbit Air ("A good day for deep work" / "A usual day" / "Go easy today", from last night's recovery and sleep) and why; one row per work session on the day's time axis, its strip going from light to strong as effort rises, with a sentence of what happened ("steady, then high after 50 min"); your best hours shaded and now marked; one advice line (take a break now, your best hours start at …, or what the day came to). Wide windows add **So far today** (worked, in your best hours, breaks, longest without a break). A session opens its card. |
+| F22 | **Words, not readings.** HRV, resting heart rate, "strained" and bpm are not shown in the window; they feed the verdict and the effort. Effort is one hue in four steps: calm, steady, high, very high. |
+| F23 | **Patterns.** Four answers as solid cards (Best hours, Break after, Drains you most, Sleep you need), each backed by a chart: effort by hour of the day (best window bracketed), effort through a session ("break here"), effort by kind of work, and effort the day after by hours slept. |
 | F24 | **Not connected.** The Fitbit Air on the lime stage, one sentence, **Connect Google Health** and **Use my own Google project** (the six steps, each with Open, and the key file found in Downloads). |
-| F25 | **Device card.** The Fitbit Air, battery, last sync, account, the assistant's access (**May read** / **Off**), the stage colour (Lime / Dark), **Sync now**, **Disconnect**. |
+| F25 | **Device card.** The Fitbit Air, battery, last sync, account, the assistant's access (**May read** / **Off**), the stage colour (Lime / Dark), **Sync now**, **Disconnect**. The session card says the session in words: time, effort, how it went, and whether you came back down quickly after. |
 | F26 | **The assistant's question (F17) in the window.** When the assistant asks for health data the Health window opens with the one-time card: what it reads, where it goes, **Allow** / **Not now**. |
-| F27 | **The device is a real render.** The Fitbit Air is a Blender model built from Google's product photos (`.design/health/blender/fitbit_air.py`), shown as a 36-frame turntable (24-frame close-up in the device strip) that turns slowly and follows a drag; still under reduced motion. |
-| F28 | **A guided tour.** `health` (Help, desktop only): the window, where to connect, the three views, what load and calm mean, and the assistant's question. Its steps make sense whether or not a watch is connected. |
+| F27 | **The device is a real render.** The Fitbit Air is a Blender model built from Google's product photos (`.design/health/blender/fitbit_air.py`), shown as one still render that comes a little closer once when it appears (owner, 2026-12-11: no turning, just a zoom); still under reduced motion. |
+| F28 | **A guided tour.** `health` (Help, desktop only): the window, where to connect, the two views, what effort and calm mean, and the assistant's question. Its steps make sense whether or not a watch is connected. |
+| F29 | **The verdict** (`meaningOf`, `src/shared/health/meaning.ts`): recovered → a good day for deep work; usual → hard work fits in your best hours; not recovered → go easy, short blocks; unknown → wear the watch tonight. Reasons name the sleep and the best hours. |
+| F30 | **Session rows.** Load per 10 minutes from the session's bins; the story names the first and the highest step and when it was reached. |
+| F31 | **Best hours.** Average load while working per hour of the day (an hour needs 30 measured minutes); the calmest window of three hours (else two) with every hour known. |
+| F32 | **Break after.** Five minutes before the climb point (F11), at least 20 minutes; load by 10 minutes into a session needs 3 sessions per point. |
+| F33 | **What drains you.** Kinds of work (tags with 2 or more scored sessions) by average effort. |
+| F34 | **Sleep you need.** Next-day effort by hours slept (under 6, 6 to 7, 7 to 8, 8 or more; 2 days per group); the need is the shortest group within 6% of the easiest. The assistant's brief opens with the same answers (`## What it means for work`). |
 
 ## Non-Functional Requirements
 
@@ -189,7 +195,20 @@ Feature: The Health window
   Scenario: F21 A past day
     Given demo data
     When I press Earlier day
-    Then the date reads yesterday and the heartline shows yesterday's sessions, walking left out
+    Then the date reads yesterday, each of yesterday's sessions has a row with its story
+    And the advice says what the day came to
+
+  Scenario: F29 The verdict
+    Given last night's recovery was "recovered"
+    Then Today opens with "A good day for deep work" and how I slept
+
+  Scenario: F31 Best hours
+    Given sessions over 30 days
+    Then Patterns shows the calmest three-hour window while working as Best hours, bracketed on the hour chart
+
+  Scenario: F34 Sleep you need
+    Given next-day effort is higher after nights under 7 hours
+    Then Sleep you need says 7 h+
 
   Scenario: F24 Not connected
     Given no Google account is connected
@@ -203,6 +222,6 @@ Feature: The Health window
 
   Scenario: F28 The tour
     When I start the Health tour from Help
-    Then it rings the window, the device button, the views and the stats in turn
+    Then it rings the window, the device button, the views and the session rows in turn
     And a part that is not shown yet (no views before connecting) rings the window instead
 ```

@@ -65,8 +65,8 @@ describe('labels and settings', () => {
   });
 
   it('health window sets the view, range and stage, and refuses nonsense (Decision 73)', async () => {
-    expect((await f.run(['health', 'window', '--view', 'nights', '--range', '90', '--stage', 'dark'])).ok).toBe(true);
-    expect(mother('health').state).toMatchObject({ view: 'nights', rangeDays: 90, stage: 'dark' });
+    expect((await f.run(['health', 'window', '--view', 'patterns', '--range', '90', '--stage', 'dark'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'patterns', rangeDays: 90, stage: 'dark' });
     expect((await f.run(['health', 'window', '--view', 'week'])).ok).toBe(false);
     expect((await f.run(['health', 'window', '--range', '7'])).ok).toBe(false);
     expect((await f.run(['health', 'window'])).ok).toBe(false);

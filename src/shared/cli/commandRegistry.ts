@@ -176,7 +176,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'export', usage: 'health export --out <file.csv> [--range N]', summary: 'Every stored minute with the session it belongs to' },
       { name: 'forget', usage: 'health forget --yes', summary: 'Delete the stored health data on this computer' },
       { name: 'demo', usage: 'health demo [--days N] [--seed n]', summary: 'Synthetic data (marked demo) to try it without a watch; not while connected' },
-      { name: 'window', usage: 'health window [--view day|nights|patterns] [--range 14|30|90] [--stage lime|dark]', summary: 'The Health window: its view, range and the device stage colour' },
+      { name: 'window', usage: 'health window [--view today|patterns] [--range 14|30|90] [--stage lime|dark]', summary: 'The Health window: its view, range and the device stage colour' },
       { name: 'probe', usage: 'health probe [--date YYYY-MM-DD]', summary: 'Raw Google answers for one UTC day, to check the connection' },
       { name: 'assistant', usage: 'health assistant [allow|deny|reset]', summary: 'May the in-app assistant read your health data? Asked once; only the user can change it (refused when an assistant runs it)' },
     ],

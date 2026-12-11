@@ -420,7 +420,7 @@ function healthMotherSeed(): Record<string, unknown> {
     kind: 'health',
     position: { x: 2520, y: 0 },
     isMother: true,
-    state: { view: 'day', rangeDays: 30, stage: 'lime' },
+    state: { view: 'today', rangeDays: 30, stage: 'lime' },
     config: { stationSlot: 'bottom-right-pre', stationHidden: true },
   };
 }

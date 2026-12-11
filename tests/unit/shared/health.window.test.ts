@@ -18,7 +18,7 @@ describe('F18 the Health window on the board', () => {
     const twice = migrateBoard(JSON.parse(JSON.stringify(once))) as { nodes: N[] };
     const h = once.nodes.filter((n) => n.id === 'mother-health');
     expect(h).toHaveLength(1);
-    expect(h[0]).toMatchObject({ kind: 'health', isMother: true, config: { stationHidden: true }, state: { view: 'day', rangeDays: 30, stage: 'lime' } });
+    expect(h[0]).toMatchObject({ kind: 'health', isMother: true, config: { stationHidden: true }, state: { view: 'today', rangeDays: 30, stage: 'lime' } });
     expect(twice.nodes.filter((n) => n.id === 'mother-health')).toHaveLength(1);
   });
 
@@ -42,8 +42,8 @@ describe('F18 boards saved before Health', () => {
 
 describe('health.set', () => {
   it('changes view, range and stage; ignores anything else', () => {
-    const s = healthSet(defaultHealthState(), { view: 'nights', rangeDays: 90, stage: 'dark' });
-    expect(s).toEqual({ view: 'nights', rangeDays: 90, stage: 'dark' });
+    const s = healthSet(defaultHealthState(), { view: 'patterns', rangeDays: 90, stage: 'dark' });
+    expect(s).toEqual({ view: 'patterns', rangeDays: 90, stage: 'dark' });
     expect(healthSet(s, { view: 'bogus', rangeDays: 7, stage: 'pink' })).toEqual(s);
   });
 });
