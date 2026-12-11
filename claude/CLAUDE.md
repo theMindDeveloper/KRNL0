@@ -190,7 +190,7 @@ See `skills/frame-grouping.md`.
 
 ### Analytics — reading the user's own data (Decision 74)
 
-Every analytics read follows one standard: `krnl analytics <read> [--range N | --from D --to D] [--json]`. **Start with `krnl analytics brief`**: focus, tasks, habits, tags, best hours, calendar time, data quality and the coach's suggestions on one page, with the drill-down commands at its end. Go deeper only as far as the question needs:
+Every analytics read follows one standard: `krnl analytics <read> [--range N | --from D --to D] [--json]`. **Start with `krnl analytics brief`**: focus, tasks, habits, tags, when you focus most, calendar time, data quality and the coach's suggestions on one page, with the drill-down commands at its end. Go deeper only as far as the question needs:
 
 ```
 krnl analytics brief [--range N | --from D --to D] [--compare]   # start here
@@ -310,10 +310,12 @@ krnl log tail|stats                 [--json]      # renderer-only
 ```
 
 ### Health: the watch beside study sessions (Decision 73)
-Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes; drill down only as far as the question needs. The user is asked once before you may read it (exit code 3 = ask them; never run `krnl health assistant allow` yourself). Read [`skills/health.md`](skills/health.md) before answering any health question.
+Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes (the finest is a session or an hour); drill down only as far as the question needs. Health columns in `analytics` reads follow the same OK: `sources.health` says `unasked` (ask), `denied` (don't) or `allowed`. The user is asked once before you may read it (exit code 3 = ask them; never run `krnl health assistant allow` yourself). Read [`skills/health.md`](skills/health.md) before answering any health question.
 ```
-krnl health brief [--range N] [--json]          # start here
-krnl health sessions|tags|insights|nights [--range N] [--json]
+krnl health brief [--range N | --from D --to D] [--json]   # start here (30 days)
+krnl health days|sessions|tags|insights|nights [range] [--json]
+krnl health explain [load|baseline|drift|readiness|…]        # what a number means
+krnl analytics series --by day|span --sources focus,health   # body beside work, habits, calendar (see skills/patterns.md)
 krnl health session <id> · health day [YYYY-MM-DD|today|yesterday]
 krnl health status · connect [shared|own] · setup [--client <file>|--find] · sync · disconnect
 ```

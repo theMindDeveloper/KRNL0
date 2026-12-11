@@ -27,7 +27,7 @@ Health data needs the user's OK before you read it. If a `krnl health` read answ
 |---|---|---|
 | **Calm baseline** | The user's own heart rate while sitting still, awake, not studying (last 28 days, per time of day) | "your calm, sitting heart rate" |
 | **Elevation** | Session's median still heart rate minus the calm baseline, bpm | "+10 bpm over your calm" |
-| **Load** 0–100 | Elevation on a curve: +5 bpm = 34, +10 = 57, +20 = 81. Bands: calm < 25, engaged < 50, high < 75, very high ≥ 75 | "load 57, high" |
+| **Load** 0–100 | Elevation on a curve: +5 bpm = 34, +10 = 57, +20 = 81. Bands: calm < 25, steady < 50, high < 75, very high ≥ 75 | "load 57, high" |
 | **Drift** | How fast the heart climbs during a session, bpm per 10 min | "it kept climbing, +2 bpm every 10 minutes" |
 | **Recovery** | Drop from the last 5 minutes of work to minutes 3–8 after | "it came down 10 bpm after you stopped" |
 | **Readiness** | Last night: HRV's 7-night average against its usual band, resting heart rate against its usual, sleep against the usual | "your body looks strained this morning because…" |
@@ -41,13 +41,16 @@ Only **still** minutes count (no walking, and 8 minutes to settle after walking)
 
 | Question | Run |
 |---|---|
-| Anything general, or the first health question in a conversation | `krnl health brief` (add `--range 30` for "this month") |
+| Anything general, or the first health question in a conversation | `krnl health brief` (30 days; `--range 7` or `--from D --to D` for another span) |
+| "How were my nights / days?" | `krnl health days --range 14` (readiness, sleep, resting HR, HRV, focus, load per day) |
+| "What does load / drift / readiness mean?" | `krnl health explain <word>` (from the same numbers the app uses) |
+| Body beside habits, calendar, plans | `krnl analytics series --by day|span --sources focus,events,habits,health` (see `patterns.md`) |
 | "Which subject / tag…" | `krnl health tags --range 30` then `health insights` |
-| "How long / when to break" | `krnl health insights` (the climb finding) and `health sessions --range 14` |
+| "How long / when to break" | `krnl health brief` (real break: by time on task, every 60–90 minutes; a heart-rate climb is not tiredness) and `health sessions --range 14` |
 | "Last night / today" | `krnl health day today` (or `yesterday`), `health nights --range 7` |
 | "That session" | `krnl health sessions --range 3` → `health session <id>` |
 | Connection, battery, last sync | `krnl health status` |
-| Data for your own analysis | add `--json` to any read; never ask for raw minutes, the brief and the views already summarize them |
+| Data for your own analysis | add `--json` to any read: one `krnl.read/1` object with `units` for every number. The finest you get is a session (5-minute steps) or an hour; never minutes. `health export` is for the user and is refused for you |
 
 Reads work without the window. `connect`, `sync` and `probe` need the app.
 

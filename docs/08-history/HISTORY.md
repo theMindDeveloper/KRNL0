@@ -4115,3 +4115,16 @@ Typecheck clean; all tests pass (354 files).
 - New reads: `analytics brief | days | sessions | tasks | habits | tags | patterns | series --by day|hour|span | timeline | explain`. Spans come from the folded time log; sources are joined on local time by fixed rules (`explain join`); a glossary gives every number its unit, meaning and thresholds (taken from the algorithms' constants).
 - Fixes: `analytics show|totals|summary` reported 0 tasks done (the CLI dropped the completion ledger); `show --view patterns|calendar|insights|sources` and `--metric` now give their data (added keys only); `recap today|yesterday|week` work without the window; `time report --by tag` uses the same tag rule as Analytics (an untagged "Reading" span is `reading`, not `untagged`).
 - Assistant prompt and skills updated; new `skills/patterns.md` (cross-source patterns as hypotheses). Questions Q1–Q9 decided by default and written in the requirements doc. Health moves onto the standard in phase B.
+
+---
+
+## [2026-12-11] — Analytics read standard, phase B: Health on the standard (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb`, rebased onto `7001f538` (Health research corrections); not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/sys/insight/health.ts` (new), `src/sys/commands/analyticsReads.ts`, `src/sys/insight/data.ts`, `src/shared/insight/glossary.ts`, `src/shared/health/digest.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `claude/skills/analytics-and-log.md`, `tests/unit/sys/health.reads.test.ts` (new), `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every health read prints the `krnl.read/1` envelope with `--json` (no bare arrays) and takes the shared ranges (`--from/--to`, weekdays, `--date`). New: `health days` (one row per day: readiness, sleep, resting HR, HRV, focus, load) and `health explain` (from the same constants as the engine; load bands calm / steady / high / very high).
+- `analytics series` and `timeline` add health columns when `--sources health` is named: per day (sleep, readiness, resting HR, HRV, mean load), per span joined on the span id (load, band, bpm over calm, drift, recovery, sleep before), per hour (median heart rate, steps, still minutes), nights on the timeline. For an assistant they pass the one-time OK: `unasked` leaves them out with a note and shows the question, `denied` leaves them out and asks nothing.
+- Fixes: an exact session id wins over ids that start with it (`health session w1`); `brief` and `insights` share one default range (30 days), so the same finding no longer reads differently in each; `health export` (per-minute data) is refused for an assistant; the text brief stays within 60 lines and 4 KB (drill-down sections give way first) and the JSON brief within 8 KB (per-day rows moved to `health days`); both briefs carry an empty `suggestions` slot for the coach.

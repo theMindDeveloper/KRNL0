@@ -32,7 +32,7 @@ krnl analytics <read> [--range N | --from D --to D | --date D] [--compare] [--js
 
 | Read | Gives |
 |---|---|
-| `brief` | **Start here.** Focus and breaks with the change on the period before, tasks done/open/overdue, plan vs spent, every habit (done of due, streak), top tags, best weekday and hour, calendar time, data quality, coach suggestions |
+| `brief` | **Start here.** Focus and breaks with the change on the period before, tasks done/open/overdue, plan vs spent, every habit (done of due, streak), top tags, the weekday and hour with the most focus, calendar time, data quality, coach suggestions |
 | `days` | One row per day: `focusMin, breakMin, sessions, firstFocusAt, lastFocusAt, longestSpanMin, tasksDone, plannedMin, plannedDoneShare, habitsDone, habitsDue, habitsMissed[], eventsMin, firstEventAt` |
 | `sessions` | One row per timer span: start, minutes, task, tag, `session` (reached the timer length), `inPlan`, `indexInDay`, `minSinceLastBreak`, `eventsMinBefore`, `focusMinBefore`. `--kind break|all`, `--tag`, `--task` |
 | `tasks` | Planned vs spent per task (`ratio` 1.5 = took half as long again), `dueOn`, `metDeadline`, `overdue`, deleted ones too. `--open`, `--done` |
