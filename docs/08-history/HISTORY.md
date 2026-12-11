@@ -4226,3 +4226,16 @@ Typecheck clean; all tests pass (354 files).
 **Summary:**
 - The owner rejected the CSS-drawn LED and the long bar. The light is now the watch's small round status dot, rendered in Blender (`--view head`, `AIR_LED` emitter behind the frosted window, `AIR_LED_SX` 2.4): an unlit render and one lit layer per colour at the same size; the current state's layer fades over the unlit one, blinks while syncing and swells in the breather.
 - Checked at 540x700, 430x474, 900x620 and 430x300, dark and light, on the Now watch and the header watch: every layer is the same size and lines up exactly; sync, saved, error, effort and breathing states switch the right layer.
+
+## [2026-12-12] — Health: sharp on a zoomed canvas (health-biometrics F62); sleep finding units
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`, `src/shared/insight/glossary.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/renderer/healthNoLayers.test.ts` (new)
+
+**Summary:**
+- The Health window went soft after a zoom on the Free canvas, and it came back with every sync: the light's blink, the sync arrows' spin, the breather, fades, presses and the view switch animated opacity and transform, which Chromium runs on the compositor with a layer of its own drawn at the zoom of that moment (canvas-smoothness F14). Every motion now animates registered custom properties that opacity and transform only read; the view switch cancels its animations and removes its inline styles when it ends. Checked on the Free canvas: during a sync only custom properties animate, and after zooming out and in the text is as sharp as at rest.
+- A new test fails if a Health keyframe or transition names opacity, transform, rotate, scale, translate or filter, if the switch animates them, or if the stylesheet's comments break the rules after them.
+- Other canvas windows break the same rule (not changed here): the Clock's sweep (`window-frame.css`, `krnl-clock-sweep` rotate) and the opacity/filter blinks in `chassis.css` (`dk-pulse`, `dk-blink`, `tel-blink`, `tel-flick`, `bp-blink`, `dk-nuke-*`, `md-synth-led-pulse`).
+- `health brief` failed its units check on some demo dates: the sleep finding's r, p, median night and averages now have glossary entries.
+

@@ -91,6 +91,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F59 | **A lighter routine sync.** The current UTC day's minutes are read from the last stored minute minus 60 minutes, not from midnight, and merged into the stored day (earlier minutes kept). Earlier days are read whole as before (yesterday until complete, back to the last day with heart rate, at most 7 days), nights from 3 to 4 nights back; `sync --days N` reads whole days. The parse counts count what was read. |
 | F60 | **How long a sync takes.** Each sync records its duration and its number of requests (`lastSyncMs`, `lastSyncRequests` in `health/state.json`); the sync button's hover and `krnl health status` show them ("took 2.4 s, 13 requests"). |
 | F61 | **Health files stay unencrypted, like board.json** (Decision 73 amendment). The CLI and the assistant read the files directly; an OS-keychain key is tied to the Windows account, so a new PC or a Windows reinstall would lose the coach log; the Google sign-in is already sealed. To protect the files at rest, turn on Windows Device encryption (BitLocker) or FileVault on a Mac. |
+| F62 | **Sharp on a zoomed canvas** (owner, 2026-12-12: the window went blurry after zooming, again and again). Nothing in the Health window runs a compositor animation (canvas-smoothness F14, Decision 65): every blink, breath, spin, fade, press and the view switch animate registered custom properties (`--hw-a`, `--hw-s`, `--hw-ty`, `--hw-tx`, `--hw-r`, `--hw-fx`, `--hw-fy`) that opacity and transform only read; no `will-change`, `translateZ` or `backdrop-filter`; the view switch removes every animation and inline style when it ends. `tests/unit/renderer/healthNoLayers.test.ts` fails if a keyframe or transition names opacity, transform, rotate, scale, translate or filter again. |
 
 ## Non-Functional Requirements
 
@@ -336,6 +337,11 @@ Feature: The Health window
   Scenario: F61 Where the health files live
     Then the health files are plain files beside the board, readable by the CLI
     And the docs tell me to turn on Device encryption or FileVault to protect them at rest
+
+  Scenario: F62 Sharp after a zoom, while the light blinks
+    Given the Health window is on the Free canvas and a sync is running
+    When I zoom out and back in
+    Then the window is as sharp as at rest
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"
