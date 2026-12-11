@@ -28,6 +28,7 @@ Note: `krnl` always talks to the running app over RPC (`bin/krnl.js`); "headless
 
 ### 1.2 What it misses
 
+0. **`tasksDone` is always 0 in the CLI.** `loadBoard()` in `src/sys/commands/analytics.ts` keeps only `nodes` and drops the completion ledger, so `analytics show`, `totals` and `summary` report 0 tasks done (the run had 6; the `estimates` and `tags` views, which load the board themselves, counted them). The window is right; the CLI is wrong, and the skill sends "how many tasks did I do?" to exactly this command.
 1. **Ignored flags.** `analytics show --view patterns` and `--view calendar` return the same 2,564 characters as the default view, and `--metric` is parsed but never read. The engine's weekday, hour-of-day and month buckets (`byDayOfWeek`, `byHourOfDay`, `byMonth`) never reach the CLI, and `--view insights|time|sources` (window pages) have no CLI read.
 2. **No raw rows across sources.** There is no way to get sessions, breaks, finished tasks, habit ticks, plans, calendar events, sleep and heart-rate load **joined on time**. Each lives in its own command with its own shape; the assistant would have to join them by hand from five outputs.
 3. **No habit analytics.** Streaks only. No ticks against the schedule (done vs due), no rate, no weekday pattern, no "what else happened on missed days".
@@ -86,13 +87,13 @@ krnl <area> <read> [range] [filters] [--json | --csv] [--fields a,b] [--limit N]
 | Read | Meaning | Analytics | Health |
 |---|---|---|---|
 | `brief` | Everything in one page. Start here. | new | exists, moves to the standard |
-| `days` | One row per day | new | new (`nights` stays as its alias) |
+| `days` | One row per day | new | new (`nights` stays: readiness only) |
 | `sessions` | One row per work span | new | exists |
-| `patterns` | Weekday, hour, weekday × hour, month | new (engine buckets) | `insights` stays; patterns = best hours, break after |
+| `patterns` | Weekday, hour, weekday × hour, month | new | none: `insights` and the brief's best hours and break-after answer it |
 | `series` | Rows joined across sources (§2.6) | new | via `analytics series --sources …,health` |
 | `explain [topic]` | What a number means, how it is made, its thresholds | new | new |
 
-Area-specific reads stay (`analytics tasks|habits|tags|timeline`, `health session|day|tags|insights`).
+Area-specific reads stay (`analytics tasks|habits|tags|series|timeline`, `health session|day|nights|tags|insights`).
 
 ### 2.2 Ranges
 
@@ -159,7 +160,7 @@ Rules: a title line with the range and time zone; `##` sections; one fact per li
 
 `krnl analytics series --by day|hour|span [--sources a,b,…] [range] [--fields …] [--json|--csv]`
 
-Sources: `focus` (work spans), `breaks`, `tasks` (finished tasks), `plans` (planned blocks), `habits`, `events` (routines, one-time events, linked calendars), `health` (only when named, §2.7). Default: every source except `health`.
+Sources: `focus` (work spans), `breaks`, `tasks` (finished tasks), `plans` (planned blocks), `habits`, `events` (routines and one-time events of this board), `linked` (other calendars: start, end and calendar name; their event titles only with `--fields title`), `health` (§2.7). Default: every source except `linked` and `health`, which are given only when named (other people's calendars and the user's body are not sent to the AI provider unasked; Q8).
 
 | Grain | One row per | Example columns |
 |---|---|---|
@@ -177,7 +178,8 @@ Sources: `focus` (work spans), `breaks`, `tasks` (finished tasks), `plans` (plan
 5. A night belongs to the local date it **ends** on: "the sleep before this day".
 6. Habit ticks have a date and no time: they join on the day only and never get an hour.
 7. A finished task joins at its completion time; a plan joins on the day and hours it was planned for (the last `plan.set` in effect).
-8. **One tag resolver** for every reader: the span's stored tag, else the todo item's tag, else the completion ledger's, else the classifier on the task text, else `untagged`. (Today Analytics does this and `time report` and Health do not; see Q3.)
+8. **One tag resolver** for every reader: the span's stored tag, else the todo item's tag, else the completion ledger's, else the classifier on the task text, else one no-tag id (today Analytics says `other`, Health and `time report` say `untagged`; A2 picks one). (Today Analytics does this and `time report` and Health do not; see Q3.)
+9. **Board scope.** Every read covers the open board: its `board.json` and its own `timelog/` (Decision 49: boards share nothing). Health minutes and nights belong to the person and are shared by every board of the folder, so sleep and resting heart rate are the same whichever board is open, while session load is scored only for the open board's spans.
 
 ### 2.7 Health inside analytics reads, and consent
 
@@ -219,6 +221,19 @@ Both briefs carry `data.suggestions` (empty until the coach engine exists). A su
 - `analytics show | totals | streaks | summary` keep their JSON exactly (tests and older prompts read them). `show --view patterns|calendar|insights|time|sources` gets the data its name promises, added beside the existing keys, and `--metric` is honoured. The skill points to `brief` instead.
 - Health is not released yet (not on `main`), so its reads move to the envelope without a compatibility layer.
 - `time log` / `time report` stay as they are (raw log and the month table); `series` and `sessions` are the analysis reads.
+
+### 2.11 Which store each read uses
+
+| Data | Store | Reads |
+|---|---|---|
+| Work and break spans (focus, breaks, sessions, tracked time per task, time per tag, weekday and hour patterns) | the folded time log (Decision 35) | `brief, days, sessions, tasks, tags, patterns, series, timeline`, all of Health |
+| Finished tasks | the completion ledger in `board.json` (#169), as the window | `brief, days, tasks, tags, series, timeline` |
+| Plans and deadlines | `board.json` (the tasks' plans and `dueOn`) and the time log's `plan.set` for past days | `tasks, days, series, timeline` |
+| Habits | habit logs in `board.json` | `brief, days, habits, series, timeline` |
+| Events | routines and one-time events in `board.json`; linked calendars from the app's calendar cache | `days, series, timeline` (and `brief` as hours only) |
+| Health | `<boardDir>/health/` | Health reads; `series` / `timeline` with `--sources health` |
+
+The legacy `analytics show|totals|streaks|summary` keep the engine. If the owner says no to Q2 (Analytics stays on the timer history in `board.json`), every Analytics read above uses the engine's board history instead, `sources.spans` says `board`, Health keeps the time log, and `series` joins the two by span id (the same id in both); the F15 parity test then becomes a check that both stores hold the same spans.
 
 ---
 
@@ -269,16 +284,16 @@ krnl coach list [--status new|accepted|dismissed] · coach why <id> · coach exp
 | F9 | **Tasks.** `krnl analytics tasks` gives plan vs actual per task (planned, tracked, ratio, done, deleted, deadline, finished before the deadline or not), with the accuracy figures of the estimates view. |
 | F10 | **Habits.** `krnl analytics habits` gives per habit: days due (from its schedule, rest days left out), days done, rate, current and best streak (habitStreak), done rate per weekday, and the dates missed; routines are left out (never ticked). |
 | F11 | **Tags.** `krnl analytics tags` gives minutes and finished tasks per tag with the one tag resolver (§2.6 rule 8); the same resolver serves `time report --by tag` and `health tags`. |
-| F12 | **Patterns.** `krnl analytics patterns` returns the engine's weekday, hour-of-day, weekday × hour and month buckets for `--metric`; `analytics show --view patterns|calendar` and `--metric` give the data their names promise (added keys only). |
+| F12 | **Patterns.** `krnl analytics patterns` returns weekday, hour-of-day, weekday × hour and month buckets for `--metric`, made with the engine's bucket functions over the span source of §2.11; `analytics show --view patterns|calendar` and `--metric` give the data their names promise (added keys only). |
 | F13 | **Series.** `krnl analytics series --by day|hour|span --sources …` returns rows joined on time by the rules of §2.6, with `--fields`, `--limit`, `--offset` and `--csv`. |
 | F14 | **Timeline.** `krnl analytics timeline` lists every event of up to 7 days in time order: span start and end, task finished, plan, routine, one-time and linked events, habit ticks (no time), nights. |
 | F15 | **One span source.** `sessions`, `series`, `timeline`, `days` and Health read spans from the folded time log. A test asserts that, on a board whose log was backfilled, `analytics days` focus minutes per day equal the window's (engine) figures. |
 | F16 | **Health in analytics reads.** Health columns appear only when `health` is named in `--sources`, and pass the consent gate of §2.7: `unasked` and `denied` leave them out with a note and exit 0; `allowed` or a user-run command includes them. |
-| F17 | **Finest grain.** No read gives an assistant per-minute health samples; the finest are one span (with 5-minute bins) and one hour of a day. |
+| F17 | **Finest grain.** No read gives an assistant per-minute health samples; the finest are one span (with 5-minute bins) and one hour of a day. `health export` (per-minute CSV) is refused when an assistant runs it: it is for the user. |
 | F18 | **Health on the standard.** `health brief|sessions|session|day|nights|tags|insights` print the envelope with `--json`, accept the ranges of F3, and `health days` and `health explain` exist. An exact session id wins over ids that start with it. |
 | F19 | **Suggestions slot.** `analytics brief` and `health brief` carry `data.suggestions` in the shape of §2.8 (empty while no coach runs); the text brief lists them with confidence and `krnl coach why <id>`. Health-based ones follow F16. |
 | F20 | **Size.** Briefs stay inside the budget of §2.9 at every range; lists default to 50 rows and cut at 16 KB with `truncated.next`. |
-| F21 | **Compatibility.** `analytics show|totals|streaks|summary` JSON keeps every existing key (tests pin them). |
+| F21 | **Compatibility.** `analytics show|totals|streaks|summary` JSON keeps every existing key (tests pin them). Values change where they were wrong: `tasksDone` counts the completion ledger (§1.2 item 0). |
 | F22 | **Recap headless.** `recap today|yesterday|week` read stored data without the window. |
 | F23 | **Registry and prompt.** Every new read is in `commandRegistry.ts` (help is generated from it); `claude/CLAUDE.md` and the skills (`analytics-and-log.md` rewritten, `health.md`, a new `patterns.md`) carry the text of §"Prompt text" when the commands ship, not before. |
 
@@ -403,6 +418,8 @@ Feature: One read standard
   Scenario: F17 No per-minute samples
     When the assistant runs any read with --sources health
     Then no row is finer than one hour or one span
+    When the assistant runs "krnl health export --out x.csv"
+    Then it is refused and no file is written
 
   Scenario: F18 Exact id wins
     Given sessions w1, w10 and w11
@@ -424,6 +441,7 @@ Feature: One read standard
   Scenario: F21 Old shapes stay
     When I run "krnl analytics totals --json"
     Then it has range, tasksDone, habitCheckins, focusMin, sessions and breakMin as before
+    And tasksDone counts the finished tasks in the completion ledger
 
   Scenario: F22 Recap without the window
     Given the app is open with no window
@@ -460,11 +478,11 @@ Analytics first, then Health, then the coach slot, then the prompt. Each phase i
 | Phase | Cards | Depends on |
 |---|---|---|
 | **A1 Foundation** | `src/shared/insight/`: envelope + text renderer (F1, F2), ranges (F3), glossary with constants (F4), explain (F5); size cutter (F20) | — |
-| **A2 Analytics reads** | one tag resolver (F11), span source = folded time log + parity test (F15), `brief` (F6), `days` (F7), `sessions` (F8), `tasks` (F9), `habits` (F10), `tags` (F11), `patterns` + the `show --view` fix (F12, F21), recap headless (F22), registry (F23) | A1 |
+| **A2 Analytics reads** | fix `tasksDone` = 0 in the CLI (F21, first, a one-line bug), one tag resolver (F11), span source = folded time log + parity test (F15), `brief` (F6), `days` (F7), `sessions` (F8), `tasks` (F9), `habits` (F10), `tags` (F11), `patterns` + the `show --view` fix (F12, F21), recap headless (F22), registry (F23) | A1 |
 | **A3 Joined rows** | `series` (F13), `timeline` (F14), calendar events source (routines, one-time, linked) | A2 |
 | **B Health on the standard** | envelope on every health read, ranges, `health days`, `health explain` from the health constants, exact id (F18); health columns in `series` behind consent (F16, F17); brief inside the budget (F20) | A1, A3; health-research's changes to the algorithms land first or alongside |
 | **C Coach slot** | `data.suggestions` in both briefs, held back by consent (F19); `krnl coach …` shapes checked against the envelope | A1, coach-engine |
-| **D Prompt** | `claude/CLAUDE.md`, `skills/analytics-and-log.md` (rewrite; fix the fields that do not exist), `skills/health.md`, new `skills/patterns.md` (F23); a tour is not needed (no UI) | A–C as shipped |
+| **D Prompt** | `claude/CLAUDE.md`, `skills/analytics-and-log.md` (rewrite; fix the fields that do not exist), `skills/health.md`, new `skills/patterns.md` (F23); a tour only if the owner wants one for a feature with no UI (Q9) | A–C as shipped |
 
 ## Questions for the owner
 
@@ -474,4 +492,6 @@ Analytics first, then Health, then the coach slot, then the prompt. Each phase i
 - **Q4 Default range.** 30 days for summaries and patterns everywhere, which changes `health brief` from 14 to 30 days?
 - **Q5 The assistant's own hypotheses.** Should the assistant be able to save a pattern it found (`krnl coach hypothesis add "…"`), so the coach checks it over the next weeks and reports back?
 - **Q6 One word per band.** Load 25–49 is "engaged" in session rows and "steady" in the Health window. Which word should both use (and `explain`)?
-- **Q7 Issues.** Open GitHub issues for phases A–D (AGENTS.md rule 7)?
+- **Q7 Issues.** Open GitHub issues for phases A–D (AGENTS.md rule 7), and one now for the `tasksDone` = 0 bug?
+- **Q8 Other calendars.** Linked calendars (Google, iCloud) hold other people's meetings. Keep them out of the assistant's rows unless it names them, and send their titles only when it asks for them?
+- **Q9 Tour.** Every big feature ends with a guided tour; this one has no window. Skip the tour, or show the assistant using it (a short tour in the terminal)?
