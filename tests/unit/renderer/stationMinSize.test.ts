@@ -21,3 +21,19 @@ describe('Station good minimums', () => {
     expect(tight[0]! / tight[3]!).toBeCloseTo(560 / 320, 1);
   });
 });
+
+describe('a layout change may not squeeze windows (owner, 2026-12-11: "enforce")', async () => {
+  const { fitsNoWorse, shortfallOf } = await import('../../../src/renderer/components/Station/minSize');
+  const row = (...ws: Array<'pomo' | 'todo' | 'habit' | 'calendar' | 'clock'>) => ({ dir: 'row' as const, parts: ws.map((w) => ({ share: 1 / ws.length, item: { window: w } })) });
+  it('refuses a fourth window in a row that cannot hold it, allows one that fits', () => {
+    const area = { width: 1420, height: 840 };
+    expect(fitsNoWorse(row('pomo', 'calendar'), row('pomo', 'calendar', 'todo'), area)).toBe(true);
+    expect(fitsNoWorse(row('pomo', 'calendar', 'todo'), row('pomo', 'calendar', 'todo', 'habit'), area)).toBe(false);
+  });
+  it('a screen that never fitted still allows changes that are no worse', () => {
+    const area = { width: 900, height: 600 };
+    const a = row('pomo', 'calendar');
+    expect(shortfallOf(a, area.width, area.height)).toBeGreaterThan(0);
+    expect(fitsNoWorse(a, row('calendar', 'pomo'), area)).toBe(true);
+  });
+});

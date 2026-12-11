@@ -22,7 +22,7 @@ export const MIN_WINDOW = { width: 240, height: 240 } as const;
 export const MIN_BY_WINDOW: Readonly<Record<LayoutWindow, { width: number; height: number }>> = {
   // Checked one by one in the preview (Tonal, 2026-12-11): the smallest size
   // that still shows the window's whole design.
-  calendar: { width: 560, height: 440 }, // full day names, the search field and the name
+  calendar: { width: 720, height: 520 }, // owner, 2026-12-11: 560 was "too small to be useful"; a week of readable event names
   pomo: { width: 360, height: 380 },     // the time, task, Today strip and Start
   todo: { width: 320, height: 340 },     // name, seven rows, the add field
   habit: { width: 360, height: 320 },    // the name beside Week / Month / Year
@@ -62,4 +62,29 @@ export function minSizeOf(px: number, containerPx: number, count: number): strin
   const fair = 100 / Math.max(1, count);
   const want = (px / containerPx) * 100;
   return `${Math.round(Math.min(fair * 0.9, want) * 10) / 10}%`;
+}
+
+/** How many px a tree is short of fitting a `w` × `h` area at its windows' minimums (0 = it fits). */
+export function shortfallOf(tree: Item | null, w: number, h: number): number {
+  if (!tree || !(w > 0) || !(h > 0)) return 0;
+  return Math.max(0, minExtentOf(tree, 'width') - w) + Math.max(0, minExtentOf(tree, 'height') - h);
+}
+
+/** My layout's drawing area right now (the Station's split area), or null when it is not on screen. */
+export function splitAreaSize(): { width: number; height: number } | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.querySelector<HTMLElement>('[data-split-area]');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? { width: r.width, height: r.height } : null;
+}
+
+/**
+ * Owner, 2026-12-11 ("yes, enforce"): a change may not squeeze windows under
+ * their minimum. It is allowed when the new layout fits the area, or at least
+ * fits no worse than the old one (a small screen that never fitted).
+ */
+export function fitsNoWorse(before: Item | null, after: Item | null, area: { width: number; height: number } | null): boolean {
+  if (!area) return true;
+  return shortfallOf(after, area.width, area.height) <= shortfallOf(before, area.width, area.height);
 }

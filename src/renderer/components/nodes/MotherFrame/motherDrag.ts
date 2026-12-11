@@ -14,7 +14,7 @@
 
 import { useBoardStore } from '../../../store/boardStore';
 import { saveBoard } from '../../../store/eventLog';
-import { changeSplit } from '../../../store/splitLayout';
+import { changeSplit, changeFits } from '../../../store/splitLayout';
 import { dropAt, type Drop, type Rect } from '../../Station/dropZones';
 import { previewEl, showPreview } from '../../Station/dropPreview';
 import { isWindow, moveBeside, moveToEdge, swapWindows, type LayoutWindow } from '../../../../shared/splitLayout';
@@ -277,6 +277,13 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
   const hitTest = (): void => {
     if (split) {
       drop = dropAt(split.area, split.windows, split.carried, px, py);
+      // A place that would squeeze windows under their minimum is not offered
+      // (owner, 2026-12-11: "enforce"): no preview, and letting go there puts it back.
+      if (drop) {
+        const d = drop;
+        const carried = split.carried;
+        if (!changeFits((l) => (d.kind === 'swap' ? swapWindows(l, carried, d.target) : d.kind === 'edge' ? moveToEdge(l, carried, d.side) : moveBeside(l, carried, d.target, d.side)))) drop = null;
+      }
       showPreview(preview, drop);
       return;
     }

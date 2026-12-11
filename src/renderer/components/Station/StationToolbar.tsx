@@ -19,8 +19,8 @@ import { useBoardStore } from '../../store/boardStore';
 import { IS_WEB } from '../../platform';
 import type { NodeKind, Node } from '../../../shared/types/node';
 import { useEasyMode } from '../../store/uiMode';
-import { changeSplit, useSplit } from '../../store/splitLayout';
-import { contains, hideWindow, isWindow, showWindow } from '../../../shared/splitLayout';
+import { changeSplit, showWindowFitting, useSplit } from '../../store/splitLayout';
+import { contains, hideWindow, isWindow } from '../../../shared/splitLayout';
 
 interface MotherEntry {
   kind: NodeKind;
@@ -182,7 +182,7 @@ export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline'
   const shown = (kind: string): boolean => isWindow(kind) && contains(split.tree, kind);
   const toggle = (kind: string) => {
     if (!isWindow(kind)) return;
-    changeSplit((l) => (contains(l.tree, kind) ? hideWindow(l, kind) : showWindow(l, kind)));
+    changeSplit((l) => (contains(l.tree, kind) ? hideWindow(l, kind) : showWindowFitting(l, kind)), { force: true });
   };
   const canvasShown = shown('canvas');
 

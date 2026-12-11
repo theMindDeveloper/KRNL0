@@ -8,7 +8,8 @@ import { useMemo } from 'react';
 import { useBoardStore } from './boardStore';
 import { saveBoard } from './eventLog';
 import { splitLayoutOf, withPreset, type OldPlace } from '../../shared/stationLayouts';
-import { contains, isWindow, removeWindow, type LayoutWindow, type SplitLayout } from '../../shared/splitLayout';
+import { contains, insertBeside, isWindow, removeWindow, showWindow, windowsIn, type LayoutWindow, type Side, type SplitLayout } from '../../shared/splitLayout';
+import { fitsNoWorse, shortfallOf, splitAreaSize } from '../components/Station/minSize';
 import type { Board, MotherNodeConfig } from '../../shared/types';
 import { IS_WEB } from '../platform';
 
@@ -65,11 +66,48 @@ export function saveSplit(next: SplitLayout): void {
   if (saved) void saveBoard(saved);
 }
 
-/** Changes the layout with one of the model's functions and saves it. */
-export function changeSplit(fn: (l: SplitLayout) => SplitLayout): void {
+/**
+ * Changes the layout with one of the model's functions and saves it. A change
+ * that would squeeze windows under their good minimum (Station/minSize.ts) is
+ * refused, unless `force` (a reset); returns whether it was made.
+ */
+export function changeSplit(fn: (l: SplitLayout) => SplitLayout, opts?: { force?: boolean }): boolean {
   const board = useBoardStore.getState().board;
-  if (!board) return;
+  if (!board) return false;
   const before = splitOf(board);
   const after = fn(before);
-  if (after !== before) saveSplit(after);
+  if (after === before) return false;
+  if (!opts?.force && !fitsNoWorse(drawnTree(before), drawnTree(after), splitAreaSize())) return false;
+  saveSplit(after);
+  return true;
+}
+
+/** Would this change keep every window at its minimum (or no worse than now)? For drop previews. */
+export function changeFits(fn: (l: SplitLayout) => SplitLayout): boolean {
+  const board = useBoardStore.getState().board;
+  if (!board) return true;
+  const before = splitOf(board);
+  return fitsNoWorse(drawnTree(before), drawnTree(fn(before)), splitAreaSize());
+}
+
+/**
+ * Shows a hidden window where it fits (owner, 2026-12-11): its old place first,
+ * else beside the window and on the side that leaves every window at its
+ * minimum, else wherever it is squeezed least.
+ */
+export function showWindowFitting(layout: SplitLayout, w: LayoutWindow): SplitLayout {
+  const area = splitAreaSize();
+  const first = showWindow(layout, w);
+  if (!area || shortfallOf(first.tree, area.width, area.height) === 0) return first;
+  let best = first;
+  let bestShort = shortfallOf(first.tree, area.width, area.height);
+  for (const near of windowsIn(layout.tree)) {
+    for (const side of ['right', 'bottom', 'left', 'top'] as Side[]) {
+      const tree = insertBeside(layout.tree, w, near, side);
+      const short = shortfallOf(tree, area.width, area.height);
+      if (short < bestShort) { best = { ...first, tree }; bestShort = short; }
+      if (short === 0) return best;
+    }
+  }
+  return best;
 }

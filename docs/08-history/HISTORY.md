@@ -4261,3 +4261,15 @@ Typecheck clean; all tests pass.
 **Summary:** One 240 px floor for every window is replaced by a per-window good minimum (Calendar 560 × 440, Timer 360 × 380, Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260), each checked in the preview at that size. Nested parts sum their windows' minimums; on a screen too small for a whole row, all shrink evenly. Window names are no longer cut with an ellipsis. Found while checking: Analytics crowds its overview below ~480 px tall (rows cut, a moment of overlap); not fixed here.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Rows refuse windows that don't fit; one-line Todo rows; bigger Calendar minimum
+
+**Type:** Design fix (owner: "yes enforce")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `MotherFrame/motherDrag.ts`, `TodoNode/index.tsx`, `tests/unit/renderer/stationMinSize.test.ts`
+
+**Summary:** A drag that would squeeze any window under its good minimum shows no drop preview and the window goes back; layout changes are refused unless they fit (or fit no worse on a screen that never fitted). Showing a hidden window picks the place where it fits. The Calendar's minimum is 720 × 520. Todo rows keep one line: the name takes what the time and length leave, a long name wraps inside its own column (checked at 280 px: every row 27 px).
+
+Typecheck clean; all tests pass.
