@@ -69,13 +69,28 @@ function PeriodCtl({ ctx }: { ctx: ChapterCtx }) {
 }
 
 /** Cards, a title row, and the picture measured into the rest of the room. */
+/** The least height each picture needs to stay readable. A window shorter
+ *  than that (a small phone, a short Station cell) scrolls the chapter
+ *  instead of squeezing the picture until its labels collide. */
+function minBodyOf(ctx: ChapterCtx): number {
+  switch (ctx.chapter) {
+    case 'rhythm': return ctx.rhythmView === 'spread' ? (ctx.narrow ? 250 : 205) : ctx.rhythmView === 'year' ? 140 : 180;
+    case 'time': return ctx.timeView === 'river' ? 180 : 150;
+    case 'plans': return 160;
+    case 'habits': return 150;
+    default: return 120;
+  }
+}
+
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   return (
     <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
       <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} />
-      {!ctx.short && <div className="an-head"><span className="an-head__t">{title}</span><span className="an-head__sp" />{controls}</div>}
-      <div ref={ref} className="an-body" style={ctx.short ? { marginTop: 10 } : undefined}>{size.width > 0 && size.height > 0 ? children(size) : null}</div>
+      {/* The head stays in a short window too: it holds the view switch (Week, Year,
+          Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
+      <div className="an-head" style={ctx.short ? { margin: '8px 0 6px' } : undefined}><span className="an-head__t">{title}</span><span className="an-head__sp" />{controls}</div>
+      <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }}>{size.width > 0 && size.height > 0 ? children(size) : null}</div>
       {!ctx.short && facts}
     </section>
   );
@@ -231,7 +246,7 @@ function Habits({ ctx }: { ctx: ChapterCtx }) {
     { id: 'consistency', label: 'Consistency', value: H > 0 && n > 0 ? `${Math.round((checks / (n * H)) * 100)}%` : '–', fill: CARD.sessions, icon: 'pct' },
   ];
   return (
-    <Chapter ctx={ctx} testId="analytics-habits" cards={cards} title="Every day of each habit" controls={<PeriodCtl ctx={ctx} />}>
+    <Chapter ctx={ctx} testId="analytics-habits" cards={cards} title={ctx.narrow ? 'Each habit' : 'Every day of each habit'} controls={<PeriodCtl ctx={ctx} />}>
       {(size) => ctx.isHidden('sources.list') ? <Hidden id="sources.list" />
         : <HabitBeads habits={ctx.habits} lines={ctx.lines} streak={ctx.habitStreak} showWeek={!ctx.isHidden('sources.streaks')} compact={ctx.short} width={size.width} height={size.height} />}
     </Chapter>

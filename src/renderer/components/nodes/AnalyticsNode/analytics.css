@@ -58,7 +58,10 @@
 @container (max-width: 470px) { .an-tabs button { padding: 0 7px; } .an-toolbar .an-tot { display: none; } }
 
 /* ── A chapter ────────────────────────────────────────────────────────── */
-.an-chapter { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
+.an-chapter { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+/* Cards, head and facts keep their size; only the picture gives way, and only
+   down to its readable least (minBodyOf): below that the chapter scrolls. */
+.an-chapter > :not(.an-body) { flex-shrink: 0; }
 .an-head { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; min-height: 24px; min-width: 0; }
 .an-head__t { font-size: 13.5px; font-weight: 600; color: var(--an-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .an-head__sp { flex: 1; }

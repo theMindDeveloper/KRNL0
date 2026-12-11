@@ -3,7 +3,7 @@
 // every label in its own clear space: a label that would collide is dropped,
 // never stacked.
 
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DayLine } from '../../../analytics/days';
 import { hourWindow, weekBoard } from '../../../analytics/days';
 import type { DayBucket } from '../../../analytics/types';
@@ -16,6 +16,8 @@ const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const f1 = (n: number): string => n.toFixed(1);
 const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const TICK = 11;
+/** A generous width for an axis label at TICK size (no layout read; never too small). */
+const labelW = (s: string, bold: boolean): number => s.length * (bold ? 7 : 6.5);
 
 export interface HabitInfo { id: string; name: string; color: string }
 
@@ -48,17 +50,23 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
   const grid: ReactNode[] = [];
   for (let h = Math.ceil(h0 / step) * step; h <= h1; h += step) {
     grid.push(<line key={`g${h}`} x1={aL} x2={W} y1={f1(y(h))} y2={f1(y(h))} stroke="var(--an-line)" />);
-    if (y(h) - band >= 15) grid.push(<text key={`t${h}`} x={aL - 7} y={f1(y(h) + 3.8)} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">{String(h % 24).padStart(2, '0')}</text>);
+    if (y(h) - band >= 15 && y(h) + 5 <= H) grid.push(<text key={`t${h}`} x={aL - 7} y={f1(y(h) + 3.8)} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">{String(h % 24).padStart(2, '0')}</text>);
   }
   const labels: ReactNode[] = [];
   if (aB) {
-    let lastX = -1e9; const todayX = aL + (n - 0.5) * pitch;
+    // Each label keeps clear of its neighbour and of the last one (Today, at
+    // the right edge), measured by its own width, not a fixed guess.
+    let lastRight = aL - 6; // the first label stays clear of the hour axis too
+    const endText = todayMarked ? 'Today' : dMonth(cols[n - 1]![cols[n - 1]!.length - 1]!.date);
+    const endLeft = aL + n * pitch - labelW(endText, true);
     cols.forEach((c, i) => {
       const d = c[0]!.date, last = i === n - 1, x = aL + (i + 0.5) * pitch;
       const want = last || (fold ? Number(d.slice(8, 10)) <= 7 : n <= 31 ? (new Date(`${d}T12:00:00`).getDay() === 1) : d.endsWith('-01'));
-      if (!want || (!last && (x - lastX < 44 || x > todayX - 36))) return;
-      lastX = x;
-      const text = last ? (todayMarked ? 'Today' : dMonth(c[c.length - 1]!.date)) : fold || n > 31 ? MON[Number(d.slice(5, 7)) - 1] : dMonth(d);
+      if (!want) return;
+      const text = last ? endText : fold || n > 31 ? MON[Number(d.slice(5, 7)) - 1] ?? '' : dMonth(d);
+      const half = labelW(text, false) / 2;
+      if (!last && (x - half < lastRight + 10 || x + half > endLeft - 10)) return;
+      lastRight = x + half;
       labels.push(<text key={`l${i}`} x={f1(last ? x + pitch / 2 : x)} y={H - 4} textAnchor={last ? 'end' : 'middle'} fontSize={TICK} fill={last ? 'var(--an-ink)' : 'var(--an-ink-3)'} fontWeight={last ? 600 : 400}>{text}</text>);
     });
   }
@@ -104,7 +112,7 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
       <svg ref={svgRef} className={`an-svg${fold ? '' : ' an-hit'}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-day-columns"
         aria-label={`Each ${fold ? 'week' : 'day'} as a column, ${hh(h0)} at the top to ${hh(h1)} at the bottom, focus drawn where it happened. ${hm(total)} of focus in all.`}
         onPointerMove={onMove} onPointerLeave={() => setHov(null)}
-        onClick={(e) => { stop(e); if (fold || compact || !svgRef.current) return; const [x] = localPoint(e, svgRef.current, W, H); const col = Math.floor((x - aL) / pitch); if (col >= 0 && col < n) onOpen(col === openCol ? null : col); }}>
+        onClick={(e) => { stop(e); if (fold || !svgRef.current) return; const [x] = localPoint(e, svgRef.current, W, H); const col = Math.floor((x - aL) / pitch); if (col >= 0 && col < n) onOpen(col === openCol ? null : col); }}>
         {grid}{band ? <><line x1={aL} x2={W} y1={band - 2} y2={band - 2} stroke="var(--an-line-2)" /><text x={aL - 7} y={band - 4} textAnchor="end" fontSize={10.5} fill="var(--an-ink-3)">{fold ? 'avg' : 'total'}</text></> : null}
         {todayBand}
         {openCol !== null && <rect x={f1(aL + openCol * pitch + 1)} y={1} width={f1(pitch - 2)} height={f1(ph + top - 1)} rx={5} fill="var(--an-ink)" fillOpacity={0.07} stroke="var(--an-ink)" strokeOpacity={0.55} />}
@@ -118,8 +126,18 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
 
 function DayCard({ line, habits, today, onClose, onStep, atStart, atEnd }: { line: DayLine; habits: readonly HabitInfo[]; today: boolean; onClose: () => void; onStep: (d: number) => void; atStart: boolean; atEnd: boolean }) {
   const done = line.done.length;
+  // In a short window the chapter scrolls: bring the whole card into view in
+  // the chapter only (never scrollIntoView, which would also move the canvas).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = cardRef.current, box = card?.closest<HTMLElement>('.an-chapter');
+    if (!card || !box || box.scrollHeight <= box.clientHeight) return;
+    const c = card.getBoundingClientRect(), b = box.getBoundingClientRect(), k = b.height / box.clientHeight || 1;
+    if (c.bottom > b.bottom) box.scrollTop += Math.min((c.bottom - b.bottom) / k + 6, (c.top - b.top) / k);
+    else if (c.top < b.top) box.scrollTop -= (b.top - c.top) / k + 6;
+  }, [line.date]);
   return (
-    <div className="an-day nodrag" role="dialog" aria-label={dLong(line.date)} data-testid="analytics-day-card" onMouseDown={stop} onClick={stop}>
+    <div ref={cardRef} className="an-day nodrag" role="dialog" aria-label={dLong(line.date)} data-testid="analytics-day-card" onMouseDown={stop} onClick={stop}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}><h3>{today ? 'Today' : dLong(line.date)}</h3><div className="an-day__sum">{hm(line.focusMin)} of focus, {done} {done === 1 ? 'task' : 'tasks'} done</div></div>
         <button type="button" className="an-x" aria-label="Close" onClick={onClose}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
@@ -331,7 +349,7 @@ export function Dumbbells({ tasks, mix, compact, width: W, height: H }: { tasks:
   return (
     <div style={{ width: W, height: H, display: 'flex', flexDirection: 'column' }} data-testid="analytics-dumbbells">
       {!compact && <div className="an-legend"><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--an-ink-2)" strokeWidth="1.5" /></svg>Planned</span><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="var(--an-focus)" /></svg>Spent</span><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="var(--an-over)" /></svg>Over plan</span></div>}
-      <div style={{ marginTop: 4, height: Math.max(20, listH + 18), overflowY: 'auto', flex: 'none' }} data-testid="analytics-dumbbell-list">
+      <div style={{ marginTop: 4, height: Math.max(20, listH + 14), overflowY: 'auto', flex: 'none' }} data-testid="analytics-dumbbell-list">
         <svg className="an-svg" width={W} height={Math.round(shown.length * rh)} viewBox={`0 0 ${W} ${Math.max(1, Math.round(shown.length * rh))}`} role="img" aria-label={`Each task: a ring where you planned it, a dot where you ended up. ${rows.filter((r) => r.trackedMin > r.plannedMin * 1.05).length} took longer than planned.`}>{g}</svg>
       </div>
       {mixH > 0 && total > 0 && (
@@ -359,13 +377,17 @@ export function PlanDays({ days, todayMarked, width: W, height: H }: { days: rea
       {over > 0 && <rect x={f1(cx - bw / 2)} y={f1(y(within + over))} width={f1(bw)} height={f1(y(within) - y(within + over))} rx={3} fill="var(--an-over)" />}
       <rect x={f1(cx - pitch / 2)} y={26} width={f1(pitch)} height={ph} fill="transparent" /></g>);
   });
-  let lastX = aL - 20;
+  let lastRight = aL - 6; // the first label stays clear of the hour axis too
+  const nameOf = (d: DayPlanActual, last: boolean): string => (last && todayMarked ? 'Today' : n > 92 ? MON[Number(d.date.slice(5, 7)) - 1]! : dMonth(d.date));
+  const endLeft = aL + n * pitch - labelW(nameOf(days[n - 1]!, true), true);
   days.forEach((d, i) => {
     const x = aL + (i + 0.5) * pitch, last = i === n - 1;
     const want = last || (n > 92 ? d.date.endsWith('-01') : new Date(`${d.date}T12:00:00`).getDay() === 1);
-    if (!want || (!last && (x - lastX < 52 || x > aL + (n - 0.5) * pitch - 56))) return;
-    lastX = x;
-    g.push(<text key={`l${d.date}`} x={f1(last ? x + pitch / 2 : x)} y={H - 3} textAnchor={last ? 'end' : 'middle'} fontSize={TICK} fill={last ? 'var(--an-ink)' : 'var(--an-ink-3)'} fontWeight={last ? 600 : 400}>{last && todayMarked ? 'Today' : n > 92 ? MON[Number(d.date.slice(5, 7)) - 1] : dMonth(d.date)}</text>);
+    if (!want) return;
+    const text = nameOf(d, last), half = labelW(text, false) / 2;
+    if (!last && (x - half < lastRight + 10 || x + half > endLeft - 10)) return;
+    lastRight = x + half;
+    g.push(<text key={`l${d.date}`} x={f1(last ? x + pitch / 2 : x)} y={H - 3} textAnchor={last ? 'end' : 'middle'} fontSize={TICK} fill={last ? 'var(--an-ink)' : 'var(--an-ink-3)'} fontWeight={last ? 600 : 400}>{text}</text>);
   });
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
@@ -408,7 +430,8 @@ export function HabitBeads({ habits, lines, streak, showWeek, compact, width: W,
   });
   return (
     <div style={{ width: W, height: H, display: 'flex', flexDirection: 'column', gap: 2 }} data-testid="analytics-habit-beads">
-      {!compact && <div style={{ display: 'flex', justifyContent: 'space-between', marginLeft: nameW, marginRight: endW + 12, fontSize: TICK, color: 'var(--an-ink-3)' }}><span>{dShort(list[0]!.date)}</span><span>Today</span></div>}
+      {/* One line, the 20 px the rows were measured around: a narrow window drops the weekday. */}
+      {!compact && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 20, whiteSpace: 'nowrap', overflow: 'hidden', marginLeft: nameW, marginRight: endW + 12, fontSize: TICK, color: 'var(--an-ink-3)' }}><span>{W < 420 ? dMonth(list[0]!.date) : dShort(list[0]!.date)}</span><span>Today</span></div>}
       <div style={{ flex: 'none', maxHeight: room, overflowY: per.length * rowH > room + 1 ? 'auto' : 'visible' }} data-testid="analytics-habit-list">
         <svg className="an-svg" width={W} height={Math.round(per.length * rowH)} viewBox={`0 0 ${W} ${Math.max(1, Math.round(per.length * rowH))}`} role="img" aria-label="Each habit as a string of beads, a bead a day; streaks fuse into bars.">{g}</svg>
       </div>
