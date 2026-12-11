@@ -242,6 +242,48 @@ describe('service', () => {
     expect(store.listDays().length).toBeGreaterThan(0);
   });
 
+  it('F59: a routine sync reads today from the last stored minute minus an hour and keeps the rest; F60: it records time and requests', async () => {
+    const clock = { now: Date.parse('2026-12-10T12:00:00Z') };
+    const hrFilters: string[] = [];
+    // the watch has readings at 05:00 and 11:00 UTC today (and the same times on other days)
+    const marks = ['05:00', '11:00'];
+    const base = fakeGoogle();
+    const fetchFn = (async (u: string | URL | Request) => {
+      const url = new URL(String(u));
+      if (url.pathname.includes('/heart-rate/')) {
+        const f = url.searchParams.get('filter')!;
+        hrFilters.push(f);
+        const from = Date.parse(/>= "([^"]+)"/.exec(f)![1]!), to = Date.parse(/< "([^"]+)"/.exec(f)?.[1] ?? '9999-01-01T00:00:00Z');
+        const day = new Date(from).toISOString().slice(0, 10);
+        const pts = marks.map((m) => Date.parse(`${day}T${m}:00Z`)).filter((t) => t >= from && t < to);
+        return json(200, { dataPoints: pts.flatMap((t) => [0, 1, 2].map((k) => ({ heartRate: { sampleTime: { physicalTime: new Date(t + k * 5000).toISOString() }, beatsPerMinute: String(70 + k) } }))) });
+      }
+      return base.fetchFn(u);
+    }) as unknown as typeof fetch;
+    const { svc, store } = service(['metrics'], { fetchFn, calls: [] }, clock);
+    await svc.connect('shared', { days: 1, wait: true });
+    expect(store.readDay('2026-12-10')!.hr[300]).toBe(71);
+    expect(store.readDay('2026-12-10')!.hr[660]).toBe(71);
+    hrFilters.length = 0;
+    clock.now = Date.parse('2026-12-10T12:30:00Z');
+    const r = await svc.sync();
+    expect(r.ok).toBe(true);
+    const today = hrFilters.find((f) => f.includes('>= "2026-12-10T'))!;
+    // last stored minute 11:00 → read from 10:00
+    expect(today).toMatch(/>= "2026-12-10T10:00:00/);
+    const day = store.readDay('2026-12-10')!;
+    expect(day.hr[300]).toBe(71); // 05:00 kept, though not read again
+    expect(day.hr[660]).toBe(71);
+    const st = store.readState();
+    expect(st.lastSyncMs).toBeGreaterThanOrEqual(0);
+    expect(st.lastSyncRequests).toBeGreaterThan(0);
+    expect(svc.lastSyncState()).toMatchObject({ running: false, ok: true });
+    // an asked range still reads whole days
+    hrFilters.length = 0;
+    await svc.sync({ days: 1 });
+    expect(hrFilters.find((f) => f.includes('>= "2026-12-10T'))).toMatch(/>= "2026-12-10T00:00:00/);
+  });
+
   it('F4: a watch that syncs days late gets those days re-read', async () => {
     const clock = { now: Date.parse('2026-12-10T12:00:00Z') };
     let hrFrom = Date.parse('2026-12-08T00:00:00Z'); // the watch has nothing after Dec 8 yet

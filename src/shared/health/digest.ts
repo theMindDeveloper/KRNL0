@@ -39,6 +39,13 @@ export function readinessLine(r: Readiness): string {
   return `${r.date}: ${r.state} (${r.score}/100): ${r.reasons.join('; ')}`;
 }
 
+/** F60: how long the last sync took and how many requests it sent, as " · took 2.4 s, 13 requests". */
+export function syncCost(st: Pick<HealthState, 'lastSyncMs' | 'lastSyncRequests'>): string {
+  if (st.lastSyncMs === undefined) return '';
+  const t = st.lastSyncMs < 1000 ? `${st.lastSyncMs} ms` : `${(st.lastSyncMs / 1000).toFixed(1)} s`;
+  return ` · took ${t}${st.lastSyncRequests !== undefined ? `, ${st.lastSyncRequests} request${st.lastSyncRequests === 1 ? '' : 's'}` : ''}`;
+}
+
 export function statusLines(st: HealthState, storedDays: number): string[] {
   const lines: string[] = [];
   if (st.demo) lines.push('DEMO DATA: synthetic heart rate and nights (krnl health demo). Run `krnl health forget --yes` to remove.');
@@ -53,7 +60,7 @@ export function statusLines(st: HealthState, storedDays: number): string[] {
   for (const d of st.devices ?? []) lines.push(`  device: ${d.model}${d.battery !== undefined ? ` · battery ${d.battery}%` : d.batteryStatus ? ` · battery ${d.batteryStatus}` : ''}${d.lastSyncTime ? ` · watch synced ${localTime(d.lastSyncTime)}` : ''}`);
   const unread = Object.entries(st.lastSyncParse ?? {}).filter(([t, c]) => c.raw > 0 && c.parsed === 0 && t !== 'sleep').map(([t]) => t);
   if (unread.length) lines.push(`  could not read: ${unread.join(', ')} (krnl health probe shows what Google sends)`);
-  lines.push(`  last KRNL0 sync: ${st.lastSyncAt ? localTime(st.lastSyncAt) : 'never'}${st.lastSyncError ? ` (failed: ${st.lastSyncError})` : ''} · ${storedDays} day${storedDays === 1 ? '' : 's'} stored`);
+  lines.push(`  last KRNL0 sync: ${st.lastSyncAt ? localTime(st.lastSyncAt) : 'never'}${syncCost(st)}${st.lastSyncError ? ` (failed: ${st.lastSyncError})` : ''} · ${storedDays} day${storedDays === 1 ? '' : 's'} stored`);
   return lines;
 }
 

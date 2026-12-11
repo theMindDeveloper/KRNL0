@@ -85,6 +85,38 @@ describe('krnl health', () => {
     expect(t.message).toMatch(/18:00-20:00: \d+-\d+ bpm, average \d+/);
   });
 
+  it('F58: reads sync first through the app when the data is over 10 minutes old; --fresh, --no-sync; the age is always said', async () => {
+    const { boardPath, dir } = board();
+    const store = new HealthStore(join(dir, 'health'));
+    const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
+    store.patchState({ connected: true, lastSyncAt: at(30), lastSyncMs: 2400, lastSyncRequests: 13 });
+    // the app is not running: stored data, said in one line
+    const closed = new SysFacade({ boardPath, hasOpenRenderer: () => false });
+    const c = await closed.run(['health', 'now']);
+    expect(c.message).toMatch(/KRNL0 is not running, so this is the stored data, synced 30 min ago/);
+    // the app is running: it syncs first
+    let syncs = 0;
+    const port = { sync: async () => { syncs++; store.patchState({ lastSyncAt: at(0) }); return { ok: true as const, message: 'Synced.' } }, clients: () => ({ shared: true, own: null }), requestAssistantConsent: () => {} } as unknown as HealthPort;
+    const open = new SysFacade({ boardPath, hasOpenRenderer: () => false, health: port });
+    const r = await open.run(['health', 'now']);
+    expect(syncs).toBe(1);
+    expect(r.message).toMatch(/synced just now .*; synced for this answer/);
+    // fresh data: no sync, unless --fresh
+    await open.run(['health', 'hr', 'today']);
+    expect(syncs).toBe(1);
+    await open.run(['health', 'day', '--fresh']);
+    expect(syncs).toBe(2);
+    store.patchState({ lastSyncAt: at(45) });
+    const skip = await open.run(['health', 'now', '--no-sync']);
+    expect(syncs).toBe(2);
+    expect(skip.message).toMatch(/Data synced 45 min ago/);
+    // the envelope carries it as a note
+    const j = JSON.parse((await open.run(['health', 'now', '--json', '--no-sync'])).message) as { notes: string[] };
+    expect(j.notes.join(' ')).toMatch(/Data synced 45 min ago/);
+    // F60: status says how long the last sync took
+    expect((await open.run(['health', 'status', '--no-sync'])).message).toMatch(/took 2\.4 s, 13 requests/);
+  });
+
   it('F21: the window data (main process) from stored demo data', async () => {
     const { sys, boardPath } = board();
     await sys.run(['health', 'demo', '--days', '21']);

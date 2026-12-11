@@ -4192,3 +4192,27 @@ Typecheck clean; all tests pass (354 files).
 - It says, first match wins: red after a failed sync (until the next good one or until the device card is opened), a soft 1 s blink while any sync runs (steady dim with reduced motion), green for 3 s after a good sync, otherwise the effort colour in a session, dim when the data is fresh, off when not. Hover and the label say it in words.
 - Checked in the preview at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, through sync, saved, failed and seen. In the 340 cell the header watch steps aside as before (Today, Patterns, Coach), so there the light shows only in Now.
 
+## [2026-12-11] — Health: quick view switch, the watch light in its slot (fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825` (fd6b0bbc, b8ad64f5); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`
+
+**Summary:**
+- The LED now sits exactly in the render's light slot (its length and tilt, soft ends); idle shows no light, only the slot (the grey idle pill looked like a sticker).
+- The view switch is quick again: the watch flies in 0.22 s with a fast ease-out and the new view fades in at once (owner: the slower one was too slow).
+
+## [2026-12-11] — Health: syncs after what you do, fresh reads for the assistant, a lighter sync, sync timing (health-biometrics F57-F61)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{autoSync (new),service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthAutoSync.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/shared/health/{minutes,types,digest}.ts`, `src/sys/commands/health.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 73 amendment), tests `tests/unit/main/health.autosync.test.ts` (new), `tests/unit/shared/health.incremental.test.ts` (new), `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Syncs at session start, at session end and 10 minutes after it (dropped if a new session starts or another sync ran), on app focus and on opening Health when the last sync is over 5 minutes old; never within 2 minutes of the last start; only when connected and not demo. The sync button and the watch light show them all.
+- `krnl health now|hr|day|brief|status` sync through the open app first when the data is over 10 minutes old (`--fresh`, `--no-sync`), say when the app is closed, and always end with the data's age. The assistant's prompt and health skill say so.
+- A routine sync reads today from the last stored minute minus an hour and merges it in; whole days otherwise, as before.
+- Each sync's time and request count are kept and shown in the sync button's hover and `krnl health status`.
+- Decided: health files stay unencrypted like board.json (CLI and assistant read them; a keychain key would not survive a new PC); the sign-in is sealed; protect at rest with Device encryption or FileVault.
+- Not done: the `analytics` health columns do not sync before reading.
+

@@ -168,3 +168,54 @@ export function seriesFromDays(days: readonly MinuteDay[], fromMs: number, toMs:
 
 /** Index of the minute holding `ms` in `s` (may be out of bounds). */
 export const minuteIndex = (s: MinuteSeries, ms: number): number => Math.floor((ms - s.start) / MINUTE_MS);
+
+/** F59: how far back a routine sync re-reads the current day: the last stored minute minus this. */
+export const RESYNC_OVERLAP_MIN = 60;
+
+/** The last minute of the day (0-1439) that has heart rate or steps; null when none. */
+export function lastStoredMinute(d: MinuteDay | null | undefined): number | null {
+  if (!d) return null;
+  for (let i = MINUTES_PER_DAY - 1; i >= 0; i--) if (d.hr[i] != null || d.steps[i] != null) return i;
+  return null;
+}
+
+/**
+ * F59: where a routine sync starts reading the current UTC day (ms): the last
+ * stored minute minus an hour (the phone uploads late and in order), or the
+ * day's start when nothing usable is stored.
+ */
+export function resyncFrom(date: string, prev: MinuteDay | null | undefined): number {
+  const start = utcDayStart(date);
+  if (!prev || prev.demo || prev.date !== date) return start;
+  const last = lastStoredMinute(prev);
+  return last === null ? start : start + Math.max(0, last - RESYNC_OVERLAP_MIN) * MINUTE_MS;
+}
+
+/**
+ * F59: merges what was read from `fromMs` on into the stored day. Minutes
+ * before it are kept as stored; from it on, the new reading replaces them
+ * (types that were not read keep their stored minutes).
+ */
+export function mergeDayFrom(
+  date: string,
+  parts: { hr?: readonly HrSample[]; steps?: readonly StepsInterval[]; hrv?: readonly HrvSample[] },
+  prev: MinuteDay | null | undefined,
+  fromMs: number,
+): MinuteDay {
+  if (!prev || prev.demo || prev.date !== date) return buildDay(date, parts, prev);
+  const from = Math.max(0, Math.min(MINUTES_PER_DAY, Math.floor((fromMs - utcDayStart(date)) / MINUTE_MS)));
+  const fresh = buildDay(date, parts, null);
+  const out: MinuteDay = { ...prev, hr: [...prev.hr], hrMin: [...prev.hrMin], hrMax: [...prev.hrMax], hrN: [...prev.hrN], steps: [...prev.steps], hrv: [...prev.hrv] };
+  delete out.demo;
+  const keys: Array<'hr' | 'hrMin' | 'hrMax' | 'hrN' | 'steps' | 'hrv'> = [];
+  if (parts.hr) keys.push('hr', 'hrMin', 'hrMax', 'hrN');
+  if (parts.steps) keys.push('steps');
+  if (parts.hrv) keys.push('hrv');
+  for (const k of keys) for (let i = from; i < MINUTES_PER_DAY; i++) out[k][i] = fresh[k][i] ?? null;
+  if (parts.hr && (fresh.move || prev.move)) {
+    const move = prev.move ? [...prev.move] : nulls();
+    for (let i = from; i < MINUTES_PER_DAY; i++) move[i] = fresh.move?.[i] ?? null;
+    out.move = move;
+  }
+  return out;
+}

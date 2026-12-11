@@ -27,6 +27,7 @@ function stampOf(boardPath: string): string {
     .map((f) => { try { return Math.round(statSync(f).mtimeMs); } catch { return 0; } }).join('.');
 }
 import { HealthService } from './service';
+import { AutoSync, type AutoSyncReason } from './autoSync';
 import { setHealth } from './registry';
 import { HealthStore, healthDirOf } from './store';
 
@@ -103,6 +104,21 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   ipcMain.handle('health:openConsole', (_e, url: unknown) => {
     if (typeof url === 'string' && /^https:\/\/console\.cloud\.google\.com\//.test(url)) void shell.openExternal(url);
   });
+  // F57: syncs after what you do (a session starting or ending, coming back to KRNL0, opening Health)
+  const auto = new AutoSync({
+    now: () => Date.now(),
+    canSync: () => { const st = new HealthStore(healthDirOf(deps.boardPath())).readState(); return st.connected && !st.demo; },
+    lastStart: () => svc.lastSyncState()?.since ?? null,
+    lastDone: () => { const at = new HealthStore(healthDirOf(deps.boardPath())).readState().lastSyncAt; return at ? Date.parse(at) : null; },
+    run: (reason) => { void svc.sync().then((r) => { if (!r.ok) console.log(`[health] ${reason} sync: ${r.message}`); }).catch(() => undefined); },
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  ipcMain.handle('health:trigger', (_e, reason: unknown) => {
+    const ok: AutoSyncReason[] = ['start', 'end', 'open'];
+    return typeof reason === 'string' && (ok as string[]).includes(reason) ? auto.trigger(reason as AutoSyncReason) : 'ignored';
+  });
+  app.on('browser-window-focus', () => { auto.trigger('focus'); });
   setHealth(service);
   service.start();
   return service;

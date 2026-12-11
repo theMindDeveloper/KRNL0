@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import type { SecretBox } from '../sync/service';
 import { writeFileAtomic } from '../persistence/board';
-import { buildDay, dayHasData, utcDateOf, utcDates, utcDayStart, type HrSample, type HrvSample, type StepsInterval } from '../../shared/health/minutes';
+import { buildDay, dayHasData, mergeDayFrom, resyncFrom, utcDateOf, utcDates, utcDayStart, type HrSample, type HrvSample, type StepsInterval } from '../../shared/health/minutes';
 import type { DailyHealth, HealthMode, HealthScopeKey, MinuteDay } from '../../shared/health/types';
 import { DAY_MS } from '../../shared/health/types';
 import type { HealthPort, HealthResult, SyncSummary } from '../../shared/health/port';
@@ -56,7 +56,7 @@ export interface HealthServiceDeps {
 }
 
 /** What the window's sync button shows (health-biometrics F53). */
-export interface SyncState { running: boolean; since: number; ok?: boolean; message?: string }
+export interface SyncState { running: boolean; since: number; ok?: boolean; message?: string; durationMs?: number; requests?: number }
 
 export class HealthService implements HealthPort {
   private readonly file: string;
@@ -73,7 +73,12 @@ export class HealthService implements HealthPort {
   }
   private now(): number { return this.deps.now?.() ?? Date.now(); }
   private log(m: string): void { this.deps.log?.(`[health] ${m}`); }
-  private fetchFn(): typeof fetch { return this.deps.fetchFn ?? fetch; }
+  /** F60: requests sent during the current sync (Google and the token refresh). */
+  private requests = 0;
+  private fetchFn(): typeof fetch {
+    const f = this.deps.fetchFn ?? fetch;
+    return ((...a: Parameters<typeof fetch>) => { this.requests++; return f(...a); }) as typeof fetch;
+  }
 
   start(): void {
     if (this.timer) return;
@@ -217,12 +222,17 @@ export class HealthService implements HealthPort {
   sync(opts: { days?: number; force?: boolean } = {}): Promise<HealthResult> {
     if (this.busy) return this.busy;
     const since = this.now();
+    const t0 = Date.now();
+    this.requests = 0;
     this.syncState = { running: true, since };
     this.deps.onSyncState?.(this.syncState);
     this.busy = this.runSync(opts)
       .catch((err: unknown): HealthResult => ({ ok: false, reason: 'failed', message: (err as Error).message }))
       .then((r) => {
-        this.syncState = { running: false, since, ok: r.ok, message: r.message };
+        // F60: how long it took and how many requests it sent, kept for the hover and krnl health status
+        const durationMs = Date.now() - t0, requests = this.requests;
+        try { this.store().patchState({ lastSyncMs: durationMs, lastSyncRequests: requests }); } catch { /* the numbers are a courtesy */ }
+        this.syncState = { running: false, since, ok: r.ok, message: r.message, durationMs, requests };
         this.deps.onSyncState?.(this.syncState);
         return r;
       })
@@ -268,8 +278,11 @@ export class HealthService implements HealthPort {
 
     try {
       for (const date of utcDates(from, today)) {
-        const a = utcDayStart(date);
-        const b = Math.min(a + DAY_MS, now + 60_000);
+        const prev = store.readDay(date);
+        // F59: a routine sync reads the current day from the last stored minute minus an hour, not the whole day
+        const partial = asked === undefined && date === today && state.minutesThrough === today && !!prev && !prev.demo;
+        const a = partial ? resyncFrom(date, prev) : utcDayStart(date);
+        const b = Math.min(utcDayStart(date) + DAY_MS, now + 60_000);
         const parts: { hr?: HrSample[]; steps?: StepsInterval[]; hrv?: HrvSample[] } = {};
         const fetchType = async <T>(kind: keyof typeof MINUTE_TYPES, parse: (x: unknown) => T | null): Promise<T[] | undefined> => {
           if (!has(MINUTE_TYPES[kind].scope)) return undefined;
@@ -287,8 +300,7 @@ export class HealthService implements HealthPort {
         const hr = await fetchType('heartRate', parseHeartRate); if (hr) parts.hr = hr;
         const steps = await fetchType('steps', parseSteps); if (steps) parts.steps = steps;
         const hrv = await fetchType('hrv', parseHrv); if (hrv) parts.hrv = hrv;
-        const prev = store.readDay(date);
-        const day: MinuteDay = buildDay(date, parts, prev?.demo ? null : prev);
+        const day: MinuteDay = partial ? mergeDayFrom(date, parts, prev, a) : buildDay(date, parts, prev?.demo ? null : prev);
         if (dayHasData(day) || prev) { store.writeDay(day); summary.minuteDays++; }
         summary.heartRateMinutes += day.hr.filter((x) => x !== null).length;
       }

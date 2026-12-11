@@ -318,6 +318,8 @@ krnl health explain [load|baseline|drift|readiness|…]        # what a number m
 krnl analytics series --by day|span --sources focus,health   # body beside work, habits, calendar (see skills/patterns.md)
 krnl health session <id> · health day [YYYY-MM-DD|today|yesterday]
 krnl health status · connect [shared|own] · setup [--client <file>|--find] · sync · disconnect
+krnl health now · hr [DAY] --from HH:MM --to HH:MM          # newest reading; a stretch of a day (a game, a lecture)
+# now / hr / day / brief / status sync first when the data is over 10 min old (through the open app); --fresh forces it, --no-sync skips it; every answer says how old the data is
 ```
 
 ### Board / Node / Cal / Clock / Info / Settings / Term / Viewport / Theme / Voice

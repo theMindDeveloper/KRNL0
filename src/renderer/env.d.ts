@@ -86,6 +86,7 @@ interface KrnlBridge {
   onHealthChanged?: (cb: () => void) => () => void
   /** health-biometrics F53: whether a sync runs now, and how the last one ended. */
   healthSyncState?: () => Promise<unknown>
+  healthTrigger?: (reason: 'start' | 'end' | 'open') => Promise<unknown>
   onHealthSyncState?: (cb: (s: unknown) => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>
   calAddAccount?: (accountId: string, show: string[], send: boolean) => Promise<{ ok: boolean; message: string }>

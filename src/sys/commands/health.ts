@@ -77,7 +77,7 @@ const positional = (args: readonly string[]): string[] => {
   const out: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find', 'wait'].includes(a.slice(2))) i++; continue; }
+    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find', 'wait', 'fresh', 'no-sync'].includes(a.slice(2))) i++; continue; }
     out.push(a);
   }
   return out;
@@ -155,10 +155,63 @@ export { findClientFile };
 
 // ── commands ─────────────────────────────────────────────────────────────────
 
+/** F58: reads that want recent data sync first when the newest sync is older than this. */
+export const FRESH_READ_MS = 10 * 60_000;
+const FRESH_READS = new Set(['now', 'hr', 'day', 'brief', 'status']);
+
+/**
+ * F58: before a read that wants recent data, sync through the running app when
+ * the newest sync is more than 10 minutes old (`--fresh` always, `--no-sync`
+ * never). The tokens are sealed in the app, so without it the stored data is
+ * read and the answer says so. Returns the line that says how old the data is.
+ */
+async function freshen(ctx: HealthCtx, args: readonly string[]): Promise<string | null> {
+  const store = new HealthStore(healthDirOf(ctx.boardPath));
+  const before = store.readState();
+  if (before.demo || !before.connected) return null;
+  const now = ctx.now?.() ?? Date.now();
+  const at = (st: typeof before): number | null => (st.lastSyncAt ? Date.parse(st.lastSyncAt) : null);
+  const ago = (t: number | null): string => {
+    if (t === null) return 'never synced';
+    const m = Math.max(0, Math.round(((ctx.now?.() ?? Date.now()) - t) / 60_000));
+    return `synced ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`} (${localTime(new Date(t).toISOString())})`;
+  };
+  const last = at(before);
+  const stale = last === null || now - last > FRESH_READ_MS;
+  if (has(args, 'no-sync') || (!stale && !has(args, 'fresh'))) return `Data ${ago(last)}.`;
+  if (!ctx.health) return `KRNL0 is not running, so this is the stored data, ${ago(last)}.`;
+  const r = await ctx.health.sync();
+  const after = at(store.readState());
+  return r.ok ? `Data ${ago(after)}; synced for this answer.` : `The sync failed (${r.message.replace(/\.$/, '')}), so this is the stored data, ${ago(after)}.`;
+}
+
+/** F58: the data's age goes into every fresh read: a note in the envelope, a last line in text. */
+function withAge(r: SysResult, line: string | null): SysResult {
+  if (!line || !r.ok || r.message === undefined) return r;
+  if (r.message.startsWith('{')) {
+    try {
+      const o = JSON.parse(r.message) as { notes?: unknown; dataAge?: string };
+      const d = r.data as { notes?: unknown } | undefined;
+      if (d && Array.isArray(d.notes)) d.notes.push(line);
+      if (Array.isArray(o.notes)) o.notes.push(line); else o.dataAge = line;
+      return { ...r, message: JSON.stringify(o) };
+    } catch { return r; }
+  }
+  return { ...r, message: `${r.message}\n${line}` };
+}
+
 export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
-  const json = has(args, 'json');
   const gate = assistantGate(ctx, sub);
   if (gate) return gate;
+  if (sub && FRESH_READS.has(sub)) {
+    const age = await freshen(ctx, args);
+    return withAge(await runHealthInner(ctx, sub, args), age);
+  }
+  return runHealthInner(ctx, sub, args);
+}
+
+async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
+  const json = has(args, 'json');
   switch (sub) {
     case 'assistant': {
       const store = new HealthStore(healthDirOf(ctx.boardPath));

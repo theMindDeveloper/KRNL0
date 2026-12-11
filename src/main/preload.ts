@@ -100,6 +100,8 @@ contextBridge.exposeInMainWorld('krnl', {
   healthGcloudSetup: (): Promise<{ ok: boolean; message: string; project?: string }> => ipcRenderer.invoke('health:gcloudSetup'),
   healthOpenConsole: (url: string): Promise<void> => ipcRenderer.invoke('health:openConsole', url),
   healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
+  /** health-biometrics F57: a session started or ended, or the Health window opened (the main process decides whether to sync). */
+  healthTrigger: (reason: 'start' | 'end' | 'open'): Promise<unknown> => ipcRenderer.invoke('health:trigger', reason),
   onHealthSyncState: (cb: (s: unknown) => void): (() => void) => {
     const h = (_e: unknown, s: unknown) => cb(s);
     ipcRenderer.on('health:syncState', h);

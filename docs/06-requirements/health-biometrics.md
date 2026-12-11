@@ -86,6 +86,11 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F54 | **Heart rate through the day, zoomable** (owner, 2026-12-11). Today's main chart switches between Your work and Heart rate. Heart rate draws the day minute by minute with your calm heart rate as a dashed line, sleep shaded and the sessions as a strip under it; drag across a stretch (a game, a lecture) to zoom to it, double-click or Whole day to go back; pointing reads the time, the bpm and the session. A short Station cell keeps the line and the times. `krnl health hr [DAY] [--from HH:MM] [--to HH:MM] [--json]` gives the lowest, average and highest heart rate of a stretch, when it peaked, the minutes well above calm and 10-minute averages. |
 | F55 | **Start a session always starts or resumes; one switch in Coach** (owner, 2026-12-11). Now's Start a session starts the timer when it is idle and resumes it when it is paused or on a break; with no timer on the board it says so. The Coach view's four cards are its only switch: pressing one shows its list below (the shown one wears a ring), with no second row of tabs. |
 | F56 | **A small, honest watch light** (owner, 2026-12-11). The light is a small crisp LED in the render's own slot (a short narrow pill with a tight edge glow, no halo), drawn as an element on one unlit render, the same on the large watch in Now and the small header watch. First match wins: **error** red, held until the next good sync or until the device card is opened (the coral sync button stays); **syncing** a soft blink, about 1 s on and 1 s off, for automatic syncs too (a steady dim light with reduced motion); **saved** green for about 3 s after a good sync; **normal** your effort colour in a session, dim when the data is fresh, off otherwise. Hover and the screen-reader label say the state in plain words ("Syncing", "Saved 22:41", "Sync failed: ..."). The breather's swelling light is the same LED. |
+| F57 | **Syncs after what you do** (owner, 2026-12-11). On top of the 15-minute sync (5 while a session runs), KRNL0 syncs when a session starts (the timer's work span opens), when it ends, and once more 10 minutes after the end, because the phone uploads late; that follow-up is dropped when a new session starts or another sync ran after the end. Coming back to KRNL0 (app focus) or opening Health syncs when the last sync is more than 5 minutes old. No automatic sync starts within 2 minutes of the last one's start (a running sync is shared, not doubled); Sync now ignores this. Only when connected, never on demo data. Every one goes through the same sync, so the sync button and the watch light show it. Google allows 300 requests a minute per user with no daily cap, and a routine sync is about a dozen, so the limit is never near. |
+| F58 | **The assistant gets fresh data.** `krnl health now`, `hr`, `day`, `brief` and `status` sync first when the newest sync is more than 10 minutes old; `--fresh` always syncs, `--no-sync` never does. The sign-in is sealed inside the app, so the sync runs through the running app (as `krnl health sync` does); with the app closed the stored data is read and the answer says so in one line. Every such answer says how old the data is (a last line, or a note in the `--json` envelope). The `analytics` health columns do not sync yet. |
+| F59 | **A lighter routine sync.** The current UTC day's minutes are read from the last stored minute minus 60 minutes, not from midnight, and merged into the stored day (earlier minutes kept). Earlier days are read whole as before (yesterday until complete, back to the last day with heart rate, at most 7 days), nights from 3 to 4 nights back; `sync --days N` reads whole days. The parse counts count what was read. |
+| F60 | **How long a sync takes.** Each sync records its duration and its number of requests (`lastSyncMs`, `lastSyncRequests` in `health/state.json`); the sync button's hover and `krnl health status` show them ("took 2.4 s, 13 requests"). |
+| F61 | **Health files stay unencrypted, like board.json** (Decision 73 amendment). The CLI and the assistant read the files directly; an OS-keychain key is tied to the Windows account, so a new PC or a Windows reinstall would lose the coach log; the Google sign-in is already sealed. To protect the files at rest, turn on Windows Device encryption (BitLocker) or FileVault on a Mac. |
 
 ## Non-Functional Requirements
 
@@ -300,6 +305,37 @@ Feature: The Health window
     When it fails
     Then the light stays red until the next good sync or until I open the device card
     And with no sync news it shows my effort colour in a session, and is dim or off otherwise
+
+  Scenario: F57 A session's end syncs twice
+    Given I am connected to Google Health
+    When I stop a work session
+    Then KRNL0 syncs at once and again 10 minutes later
+    But if I start a new session before then, the second sync is dropped
+    And no automatic sync starts within 2 minutes of the last one
+
+  Scenario: F57 Coming back to KRNL0
+    Given the last sync was 20 minutes ago
+    When I switch back to KRNL0
+    Then it syncs, and the sync button and the watch light show it
+
+  Scenario: F58 The assistant reads fresh data
+    Given the last sync was 30 minutes ago and KRNL0 is open
+    When the assistant runs "krnl health now"
+    Then KRNL0 syncs first and the answer says the data was synced just now
+    And with KRNL0 closed the answer says it is the stored data and how old it is
+
+  Scenario: F59 A routine sync reads only the new part of today
+    Given today is stored up to 11:00
+    When the 15-minute sync runs
+    Then it reads today's minutes from 10:00 on and keeps what was stored before
+
+  Scenario: F60 How long a sync takes
+    When I hover the sync button or run "krnl health status"
+    Then I see how long the last sync took and how many requests it sent
+
+  Scenario: F61 Where the health files live
+    Then the health files are plain files beside the board, readable by the CLI
+    And the docs tell me to turn on Device encryption or FileVault to protect them at rest
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

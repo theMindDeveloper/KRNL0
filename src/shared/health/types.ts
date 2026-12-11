@@ -96,6 +96,9 @@ export interface HealthState {
   lastSyncError?: string;
   /** Per type, the last sync's values sent by Google and values read. */
   lastSyncParse?: Record<string, { raw: number; parsed: number }>;
+  /** F60: how long the last sync took (ms) and how many requests it sent. */
+  lastSyncMs?: number;
+  lastSyncRequests?: number;
   /** Last UTC day fully read for minute types (YYYY-MM-DD). */
   minutesThrough?: string;
   /** Last civil day read for daily types. */

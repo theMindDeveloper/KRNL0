@@ -32,6 +32,7 @@ import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
 import { PulseInline, PulseReadout } from './Pulse';
+import { syncCost } from '../../../../shared/health/digest';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
@@ -94,6 +95,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     if (consumeConsentRequest()) setOverlay('ai');
     return onConsentRequest(() => setOverlay('ai'));
   }, []);
+  // F57: opening the Health window syncs when the last sync is more than 5 minutes old (the main process decides)
+  useEffect(() => { void window.krnl?.healthTrigger?.('open')?.catch(() => undefined); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);
 
   const set = useCallback((patch: Partial<HealthNodeState>) => onCommand('health.set', patch as Record<string, unknown>), [onCommand]);
@@ -210,7 +213,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     : ledStatus === 'sync' ? 'Syncing'
     : ledStatus === 'saved' ? `Saved ${clock(sync?.endedAt ?? Date.now())}` : null;
   const syncTitle = sync?.running ? `Syncing since ${clock(sync.since)}…`
-    : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
+    : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}${data.state.lastSyncMs !== undefined ? ` (${syncCost(data.state).slice(3)})` : ''}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
   // the setup shows until the first sync has stored something (then the views take over)
   // (also when signed out with stored days or demo data: the device card's Own project opens it)

@@ -48,11 +48,15 @@ Only **still** minutes count (no walking, and 8 minutes to settle after walking)
 | "Which subject / tag…" | `krnl health tags --range 30` then `health insights` |
 | "How long / when to break" | `krnl health brief` (real break: by time on task, every 60–90 minutes; a heart-rate climb is not tiredness) and `health sessions --range 14` |
 | "Last night / today" | `krnl health day today` (or `yesterday`), `health nights --range 7` |
+| "What is my heart rate now?" | `krnl health now` (the newest reading and how old it is; the watch's data reaches Google through the phone, so it is minutes old) |
+| "How was my heart rate during…" (a game, an exam, a lecture) | `krnl health hr today --from 20:00 --to 21:30` (lowest, average, highest, when it peaked, minutes well above calm, 10-minute averages) |
 | "That session" | `krnl health sessions --range 3` → `health session <id>` |
 | Connection, battery, last sync | `krnl health status` |
 | Data for your own analysis | add `--json` to any read: one `krnl.read/1` object with `units` for every number. The finest you get is a session (5-minute steps) or an hour; never minutes. `health export` is for the user and is refused for you |
 
 Reads work without the window. `connect`, `sync` and `probe` need the app.
+
+**Fresh data.** `now`, `hr`, `day`, `brief` and `status` sync first when the newest sync is more than 10 minutes old, through the open app (the sign-in is sealed in it). Add `--fresh` when the user says they just synced or just finished something, `--no-sync` when speed matters more. With the app closed you get the stored data and a line saying so. Every answer ends with how old the data is: say it to the user ("as of 22:41"), never present it as live.
 
 ---
 
