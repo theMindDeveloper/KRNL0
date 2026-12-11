@@ -73,6 +73,8 @@ interface KrnlBridge {
   healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
   onHealthAssistantConsentRequested?: (cb: () => void) => () => void
   healthData?: (date: string, rangeDays: number, live?: unknown) => Promise<unknown>
+  /** Decision 75: the study coach's answer (CoachOutput) for the Health window. */
+  coachGet?: (moment: string, live?: unknown) => Promise<unknown>
   healthConnect?: (mode: 'shared' | 'own') => Promise<{ ok: boolean; message: string }>
   healthSync?: () => Promise<{ ok: boolean; message: string }>
   healthDisconnect?: () => Promise<{ ok: boolean; message: string }>

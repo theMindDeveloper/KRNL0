@@ -200,6 +200,33 @@ function hasOpenRenderer(): boolean {
   return getMainWindow() !== null;
 }
 
+/** Runs one `krnl` command in the main process (the renderer's sys:run, and the coach service's due commands). */
+export async function runSys(argv: string[]): Promise<{ ok: boolean; message: string }> {
+  const updater = getUpdater();
+  const pocket = getPocket();
+  const sync = getSync();
+  const calendars = getCalendars();
+  const facade = new SysFacade({
+    ...(sync ? { sync } : {}),
+    ...(calendars ? { calendars } : {}),
+    boardPath: BOARD_PATH,
+    hasOpenRenderer,
+    onBoardChanged: notifyBoardChanged,
+    onBoardSwitch: switchBoardAndReload,
+    viewSize: windowViewSize,
+    ...(cliDispatchFn ? { cliDispatch: cliDispatchFn } : {}),
+    ...(updater ? { updater } : {}),
+    ...(pocket ? { pocket } : {}),
+    appState: appStatePort,
+  });
+  try {
+    const result = await facade.run(argv);
+    return { ok: result.ok, message: result.message ?? '' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('board:load', async (event) => {
     // The list of boards exists before the first load (this is also where
@@ -339,31 +366,7 @@ export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('boards:switch', (_event, ref: unknown) => switchBoardAndReload(typeof ref === 'string' ? ref : undefined));
   ipcMain.handle('boards:ackNotice', () => { ackBoardsNotice(BOARD_DIR); });
 
-  ipcMain.handle('sys:run', async (_event, argv: string[]) => {
-    const updater = getUpdater();
-    const pocket = getPocket();
-    const sync = getSync();
-    const calendars = getCalendars();
-    const facade = new SysFacade({
-      ...(sync ? { sync } : {}),
-      ...(calendars ? { calendars } : {}),
-      boardPath: BOARD_PATH,
-      hasOpenRenderer,
-      onBoardChanged: notifyBoardChanged,
-      onBoardSwitch: switchBoardAndReload,
-      viewSize: windowViewSize,
-      ...(cliDispatchFn ? { cliDispatch: cliDispatchFn } : {}),
-      ...(updater ? { updater } : {}),
-      ...(pocket ? { pocket } : {}),
-            appState: appStatePort,
-    });
-    try {
-      const result = await facade.run(argv);
-      return { ok: result.ok, message: result.message ?? '' };
-    } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) };
-    }
-  });
+  ipcMain.handle('sys:run', async (_event, argv: string[]) => runSys(argv));
 
   // cli:dispatch — main→renderer command dispatch for renderer-coupled commands.
   // Used by Phase 2 CLI commands (viewport/undo/redo/theme/marquee/node.move).

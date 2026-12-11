@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld('krnl', {
   // Decision 73 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
   healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
+  // Decision 75: the study coach's answer for the Health window (answers go through sysRun: `krnl coach …`).
+  coachGet: (moment: string, live?: unknown): Promise<unknown> => ipcRenderer.invoke('coach:get', moment, live ?? null),
   healthConnect: (mode: 'shared' | 'own'): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:connect', mode),
   healthSync: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:sync'),
   healthDisconnect: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:disconnect'),

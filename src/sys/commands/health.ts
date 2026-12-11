@@ -453,7 +453,7 @@ export const HELP = [
   '  export --out <file.csv> [range]      every stored minute with its session (for you; refused for assistants)',
   '  forget --yes                         delete stored health data',
   '  demo [--days N] [--yes]              synthetic data to try it without a watch (--yes replaces real stored data)',
-  '  window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]   the Health window: Now, Today or Patterns',
+  '  window [--view now|today|patterns|coach] [--range 14|30|90] [--stage lime|dark]   the Health window: Now, Today, Patterns or Coach',
   '  probe [--date YYYY-MM-DD]            raw Google answers for one day (checks the connection)',
   '  assistant [allow|deny|reset]         may the in-app assistant read your health data? (you are asked once)',
 ].join('\n');

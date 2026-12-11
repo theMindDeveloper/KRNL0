@@ -69,7 +69,7 @@ function findSuggestion(ctx: CoachCtx, ref: string): CoachSuggestion | null {
   return null;
 }
 
-const usage = 'Usage: krnl coach [now|list [--all]|why <id>|baselines|history [--range N]|explain [topic]|brief|try <id>|dismiss <id> [--never]|unmute <kind>|experiment start SC-02 --a N --b N|experiment status|experiment stop|nudges on|off|dayoff [date]|crunch on --until <date>|crunch off|on|off|reset --yes] [--json]';
+const usage = 'Usage: krnl coach [now|list [--all]|why <id>|baselines|history [--range N]|explain [topic]|brief|try <id>|dismiss <id> [--never]|unmute <kind>|experiment start SC-02 --a N --b N|experiment status|experiment stop|rate hard|okay|good|nudges on|off|dayoff [date]|crunch on --until <date>|crunch off|on|off|reset --yes] [--json]';
 
 export async function runCoach(ctx: CoachCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
   const json = has(args, 'json');
@@ -186,6 +186,15 @@ export async function runCoach(ctx: CoachCtx, sub: string | undefined, args: rea
       const r = run(ctx);
       const xs = r.out.checks.filter((x) => x.design === 'abab');
       return reply(ctx, 'coach experiment status', json, r.out, { experiments: xs }, xs.length ? xs.map((x) => `${x.arms.b} against ${x.arms.a}: ${x.status}, ${x.progress.have} of ${x.progress.need} days${x.today ? `, today ${x.today === 'a' ? x.arms.a : x.arms.b}` : ''}${x.verdict ? `. ${x.verdict.words}` : ''}`).join('\n') : 'No experiment.');
+    }
+    case 'rate': {
+      const v = positional(args)[0];
+      const rating = v === 'hard' ? 'hard' : v === 'ok' || v === 'okay' ? 'ok' : v === 'good' ? 'good' : null;
+      if (!rating) return { ok: false, message: 'coach rate hard|okay|good (the block that just ended)' };
+      const r = run(ctx);
+      if (!r.out.rateBlock) return { ok: false, message: 'No block ended in the last 20 minutes, or it is already rated.' };
+      write([{ type: 'rated', rating, blockEnd: r.out.rateBlock.end }]);
+      return { ok: true, message: 'Thanks. The coach counts it when it checks its ideas.' };
     }
     case 'nudges': {
       const v = positional(args)[0];
