@@ -124,6 +124,13 @@ export class LiveHr implements RadioEvents {
     if (!this.testing) return;
     this.testing = false;
     this.pendingPick = null;
+    // an open scan or a test connect ends here; a link a session still wants stays
+    if (this.link !== 'up' || !this.wants()) {
+      this.clearConnectTimer();
+      this.clearRetry();
+      this.radio?.disconnect();
+      this.setLink('down');
+    }
     this.reconcile();
   }
 

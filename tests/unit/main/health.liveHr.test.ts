@@ -135,6 +135,14 @@ describe('F62 F63 the live heart rate controller', () => {
     expect(live.view().status).toBe('waiting');
   });
 
+  it('closing the setup during a scan cancels it', () => {
+    const { live, radio } = setup();
+    live.scan();
+    live.endTest();
+    expect(radio.calls).toEqual(['scan', 'disconnect']);
+    expect(live.view()).toMatchObject({ status: 'off', testing: false });
+  });
+
   it('a watch with a rotating address keeps working: the newest id is kept', () => {
     const { live, store } = setup({ picked: true });
     live.setSession(true);
