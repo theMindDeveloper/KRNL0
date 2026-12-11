@@ -21,14 +21,14 @@ import { boardTagLibrary, spanTagColor } from '../../../store/spanTags';
 import { makeCommandHandler } from '../../Canvas/commandDispatch';
 import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { AirStill } from './AirStill';
-import { AirHead, lightOf } from './AirHead';
+import { AirHead, lightOf, type AirLight, type AirStatus } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
 import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
-import { useSyncState } from './useSyncState';
+import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
 import { PulseInline, PulseReadout } from './Pulse';
@@ -105,6 +105,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // F53: every sync (yours, the 15-minute one, the 5-minute one in a session) shows on the button;
   // a failure says why, a success needs no message (the button and the times say it)
   const [sync, startSync] = useSyncState((s) => { reload(); if (s.ok === false && s.message) setNote(s.message); });
+  // F56: a failed sync holds the watch light red until the next good sync or until you have seen it (the device card)
+  const [errSeen, setErrSeen] = useState(false);
+  useEffect(() => { if (sync?.running) setErrSeen(false); }, [sync?.running]);
+  useEffect(() => { if (overlay === 'device') setErrSeen(true); }, [overlay]);
   // "Start a session" starts the timer, or resumes it when it is paused or on a break
   const startTimer = useCallback(() => {
     const pomo = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother);
@@ -200,6 +204,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const clock = (ms: number): string => { const d = new Date(ms); return hhmm(d.getHours() * 60 + d.getMinutes()); };
   const syncLook: 'run' | 'ok' | 'fail' | undefined = sync?.running ? 'run' : sync?.fresh ? (sync.ok ? 'ok' : 'fail') : sync?.ok === false ? 'fail' : undefined;
   const syncWords = sync?.running ? `Syncing since ${clock(sync.since)}` : syncLook === 'ok' ? `Synced ${clock(Date.now())}` : syncLook === 'fail' && sync?.fresh ? 'Sync failed' : '';
+  // F56: what the watch light says, first match wins: error, syncing, just saved, then normal
+  const ledStatus: AirStatus = ledStatusOf(sync, errSeen);
+  const ledWords = ledStatus === 'error' ? `Sync failed: ${(sync?.message ?? 'Google Health did not answer').replace(/\.$/, '')}`
+    : ledStatus === 'sync' ? 'Syncing'
+    : ledStatus === 'saved' ? `Saved ${clock(sync?.endedAt ?? Date.now())}` : null;
   const syncTitle = sync?.running ? `Syncing since ${clock(sync.since)}…`
     : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
@@ -226,8 +235,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {(view === 'now' && !offline) || plain
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
-            title={`${device?.model ?? 'Fitbit Air'}: ${agoText(syncedAgo)}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
-            <AirHead light={sync?.running || fresh ? 'steady' : 'off'} breathe={!!sync?.running} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
+            title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (liveNow?.now != null ? `in a session, effort ${effortOf(liveNow.now)}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
+            <AirHead light={liveNow ? lightOf(liveNow.now) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}. Open the device card`} />
           </button>}
       <WindowName testId="health-title">Health</WindowName>
       {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : 'Not connected'}</span> : null}
@@ -310,13 +319,14 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
     // F51: the newest heart rate, its last hour and its age, beside the watch (Google has it after the phone syncs)
     const pulse = data.pulse ?? null;
-    const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null, ring: JSX.Element | null = null) => (
+    const wordLight = (w: string | null): AirLight => (w === 'calm' ? 'calm' : w === 'steady' ? 'steady' : w === 'high' ? 'high' : w === 'very high' ? 'vhigh' : 'off');
+    const strip = (light: AirLight, title: JSX.Element, sub: string, word: string | null, ring: JSX.Element | null = null) => (
       <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
-        <AirHead light={sync?.running && light === 'off' ? 'steady' : light} breathe={!!sync?.running} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
+        <AirHead light={light} status={ledStatus} className="hw-strip-air" label={`The Fitbit Air: ${ledWords ?? (word ? `your effort now, ${word}` : light === 'dim' ? 'data is fresh' : 'not synced recently')}`} />
         {ring}
         <span className="hw-who"><b>{title}</b><span>{sub}</span>{pulse && <PulseInline pulse={pulse} />}</span>
         {pulse && <PulseReadout pulse={pulse} />}
-        {word && <span className={`hw-lightword hw-lc-${light}`}><i />{word}</span>}
+        {word && <span className={`hw-lightword hw-lc-${wordLight(word)}`}><i />{word}</span>}
       </div>
     );
     if (lv) {
@@ -345,7 +355,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const last = m.rows[m.rows.length - 1];
       const since = last ? Math.max(0, nowMin - last.to) : null;
       // the battery lives in the device card and the header's tooltip; the strip keeps room for the heart rate
-      rangeRow = strip(fresh ? 'calm' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
+      rangeRow = strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
       body = (
         <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>
           {cardRow([

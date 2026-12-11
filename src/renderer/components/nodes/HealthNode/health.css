@@ -39,12 +39,21 @@
 /* ── the watch (a Blender render in five light states; only opacity changes) ── */
 .hw-head-air { position: relative; display: block; flex: none; }
 .hw-head-air img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; pointer-events: none; transition: opacity 0.45s cubic-bezier(0.23, 1, 0.32, 1); }
-.hw-head-air img.hw-lit { opacity: 0; }
-.hw-head-air[data-light='calm'] img[data-l='calm'], .hw-head-air[data-light='steady'] img[data-l='steady'],
-.hw-head-air[data-light='high'] img[data-l='high'], .hw-head-air[data-light='vhigh'] img[data-l='vhigh'] { opacity: 1; }
-.hw-head-air[data-light='calm'] { --hw-lc: #2ad0c4; } .hw-head-air[data-light='steady'] { --hw-lc: #86e02a; }
-.hw-head-air[data-light='high'] { --hw-lc: #f5a321; } .hw-head-air[data-light='vhigh'] { --hw-lc: #f2553b; }
-.hw-halo { position: absolute; left: 64%; top: 51%; width: 46%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hw-lc, transparent) 45%, transparent), transparent); pointer-events: none; }
+.hw-head-air { --hw-lc: transparent; --hw-lglow: 0; }
+/* health-biometrics F56: the status light is a small LED in the render's own slot
+   (64 % across, 52 % down): a short narrow pill, crisp, with a tight edge glow and no halo */
+.hw-led { position: absolute; left: 63.9%; top: 51.6%; width: max(4px, 7.5%); height: max(1.5px, 2.3%); transform: translate(-50%, -50%) rotate(-1.5deg); border-radius: 999px; pointer-events: none;
+  background: var(--hw-lc); opacity: 0; transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s;
+  box-shadow: 0 0 1px 0.5px color-mix(in srgb, var(--hw-lc) 90%, transparent), 0 0 max(2px, 1.6%) max(0.5px, 0.4%) color-mix(in srgb, var(--hw-lc) 55%, transparent); }
+.hw-head-air:not([data-light='off']) .hw-led { opacity: 1; }
+.hw-head-air[data-light='dim'] { --hw-lc: #a9c4cc; } .hw-head-air[data-light='dim'] .hw-led { opacity: 0.45; box-shadow: none; }
+.hw-head-air[data-light='calm'] { --hw-lc: #3fe0d4; } .hw-head-air[data-light='steady'] { --hw-lc: #9be83c; }
+.hw-head-air[data-light='high'] { --hw-lc: #ffb02e; } .hw-head-air[data-light='vhigh'] { --hw-lc: #ff6a4d; }
+.hw-head-air[data-light='error'] { --hw-lc: #ff3b30; }
+.hw-head-air[data-light='saved'] { --hw-lc: #4cf07a; }
+.hw-head-air[data-light='sync'] { --hw-lc: #dff6ff; }
+.hw-head-air[data-light='sync'] .hw-led { animation: hw-led-blink 2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes hw-led-blink { 0%, 100% { opacity: 0.12; } 45%, 55% { opacity: 1; } }
 .hw-hwatch { width: 54px; height: 30px; margin-left: -8px; border: 0; padding: 0; background: none; border-radius: 8px; cursor: pointer; flex: none; }
 .hw-hwatch:hover { background: var(--paper-2); }
 /* in Now the watch is in the strip: the header keeps its slot, so the name never moves */
@@ -246,10 +255,8 @@
 /* the breather: the watch light swells as you breathe in (4 s) and fades as you breathe out (6 s) */
 .hw-breathbody { justify-items: center; text-align: center; align-content: center; gap: 10px; }
 .hw-breath-air { width: min(360px, 84%); aspect-ratio: 537 / 296; }
-.hw-head-air[data-breathe] .hw-halo { animation: hw-breath 10s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.hw-head-air[data-breathe] img[data-l='calm'] { animation: hw-breath-img 10s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes hw-breath { 0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0.2; } 40% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(0.6); opacity: 0.2; } }
-@keyframes hw-breath-img { 0% { opacity: 0.15; } 40% { opacity: 1; } 100% { opacity: 0.15; } }
+.hw-head-air[data-breathe] .hw-led { animation: hw-breath-led 10s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes hw-breath-led { 0% { opacity: 0.15; } 40% { opacity: 1; } 100% { opacity: 0.15; } }
 .hw-phase { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; min-height: 36px; }
 .hw-dots { display: flex; gap: 6px; }
 .hw-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--hw-on3); }
@@ -372,8 +379,10 @@
   .hw-v-pat > .hw-p-sleep2 { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hw-air img, .hw-head-air[data-breathe] .hw-halo, .hw-head-air[data-breathe] img[data-l='calm'] { animation: none; }
-  .hw-head-air[data-breathe] img[data-l='calm'] { opacity: 1; }
+  .hw-air img, .hw-head-air[data-breathe] .hw-led { animation: none; }
+  .hw-head-air[data-breathe] .hw-led { opacity: 1; }
+  /* syncing: a steady dim light instead of the blink */
+  .hw-head-air[data-light='sync'] .hw-led { animation: none; opacity: 0.5; }
   .hw-xo, .hw-xb > * { transition: none; }
   .hw-go, .hw-quiet, .hw-card4, .hw-bbtn { transition: none; }
 }

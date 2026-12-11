@@ -4180,3 +4180,15 @@ Typecheck clean; all tests pass (354 files).
 - Now's Start a session did nothing when the timer was paused or on a break; it now resumes it.
 - The Coach view's cards are its only switch (a ring marks the shown list); the duplicate Learned / Trying / History tabs are gone.
 - Checked in the preview at 900x620, 540x700, 430x474, 430x300 and 340x392, dark and light: the heart chart and its header fit; the sync states checked by their values.
+
+## [2026-12-11] — Health: a small watch light that says what is happening (health-biometrics F56)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/` (AirHead, useSyncState, index, health.css), `src/renderer/assets/health/head/` (the four lit renders removed), `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.led.test.ts` (new)
+
+**Summary:**
+- The watch light was a wide glowing bloom baked into four renders. Now one unlit render (head-off, with the soft shadow from 87098d49) carries a small LED element in its own slot: a short pill with a tight glow, on the Now watch and the header watch alike.
+- It says, first match wins: red after a failed sync (until the next good one or until the device card is opened), a soft 1 s blink while any sync runs (steady dim with reduced motion), green for 3 s after a good sync, otherwise the effort colour in a session, dim when the data is fresh, off when not. Hover and the label say it in words.
+- Checked in the preview at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, through sync, saved, failed and seen. In the 340 cell the header watch steps aside as before (Today, Patterns, Coach), so there the light shows only in Now.
+

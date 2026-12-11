@@ -65,7 +65,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F33 | **What drains you.** Kinds of work (tags with 2 or more scored sessions) by average effort. |
 | F34 | **Sleep you need.** Next-day effort by hours slept (under 6, 6 to 7, 7 to 8, 8 or more; 2 days per group); the need is the shortest group within 6% of the easiest. The assistant's brief opens with the same answers (`## What it means for work`). |
 | F35 | **Now: the running session** (design v4, owner 2026-12-11). While the timer runs, the window passes its start, label and tag to the main process, which scores it like any session up to now (`LIVE_ID`) and syncs every 5 minutes instead of 15. |
-| F36 | **The watch has a job.** The Fitbit Air's head (a Blender render in five light states: off, teal, lime, amber, coral) sits in the Now strip; its status light shows your effort now (calm, steady, high, very high), with its word beside it. In Today and Patterns a small watch in the header shows the data is fresh and opens the device card. The light bar is drawn larger than the real one so it reads at window size. |
+| F36 | **The watch has a job.** The Fitbit Air's head (a Blender render in five light states: off, teal, lime, amber, coral) sits in the Now strip; its status light shows your effort now (calm, steady, high, very high), with its word beside it. In Today and Patterns a small watch in the header shows the data is fresh and opens the device card. The light bar is drawn larger than the real one so it reads at window size. | *Amended by F56: one unlit render, the light drawn on top at the real size.*
 | F37 | **Now.** Four cards (Effort now with a four-step meter, In this block, Your climb in, Focused), this session's effort over the grey band of your usual session (the middle half of your sessions every 5 minutes) with your climb marked "break here", and a coach line with **Breathe**. With no session running: Focused, Since last block, Best hours, Break after, and "Your next block" with **Start a session** (starts the timer). |
 | F38 | **Today.** Cards Ready for, Effort, In best hours, Breaks; your work placed back to back (no empty hours), each session named and in its tag colour, breaks as gaps; "Your day": sleep, best hours, sessions and now on one 24-hour ribbon. Wide windows add the session list with a small effort line per session. |
 | F39 | **Patterns.** Cards Best hours, Break after, Hardest work, Sleep need; "When work is easiest": effort while working by weekday and hour (07 to 21), the best hours marked; through a session (your usual curve and its climb); kind of work or sleep (a switch; wide windows show both). |
@@ -85,6 +85,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F53 | **The sync button tells every sync** (owner, 2026-12-11). Any sync (Sync now, the 15-minute one, the 5-minute one while a session runs) turns the button lime with its arrows turning, says "Syncing since HH:MM" beside it in wide windows, and lights the watch; when it ends the button shows a check and "Synced HH:MM" for a few seconds, with no pop-up. A failed sync turns the button coral until the next one and says why in one plain sentence; hovering the button gives the last sync time, the newest reading's time and how often KRNL0 syncs. The main process sends `health:syncState` at each start and end. |
 | F54 | **Heart rate through the day, zoomable** (owner, 2026-12-11). Today's main chart switches between Your work and Heart rate. Heart rate draws the day minute by minute with your calm heart rate as a dashed line, sleep shaded and the sessions as a strip under it; drag across a stretch (a game, a lecture) to zoom to it, double-click or Whole day to go back; pointing reads the time, the bpm and the session. A short Station cell keeps the line and the times. `krnl health hr [DAY] [--from HH:MM] [--to HH:MM] [--json]` gives the lowest, average and highest heart rate of a stretch, when it peaked, the minutes well above calm and 10-minute averages. |
 | F55 | **Start a session always starts or resumes; one switch in Coach** (owner, 2026-12-11). Now's Start a session starts the timer when it is idle and resumes it when it is paused or on a break; with no timer on the board it says so. The Coach view's four cards are its only switch: pressing one shows its list below (the shown one wears a ring), with no second row of tabs. |
+| F56 | **A small, honest watch light** (owner, 2026-12-11). The light is a small crisp LED in the render's own slot (a short narrow pill with a tight edge glow, no halo), drawn as an element on one unlit render, the same on the large watch in Now and the small header watch. First match wins: **error** red, held until the next good sync or until the device card is opened (the coral sync button stays); **syncing** a soft blink, about 1 s on and 1 s off, for automatic syncs too (a steady dim light with reduced motion); **saved** green for about 3 s after a good sync; **normal** your effort colour in a session, dim when the data is fresh, off otherwise. Hover and the screen-reader label say the state in plain words ("Syncing", "Saved 22:41", "Sync failed: ..."). The breather's swelling light is the same LED. |
 
 ## Non-Functional Requirements
 
@@ -290,6 +291,15 @@ Feature: The Health window
     Given the timer is paused
     When I press Start a session in Now
     Then the timer runs again and Now follows the session
+
+  Scenario: F56 The watch light says what is happening
+    When a sync runs
+    Then the small light on the watch blinks softly, on both watches
+    When it ends well
+    Then the light is green for about 3 seconds, and hovering says "Saved HH:MM"
+    When it fails
+    Then the light stays red until the next good sync or until I open the device card
+    And with no sync news it shows my effort colour in a session, and is dim or off otherwise
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

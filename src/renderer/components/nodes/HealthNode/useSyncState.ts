@@ -13,6 +13,8 @@ export interface SyncView {
   message?: string;
   /** The sync ended in the last few seconds: the button shows the result. */
   fresh: boolean;
+  /** When it ended (ms), once it has. */
+  endedAt?: number;
 }
 
 const asState = (s: unknown): Omit<SyncView, 'fresh'> | null => {
@@ -27,7 +29,7 @@ const asState = (s: unknown): Omit<SyncView, 'fresh'> | null => {
 };
 
 /** How long the result stays on the button after a sync ends. */
-export const SYNC_RESULT_MS = 3500;
+export const SYNC_RESULT_MS = 3000;
 
 export function useSyncState(onEnded: (s: SyncView) => void): [SyncView | null, () => void] {
   const [view, setView] = useState<SyncView | null>(null);
@@ -37,7 +39,7 @@ export function useSyncState(onEnded: (s: SyncView) => void): [SyncView | null, 
     const s = asState(raw); if (!s) return;
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const fresh = !s.running && !initial;
-    const v: SyncView = { ...s, fresh };
+    const v: SyncView = { ...s, fresh, ...(s.running ? {} : { endedAt: Date.now() }) };
     setView(v);
     if (fresh) {
       ended.current(v);
@@ -61,4 +63,13 @@ export function useSyncState(onEnded: (s: SyncView) => void): [SyncView | null, 
     }).catch((e: unknown) => apply({ running: false, since: Date.now(), ok: false, message: String(e) }));
   }, [apply]);
   return [view, start];
+}
+
+/** F56: what the watch light shows from the sync, first match wins: a failure (until seen), a running sync, a sync that just ended well; null hands back to the normal light. */
+export function ledStatusOf(sync: SyncView | null, errorSeen: boolean): 'error' | 'sync' | 'saved' | null {
+  if (!sync) return null;
+  if (!sync.running && sync.ok === false && !errorSeen) return 'error';
+  if (sync.running) return 'sync';
+  if (sync.fresh && sync.ok) return 'saved';
+  return null;
 }
