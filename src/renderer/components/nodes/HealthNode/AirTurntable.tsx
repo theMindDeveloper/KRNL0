@@ -1,7 +1,7 @@
 // The Fitbit Air, turning (health-biometrics F27). Frames are Cycles renders
 // of the Blender model (.design/health/blender/fitbit_air.py): 36 of the whole
-// band, 24 of the close-up for the device strip. One clock turns every copy on
-// the screen together; a drag turns them by hand; reduced motion keeps them still.
+// band, 24 of the close-up. One clock turns every copy on the screen together:
+// once on opening, then only by a drag; reduced motion keeps them still.
 
 import { useEffect, useRef } from 'react';
 
@@ -10,24 +10,37 @@ const MACRO = import.meta.glob('../../../assets/health/air/obsidian-macro-*.webp
 const sorted = (m: Record<string, string>): string[] => Object.keys(m).sort().map((k) => m[k]!);
 const FRAMES = { hero: sorted(HERO), macro: sorted(MACRO) };
 
-// one shared clock
+// One shared clock. The watch turns once when the window opens (owner,
+// 2026-12-11: a short turn, then it stops), and after that only by hand.
 let spin = 0;
 let dragging: number | null = null;
-let last = 0;
+let introAt: number | null = null;
+let introDone = false;
 let raf = 0;
 const subs = new Set<() => void>();
+const INTRO_MS = 2200;
 const reduce = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+function draw(): void { subs.forEach((f) => f()); }
 function tick(now: number): void {
-  const dt = last ? (now - last) / 1000 : 0;
-  last = now;
-  if (dragging === null && !reduce()) spin = (spin + dt * 24) % 360;
-  subs.forEach((f) => f());
-  raf = subs.size ? requestAnimationFrame(tick) : 0;
+  raf = 0;
+  if (introAt === null) introAt = now;
+  const t = Math.min(1, (now - introAt) / INTRO_MS);
+  if (dragging === null) spin = (360 * easeOut(t)) % 360;
+  draw();
+  if (t < 1 && subs.size) raf = requestAnimationFrame(tick);
+  else introDone = true;
 }
 function subscribe(f: () => void): () => void {
   subs.add(f);
-  if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
+  if (!introDone && !raf && !reduce()) raf = requestAnimationFrame(tick);
+  else f();
   return () => { subs.delete(f); };
+}
+/** Let the next opening of the window turn the watch once again. */
+export function replayAirIntro(): void {
+  introDone = false; introAt = null; spin = 0;
+  if (!raf && subs.size && !reduce()) raf = requestAnimationFrame(tick);
 }
 // preload once
 let preloaded = false;
@@ -53,7 +66,7 @@ export function AirTurntable({ kind, className }: { kind: 'hero' | 'macro'; clas
     <div
       className={`hw-air nodrag nopan${className ? ` ${className}` : ''}`}
       onPointerDown={(e) => { e.stopPropagation(); dragging = e.clientX; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
-      onPointerMove={(e) => { if (dragging === null) return; spin = (spin - (e.clientX - dragging) * 0.9 + 360) % 360; dragging = e.clientX; }}
+      onPointerMove={(e) => { if (dragging === null) return; spin = (spin - (e.clientX - dragging) * 0.9 + 360) % 360; dragging = e.clientX; draw(); }}
       onPointerUp={() => { dragging = null; }}
       onPointerCancel={() => { dragging = null; }}
     >

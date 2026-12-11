@@ -14,7 +14,7 @@ import type { NodeProps } from '../types';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
 import type { HealthWindowData } from '../../../../shared/health/window';
 import type { SessionScore } from '../../../../shared/health/session';
-import { AirTurntable } from './AirTurntable';
+import { AirTurntable, replayAirIntro } from './AirTurntable';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ClimbChart, Heartline, NightsChart, SessionBars, bandOf, heatOf, hm, tagColor } from './HealthCharts';
 import { useHealthData } from './useHealthData';
@@ -71,6 +71,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     if (consumeConsentRequest()) setOverlay('ai');
     return onConsentRequest(() => setOverlay('ai'));
   }, []);
+  // The watch turns once each time the window opens.
+  useEffect(() => { replayAirIntro(); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);
 
   const set = useCallback((patch: Partial<HealthNodeState>) => onCommand('health.set', patch as Record<string, unknown>), [onCommand]);
@@ -167,7 +169,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     body = (
       <div className="hw-body hw-v-day">
         <div className={`hw-pan hw-device hw-stage-${state.stage}`}>
-          <AirTurntable kind="macro" className="hw-air-strip" />
+          <AirTurntable kind="hero" className="hw-air-strip" />
           <AirTurntable kind="hero" className="hw-air-big" />
           <div className="hw-dmeta">{deviceMeta}</div>
           {nowEl}
