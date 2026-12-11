@@ -188,6 +188,45 @@ describe('F33 — a stat card opens into the window in its colour', () => {
   });
 });
 
+describe('F33 — closing a card leaves no ring behind a click (window-frame: nothing is cut at an edge)', () => {
+  it('a click or tap on Close: the card does not take the focus; Esc: it does', () => {
+    vi.useFakeTimers();
+    show(board());
+    fireEvent.click(screen.getByTestId('analytics-card-focus'));
+    act(() => { vi.advanceTimersByTime(50); });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }), { detail: 1 });
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(document.activeElement).not.toBe(screen.getByTestId('analytics-card-focus'));
+    fireEvent.click(screen.getByTestId('analytics-card-focus'));
+    act(() => { vi.advanceTimersByTime(50); });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(document.activeElement).toBe(screen.getByTestId('analytics-card-focus'));
+    vi.useRealTimers();
+  });
+});
+
+describe('F34 — the readout: what is under the pointer, said in the title row', () => {
+  it('pointing at a mark puts its words in place of the title; leaving brings the title back', () => {
+    show(board({ state: { chapter: 'rhythm', rhythmView: 'year' } }));
+    const chapter = screen.getByTestId('analytics-rhythm');
+    expect(chapter.querySelector('.an-head__t')?.textContent).toBe('Your year, day by day');
+    const mark = chapter.querySelector('[data-read]');
+    expect(mark).toBeTruthy();
+    fireEvent.pointerOver(mark!);
+    const readout = screen.getByTestId('analytics-readout');
+    expect(readout.textContent).toBe((mark!.getAttribute('data-read') ?? '').replace(': ', ''));
+    expect(chapter.querySelector('.an-head__t')).toBeNull();
+    fireEvent.pointerLeave(chapter.querySelector('.an-body')!);
+    expect(screen.queryByTestId('analytics-readout')).toBeNull();
+    expect(chapter.querySelector('.an-head__t')?.textContent).toBe('Your year, day by day');
+  });
+  it('no tooltip box follows the pointer any more', () => {
+    const src = readFileSync(join(__dirname, '../../../src/renderer/components/nodes/AnalyticsNode/charts.tsx'), 'utf8');
+    expect(src).not.toMatch(/<Tip\b|<title>/);
+  });
+});
+
 describe('F30 — settings: Compare and the charts of each chapter', () => {
   it('Compare is a switch in the settings', () => {
     const { onCommand } = show(board({ state: { settingsOpen: true } }));
