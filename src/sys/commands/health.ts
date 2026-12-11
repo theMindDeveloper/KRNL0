@@ -28,6 +28,7 @@ import { makeDemo } from '../../shared/health/synthetic';
 import { DAY_MS, MINUTE_MS, type WorkSpan } from '../../shared/health/types';
 import { setupGuideText } from '../../shared/health/setupSteps';
 import { pulseOf } from '../../shared/health/pulse';
+import { liveStatusLine, OFF_VIEW, type LiveView } from '../../shared/health/liveHr';
 import { gcloudSetup } from '../../main/health/gcloud';
 import type { SessionScore } from '../../shared/health/session';
 
@@ -43,8 +44,10 @@ export interface HealthCtx {
 const READS = new Set(['brief', 'now', 'hr', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
 
 /** F17 — the assistant may read health data only after the user said yes, once. */
-function assistantGate(ctx: HealthCtx, sub: string | undefined): SysResult | null {
-  if (!ctx.byAssistant || !sub || !READS.has(sub)) return null;
+function assistantGate(ctx: HealthCtx, sub: string | undefined, args: readonly string[] = []): SysResult | null {
+  // F67: `health live` (status) gives a heart rate, so it is a read too
+  const reads = !!sub && (READS.has(sub) || (sub === 'live' && (positional(args)[0] ?? 'status') === 'status'));
+  if (!ctx.byAssistant || !reads) return null;
   const st = new HealthStore(healthDirOf(ctx.boardPath)).readState();
   if (st.assistant === 'allowed') return null;
   if (st.assistant === 'denied') {
@@ -201,7 +204,7 @@ function withAge(r: SysResult, line: string | null): SysResult {
 }
 
 export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
-  const gate = assistantGate(ctx, sub);
+  const gate = assistantGate(ctx, sub, args);
   if (gate) return gate;
   if (sub && FRESH_READS.has(sub)) {
     const age = await freshen(ctx, args);
@@ -520,6 +523,22 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       return { ok: true, message: `Demo data: ${demo.days.length} days of minutes, ${Object.keys(demo.daily).length} nights, ${demo.spans.length} made-up sessions (marked demo). Try: krnl health brief`, data: { days: demo.days.length, nights: Object.keys(demo.daily).length, sessions: demo.spans.length } };
     }
 
+    case 'live': {
+      // F67: live heart rate over Bluetooth, through the running app (the radio lives in the window)
+      const [op = 'status', ...rest] = positional(args);
+      if (op !== 'status' && op !== 'on' && op !== 'off' && op !== 'pick') return { ok: false, message: 'health live [status|on|off|pick [NAME]] [--json]' };
+      if (!ctx.health?.live) {
+        if (op !== 'status') return needsApp;
+        const l = new HealthStore(healthDirOf(ctx.boardPath)).readState().live;
+        const v: LiveView = { ...OFF_VIEW, on: !!l?.on, device: l?.device ?? null };
+        const line = `${liveStatusLine(v, ctx.now?.() ?? Date.now())}\nKRNL0 is not running, so nothing is read now.`;
+        return { ok: true, message: json ? JSON.stringify({ ...v, appOpen: false }) : line, data: { ...v, appOpen: false } };
+      }
+      const r = await ctx.health.live(op, rest.length ? rest.join(' ') : undefined);
+      if (!r.ok) return { ok: false, message: r.message };
+      return { ok: true, message: json ? JSON.stringify({ ...(r.data as object), appOpen: true }) : r.message, data: r.data };
+    }
+
     default:
       return { ok: false, message: `unknown: health ${sub}\n${HELP}` };
   }
@@ -538,6 +557,8 @@ export const HELP = [
   '  session <id> [--json]                one session, every 5 minutes',
   '  day [YYYY-MM-DD] [--json]            a day: readiness, sleep, sessions, heart rate per hour',
   '  now [--json]                         the newest heart rate, when it was, and its effort word',
+  '  live [status|on|off] [--json]        live heart rate over Bluetooth while a session runs: on, off, or how it is (newest bpm)',
+  '  live pick [NAME]                     find a watch sharing heart rate whose name holds NAME (default fitbit), test it, use it',
   '  hr [DAY] [--from HH:MM] [--to HH:MM] [--json]   heart rate over a stretch of a day: lowest, average, highest, per 10 minutes',
   '  nights [--range N] [--json]          readiness per night (HRV, resting heart rate, sleep)',
   '  tags | insights [range]              load per tag · patterns with their evidence (default 30 days)',

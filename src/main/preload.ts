@@ -102,6 +102,25 @@ contextBridge.exposeInMainWorld('krnl', {
   healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
   /** health-biometrics F57: a session started or ended, or the Health window opened (the main process decides whether to sync). */
   healthTrigger: (reason: 'start' | 'end' | 'open'): Promise<unknown> => ipcRenderer.invoke('health:trigger', reason),
+  /** health-biometrics F62-F68: live heart rate over Bluetooth (view, samples, found, on, off, scan, choose, endTest). */
+  healthLive: (op: string, arg?: unknown): Promise<unknown> => ipcRenderer.invoke('health:live', op, arg ?? null),
+  healthLiveReport: (msg: unknown): void => { ipcRenderer.send('health:liveReport', msg); },
+  healthLiveSession: (running: boolean): void => { ipcRenderer.send('health:liveSession', running); },
+  onHealthLive: (cb: (v: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:live', h);
+    return () => { ipcRenderer.removeListener('health:live', h); };
+  },
+  onHealthLiveSample: (cb: (s: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:liveSample', h);
+    return () => { ipcRenderer.removeListener('health:liveSample', h); };
+  },
+  onHealthLiveFound: (cb: (l: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:liveFound', h);
+    return () => { ipcRenderer.removeListener('health:liveFound', h); };
+  },
   onHealthSyncState: (cb: (s: unknown) => void): (() => void) => {
     const h = (_e: unknown, s: unknown) => cb(s);
     ipcRenderer.on('health:syncState', h);

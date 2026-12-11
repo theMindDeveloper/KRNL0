@@ -79,23 +79,37 @@ function EffortAxis({ L, W, y, top, words }: { L: number; W: number; y: (v: numb
 
 const path = (pts: Array<[number, number]>): string => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
 
-/** NOW (F37): this session over the grey band of your usual session, and where a real break is due
- *  (time on task: a heart-rate rise is not tiredness, so the break mark never comes from the curve). */
-export function LiveChart({ live, usual, breakAt, onRead }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read }): JSX.Element {
+/**
+ * NOW (F37): this session over the grey band of your usual session, and where a real break is due
+ * (time on task: a heart-rate rise is not tiredness, so the break mark never comes from the curve).
+ * F65: `fine` is the effort from the watch's per-second Bluetooth readings ([minutes in, load],
+ * every 15-30 s); where it exists it replaces the five-minute trace from Google's minutes.
+ */
+export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read | undefined; fine?: ReadonlyArray<[number, number]> }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
-  const words = W > 330, L = words ? 74 : 12, R = 14, T = 16, B = 22;
+  // the effort words need about 26 px a step; a short plot keeps only the line
+  const words = W > 330 && H > 130, L = words ? 74 : 12, R = 14, T = 16, B = 22;
   const span = Math.max(90, Math.ceil((Math.max(live.elapsed, breakAt) + 15) / 15) * 15);
-  const top = topOf([...known(live.trace), ...usual.map((u) => u.hi)]);
+  const top = topOf([...known(live.trace), ...fine.map((f) => f[1]), ...usual.map((u) => u.hi)]);
   const x = (m: number): number => L + (m / span) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
-  const pts: Array<[number, number]> = live.trace.map((v, i) => (v === null ? null : [x(i * 5 + 2.5), y(v)] as [number, number])).filter((p): p is [number, number] => p !== null);
+  const fineFrom = fine.length ? fine[0]![0] : Infinity;
+  const coarse: Array<[number, number]> = live.trace.map((v, i) => (v === null || i * 5 + 2.5 >= fineFrom ? null : [x(i * 5 + 2.5), y(v)] as [number, number])).filter((p): p is [number, number] => p !== null);
+  const pts: Array<[number, number]> = [...coarse, ...fine.map(([m, v]) => [x(m), y(v)] as [number, number])];
+  const nowLoad = fine.length ? fine[fine.length - 1]![1] : live.now;
   const last = pts[pts.length - 1];
   const nearClimb = !!last && Math.abs(x(breakAt) - last[0]) < 120 && last[1] < T + 60;
   const ticks = [0, 15, 30, 45, 60, 75, 90, 105, 120].filter((m) => m <= span && (span <= 90 || m % 30 === 0));
   const usualAt = (m: number): UsualPoint | undefined => usual.find((p) => p.at === Math.round(m / 5) * 5);
   const point = (e: React.PointerEvent): void => {
     const m = across(e) * span, n = live.trace.length;
-    if (n > 0 && m <= Math.max(live.elapsed, 5)) {
+    if (fine.length && m >= fineFrom - 1 && m <= Math.max(live.elapsed, 5) + 1) {
+      // the Bluetooth part: snap to the nearest reading
+      let k = 0;
+      for (let j = 1; j < fine.length; j++) if (Math.abs(fine[j]![0] - m) < Math.abs(fine[k]![0] - m)) k = j;
+      const [fm, fv] = fine[k]!, u = usualAt(fm);
+      setSpot({ key: `f${k}`, x: x(fm), y: y(fv), say: <><b>{Math.floor(fm)} min</b><Eff v={fv} />{u ? <span className="hw-rn">usually {effortOf(u.mid)}</span> : null}</> });
+    } else if (n > 0 && m <= Math.max(live.elapsed, 5)) {
       // inside the session so far: snap to its five-minute readings
       const i = clamp(Math.floor(m / 5), 0, n - 1), v = live.trace[i] ?? null, u = usualAt(i * 5 + 2.5);
       setSpot({ key: `l${i}`, x: x(i * 5 + 2.5), y: v === null ? null : y(v), say: <><b>{i * 5} min</b>{v === null ? <span>no reading</span> : <Eff v={v} />}{u ? <span className="hw-rn">usually {effortOf(u.mid)}</span> : null}</> });
@@ -108,7 +122,7 @@ export function LiveChart({ live, usual, breakAt, onRead }: { live: LiveSession;
   return (
     <div className="hw-plot" ref={ref}>
       {W > 0 && H > 60 && (
-        <svg width={W} height={H} role="img" aria-label={`This session: ${live.now === null ? 'no reading yet' : `effort ${effortOf(live.now)}`}, against your usual session`}>
+        <svg width={W} height={H} role="img" aria-label={`This session: ${nowLoad === null ? 'no reading yet' : `effort ${effortOf(nowLoad)}${fine.length ? ', live from your watch' : ''}`}, against your usual session`}>
           <EffortAxis L={L} W={W - R} y={y} top={top} words={words} />
           {usual.length > 1 && <>
             <path d={`${path(usual.map((u) => [x(u.at), y(u.lo)]))}L${usual.slice().reverse().map((u) => `${x(u.at).toFixed(1)} ${y(u.hi).toFixed(1)}`).join('L')}Z`} className="hw-usual" />
@@ -123,7 +137,7 @@ export function LiveChart({ live, usual, breakAt, onRead }: { live: LiveSession;
           {pts.length > 1 && <path d={path(pts)} className="hw-trace" />}
           {last && <>
             <circle cx={last[0]} cy={last[1]} r={5} className="hw-nowdot" />
-            {!spot && <text x={nearClimb ? last[0] - 9 : last[0]} y={nearClimb ? last[1] + 4 : last[1] - 11} textAnchor={nearClimb ? 'end' : 'middle'} className="hw-lab hw-txthalo">now · {effortOf(live.now ?? 0)}</text>}
+            {!spot && <text x={nearClimb ? last[0] - 9 : last[0]} y={nearClimb ? last[1] + 4 : last[1] - 11} textAnchor={nearClimb ? 'end' : 'middle'} className="hw-lab hw-txthalo">now · {effortOf(nowLoad ?? 0)}</text>}
           </>}
           {!last && <text x={(L + W - R) / 2} y={(T + H - B) / 2} textAnchor="middle" className="hw-labq">Waiting for your watch to sync this session</text>}
           {ticks.map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor={m === 0 ? 'start' : m === span ? 'end' : 'middle'} className="hw-ax">{m}</text>)}

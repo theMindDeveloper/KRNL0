@@ -87,6 +87,13 @@ interface KrnlBridge {
   /** health-biometrics F53: whether a sync runs now, and how the last one ended. */
   healthSyncState?: () => Promise<unknown>
   healthTrigger?: (reason: 'start' | 'end' | 'open') => Promise<unknown>
+  /** health-biometrics F62-F68: live heart rate over Bluetooth. */
+  healthLive?: (op: string, arg?: unknown) => Promise<unknown>
+  healthLiveReport?: (msg: unknown) => void
+  healthLiveSession?: (running: boolean) => void
+  onHealthLive?: (cb: (v: unknown) => void) => () => void
+  onHealthLiveSample?: (cb: (s: unknown) => void) => () => void
+  onHealthLiveFound?: (cb: (l: unknown) => void) => () => void
   onHealthSyncState?: (cb: (s: unknown) => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>
   calAddAccount?: (accountId: string, show: string[], send: boolean) => Promise<{ ok: boolean; message: string }>

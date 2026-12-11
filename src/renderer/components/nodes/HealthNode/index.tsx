@@ -31,7 +31,11 @@ import { useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
-import { PulseInline, PulseReadout } from './Pulse';
+import { PulseNow, useLiveLoad, useLiveOn, useLiveTrace } from './LivePulse';
+import { LiveSetup } from './LiveSetup';
+import { useLiveHr } from '../../../store/healthLive';
+import type { BaselineSummary } from '../../../../shared/health/engine';
+import type { LiveSession, UsualPoint } from '../../../../shared/health/meaning';
 import { syncCost } from '../../../../shared/health/digest';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
@@ -72,10 +76,18 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // health-biometrics F45-F50: the guided own-project setup, and whether this build has the shared key
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [shared, setShared] = useState<boolean | null>(null);
+  // health-biometrics F62-F68: live heart rate over Bluetooth (its setup step, and what changes rarely)
+  const [liveSetup, setLiveSetup] = useState<number | null>(null);
+  const liveOn = useLiveOn();
+  const liveStatus = useLiveHr((s) => s.view.status);
+  const liveDevice = useLiveHr((s) => s.view.device?.name ?? null);
+  const liveSwitch = useLiveHr((s) => s.view.on);
   const liveIn = useLiveSession();
   // Decision 75: the study coach (its answers go through `krnl coach …`)
   const coach = useCoach(liveIn, view === 'coach');
   const { data, unavailable, reload } = useHealthData(view === 'now' ? today : date, state.rangeDays, liveIn);
+  const baseline = data?.report.baseline ?? null;
+  const liveLoad = useLiveLoad(baseline);
   const board = useBoardStore((s) => s.board);
   const library = useMemo(() => boardTagLibrary(board), [board]);
   const color = useCallback((tag: string | null): string => (tag && TAG_COLORS[tag]) || spanTagColor(library, tag) || 'var(--ink-3)', [library]);
@@ -215,10 +227,13 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const syncTitle = sync?.running ? `Syncing since ${clock(sync.since)}…`
     : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}${data.state.lastSyncMs !== undefined ? ` (${syncCost(data.state).slice(3)})` : ''}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
+  // F65: while the watch sends over Bluetooth, the effort now comes from its last 30 seconds
+  const nowLoad = liveLoad ?? liveNow?.now ?? null;
   // the setup shows until the first sync has stored something (then the views take over)
   // (also when signed out with stored days or demo data: the device card's Own project opens it)
   const inSetup = !!setup && (!connected || (setup.step === SYNC_STEP && !hasData));
-  const plain = offline || inSetup;
+  const inLiveSetup = liveSetup !== null && !inSetup && !offline;
+  const plain = offline || inSetup || inLiveSetup;
   useEffect(() => { if (offline && shared === null) void api?.healthClients?.().then((c) => setShared(c.shared)).catch(() => setShared(false)); }, [offline, shared, api]);
   useEffect(() => { if (setup && setup.step === SYNC_STEP && hasData) setSetup(null); }, [setup, hasData]);
   useEffect(() => { if (!inSetup || setup?.step !== SYNC_STEP) return undefined; const t = setInterval(reload, 3000); return () => clearInterval(t); }, [inSetup, setup?.step, reload]);
@@ -238,11 +253,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {(view === 'now' && !offline) || plain
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
-            title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (liveNow?.now != null ? `in a session, effort ${effortOf(liveNow.now)}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
-            <AirHead light={liveNow ? lightOf(liveNow.now) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}. Open the device card`} />
+            title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
+            <AirHead light={liveNow ? lightOf(nowLoad) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}. Open the device card`} />
           </button>}
       <WindowName testId="health-title">Health</WindowName>
-      {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : 'Not connected'}</span> : null}
+      {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : inLiveSetup ? 'Live heart rate' : 'Not connected'}</span> : null}
       <span className="kw-sp" />
       {!unavailable && !plain && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
@@ -261,8 +276,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           </button>
         </>
       )}
-      {inSetup
-        ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
+      {inSetup || inLiveSetup
+        ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
         : !plain && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
         <HIcon name="sliders" size={15} />
       </button>}
@@ -291,6 +306,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     body = <div className="hw-body hw-v-off"><p className="hw-empty">Health runs in the KRNL0 desktop app.</p></div>;
   } else if (inSetup && setup) {
     body = <SetupWizard state={setup} set={setSetup} onNote={setNote} />;
+  } else if (inLiveSetup && liveSetup !== null) {
+    body = <LiveSetup step={liveSetup} set={setLiveSetup} onNote={setNote} baseline={baseline} />;
   } else if (offline) {
     body = <SetupIntro stage={state.stage} />;
     foot = (
@@ -327,16 +344,16 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
         <AirHead light={light} status={ledStatus} className="hw-strip-air" label={`The Fitbit Air: ${ledWords ?? (word ? `your effort now, ${word}` : light === 'dim' ? 'data is fresh' : 'not synced recently')}`} />
         {ring}
-        <span className="hw-who"><b>{title}</b><span>{sub}</span>{pulse && <PulseInline pulse={pulse} />}</span>
-        {pulse && <PulseReadout pulse={pulse} />}
+        <span className="hw-who"><b>{title}</b><span>{sub}</span><PulseNow cloud={pulse} baseline={baseline} inline /></span>
+        <PulseNow cloud={pulse} baseline={baseline} />
         {word && <span className={`hw-lightword hw-lc-${wordLight(word)}`}><i />{word}</span>}
       </div>
     );
     if (lv) {
-      const cur = lv.now;
+      const cur = nowLoad;
       const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
-      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse || liveOn ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
       body = (
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
@@ -346,7 +363,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
           ])}
           <ChartPane className="hw-p-live" title={<b>This session</b>} aside={<span className="hw-keys"><span className="hw-key"><i />now</span><span className="hw-key"><i className="band" />your usual</span></span>}>
-            {(read) => <LiveChart live={lv} usual={m.usual} breakAt={lv.elapsed + lv.breakIn} onRead={read} />}
+            {(read) => <LiveChartLive live={lv} usual={m.usual} breakAt={lv.elapsed + lv.breakIn} onRead={read} start={liveIn?.start ?? null} baseline={baseline} />}
           </ChartPane>
           <ChartPane className="hw-p-day" title={<b>Today so far</b>}>
             {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
@@ -511,7 +528,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <div className={`hw-cardart hw-stage-${state.stage}`}><AirStill /></div>
         <div className="hw-block">
           {device?.battery !== undefined && <div className="hw-line"><HIcon name="battery" /><span>Battery</span><span className="hw-lv"><span className="hw-batt"><i style={{ width: `${device.battery}%` }} /></span>{device.battery}%</span></div>}
-          {data.pulse && <div className="hw-line"><HIcon name="heart" /><span>Heart rate</span><span className="hw-lv"><PulseReadout pulse={data.pulse} className="hw-pulse-line" /></span></div>}
+          {(data.pulse || liveOn) && <div className="hw-line"><HIcon name="heart" /><span>Heart rate</span><span className="hw-lv"><PulseNow cloud={data.pulse} baseline={baseline} className="hw-pulse-line" /></span></div>}
+          <div className="hw-line" data-testid="health-live-line"><HIcon name="activity" /><span>Live heart rate<small className="hw-lhr-sub">{liveDevice ? liveWords(liveStatus, liveSwitch) : 'Every second during a session'}</small></span>
+            {liveDevice
+              ? <span className="hw-seg">{([[true, 'On'], [false, 'Off']] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={liveSwitch === v} onClick={(e) => { stop(e); void api?.healthLive?.(v ? 'on' : 'off'); }}>{label}</button>)}</span>
+              : <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-setup-open" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Set up</button>}
+          </div>
           <div className="hw-line"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
           {data.state.account && <div className="hw-line"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
           <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>
@@ -581,6 +603,18 @@ function Breather(): JSX.Element {
       <p className="hw-say">{done ? 'Your next reading shows whether it helped.' : 'Four seconds in, six out. Six breaths.'}</p>
     </div>
   );
+}
+
+/** F65: the device card's word for live heart rate. */
+function liveWords(status: string, on: boolean): string {
+  if (!on) return 'Off';
+  return status === 'live' ? 'Live now' : status === 'searching' ? 'Looking for the watch' : status === 'lost' ? 'Reconnecting' : 'Connects when a session starts';
+}
+
+/** The live chart with the watch's per-second readings (F65); only it redraws as they come. */
+function LiveChartLive({ start, baseline, ...rest }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Parameters<typeof LiveChart>[0]['onRead']; start: number | null; baseline: BaselineSummary | null }): JSX.Element {
+  const fine = useLiveTrace(start, baseline);
+  return <LiveChart {...rest} fine={fine} />;
 }
 
 export function HealthMother(props: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {

@@ -30,6 +30,11 @@ import { HealthService } from './service';
 import { AutoSync, type AutoSyncReason } from './autoSync';
 import { setHealth } from './registry';
 import { HealthStore, healthDirOf } from './store';
+import { LiveHr } from './liveHr';
+import { FakeRadio } from './fakeRadio';
+import { BleRadio, reportOf } from './bleRadio';
+import { liveStatusLine, type LiveDevice, type LiveView } from '../../shared/health/liveHr';
+import type { HealthResult, LiveOp } from '../../shared/health/port';
 
 export { getHealth } from './registry';
 
@@ -119,7 +124,83 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
     return typeof reason === 'string' && (ok as string[]).includes(reason) ? auto.trigger(reason as AutoSyncReason) : 'ignored';
   });
   app.on('browser-window-focus', () => { auto.trigger('focus'); });
+  initLiveHr(svc, deps.boardPath);
   setHealth(service);
   service.start();
   return service;
+}
+
+// ── F62-F68: live heart rate over Bluetooth while a session runs ─────────────
+
+function send(channel: string, payload: unknown): void {
+  const w = getMainWindow();
+  if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+}
+
+function deviceOf(v: unknown): LiveDevice | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  return typeof o['id'] === 'string' && o['id'] && typeof o['name'] === 'string' ? { id: o['id'].slice(0, 80), name: o['name'].slice(0, 80) } : null;
+}
+
+function initLiveHr(svc: HealthService, boardPath: () => string): void {
+  // Development only: KRNL0_FAKE_HR=1 (or =drop) reads a made-up heart rate instead of Bluetooth.
+  const fakeFlag = !app.isPackaged ? process.env['KRNL0_FAKE_HR'] : undefined;
+  const live = new LiveHr({
+    store: () => new HealthStore(healthDirOf(boardPath())),
+    now: () => Date.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+    emit: (view: LiveView) => send('health:live', view),
+    stored: () => windowCache.clear(),
+  });
+  const ble = new BleRadio(live, () => getMainWindow()?.webContents ?? null, (m) => console.log(m));
+  live.setRadio(fakeFlag ? new FakeRadio(live, { drop: fakeFlag === 'drop' }) : ble);
+  live.onFound((list) => send('health:liveFound', list));
+  live.onReading((smp) => send('health:liveSample', smp));
+
+  ipcMain.on('health:liveReport', (_e, msg: unknown) => { const r = reportOf(msg); if (r && !fakeFlag) ble.report(r); });
+  ipcMain.on('health:liveSession', (_e, running: unknown) => live.setSession(running === true));
+  ipcMain.handle('health:live', (_e, op: unknown, arg: unknown) => {
+    switch (op) {
+      case 'samples': return live.sessionSamples();
+      case 'found': return live.foundDevices();
+      case 'on': return live.setOn(true);
+      case 'off': return live.setOn(false);
+      case 'scan': live.scan(); return live.view();
+      case 'choose': { const d = deviceOf(arg); if (d) live.choose(d); return live.view(); }
+      case 'endTest': live.endTest(); return live.view();
+      default: return live.view();
+    }
+  });
+
+  // krnl health live (rule 8), through the running app
+  svc.live = async (op: LiveOp, arg?: string): Promise<HealthResult> => {
+    if (op === 'on' || op === 'off') { const r = live.setOn(op === 'on'); return r.ok ? { ok: true, message: r.message, data: live.view() } : { ok: false, message: r.message }; }
+    if (op === 'pick') return pickByName(live, arg);
+    const v = live.view();
+    return { ok: true, message: liveStatusLine(v, Date.now()), data: v };
+  };
+}
+
+/** `krnl health live pick [NAME]`: find a watch sharing heart rate whose name holds NAME, test it, remember it. */
+async function pickByName(live: LiveHr, name = 'fitbit'): Promise<HealthResult> {
+  const want = name.toLowerCase();
+  live.scan();
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let found: LiveDevice | null = null;
+  for (let i = 0; i < 50 && !found; i++) { await wait(500); found = live.foundDevices().find((d) => d.name.toLowerCase().includes(want)) ?? null; }
+  if (!found) {
+    live.endTest();
+    const seen = live.foundDevices().map((d) => d.name).join(', ');
+    return { ok: false, message: `No watch sharing heart rate whose name holds "${name}" was found${seen ? ` (found: ${seen})` : ''}. On the phone: Google Health → Connections → your watch → Share heart rate, with Always visible on.` };
+  }
+  live.choose(found);
+  for (let i = 0; i < 40; i++) {
+    await wait(500);
+    const v = live.view();
+    if (v.device?.name === found.name && v.bpm !== null) { live.endTest(); return { ok: true, message: `Picked ${found.name} (${v.bpm} bpm). Live heart rate is on: it connects when a session starts.`, data: live.view() }; }
+  }
+  live.endTest();
+  return { ok: false, message: `Found ${found.name} but no heart rate came. If Windows asks to pair, allow it, or pair the watch once in Windows Settings → Bluetooth & devices, then try again.` };
 }

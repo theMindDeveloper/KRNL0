@@ -30,4 +30,8 @@ export interface HealthPort {
   requestAssistantConsent(): void;
   /** F14 — one day of every type, raw shapes. */
   probe(date?: string): Promise<HealthResult>;
+  /** F67 — live heart rate over Bluetooth: status (with the newest bpm), on, off, or pick a watch whose name holds `arg`. */
+  live?: ((op: LiveOp, arg?: string) => Promise<HealthResult>) | undefined;
 }
+
+export type LiveOp = 'status' | 'on' | 'off' | 'pick';

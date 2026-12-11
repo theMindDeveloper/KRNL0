@@ -17,6 +17,9 @@ import type { LiveSpanInput } from '../../shared/health/window';
 import { coachOf, type CoachMoment } from '../../shared/coach';
 import { demoCoachInput } from '../../shared/coach/demo';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
+import { LiveHr, type LiveStore } from '../../main/health/liveHr';
+import { FakeRadio, FAKE_DEVICE } from '../../main/health/fakeRadio';
+import type { HealthState } from '../../shared/health/types';
 
 type Json = Record<string, unknown>;
 
@@ -253,6 +256,30 @@ const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBo
 const syncMock: { state: { running: boolean; since: number; ok?: boolean; message?: string } | null; subs: Set<(s: unknown) => void> } = { state: null, subs: new Set() };
 const setupMock = { keyAt: 0, connectedAt: 0 };
 
+// health-biometrics F62-F68: live heart rate from the fake source, through the real controller.
+// `?live=on` has the watch picked and on (a session then reads it); `?live=drop` also drops the link 45 s in.
+const liveSubs = { view: new Set<(v: unknown) => void>(), sample: new Set<(v: unknown) => void>(), found: new Set<(v: unknown) => void>() };
+let liveState: HealthState = { v: 1, connected: true };
+const liveStore: LiveStore = {
+  readState: () => liveState,
+  patchState: (patch) => { liveState = { ...liveState, ...patch } as HealthState; return liveState; },
+  readDay: () => null,
+  writeDay: () => undefined,
+};
+let previewLive: LiveHr | null = null;
+function liveCtl(): LiveHr {
+  if (previewLive) return previewLive;
+  const q = new URLSearchParams(location.search).get('live');
+  if (q === 'on' || q === 'drop') liveState = { ...liveState, live: { on: true, device: FAKE_DEVICE } };
+  const ctl = new LiveHr({ store: () => liveStore, now: () => Date.now(), setTimer: (fn, ms) => window.setTimeout(fn, ms), clearTimer: (h) => window.clearTimeout(h as number), emit: (v) => liveSubs.view.forEach((f) => f(v)) });
+  ctl.setRadio(new FakeRadio(ctl, { drop: q === 'drop' }));
+  ctl.onFound((l) => liveSubs.found.forEach((f) => f(l)));
+  ctl.onReading((smp) => liveSubs.sample.forEach((f) => f(smp)));
+  previewLive = ctl;
+  return ctl;
+}
+const sub = (set: Set<(v: unknown) => void>) => (cb: (v: unknown) => void) => { set.add(cb); return () => { set.delete(cb); }; };
+
 function previewHealth(date: string, rangeDays: number, off: boolean, live?: LiveSpanInput | null): unknown {
   const now = Date.now();
   const today = localYMD(new Date(now));
@@ -404,6 +431,24 @@ export function installPreviewBridge(): void {
     healthOpenConsole: noop,
     healthAssistantConsent: async () => true,
     onHealthChanged: () => () => {},
+    healthLive: async (op: string, arg?: unknown) => {
+      const ctl = liveCtl();
+      switch (op) {
+        case 'samples': return ctl.sessionSamples();
+        case 'found': return ctl.foundDevices();
+        case 'on': return ctl.setOn(true);
+        case 'off': return ctl.setOn(false);
+        case 'scan': ctl.scan(); return ctl.view();
+        case 'choose': { const d = arg as { id?: unknown; name?: unknown } | null; if (d && typeof d.id === 'string' && typeof d.name === 'string') ctl.choose({ id: d.id, name: d.name }); return ctl.view(); }
+        case 'endTest': ctl.endTest(); return ctl.view();
+        default: return ctl.view();
+      }
+    },
+    healthLiveReport: noop,
+    healthLiveSession: (running: boolean) => { liveCtl().setSession(running); },
+    onHealthLive: sub(liveSubs.view),
+    onHealthLiveSample: sub(liveSubs.sample),
+    onHealthLiveFound: sub(liveSubs.found),
     onHealthAssistantConsentRequested: () => () => {},
   };
   window.krnl = bridge as unknown as KrnlBridge;

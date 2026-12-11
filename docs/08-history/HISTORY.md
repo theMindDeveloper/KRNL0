@@ -4216,3 +4216,18 @@ Typecheck clean; all tests pass (354 files).
 - Decided: health files stay unencrypted like board.json (CLI and assistant read them; a keychain key would not survive a new PC); the sign-in is sealed; protect at rest with Device encryption or FileVault.
 - Not done: the `analytics` health columns do not sync before reading.
 
+
+## [2026-12-12] — Health: live heart rate over Bluetooth while a session runs (health-biometrics F62-F68)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (from `TMD/study-coach-engine-7a8825`); not merged yet
+**Files changed:** `src/main/health/{liveHr,bleRadio,fakeRadio (new),index,service,store}.ts`, `src/shared/health/{liveHr (new),minutes,pulse,port,types}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthLive.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/{LivePulse,LiveSetup,LiveArt (new),index,Pulse,V4Charts,health.css}`, `src/sys/commands/health.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/{previewBridge.ts,SoloPreview.tsx}`, docs (research, health-biometrics F62-F68, Decision 73 amendment), tests
+
+**Summary:**
+- While a session runs, KRNL0 reads the Fitbit Air's standard Bluetooth heart rate (0x180D / 0x2A37) about once a second through Web Bluetooth in the window, steered by the main process (a user-gesture `executeJavaScript`, the chooser answered in the app's own list). Nothing goes through the phone or Google. Research and the choice over a native module: `docs/research/live-heart-rate-bluetooth.md`.
+- Connects when the timer runs, lets go on pause, a break or stop; reconnects quietly; shows Google's reading with its age whenever it is not live, with no message.
+- Now: the heart rate says "live" instead of an age, the effort now and the watch light come from the last 30 s, the session chart from 15-second steps. Only the readout, the card line and the chart redraw as readings come.
+- No new store: per-second readings in memory; one value per finished minute merged into `health/minutes/` marked `ble`, only where Google has none (Google wins; the routine sync's resume point ignores them).
+- A three-step guided setup from the device card's new Live heart rate line (Share heart rate with Always visible, pick the watch, done); an On/Off switch afterwards. `krnl health live [status|on|off|pick NAME]`. A tour step (voicePending). A fake source for development (`KRNL0_FAKE_HR=1|drop`, preview `?live=on|drop`).
+- Tested with the fake source in the preview at 540x700, 430x474, 900x620 and 430x300, dark and light, including a dropped link. On the owner's laptop a real scan found "Google Fitbit Air" and a no-click connect request worked; a full session with the real watch is not tested yet (Share heart rate was off).
+- Small fix on the way: the live chart's effort words are dropped in plots under 130 px high (they overlapped at 430x300).
