@@ -301,6 +301,11 @@
 @container (max-width: 299px) {
   .kw-head .kw-title { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; min-width: 28px; }
 }
+/* The narrowest windows (240 to 260 px): a switch's buttons keep 4 px each
+   side, so a range (7d 30d 90d 365d) and the gear both stay inside. */
+@container (max-width: 260px) {
+  .kw-head > .kw-views > button { padding-left: 4px; padding-right: 4px; }
+}
 /* A view switch may carry an icon per view for the narrowest windows (the
    Timer's Sessions and Stopwatch): below 300 px the icons stand in for the
    words, which stay in each button's tooltip and label. */

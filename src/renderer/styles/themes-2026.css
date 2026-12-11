@@ -55,6 +55,13 @@ html[data-dock="tonal"] .kw-range .kw-views > button { height: 24px; line-height
    container, so 100cqi is its width), smoothly, never at one jump. The wide
    look is unchanged from about 440 px; the dot gives back some of its inset. */
 html[data-dock="tonal"] .kw-head > .kw-views > button { padding: 0 clamp(4px, calc((100cqi - 260px) / 10), 14px); }
+/* Nothing is cut at an edge (window-frame.md): in a narrow window the time
+   row's buttons and the header's switch give up their roomy padding first. */
+@container (max-width: 320px) {
+  html[data-dock="tonal"] .kw-range .kw-btn:not(:has(> svg:only-child)) { padding: 0 7px; }
+  html[data-dock="tonal"] .kw-range .kw-views > button { padding: 0 7px; }
+}
+@container (max-width: 260px) { html[data-dock="tonal"] .kw-head > .kw-views > button { padding: 0 3px; } }
 html[data-dock="tonal"] .kw-head > .kw-dot { margin-left: clamp(-10px, calc((100cqi - 340px) / 4), 0px); }
 html[data-dock="tonal"] .kw-action { height: 42px; padding: 0 22px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-weight: 540; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-action:hover { background: var(--paper-3); }
