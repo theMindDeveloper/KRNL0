@@ -2,6 +2,7 @@
 // row, the tooltip and the small switches every chapter shares.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useElementSize } from '../../../analytics/useElementSize';
 
 const nf = new Intl.NumberFormat('en');
 export const fmtN = (n: number): string => nf.format(Math.round(n));
@@ -76,7 +77,11 @@ export interface StatCard {
   fill: string;
   icon: IconName;
   title?: string | undefined;
+  /** What the card opens to: the window in the card's colour, with more. */
+  detail?: CardDetail | undefined;
 }
+
+export interface CardDetail { title: string; sub: string; body: ReactNode }
 
 /** Near-black or near-white, whichever reads on a fill (WCAG relative luminance). */
 function inkFor(css: string): string {
@@ -105,21 +110,128 @@ export function useInkOn(ref: React.RefObject<HTMLElement>, selector: string): v
   void themeTick;
 }
 
-export function StatCards({ cards, compact, twoRows }: { cards: readonly StatCard[]; compact: boolean; twoRows: boolean }) {
+export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly StatCard[]; compact: boolean; twoRows: boolean; onOpen?: (card: StatCard, el: HTMLElement) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   // The fill is a theme colour: when the theme changes, pick the text colour again.
   useInkOn(ref, '.an-card');
   return (
     <div ref={ref} className="an-cards" data-cols={twoRows ? 2 : 4} data-testid="analytics-cards">
-      {cards.map((c) => (
-        <div key={c.id} className="an-card" data-testid={`analytics-card-${c.id}`} title={c.title} style={{ ['--c' as string]: c.fill } as React.CSSProperties}>
-          <span className="an-card__l"><span className="an-card__ic"><Icon name={c.icon} /></span><span>{c.label}</span></span>
-          <span className="an-card__v">{c.value}</span>
-          {!compact && <span className="an-card__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note ?? ' '}</span>}
+      {cards.map((c) => {
+        const inner = (
+          <>
+            <span className="an-card__l"><span className="an-card__ic"><Icon name={c.icon} /></span><span>{c.label}</span></span>
+            <span className="an-card__v">{c.value}</span>
+            {!compact && <span className="an-card__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note ?? ' '}</span>}
+          </>
+        );
+        const style = { ['--c' as string]: c.fill } as React.CSSProperties;
+        return c.detail && onOpen
+          ? <button key={c.id} type="button" className="an-card an-card--open nodrag" data-testid={`analytics-card-${c.id}`} title={c.title} style={style} aria-haspopup="dialog" onMouseDown={stop} onClick={(e) => { e.stopPropagation(); onOpen(c, e.currentTarget); }}>{inner}</button>
+          : <div key={c.id} className="an-card" data-testid={`analytics-card-${c.id}`} title={c.title} style={style}>{inner}</div>;
+      })}
+    </div>
+  );
+}
+
+// ── A card, opened: the window in the card's colour ─────────────────────────
+// It grows from the card itself (a clip that opens from the card's box to the
+// whole picture area), its parts arrive one after another, and it closes back
+// into the card. Same movement as the Health window's cards.
+export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLElement; onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const closing = useRef(false);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    el.style.setProperty('--on', inkFor(getComputedStyle(el).backgroundColor));
+    const s = el.getBoundingClientRect(), c = from.getBoundingClientRect(), k = s.width / (el.offsetWidth || 1) || 1;
+    el.style.setProperty('--from', `${(c.top - s.top) / k}px ${(s.right - c.right) / k}px ${(s.bottom - c.bottom) / k}px ${(c.left - s.left) / k}px`);
+    // The start (the card's box) is painted, then it opens: a short timer, not a
+    // frame callback, so it also opens in a page the browser is not painting.
+    void el.offsetWidth;
+    const t = window.setTimeout(() => setOpen(true), 20);
+    el.querySelector<HTMLButtonElement>('.an-sheet__close')?.focus({ preventScroll: true });
+    return () => window.clearTimeout(t);
+  }, [from]);
+  const close = (): void => {
+    if (closing.current) return; closing.current = true;
+    setOpen(false);
+    window.setTimeout(() => { onClose(); from.focus({ preventScroll: true }); }, 300);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const d = card.detail!;
+  return (
+    <div className="an-sheet-wrap" data-open={open || undefined}>
+    <section ref={ref} className="an-sheet nodrag" data-open={open || undefined} role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
+      <div className="an-sheet__h">
+        <span className="an-sheet__ic"><Icon name={card.icon} size={18} /></span>
+        <h3>{d.title}<small>{d.sub}</small></h3>
+        <button type="button" className="an-sheet__close" aria-label="Close" onClick={close}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      </div>
+      <div className="an-sheet__b">{d.body}</div>
+    </section>
+    </div>
+  );
+}
+
+/** The opened card's big figure and its one sentence. */
+export function XLead({ value, children }: { value: ReactNode; children?: ReactNode }) {
+  return <div className="an-sheet__lead"><div className="an-sheet__big">{value}</div>{children && <p className="an-sheet__say">{children}</p>}</div>;
+}
+/** A titled block inside an opened card. `grow`: it takes the height left over. */
+export function XBlock({ title, children, grow }: { title: string; children: ReactNode; grow?: boolean }) {
+  return <div className={`an-sheet__blk${grow ? ' an-sheet__blk--grow' : ''}`}><h4>{title}</h4>{children}</div>;
+}
+/** Two blocks side by side when the window is wide, one above the other when narrow. */
+export function XPair({ children }: { children: ReactNode }) {
+  return <div className="an-sheet__pair">{children}</div>;
+}
+/** Columns in the card's ink: one per day (or per bin), an optional level line.
+ *  Inside a growing block they take its height (between 90 and 300 px). */
+export function XColumns({ values, labels, level, levelLabel, tip, ticks }: { values: readonly number[]; labels: readonly [string, string]; level?: number | undefined; levelLabel?: string | undefined; tip: (i: number) => string; ticks?: readonly string[] | undefined }) {
+  const [ref, size] = useElementSize<HTMLDivElement>();
+  const height = Math.max(70, Math.min(520, size.height - 16));
+  const W = size.width, n = Math.max(1, values.length), mx = Math.max(1, level ?? 0, ...values), pitch = W / n, bw = Math.max(2, Math.min(n <= 12 ? 40 : 18, pitch * (n <= 12 ? 0.5 : 0.62)));
+  const y = (v: number): number => height - (v / mx) * (height - 4);
+  return (
+    <>
+    {level !== undefined && level > 0 && levelLabel && <div className="an-sheet__key"><i />{levelLabel}</div>}
+    <div ref={ref} className="an-sheet__cols">
+      {W > 0 && size.height > 0 && (
+        <svg width={W} height={height + 16} viewBox={`0 0 ${W} ${height + 16}`} role="img" aria-label={`${labels[0]} to ${labels[1]}`}>
+          {values.map((v, i) => <rect key={i} x={i * pitch + (pitch - bw) / 2} y={y(v)} width={bw} height={Math.max(v > 0 ? 2 : 0, height - y(v))} rx={Math.min(3, bw / 2)} fill="currentColor" fillOpacity={v > 0 ? 0.82 : 0}><title>{tip(i)}</title></rect>)}
+          {values.map((v, i) => v === 0 ? <rect key={`z${i}`} x={i * pitch + (pitch - bw) / 2} y={height - 2} width={bw} height={2} rx={1} fill="currentColor" fillOpacity={0.22} /> : null)}
+          {level !== undefined && level > 0 && <line x1={0} x2={W} y1={y(level)} y2={y(level)} stroke="currentColor" strokeOpacity={0.6} strokeDasharray="3 3" />}
+          {ticks
+            ? ticks.map((t, i) => (t ? <text key={`k${i}`} x={i * pitch + pitch / 2} y={height + 13} fontSize={11} textAnchor="middle" fill="currentColor" fillOpacity={0.7}>{t}</text> : null))
+            : <><text x={0} y={height + 13} fontSize={11} fill="currentColor" fillOpacity={0.7}>{labels[0]}</text><text x={W} y={height + 13} fontSize={11} textAnchor="end" fill="currentColor" fillOpacity={0.7}>{labels[1]}</text></>}
+        </svg>
+      )}
+    </div>
+    </>
+  );
+}
+/** Rows of name, bar and value, in the card's ink. */
+export function XRows({ rows }: { rows: ReadonlyArray<{ label: string; value: string; frac: number; dot?: string | undefined }> }) {
+  return (
+    <div className="an-sheet__rows">
+      {rows.map((r) => (
+        <div key={r.label} className="an-sheet__row">
+          <span className="an-sheet__rl">{r.dot && <i style={{ background: r.dot }} />}<span>{r.label}</span></span>
+          <span className="an-sheet__rv">{r.value}</span>
+          <span className="an-sheet__bar"><i style={{ width: `${Math.max(0, Math.min(1, r.frac)) * 100}%` }} /></span>
         </div>
       ))}
     </div>
   );
+}
+/** Small figures side by side, in the card's ink. */
+export function XFigures({ items }: { items: ReadonlyArray<{ label: string; value: ReactNode }> }) {
+  return <div className="an-sheet__figs">{items.map((f) => <div key={f.label}><span>{f.label}</span><b>{f.value}</b></div>)}</div>;
 }
 
 export function Facts({ items, testId }: { items: ReadonlyArray<{ label: string; value: ReactNode; title?: string }>; testId?: string }) {

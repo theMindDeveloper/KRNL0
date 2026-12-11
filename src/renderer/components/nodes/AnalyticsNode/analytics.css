@@ -135,6 +135,70 @@
 .an-x { margin-left: auto; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--an-ink-3); display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
 .an-x:hover { background: var(--an-track); color: var(--an-ink); }
 
+/* ── A card, opened (CardSheet): the window in the card's colour ──────────── */
+.an-card--open { border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), filter .16s; }
+.an-card--open:hover { filter: brightness(1.05); }
+.an-card--open:active { transform: scale(.98); }
+.an-card--open:focus-visible { outline: 2px solid var(--an-ink); outline-offset: 2px; }
+/* The window behind fades out as the card opens, so nothing shows in its corners. */
+.an-sheet-wrap { position: absolute; inset: 0; z-index: 6; background: var(--k-an-bg, var(--node-bg)); opacity: 0; transition: opacity .2s ease-out; }
+.an-sheet-wrap[data-open] { opacity: 1; }
+.an-sheet-wrap .an-sheet { opacity: 1; }
+.an-sheet {
+  position: absolute; inset: 0; z-index: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
+  background: var(--c); color: var(--on, var(--ink-on-bright)); border-radius: 16px;
+  clip-path: inset(var(--from, 0) round 16px); transition: clip-path .42s cubic-bezier(.23, 1, .32, 1);
+}
+.an-sheet[data-open] { clip-path: inset(0 round 16px); }
+.an-sheet__h { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px 20px; }
+.an-sheet__ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 13%, transparent); }
+.an-sheet__h h3 { margin: 0; flex: 1; min-width: 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
+.an-sheet__h h3 small { display: block; font-size: 12.5px; font-weight: 500; opacity: .72; letter-spacing: 0; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-sheet__close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 11px; background: color-mix(in srgb, currentColor 13%, transparent); color: inherit; display: grid; place-items: center; cursor: pointer; }
+.an-sheet__close:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
+.an-sheet__b { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 18px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.an-sheet__b > * { flex: none; }
+.an-sheet__b > .an-sheet__blk--grow { flex: 1 1 auto; min-height: 170px; max-height: 560px; }
+.an-sheet__b > .an-sheet__blk.an-sheet__blk--grow { display: flex; flex-direction: column; gap: 6px; }
+.an-sheet__blk--grow > .an-sheet__cols { flex: 1 1 auto; min-height: 90px; }
+.an-sheet__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.an-sheet__b > * { opacity: 0; transform: translateY(6px); transition: opacity .28s, transform .3s cubic-bezier(.23, 1, .32, 1); }
+.an-sheet[data-open] .an-sheet__b > * { opacity: 1; transform: none; }
+.an-sheet[data-open] .an-sheet__b > :nth-child(2) { transition-delay: .05s; } .an-sheet[data-open] .an-sheet__b > :nth-child(3) { transition-delay: .1s; } .an-sheet[data-open] .an-sheet__b > :nth-child(4) { transition-delay: .15s; } .an-sheet[data-open] .an-sheet__b > :nth-child(5) { transition-delay: .2s; }
+.an-sheet__lead { display: grid; gap: 6px; }
+.an-sheet__big { font-size: 32px; font-weight: 650; letter-spacing: -.025em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.an-sheet__say { margin: 0; font-size: 14px; line-height: 1.45; max-width: 48ch; }
+.an-sheet__say b { font-weight: 650; }
+.an-nw { white-space: nowrap; }
+/* A card that scrolls fades out at its foot instead of cutting a line in half. */
+.an-sheet__b { -webkit-mask-image: linear-gradient(to bottom, currentColor calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, currentColor calc(100% - 22px), transparent); }
+.an-sheet__blk { display: grid; gap: 8px; min-width: 0; }
+.an-sheet__blk h4 { margin: 0; font-size: 12.5px; font-weight: 600; opacity: .72; }
+.an-sheet__cols { width: 100%; min-width: 0; height: 112px; }
+.an-sheet__blk--grow > .an-sheet__cols { height: auto; }
+.an-sheet__cols svg { display: block; overflow: visible; }
+.an-sheet__key { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px; font-size: 11.5px; opacity: .78; }
+.an-sheet__key i { width: 16px; border-top: 1.5px dashed currentColor; }
+.an-sheet__rows { display: grid; gap: 9px; }
+/* A row: the whole name and its value on one line, the bar under them. */
+.an-sheet__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name value' 'bar bar'; align-items: baseline; column-gap: 12px; row-gap: 5px; font-size: 13px; }
+.an-sheet__rl { grid-area: name; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.an-sheet__rl > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.an-sheet__row > .an-sheet__rv { grid-area: value; }
+.an-sheet__row > .an-sheet__bar { grid-area: bar; }
+.an-sheet__rl i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 40%, transparent); }
+.an-sheet__bar { height: 6px; border-radius: 4px; background: color-mix(in srgb, currentColor 16%, transparent); overflow: hidden; }
+.an-sheet__bar i { display: block; height: 100%; border-radius: 4px; background: currentColor; opacity: .82; }
+.an-sheet__rv { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.an-sheet__figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+/* A figure: its label may take two lines; the values of a row stay on one line at the foot. */
+.an-sheet__figs > div { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 9px 11px; border-radius: 11px; background: color-mix(in srgb, currentColor 10%, transparent); }
+.an-sheet__figs span { font-size: 11.5px; line-height: 1.25; opacity: .72; overflow-wrap: anywhere; }
+.an-sheet__figs b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-sheet { container-type: inline-size; }
+@container (min-width: 600px) { .an-sheet__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 22px; } }
+@media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } }
+
 /* ── Settings: Compare as a tile, a card per chapter in its colour ──────── */
 .an-set { container-type: inline-size; animation: an-in .22s cubic-bezier(.16, 1, .3, 1); }
 .an-set button { font: inherit; color: inherit; cursor: pointer; }

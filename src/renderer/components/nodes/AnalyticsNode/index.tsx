@@ -100,7 +100,8 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   const lines = useMemo(() => dayLines(board, events, range, now), [board, events, range]); // eslint-disable-line react-hooks/exhaustive-deps
   const prevLines = useMemo(() => (state.compare ? dayLines(board, events, prevRange, now) : []), [board, events, prevRange, state.compare]); // eslint-disable-line react-hooks/exhaustive-deps
   const est = useMemo(() => (board && chapter === 'plans' ? computeEstimates(board, range, now) : null), [board, range, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tags = useMemo(() => (board && chapter === 'time' ? computeTagBreakdown(board, range, now) : null), [board, range, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Time draws it; Overview's opened Focus card lists where the focus went.
+  const tags = useMemo(() => (board && (chapter === 'time' || chapter === 'overview') ? computeTagBreakdown(board, range, now) : null), [board, range, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each habit keeps its own colour; a board whose habits all share one colour gets a hue per habit.
   const habits = useMemo<HabitInfo[]>(() => {
@@ -169,7 +170,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
       </div>
 
       <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '12px 14px 12px', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>
-        <div style={{ flex: 1, minWidth: 0, minHeight: 0 }} data-testid="analytics-pages">
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }} data-testid="analytics-pages">
           <AnalyticsChapter ctx={ctx} />
         </div>
         {settingsOpen && (

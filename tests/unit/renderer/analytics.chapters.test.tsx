@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach, vi, beforeAll } from 'vitest';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import { AnalyticsNode } from '../../../src/renderer/components/nodes/AnalyticsNode';
 import { CHAPTERS } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
@@ -153,6 +153,38 @@ describe('F26–F29 — one picture per chapter', () => {
     expect(screen.queryByTestId('analytics-day-columns')).toBeNull();
     expect(screen.getByTestId('analytics-overview').textContent).toContain('is hidden');
     expect(screen.getByTestId('analytics-card-focus')).toBeTruthy();
+  });
+});
+
+describe('F33 — a stat card opens into the window in its colour', () => {
+  it('every Overview card opens its detail; Close and Esc shut it', () => {
+    vi.useFakeTimers();
+    show(board());
+    for (const id of ['focus', 'tasks', 'habits', 'sessions']) {
+      const card = screen.getByTestId(`analytics-card-${id}`);
+      expect(card.tagName).toBe('BUTTON');
+      fireEvent.click(card);
+      const sheet = screen.getByTestId(`analytics-sheet-${id}`);
+      expect(sheet.getAttribute('role')).toBe('dialog');
+      act(() => { vi.advanceTimersByTime(50); });
+      fireEvent.keyDown(window, { key: 'Escape' });
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(screen.queryByTestId(`analytics-sheet-${id}`)).toBeNull();
+    }
+    vi.useRealTimers();
+  });
+  it('the other chapters\' cards open too', () => {
+    vi.useFakeTimers();
+    for (const [chapter, id] of [['rhythm', 'typical'], ['time', 'tasks-worked'], ['plans', 'planned'], ['habits', 'checkins']] as const) {
+      cleanup();
+      show(board({ state: { chapter } }));
+      fireEvent.click(screen.getByTestId(`analytics-card-${id}`));
+      expect(screen.getByTestId(`analytics-sheet-${id}`)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(screen.queryByTestId(`analytics-sheet-${id}`)).toBeNull();
+    }
+    vi.useRealTimers();
   });
 });
 

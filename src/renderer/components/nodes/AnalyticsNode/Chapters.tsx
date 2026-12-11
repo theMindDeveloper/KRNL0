@@ -3,7 +3,7 @@
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useElementSize } from '../../../analytics/useElementSize';
 import type { DayLine } from '../../../analytics/days';
 import { median } from '../../../analytics/days';
@@ -15,8 +15,9 @@ import { UNTAGGED_ID } from '../../../analytics/tags';
 import type { AnalyticsCardId, AnalyticsEmphasis, ChapterId, PlansView, RhythmView, TimeView } from './types';
 import { ANALYTICS_CARD_LABELS } from './types';
 import { DayColumns, Dumbbells, HabitBeads, LightBoard, PlanDays, River, Spread, YearDots, type HabitInfo } from './charts';
-import { Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, type StatCard } from './kit';
+import { CardSheet, Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, type StatCard } from './kit';
 import { TimeLogHeatmap } from './TimeLogHeatmap';
+import { habitsDetails, overviewDetails, plansDetails, rhythmDetails, timeDetails } from './details';
 
 export interface ChapterCtx {
   chapter: ChapterId;
@@ -84,15 +85,19 @@ function minBodyOf(ctx: ChapterCtx): number {
 
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
+  const [sheet, setSheet] = useState<{ card: StatCard; el: HTMLElement } | null>(null);
   return (
+    <>
     <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
-      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} />
+      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} onOpen={(card, el) => setSheet({ card, el })} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
       <div className="an-head" style={ctx.short ? { margin: '8px 0 6px' } : undefined}><span className="an-head__t">{title}</span><span className="an-head__sp" />{controls}</div>
       <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }}>{size.width > 0 && size.height > 0 ? children(size) : null}</div>
       {!ctx.short && facts}
     </section>
+    {sheet && <CardSheet card={cards.find((c) => c.id === sheet.card.id) ?? sheet.card} from={sheet.el} onClose={() => setSheet(null)} />}
+    </>
   );
 }
 
@@ -104,11 +109,12 @@ function Hidden({ id }: { id: AnalyticsCardId }) {
 
 function Overview({ ctx }: { ctx: ChapterCtx }) {
   const { tot, prevTot, summary } = ctx;
+  const det = overviewDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'focus', label: 'Focus', value: hm(tot.focusMin), change: changeOf(tot.focusMin, prevTot.focusMin, hm, false), fill: CARD.focus, icon: 'focus', title: `${hm(prevTot.focusMin)} in the ${ctx.rangeDays} days before` },
-    { id: 'tasks', label: 'Tasks done', value: fmtN(tot.tasksDone), change: changeOf(tot.tasksDone, prevTot.tasksDone, null, true), fill: CARD.tasks, icon: 'tasks', title: `${prevTot.tasksDone} in the ${ctx.rangeDays} days before` },
-    { id: 'habits', label: 'Check-ins', value: fmtN(tot.habitCheckins), change: changeOf(tot.habitCheckins, prevTot.habitCheckins, null, true), fill: CARD.habits, icon: 'habits', title: `${prevTot.habitCheckins} in the ${ctx.rangeDays} days before` },
-    { id: 'sessions', label: 'Sessions', value: fmtN(tot.sessions), change: changeOf(tot.sessions, prevTot.sessions, null, true), fill: CARD.sessions, icon: 'sessions', title: `${prevTot.sessions} in the ${ctx.rangeDays} days before` },
+    { id: 'focus', label: 'Focus', value: hm(tot.focusMin), change: changeOf(tot.focusMin, prevTot.focusMin, hm, false), fill: CARD.focus, detail: det.focus, icon: 'focus', title: `${hm(prevTot.focusMin)} in the ${ctx.rangeDays} days before` },
+    { id: 'tasks', label: 'Tasks done', value: fmtN(tot.tasksDone), change: changeOf(tot.tasksDone, prevTot.tasksDone, null, true), fill: CARD.tasks, detail: det.tasks, icon: 'tasks', title: `${prevTot.tasksDone} in the ${ctx.rangeDays} days before` },
+    { id: 'habits', label: 'Check-ins', value: fmtN(tot.habitCheckins), change: changeOf(tot.habitCheckins, prevTot.habitCheckins, null, true), fill: CARD.habits, detail: det.habits, icon: 'habits', title: `${prevTot.habitCheckins} in the ${ctx.rangeDays} days before` },
+    { id: 'sessions', label: 'Sessions', value: fmtN(tot.sessions), change: changeOf(tot.sessions, prevTot.sessions, null, true), fill: CARD.sessions, detail: det.sessions, icon: 'sessions', title: `${prevTot.sessions} in the ${ctx.rangeDays} days before` },
   ];
   const b = summary.best;
   const facts = ctx.isHidden('overview.totals') ? null : (
@@ -150,11 +156,12 @@ function Rhythm({ ctx }: { ctx: ChapterCtx }) {
   const b = ctx.summary.best, mins = ctx.byDay.map((d) => d.focusMin);
   const dayAvg = (dow: number): number => { const ds = ctx.byDay.filter((d) => (new Date(`${d.date}T12:00:00`).getDay() + 6) % 7 === dow); return ds.length ? ds.reduce((a, d) => a + d.focusMin, 0) / ds.length : 0; };
   const hourMin = (h: number): number => ctx.lines.reduce((a, l) => a + l.spans.reduce((s, x) => s + Math.max(0, Math.min(x.b, h + 1) - Math.max(x.a, h)) * 60, 0), 0);
+  const det = rhythmDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'best-day', label: 'Best day', value: b.dow !== null ? WDL[b.dow]! : '–', note: b.dow !== null ? `${hm(dayAvg(b.dow))} a day` : undefined, fill: CARD.focus, icon: 'day' },
-    { id: 'best-hour', label: 'Best hour', value: b.hour !== null ? hh(b.hour) : '–', note: b.hour !== null ? `${hm(hourMin(b.hour))} in all` : undefined, fill: CARD.sessions, icon: 'hour' },
-    { id: 'typical', label: 'Typical day', value: hm(median(mins)), note: `${fmtN(median(ctx.byDay.map((d) => d.taskCount)))} tasks done`, fill: CARD.tasks, icon: 'wave', title: 'The middle day: half the days had more focus (and finished more tasks), half less' },
-    { id: 'no-focus', label: 'No focus', value: `${mins.filter((m) => m === 0).length} days`, note: `of ${mins.length}`, fill: CARD.over, icon: 'off' },
+    { id: 'best-day', detail: det['best-day'], label: 'Best day', value: b.dow !== null ? WDL[b.dow]! : '–', note: b.dow !== null ? `${hm(dayAvg(b.dow))} a day` : undefined, fill: CARD.focus, icon: 'day' },
+    { id: 'best-hour', detail: det['best-hour'], label: 'Best hour', value: b.hour !== null ? hh(b.hour) : '–', note: b.hour !== null ? `${hm(hourMin(b.hour))} in all` : undefined, fill: CARD.sessions, icon: 'hour' },
+    { id: 'typical', detail: det['typical'], label: 'Typical day', value: hm(median(mins)), note: `${fmtN(median(ctx.byDay.map((d) => d.taskCount)))} tasks done`, fill: CARD.tasks, icon: 'wave', title: 'The middle day: half the days had more focus (and finished more tasks), half less' },
+    { id: 'no-focus', detail: det['no-focus'], label: 'No focus', value: `${mins.filter((m) => m === 0).length} days`, note: `of ${mins.length}`, fill: CARD.over, icon: 'off' },
   ];
   const view = ctx.short ? 'week' : ctx.rhythmView;
   const titles: Record<RhythmView, string> = ctx.narrow ? { week: 'Your week', year: 'Your year', spread: 'Your days' } : { week: 'Each weekday, hour by hour', year: 'Your year, day by day', spread: 'How your days spread' };
@@ -184,11 +191,12 @@ function Time({ ctx }: { ctx: ChapterCtx }) {
   const tasks = (t?.items ?? []).filter((it) => it.key !== 'none' && !it.key.startsWith('label:'));
   const topTask = tasks[0];
   const tagColor = (id: string | undefined): string => (id ? tags.find((x) => x.id === id)?.color ?? CARD.plain : CARD.plain);
+  const det = timeDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'tagged', label: 'Tagged time', value: hm(tagged), note: total > 0 ? `${Math.round((tagged / total) * 100)}% of focus` : undefined, fill: CARD.focus, icon: 'focus' },
-    { id: 'top-tag', label: 'Top tag', value: top ? top.label : '–', note: top && tagged > 0 ? `${Math.round((top.minutes / tagged) * 100)}% of tagged` : undefined, fill: top ? top.color : CARD.plain, icon: 'tag' },
-    { id: 'tasks-worked', label: 'Tasks worked', value: fmtN(tasks.length), note: `in ${named.length} ${named.length === 1 ? 'tag' : 'tags'}`, fill: CARD.tasks, icon: 'list' },
-    { id: 'top-task', label: 'Top task', value: topTask ? hm(topTask.minutes) : '–', note: topTask?.label, fill: tagColor(topTask?.tagId), icon: 'star', title: topTask?.label },
+    { id: 'tagged', detail: det['tagged'], label: 'Tagged time', value: hm(tagged), note: total > 0 ? `${Math.round((tagged / total) * 100)}% of focus` : undefined, fill: CARD.focus, icon: 'focus' },
+    { id: 'top-tag', detail: det['top-tag'], label: 'Top tag', value: top ? top.label : '–', note: top && tagged > 0 ? `${Math.round((top.minutes / tagged) * 100)}% of tagged` : undefined, fill: top ? top.color : CARD.plain, icon: 'tag' },
+    { id: 'tasks-worked', detail: det['tasks-worked'], label: 'Tasks worked', value: fmtN(tasks.length), note: `in ${named.length} ${named.length === 1 ? 'tag' : 'tags'}`, fill: CARD.tasks, icon: 'list' },
+    { id: 'top-task', detail: det['top-task'], label: 'Top task', value: topTask ? hm(topTask.minutes) : '–', note: topTask?.label, fill: tagColor(topTask?.tagId), icon: 'star', title: topTask?.label },
   ];
   const view = ctx.short ? 'river' : ctx.timeView;
   const controls = (
@@ -211,11 +219,12 @@ function Plans({ ctx }: { ctx: ChapterCtx }) {
   const k = ctx.est?.kpis;
   const med = k?.medianRatio ?? null;
   const planned = k?.plannedMin ?? 0, spent = k?.trackedMin ?? 0, over = k?.overCount ?? 0, all = over + (k?.underCount ?? 0);
+  const det = plansDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'ratio', label: 'Per plan hour', value: med === null ? '–' : hm(med * 60), change: med === null ? null : { text: med > 1.1 ? 'takes longer' : med < 0.9 ? 'takes less' : 'close to plan', dir: med > 1.1 ? 'up' : med < 0.9 ? 'down' : 'flat' }, fill: CARD.sessions, icon: 'target', title: med === null ? 'Not enough tracked tasks yet' : `The middle task took ${hm(med * 60)} for every hour you planned` },
-    { id: 'planned', label: 'Planned', value: hm(planned), fill: CARD.brk, icon: 'plan' },
-    { id: 'spent', label: 'Spent', value: hm(spent), note: planned > 0 ? (spent > planned ? `${hm(spent - planned)} over` : `${hm(planned - spent)} under`) : undefined, fill: CARD.focus, icon: 'focus' },
-    { id: 'over', label: 'Over plan', value: all > 0 ? `${over} of ${all}` : '–', note: all > 0 ? `${all - over} within plan` : undefined, fill: CARD.over, icon: 'over' },
+    { id: 'ratio', detail: det['ratio'], label: 'Per plan hour', value: med === null ? '–' : hm(med * 60), change: med === null ? null : { text: med > 1.1 ? 'takes longer' : med < 0.9 ? 'takes less' : 'close to plan', dir: med > 1.1 ? 'up' : med < 0.9 ? 'down' : 'flat' }, fill: CARD.sessions, icon: 'target', title: med === null ? 'Not enough tracked tasks yet' : `The middle task took ${hm(med * 60)} for every hour you planned` },
+    { id: 'planned', detail: det['planned'], label: 'Planned', value: hm(planned), fill: CARD.brk, icon: 'plan' },
+    { id: 'spent', detail: det['spent'], label: 'Spent', value: hm(spent), note: planned > 0 ? (spent > planned ? `${hm(spent - planned)} over` : `${hm(planned - spent)} under`) : undefined, fill: CARD.focus, icon: 'focus' },
+    { id: 'over', detail: det['over'], label: 'Over plan', value: all > 0 ? `${over} of ${all}` : '–', note: all > 0 ? `${all - over} within plan` : undefined, fill: CARD.over, icon: 'over' },
   ];
   const view = ctx.short ? 'tasks' : ctx.plansView;
   const controls = (
@@ -239,11 +248,12 @@ function Habits({ ctx }: { ctx: ChapterCtx }) {
   const per = ctx.habits.map((h) => ({ h, s: ctx.habitStreak(h.id), cnt: ctx.lines.filter((l) => l.habits.includes(h.id)).length }));
   const longest = per.reduce<(typeof per)[number] | null>((a, p) => (!a || p.s.best > a.s.best ? p : a), null);
   const checks = ctx.tot.habitCheckins;
+  const det = habitsDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'best-streak', label: 'Best streak', value: longest && longest.s.best > 0 ? `${longest.s.best} days` : '–', note: longest && longest.s.best > 0 ? longest.h.name : undefined, fill: longest ? longest.h.color : CARD.habits, icon: 'habits' },
-    { id: 'checkins', label: 'Check-ins', value: fmtN(checks), note: H > 0 ? `of ${fmtN(n * H)} possible` : undefined, fill: CARD.habits, icon: 'tasks' },
-    { id: 'ticked', label: 'Habits ticked', value: `${per.filter((p) => p.cnt > 0).length} of ${H}`, fill: CARD.brk, icon: 'list' },
-    { id: 'consistency', label: 'Consistency', value: H > 0 && n > 0 ? `${Math.round((checks / (n * H)) * 100)}%` : '–', fill: CARD.sessions, icon: 'pct' },
+    { id: 'best-streak', detail: det['best-streak'], label: 'Best streak', value: longest && longest.s.best > 0 ? `${longest.s.best} days` : '–', note: longest && longest.s.best > 0 ? longest.h.name : undefined, fill: longest ? longest.h.color : CARD.habits, icon: 'habits' },
+    { id: 'checkins', detail: det['checkins'], label: 'Check-ins', value: fmtN(checks), note: H > 0 ? `of ${fmtN(n * H)} possible` : undefined, fill: CARD.habits, icon: 'tasks' },
+    { id: 'ticked', detail: det['ticked'], label: 'Habits ticked', value: `${per.filter((p) => p.cnt > 0).length} of ${H}`, fill: CARD.brk, icon: 'list' },
+    { id: 'consistency', detail: det['consistency'], label: 'Consistency', value: H > 0 && n > 0 ? `${Math.round((checks / (n * H)) * 100)}%` : '–', fill: CARD.sessions, icon: 'pct' },
   ];
   return (
     <Chapter ctx={ctx} testId="analytics-habits" cards={cards} title={ctx.narrow ? 'Each habit' : 'Every day of each habit'} controls={<PeriodCtl ctx={ctx} />}>
