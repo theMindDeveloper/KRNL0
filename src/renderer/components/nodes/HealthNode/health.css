@@ -550,3 +550,92 @@
 .hw-srow { height: auto; min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
 .hw-nm b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; text-wrap: pretty; }
 @container hwlist (max-width: 360px) { .hw-srow { grid-template-columns: 8px minmax(0, 1fr) 86px; } .hw-srow .hw-spark { display: none; } }
+
+/* ════ not connected, and the guided setup (health-biometrics F45-F50) ════
+   One calm intro (a smaller watch, a sentence, the frame-standard footer); the
+   setup shows its steps, then one step at a time: progress, what to do, a
+   picture of the Google page with the control ringed, what to type. */
+.hw-v-intro { grid-template-rows: auto auto; align-content: center; justify-items: center; text-align: center; gap: 14px; padding: 12px 22px 10px; }
+.hw-intro-air { width: min(100%, 360px); height: clamp(84px, 34cqh, 210px); border-radius: 16px; position: relative; overflow: hidden; }
+.hw-intro-air .hw-air { position: absolute; inset: 6px; }
+.hw-intro-air .hw-air img { transform: scale(1); }
+.hw-intro-text { display: grid; gap: 8px; justify-items: center; }
+.hw-intro-text h2 { margin: 0; font-size: 21px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
+.hw-intro-text p { margin: 0; max-width: 44ch; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; }
+.hw-root .hw-foot { justify-content: stretch; gap: 8px; }
+.hw-root .hw-foot .kw-action--primary { flex: 1; }
+.hw-root .hw-foot .kw-action { gap: 7px; }
+
+.hw-v-setup { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; padding-top: 10px; }
+.hw-setup-prog { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.hw-setup-prog i { height: 4px; border-radius: 2px; background: var(--paper-3); }
+.hw-setup-prog i.done { background: var(--acid-ink, var(--acid)); }
+.hw-setup-prog i.now { background: var(--ink); }
+.hw-setup-head { display: grid; gap: 3px; min-width: 0; }
+.hw-setup-k { font-size: 12px; color: var(--ink-3); }
+.hw-setup-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+.hw-setup-head p { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+.hw-setup-pic { min-height: 0; height: 100%; display: grid; place-items: center; overflow: hidden; }
+.hw-setup-art { height: 100%; width: auto; max-width: 100%; aspect-ratio: 360 / 200; min-height: 0; display: block; border-radius: 10px; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.12)); }
+.hw-setup-do { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.hw-root .hw-copy { flex: 1 1 120px; min-width: 0; justify-content: flex-start; gap: 8px; padding-right: 6px; text-align: left; }
+.hw-copy-k { color: var(--ink-3); font-weight: 400; white-space: nowrap; }
+.hw-copy-v { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.hw-copy-b { display: inline-flex; align-items: center; gap: 5px; height: calc(100% - 8px); padding: 0 10px; border-radius: inherit; background: var(--paper); color: var(--ink-2); font-size: 12.5px; font-weight: 500; flex: none; }
+.hw-setup-watch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.hw-setup-watch i { width: 8px; height: 8px; border-radius: 50%; background: var(--acid-ink, var(--acid)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acid-ink, var(--acid)) 22%, transparent); }
+.hw-setup-err { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); background: color-mix(in srgb, var(--hw-c-coral) 26%, transparent); border-radius: 9px; padding: 8px 12px; text-wrap: pretty; }
+.hw-setup-err-float { position: absolute; left: 12px; right: 12px; bottom: 56px; z-index: 4; }
+/* the overview */
+.hw-setup-over { grid-template-rows: auto auto auto auto auto; align-content: safe center; gap: 14px; }
+.hw-setup-over > * { width: min(100%, 520px); justify-self: center; }
+.hw-setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hw-setup-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; min-height: 26px; }
+.hw-setup-note { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--ink-3); text-wrap: pretty; }
+.hw-setup-note .hw-i { flex: none; margin-top: 2px; }
+.hw-setup-gc { justify-self: start; }
+/* connect, and the first sync */
+.hw-setup-done { grid-template-rows: auto auto auto auto; align-content: center; justify-items: center; text-align: center; gap: 12px; }
+.hw-setup-done .hw-setup-prog { justify-self: stretch; }
+.hw-setup-done .hw-setup-head { justify-items: center; max-width: 46ch; }
+.hw-setup-ok { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--hw-c-lime); color: var(--hw-onbright); }
+.hw-setup-sync { width: min(100%, 260px); height: 6px; border-radius: 3px; background: var(--paper-3); overflow: hidden; }
+.hw-setup-sync i { display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--acid-ink, var(--acid)); }
+@container hw (max-height: 520px) {
+  .hw-v-intro { gap: 10px; } .hw-intro-text h2 { font-size: 18px; } .hw-intro-text p { font-size: 13px; }
+  .hw-setup-head h2 { font-size: 16px; } .hw-setup-head p { font-size: 13px; }
+  .hw-setup-list { gap: 3px; } .hw-setup-list li { min-height: 22px; font-size: 13px; } .hw-setup-list .hw-num { width: 20px; height: 20px; font-size: 11px; }
+  .hw-setup-over .hw-setup-head p { display: none; }
+}
+@container hw (max-height: 360px) {
+  .hw-v-intro { gap: 8px; padding-top: 6px; } .hw-intro-air { height: 70px; } .hw-factsrow { display: none; }
+  .hw-v-setup { gap: 6px; padding-top: 6px; } .hw-setup-k { display: none; } .hw-setup-head h2 { font-size: 15px; } .hw-setup-head p { font-size: 12.5px; line-height: 1.3; }
+  /* the title, the picture and the copy buttons carry a step here; the sentence waits for a taller window */
+  .hw-v-setup:not(.hw-setup-done) .hw-setup-head p { display: none; }
+  .hw-copy-k { display: none; }
+  .hw-setup-over .hw-setup-note { display: none; }
+  .hw-setup-done { gap: 8px; } .hw-setup-ok { width: 36px; height: 36px; }
+}
+@container hw (max-width: 500px) {
+  .hw-foot .hw-tl { display: none; }
+  .hw-copy-k { display: none; }
+  .hw-copy-b { padding: 0 8px; } .hw-copy-b span { display: none; }
+}
+/* while not connected there is no view switch, so "Not connected" / "Setup" has the room: show it whole */
+.hw-root .hw-head .kw-ctx.hw-offctx { display: inline; flex: none; overflow: visible; }
+.hw-root:is([data-view='off'], [data-view='setup']) .hw-head .kw-title { flex: none; overflow: visible; }
+@container hw (max-width: 380px) { .hw-v-intro { padding-left: 14px; padding-right: 14px; } .hw-intro-text h2 { font-size: 17px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hw-setup-sync i { animation: hw-sync 1.6s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
+  @keyframes hw-sync { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+}
+.hw-setup-do > .kw-action:not(.hw-copy) { flex: none; }
+/* a narrow Station cell (340 wide): the watch and the gaps give way first */
+@container hw (max-width: 380px) {
+  .hw-intro-air { height: clamp(64px, 26cqh, 150px); }
+  .hw-v-intro { gap: 10px; }
+  .hw-setup-over { gap: 10px; }
+  .hw-root .hw-copy { flex-basis: 90px; padding-left: 12px; }
+  .hw-setup-do > .kw-action:not(.hw-copy) { padding-left: 12px; padding-right: 12px; }
+  .hw-setup-do > .kw-action:not(.hw-copy) svg { display: none; }
+}

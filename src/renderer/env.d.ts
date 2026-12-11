@@ -79,7 +79,9 @@ interface KrnlBridge {
   healthSync?: () => Promise<{ ok: boolean; message: string }>
   healthDisconnect?: () => Promise<{ ok: boolean; message: string }>
   healthClients?: () => Promise<{ shared: boolean; own: string | null }>
-  healthFindClient?: () => Promise<{ ok: boolean; message: string }>
+  healthFindClient?: (sinceMs?: number) => Promise<{ ok: boolean; message: string }>
+  healthGcloud?: () => Promise<{ installed: boolean; account: string | null }>
+  healthGcloudSetup?: () => Promise<{ ok: boolean; message: string; project?: string }>
   healthOpenConsole?: (url: string) => Promise<void>
   onHealthChanged?: (cb: () => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>

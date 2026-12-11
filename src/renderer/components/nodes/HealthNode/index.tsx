@@ -30,6 +30,7 @@ import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
+import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
@@ -41,18 +42,11 @@ const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((D
 const agoText = (m: number | null): string => (m === null ? 'not synced yet' : m < 1 ? 'updated just now' : m < 60 ? `updated ${m} min ago` : m < 1440 ? `updated ${Math.round(m / 60)} h ago` : `updated ${Math.round(m / 1440)} d ago`);
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-type Overlay = null | 'device' | 'session' | 'ai' | 'own';
+type Overlay = null | 'device' | 'session' | 'ai';
 type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
 type Open = { kind: 'card'; id: CardId; color: string } | { kind: 'breathe' };
 type Box = { left: number; top: number; width: number; height: number };
 
-const OWN_STEPS: Array<[string, string]> = [
-  ['Make a project', 'https://console.cloud.google.com/projectcreate'],
-  ['Turn on the Google Health API', 'https://console.cloud.google.com/apis/library/health.googleapis.com'],
-  ['Name the app, set it to In production', 'https://console.cloud.google.com/auth/audience'],
-  ['Allow the four health permissions', 'https://console.cloud.google.com/auth/scopes'],
-  ['Make a Desktop key and download it', 'https://console.cloud.google.com/auth/clients'],
-];
 
 /** A card's small picture: the four effort steps, or how full something is. */
 const meter = (load: number | null): JSX.Element => <span className="hw-pic" aria-hidden>{[0, 1, 2, 3].map((s) => <i key={s} className={load !== null && s <= stepIx(load) ? 'on' : ''} />)}</span>;
@@ -68,6 +62,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const [note, setNote] = useState<string | null>(null);
   const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
   const [coachSec, setCoachSec] = useState<'learned' | 'trying' | 'history'>('learned');
+  // health-biometrics F45-F50: the guided own-project setup, and whether this build has the shared key
+  const [setup, setSetup] = useState<SetupState | null>(null);
+  const [shared, setShared] = useState<boolean | null>(null);
   const liveIn = useLiveSession();
   // Decision 75: the study coach (its answers go through `krnl coach …`)
   const coach = useCoach(liveIn, view === 'coach');
@@ -187,21 +184,36 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const fresh = (connected && syncedAgo !== null && syncedAgo < 30) || data?.state.demo === true;
   const m: HealthMeaning | undefined = data?.meaning;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
+  // the setup shows until the first sync has stored something (then the views take over)
+  // (also when signed out with stored days or demo data: the device card's Own project opens it)
+  const inSetup = !!setup && (!connected || (setup.step === SYNC_STEP && !hasData));
+  const plain = offline || inSetup;
+  useEffect(() => { if (offline && shared === null) void api?.healthClients?.().then((c) => setShared(c.shared)).catch(() => setShared(false)); }, [offline, shared, api]);
+  useEffect(() => { if (setup && setup.step === SYNC_STEP && hasData) setSetup(null); }, [setup, hasData]);
+  useEffect(() => { if (!inSetup || setup?.step !== SYNC_STEP) return undefined; const t = setInterval(reload, 3000); return () => clearInterval(t); }, [inSetup, setup?.step, reload]);
+  const connectShared = async (): Promise<void> => {
+    const r = await api?.healthConnect?.('shared').catch(() => ({ ok: false, message: '' }));
+    if (!r) return;
+    if (r.ok) { setSetup({ step: SYNC_STEP, project: null }); reload(); return; }
+    const reason = (r as { reason?: string }).reason;
+    // no shared key in this build: straight into the guided setup, no notice
+    if (reason === 'notSetUp') setSetup({ step: 0, project: null }); else setNote(plainError(r));
+  };
 
   // ── header (window-frame.md): the watch, the name, the views ──
   const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
-      {view === 'now' && !offline
+      {(view === 'now' && !offline) || plain
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
-        : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}
+        : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
             title={`${device?.model ?? 'Fitbit Air'}: ${agoText(syncedAgo)}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
             <AirHead light={fresh ? 'steady' : 'off'} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
           </button>}
       <WindowName testId="health-title">Health</WindowName>
-      {offline && view !== 'coach' ? <span className="kw-ctx hw-offctx">Not connected</span> : null}
+      {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : 'Not connected'}</span> : null}
       <span className="kw-sp" />
-      {!unavailable && (
+      {!unavailable && !plain && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
           {views.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
@@ -215,9 +227,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <HIcon name="sync" size={15} />
         </button>
       )}
-      <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}>
+      {inSetup
+        ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
+        : !plain && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
         <HIcon name="sliders" size={15} />
-      </button>
+      </button>}
     </div>
   );
 
@@ -241,6 +255,18 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
 
   if (unavailable) {
     body = <div className="hw-body hw-v-off"><p className="hw-empty">Health runs in the KRNL0 desktop app.</p></div>;
+  } else if (inSetup && setup) {
+    body = <SetupWizard state={setup} set={setSetup} onNote={setNote} />;
+  } else if (offline) {
+    body = <SetupIntro stage={state.stage} />;
+    foot = (
+      <div className="kw-foot hw-foot">
+        {shared === null ? null : shared
+          ? <><button type="button" className="kw-action nodrag" onClick={(e) => { stop(e); setSetup({ step: 0, project: null }); }} onMouseDown={stop}>Use my own project</button>
+              <button type="button" className="kw-action kw-action--primary nodrag" data-testid="health-connect" onClick={(e) => { stop(e); void connectShared(); }} onMouseDown={stop}><HIcon name="cloud" size={15} />Connect Google Health</button></>
+          : <button type="button" className="kw-action kw-action--primary nodrag" data-testid="health-connect" onClick={(e) => { stop(e); setSetup({ step: 0, project: null }); }} onMouseDown={stop}><HIcon name="cloud" size={15} />Set up Google Health</button>}
+      </div>
+    );
   } else if (view === 'coach') {
     // Decision 75: what the study coach learned, is trying and offered. It needs no watch.
     rangeRow = (
@@ -257,23 +283,6 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
   } else if (!data || !m) {
     body = <div className="hw-body" ref={bodyRef} />;
-  } else if (offline) {
-    body = (
-      <div className="hw-body hw-v-off" ref={bodyRef}>
-        <div className={`hw-hero hw-stage-${state.stage}`}><AirStill /></div>
-        <div className="hw-hello">
-          <h2>See what your work does to your body</h2>
-          <p>Connect your Fitbit through Google Health. KRNL0 shows how hard each work session is on you, when you work best, and when to take a break.</p>
-          <div className="hw-factsrow"><span><HIcon name="lock" size={14} />Stored only on this computer</span><span><HIcon name="watch" size={14} />Fitbit Air and other Fitbits</span></div>
-        </div>
-      </div>
-    );
-    foot = (
-      <div className="kw-foot hw-foot">
-        <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthConnect?.('shared')); }}><HIcon name="cloud" size={15} />Connect Google Health</button>
-        <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay('own'); }}>Use my own Google project</button>
-      </div>
-    );
   } else if (view === 'now') {
     const lv = liveNow;
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
@@ -461,7 +470,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </div>
         {connected
           ? <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthSync?.()); }}><HIcon name="sync" size={15} />Sync now</button><button type="button" className="hw-quiet hw-danger nodrag" onClick={(e) => { stop(e); void run(api?.healthDisconnect?.()); setOverlay(null); }}>Disconnect</button></div>
-          : <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthConnect?.('shared')); }}><HIcon name="cloud" size={15} />Connect</button><button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay('own'); }}>Own project</button></div>}
+          : <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); setOverlay(null); void connectShared(); }}><HIcon name="cloud" size={15} />Connect</button><button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay(null); setSetup({ step: 0, project: null }); }}>Own project</button></div>}
       </section>
     );
   } else if (overlay === 'session' && sessRow) {
@@ -495,23 +504,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </div>
       </section>
     );
-  } else if (overlay === 'own') {
-    card = (
-      <section className="hw-card" aria-label="Your own Google project">
-        <div className="hw-ctop"><span className="hw-ic hw-ic-plain"><HIcon name="cloud" size={15} /></span><h2>Use your own Google project</h2>{close}</div>
-        <div className="hw-block">
-          {OWN_STEPS.map(([t, url], i) => (
-            <div key={t} className="hw-line hw-step"><span className="hw-num">{i + 1}</span><span>{t}</span><button type="button" className="hw-mini nodrag" onClick={(e) => { stop(e); void api?.healthOpenConsole?.(url); }}>Open<HIcon name="link" size={13} /></button></div>
-          ))}
-          <div className="hw-line hw-step"><span className="hw-num">6</span><span>Key file from Downloads</span><button type="button" className="hw-mini nodrag" onClick={(e) => { stop(e); void run(api?.healthFindClient?.()); }}>Find it<HIcon name="file" size={13} /></button></div>
-        </div>
-        <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthConnect?.('own')); setOverlay(null); }}><HIcon name="cloud" size={15} />Connect with my project</button>
-      </section>
-    );
   }
 
   return (
-    <div className="hw-root" ref={rootRef} data-testid="health-root" data-view={offline ? 'off' : view}>
+    <div className="hw-root" ref={rootRef} data-testid="health-root" data-view={plain ? (inSetup ? 'setup' : 'off') : view}>
       {header}
       {rangeRow}
       {body}

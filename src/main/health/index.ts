@@ -8,6 +8,7 @@ import { statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData } from './report';
+import { gcloudSetup, gcloudStatus } from './gcloud';
 import { localYMD } from '../../shared/ymd';
 import type { HealthWindowData, LiveSpanInput } from '../../shared/health/window';
 
@@ -80,13 +81,17 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
     windowCache.set(key, { at: Date.now(), data });
     return data;
   });
+  // Steps 1 and 2 by the gcloud tool (health-biometrics F48)
+  ipcMain.handle('health:gcloud', () => gcloudStatus());
+  ipcMain.handle('health:gcloudSetup', () => gcloudSetup());
   ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
   ipcMain.handle('health:sync', () => svc.sync());
   ipcMain.handle('health:disconnect', () => svc.disconnect());
   ipcMain.handle('health:clients', () => svc.clients());
-  ipcMain.handle('health:findClient', async () => {
-    const f = findClientFile(join(homedir(), 'Downloads'));
-    if (!f) return { ok: false, message: 'No client_secret_….json in Downloads yet.' };
+  // The guided setup watches Downloads for a key newer than the step (sinceMs); without it, the newest key.
+  ipcMain.handle('health:findClient', async (_e, sinceMs: unknown) => {
+    const f = findClientFile(join(homedir(), 'Downloads'), typeof sinceMs === 'number' && Number.isFinite(sinceMs) ? sinceMs : 0);
+    if (!f) return { ok: false, message: 'No key file in Downloads yet.' };
     return svc.useOwnClient(f);
   });
   // Only Google Cloud console pages (the own-project steps) open from here.

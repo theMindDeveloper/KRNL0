@@ -248,6 +248,9 @@ function freshBoard(): Json {
 const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard };
 
 // Demo health data through the real engine (shared/health), for render checks.
+/** The guided setup's preview state (when the key appears, when Connect finished). */
+const setupMock = { keyAt: 0, connectedAt: 0 };
+
 function previewHealth(date: string, rangeDays: number, off: boolean, live?: LiveSpanInput | null): unknown {
   const now = Date.now();
   const today = localYMD(new Date(now));
@@ -266,7 +269,8 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
   const stages: Record<string, { deep: number | null; rem: number | null; light: number | null }> = {};
   for (const d of report.days) { const sl = demo.daily[d.date]?.sleep; stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null }; }
   return {
-    state: off ? { v: 1, connected: false } : { v: 1, connected: true, mode: 'shared', account: 'student@gmail.com', scopes: ['metrics', 'activity', 'sleep', 'settings'], devices: [{ id: 'd1', model: 'Fitbit Air', battery: 82, lastSyncTime: new Date(now - 4 * 60_000).toISOString() }], lastSyncAt: new Date(now - 4 * 60_000).toISOString() },
+    // `?health=signedout`: stored days, but signed out (the device card offers Connect / Own project)
+    state: off ? { v: 1, connected: false } : new URLSearchParams(location.search).get('health') === 'signedout' && !setupMock.connectedAt ? { v: 1, connected: false } : { v: 1, connected: true, mode: 'shared', account: 'student@gmail.com', scopes: ['metrics', 'activity', 'sleep', 'settings'], devices: [{ id: 'd1', model: 'Fitbit Air', battery: 82, lastSyncTime: new Date(now - 4 * 60_000).toISOString() }], lastSyncAt: new Date(now - 4 * 60_000).toISOString() },
     storedDays: off ? 0 : demo.days.length,
     report,
     day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
@@ -360,14 +364,27 @@ export function installPreviewBridge(): void {
     clipboardWriteText: noop,
     sysRun: async (argv: string[]) => (argv[0] === 'coach' ? { ok: true, message: `Preview: krnl ${argv.join(' ')}` } : { ok: false, message: 'preview mode — no krnl' }),
     // Decision 73 — the Health window on demo data (`?health=off` shows the not-connected state).
-    healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off', live as LiveSpanInput | null | undefined),
+    healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),
     // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
     coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),
-    healthConnect: async () => ({ ok: true, message: 'Preview: connecting opens Google in the app.' }),
+    // the guided setup (health-biometrics F45-F50): `?shared=1` has a shared key, `?gcloud=1` has gcloud;
+    // the key "appears" in Downloads 5 s into the key step, and Connect flips to connected 4 s later.
+    healthConnect: async (which?: string) => {
+      const q = new URLSearchParams(location.search);
+      if (which !== 'own' && q.get('shared') !== '1') return { ok: false, reason: 'notSetUp', message: 'No shared key in this build.' };
+      setupMock.connectedAt = Date.now();
+      return { ok: true, message: 'Preview: connected.' };
+    },
     healthSync: async () => ({ ok: true, message: 'Preview: synced.' }),
     healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
-    healthClients: async () => ({ shared: true, own: null }),
-    healthFindClient: async () => ({ ok: false, message: 'Preview: no Downloads folder here.' }),
+    healthClients: async () => ({ shared: new URLSearchParams(location.search).get('shared') === '1', own: null }),
+    healthFindClient: async (since?: number) => {
+      if (since === undefined) return setupMock.keyAt && Date.now() > setupMock.keyAt ? { ok: true, message: 'found' } : { ok: false, message: 'No key file in Downloads yet.' };
+      setupMock.keyAt ||= Date.now() + 5000;
+      return Date.now() > setupMock.keyAt ? { ok: true, message: 'Found client_secret_preview.json' } : { ok: false, message: 'No key file in Downloads yet.' };
+    },
+    healthGcloud: async () => (new URLSearchParams(location.search).get('gcloud') === '1' ? { installed: true, account: 'you@example.com' } : { installed: false, account: null }),
+    healthGcloudSetup: async () => { await new Promise((r) => setTimeout(r, 1200)); return { ok: true, message: 'Made the project krnl0-health-3f9a and turned on the Google Health API.', project: 'krnl0-health-3f9a' }; },
     healthOpenConsole: noop,
     healthAssistantConsent: async () => true,
     onHealthChanged: () => () => {},

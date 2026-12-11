@@ -26,6 +26,8 @@ import { briefText, dayText, DISCLAIMER, localTime, readinessLine, sessionDetail
 import { utcDateOf } from '../../shared/health/minutes';
 import { makeDemo } from '../../shared/health/synthetic';
 import { DAY_MS, MINUTE_MS, type WorkSpan } from '../../shared/health/types';
+import { setupGuideText } from '../../shared/health/setupSteps';
+import { gcloudSetup } from '../../main/health/gcloud';
 import type { SessionScore } from '../../shared/health/session';
 
 export interface HealthCtx {
@@ -145,26 +147,8 @@ function dayRow(d: DaySummary): { date: string; readiness: string; readinessScor
 
 // ── setup guide (F2) ─────────────────────────────────────────────────────────
 
-export const SETUP_GUIDE = [
-  'Connect with your own Google project (free, about 5 minutes, no limit on you):',
-  '',
-  '  1. Make a project:      https://console.cloud.google.com/projectcreate   (name it "KRNL0 Health")',
-  '  2. Turn on the API:     https://console.cloud.google.com/apis/library/health.googleapis.com   → Enable',
-  '  3. Name the app:        https://console.cloud.google.com/auth/branding   → app name "KRNL0", your email, Save',
-  '     Audience:            https://console.cloud.google.com/auth/audience   → External, then "Publish app" → In production',
-  '                          (left in Testing, Google ends your sign-in every 7 days)',
-  '  4. Allow the data:      https://console.cloud.google.com/auth/scopes   → Add or remove scopes → filter "Google Health API" → tick:',
-  '                          googlehealth.health_metrics_and_measurements.readonly, googlehealth.activity_and_fitness.readonly,',
-  '                          googlehealth.sleep.readonly, googlehealth.settings.readonly → Update → Save',
-  '  5. Make the key:        https://console.cloud.google.com/auth/clients   → Create client → Desktop app → Create → Download JSON',
-  '  6. Back here:           krnl health setup --find        (picks the newest client_secret_….json in Downloads)',
-  '                     or   krnl health setup --client "<path to the downloaded file>"',
-  '                     then krnl health connect own',
-  '',
-  'Google will say "Google hasn\'t verified this app". That is expected: it is your own app. Choose Advanced → Go to KRNL0.',
-  'Before connecting, open the Google Health (Fitbit) app on your phone once with the same Google account.',
-  'Shortcut for steps 1–2 if you use the gcloud tool:  gcloud projects create krnl0-health-<something> && gcloud services enable health.googleapis.com --project krnl0-health-<something>',
-].join('\n');
+/** The same steps as the Health window's guided setup (health-biometrics F45). */
+export const SETUP_GUIDE = setupGuideText();
 
 export { findClientFile };
 
@@ -206,6 +190,8 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
     }
 
     case 'setup': {
+      // steps 1 and 2 by the gcloud tool, when it is installed and signed in
+      if (has(args, 'gcloud')) { const g = await gcloudSetup(); return g.ok ? { ok: true, message: `${g.message}\nNext: step 3 of \`krnl health setup\`.`, data: { project: g.project } } : { ok: false, message: g.message }; }
       let file = flag(args, 'client');
       if (has(args, 'find')) {
         file = findClientFile(join(homedir(), 'Downloads')) ?? undefined;

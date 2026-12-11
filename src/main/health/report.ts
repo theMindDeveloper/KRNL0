@@ -47,11 +47,12 @@ export function loadHealthReport(boardPath: string, from: string, to: string, no
 }
 
 /** The newest Google client file in a folder (`health setup --find`, the window's own-project card). */
-export function findClientFile(dir: string): string | null {
+export function findClientFile(dir: string, sinceMs = 0): string | null {
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir)
     .filter((f) => /^client_secret_.*\.json$/i.test(f))
     .map((f) => ({ f: join(dir, f), t: statSync(join(dir, f)).mtimeMs }))
+    .filter((x) => x.t >= sinceMs)
     .sort((a, b) => b.t - a.t);
   return files[0]?.f ?? null;
 }
