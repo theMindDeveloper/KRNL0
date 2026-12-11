@@ -14,6 +14,8 @@ import { aboutMore, hhmm, hm, inTen } from './words';
 export interface Draft {
   kind: CoachKind;
   name: string;
+  /** The offer in a few words: "Try 35-minute blocks for four weeks". */
+  headline: string;
   subject: string;
   text: string;
   why: string;
@@ -69,7 +71,7 @@ function sc03(c: Ctx): KindResult {
   const observe = c.input.timer.mode === 'observe';
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'A break after a long stretch', subject: stretchId,
+      kind: k, name: 'A break after a long stretch', headline: 'Take a real break now', subject: stretchId,
       text: `You have been working for ${hm(minutes)} without a real break. A 10-minute break away from the screen can make the next block easier.${effortHigh ? ' Your effort has been high too.' : ''}`,
       why: `${usual !== null ? `Your usual stretch is about ${hm(usual)}. ` : ''}Research: people tire on long stretches without a real break, and a real break helps.`,
       confidence: 'high', usesHealth: effortHigh, grades: { science: 'B', signal: 'direct' }, moment: 'in-block',
@@ -102,7 +104,7 @@ function sc12(c: Ctx): KindResult {
   const which = use === ofTag && tag ? `Your ${tag} tasks` : 'Your tasks';
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Your tasks take longer than you plan', subject: use === ofTag && tag ? tag : 'all',
+      kind: k, name: 'Your tasks take longer than you plan', headline: `Plan ${suggested} minutes for this one`, subject: use === ofTag && tag ? tag : 'all',
       text: over ? `${which} usually take ${aboutMore(ratio)} you plan. Plan ${suggested} minutes for this one instead of ${tl.plannedMin}?` : `${which} usually take less time than you plan. Plan ${suggested} minutes for this one instead of ${tl.plannedMin}?`,
       why: `Based on your last ${use.length} planned and finished tasks. Research: people underestimate how long their own tasks take.`,
       confidence: 'high', usesHealth: false, grades: { science: 'B', signal: 'direct' }, moment: 'task-length',
@@ -139,7 +141,7 @@ function sc14(c: Ctx): KindResult {
   const busy = busyMin(c, c.today);
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Too much planned today', subject: c.today,
+      kind: k, name: 'Too much planned today', headline: 'Move what does not fit to tomorrow', subject: c.today,
       text: `You have planned ${hm(planned)} of work today${busy >= 30 ? ` besides ${hm(busy)} of events` : ''}. On days like this you usually get about ${hm(usual)} done. Pick what can move to tomorrow?`,
       why: `Based on ${similar.length} of your working days with a similar calendar. Research: people plan more than fits (the planning fallacy).`,
       confidence: 'high', usesHealth: false, grades: { science: 'B', signal: 'direct' }, moment: 'open',
@@ -168,7 +170,7 @@ function sc50(c: Ctx): KindResult {
   if (!x) return silent(k, 'threshold', 'no habit without a time is missed often');
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Give a habit a cue', subject: x.h.id,
+      kind: k, name: 'Give a habit a cue', headline: `Give "${x.h.name}" a time of day`, subject: x.h.id,
       text: `"${x.h.name}" gets done on ${x.done} of ${x.sched} days. Tie it to something you already do: "After lunch, I ${x.h.name.charAt(0).toLowerCase()}${x.h.name.slice(1)}." Set a time for it?`,
       why: `Based on the last 3 weeks. Research: an if-then plan ("when X, I do Y") helps people do what they intend.`,
       confidence: 'high', usesHealth: false, grades: { science: 'A', signal: 'direct' }, moment: 'open',
@@ -200,7 +202,7 @@ function sc41(c: Ctx): KindResult {
   const tomorrow = addDaysYMD(c.today, 1);
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'No day off', subject: 'rest',
+      kind: k, name: 'No day off', headline: 'Take a full day off soon', subject: 'rest',
       text: `You have worked every day for ${run >= 21 ? `${Math.floor(run / 7)} weeks` : `${run} days`}. A full day off often makes the next week go better.`,
       why: `Based on your time log. Research: real rest helps you keep going.`,
       confidence: 'high', usesHealth: false, grades: { science: 'B', signal: 'direct' }, moment: 'open',
@@ -225,7 +227,7 @@ function sc40(c: Ctx): KindResult {
   if (deadlineSoon(c)) return silent(k, 'not-applicable', 'a deadline is due today or tomorrow');
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'A heavy week', subject: 'rest',
+      kind: k, name: 'A heavy week', headline: 'Plan a lighter day soon', subject: 'rest',
       text: `This was a heavy week: ${Math.round(h)} hours of work, more than your usual ${Math.round(usual)}. A lighter day soon would help you keep going.`,
       why: `Based on your last 8 weeks. Research: very long weeks go with worse work later.`,
       confidence: 'high', usesHealth: false, grades: { science: 'B', signal: 'direct' }, moment: 'open',
@@ -275,7 +277,7 @@ function sc23(c: Ctx): KindResult {
   }
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Late-night work', subject: 'late',
+      kind: k, name: 'Late-night work', headline: 'Stop an hour before bed', subject: 'late',
       text: `You worked late on ${late.length} nights this week.${clause} Stopping an hour before bed can make it easier to wind down and fall asleep.`,
       why: `Based on your time log${usesHealth ? ' and your watch' : ''}. Research: switching off from work in the evening helps you rest.`,
       confidence: 'high', usesHealth, grades: { science: 'B', signal: 'direct' }, moment: 'open',
@@ -311,7 +313,7 @@ function sc20(c: Ctx): KindResult {
   const reverts = dayStartOf(addDaysYMD(c.today, 1));
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'After a short night, plan a lighter day', subject: c.today,
+      kind: k, name: 'After a short night, plan a lighter day', headline: 'Keep blocks shorter today', subject: c.today,
       text: `You slept ${hm(n.minutesAsleep)}. After a shorter night focus can slip even when you don't feel it. Put your hardest task early and keep blocks shorter today.`,
       why: `Based on your watch and your usual ${hm(med)}. Research: short sleep lowers attention, often without people noticing.`,
       confidence: 'high', usesHealth: true, grades: { science: 'A', signal: 'direct' }, moment: 'open',
@@ -335,7 +337,7 @@ function sc21(c: Ctx): KindResult {
   if (short < P('sc21Nights') || mean >= P('sc21MeanMin')) return silent(k, 'threshold', `${short} short nights, mean ${hm(mean)}`);
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'A short week of sleep', subject: 'week',
+      kind: k, name: 'A short week of sleep', headline: 'An earlier night or two', subject: 'week',
       text: `You averaged ${hm(mean)} of sleep this week. Short nights add up, and most adults need 7 hours or more. An earlier night or two could help.`,
       why: 'Based on your watch. Research: a week of short nights lowers focus, even when it does not feel that way.',
       confidence: 'high', usesHealth: true, grades: { science: 'A', signal: 'direct' }, moment: 'open',
@@ -394,7 +396,7 @@ function sc10(c: Ctx): KindResult {
   const when = day === c.today ? 'today' : 'tomorrow';
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Hard work in your good hours', subject: best.w.id,
+      kind: k, name: 'Hard work in your good hours', headline: `Put your hardest task ${best.w.words} ${when}`, subject: best.w.id,
       text: `You finish more of your blocks ${best.w.words} than at other times (${inTen(meanOf(best.a))} against ${inTen(meanOf(best.r))}). Put your hardest task there ${when}?`,
       why: `Based on ${best.a.length + best.r.length} of your blocks over 4 weeks. Research: everyone's good hours differ; yours come from your own blocks.`,
       confidence, usesHealth, grades: { science: 'B', signal: 'proxy' }, moment: 'open',
@@ -433,7 +435,7 @@ function sc02(c: Ctx): KindResult {
   const sid = `${dir}:${t.sessionMin}`;
   return {
     kind: k, ok: true, draft: {
-      kind: k, name: 'Try a different block length', subject: sid,
+      kind: k, name: 'Try a different block length', headline: `Try ${to}-minute blocks for four weeks`, subject: sid,
       text: shorter
         ? `You stop about ${pct(stopped) >= 45 ? 'half' : `${pct(stopped)} %`} of your ${t.sessionMin}-minute blocks early. Shorter blocks with a break between them might fit you better. Try ${to} minutes for four weeks, alternating with ${t.sessionMin}?`
         : `You almost always finish your ${t.sessionMin}-minute blocks and often skip the break to keep going. Try ${to}-minute blocks for four weeks, alternating with ${t.sessionMin}?`,

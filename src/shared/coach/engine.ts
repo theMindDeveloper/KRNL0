@@ -7,6 +7,7 @@ import { checksOf } from './checks';
 import { baselinesOf, buildCtx, eveningMinute, type Ctx } from './context';
 import { ymdOf } from './days';
 import { KINDS, RANK, type Draft, type KindResult } from './kinds';
+import { historyOf, learnedOf, rateBlockOf } from './learned';
 import { P } from './params';
 import { lot } from './stats';
 import type { CoachDue, CoachInput, CoachKind, CoachOutput, CoachSuggestion, SilentReason } from './types';
@@ -27,7 +28,7 @@ function toSuggestion(c: Ctx, d: Draft): CoachSuggestion {
   const first = c.state.shown.find((s) => s.suggestionId === id);
   const acted = c.state.acted.filter((a) => a.suggestionId === id).pop();
   const s: CoachSuggestion = {
-    id, source: 'coach', kind: d.kind, name: d.name, subject: d.subject, text: d.text, why: d.why, evidence: d.evidence,
+    id, source: 'coach', kind: d.kind, name: d.name, headline: d.headline, subject: d.subject, text: d.text, why: d.why, evidence: d.evidence,
     confidence: d.confidence, usesHealth: d.usesHealth, createdAt: new Date(first?.at ?? c.now).toISOString(),
     status: acted ? (acted.action === 'tried' ? 'accepted' : 'dismissed') : 'new',
     actions: d.actions, grades: d.grades, moment: d.moment, check: d.check, details: d.details,
@@ -137,8 +138,15 @@ export function coachOf(input: CoachInput): CoachOutput {
     suggestions: suggestions.filter(health), watch: watch.filter(health),
     checks: checks.filter((x) => !(withheld.length && (x.kind === 'SC-20' || x.kind === 'SC-21'))),
     baselines: baselinesOf(c).filter(health), muted: [...c.state.muted],
+    learned: learnedOf(c, checks).filter(health),
+    history: historyOf(c, checks).filter(health),
+    summary: { learned: 0, trying: 0, helped: 0, checked: 0, nextResultDays: null },
+    rateBlock: rateBlockOf(c),
     due: input.demo ? [] : due,
   };
+  const running = out.checks.filter((x) => x.status === 'running');
+  const left = running.map((x) => (x.progress.unit === 'moments' ? null : Math.max(0, x.progress.need - x.progress.have))).filter((x): x is number => x !== null);
+  out.summary = { learned: out.learned.length, trying: running.length, helped: c.state.verdicts.filter((v) => v.result === 'helped').length, checked: c.state.verdicts.length, nextResultDays: left.length ? Math.min(...left) : null };
   if (input.all) out.silent = silentList;
   return out;
 }

@@ -27,6 +27,7 @@ const payloads = [
   z.object({ type: z.literal('nudges'), on: z.boolean() }),
   z.object({ type: z.literal('coach'), on: z.boolean() }),
   z.object({ type: z.literal('healthForgotten') }),
+  z.object({ type: z.literal('rated'), rating: z.enum(['hard', 'ok', 'good']), blockEnd: z.string() }),
   z.object({ type: z.literal('reset') }),
 ] as const;
 
@@ -87,12 +88,14 @@ export interface CoachState {
   dayOff: Set<string>;
   crunchUntil: string | null;
   reverts: Array<{ suggestionId: string; on: string; command: string; at: number }>;
+  /** One-tap block ratings (owner, 2026-12-11: kept in coach v2). */
+  rated: Array<{ rating: 'hard' | 'ok' | 'good'; blockEnd: string; at: number }>;
   /** After `krnl health forget`: words and numbers of earlier health-fed events are dropped. */
   forgottenAt: number | null;
 }
 
 export function foldCoachLog(log: readonly CoachLogEvent[]): CoachState {
-  const st: CoachState = { off: false, nudgesOff: false, muted: new Set(), shown: [], heldBack: [], acted: [], experiments: [], verdicts: [], dayOff: new Set(), crunchUntil: null, reverts: [], forgottenAt: null };
+  const st: CoachState = { off: false, nudgesOff: false, muted: new Set(), shown: [], heldBack: [], acted: [], experiments: [], verdicts: [], dayOff: new Set(), crunchUntil: null, reverts: [], rated: [], forgottenAt: null };
   let lastReset = -1;
   log.forEach((e, i) => { if (e.type === 'reset') lastReset = i; });
   for (const e of log.slice(lastReset + 1)) {
@@ -122,6 +125,7 @@ export function foldCoachLog(log: readonly CoachLogEvent[]): CoachState {
       case 'nudges': st.nudgesOff = !e.on; break;
       case 'coach': st.off = !e.on; break;
       case 'healthForgotten': st.forgottenAt = at; break;
+      case 'rated': st.rated.push({ rating: e.rating, blockEnd: e.blockEnd, at }); break;
       default: break;
     }
   }

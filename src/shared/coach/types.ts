@@ -35,6 +35,8 @@ export interface CoachSuggestion extends Suggestion {
   kind: CoachKind;
   /** "A break after a long stretch". */
   name: string;
+  /** The offer in a few words: "Try 35-minute blocks for four weeks". */
+  headline: string;
   /** What it is about (a habit id, a tag, a direction); cooldowns are kept per kind and subject. */
   subject: string;
   grades: { science: 'A' | 'B' | 'C'; signal: 'direct' | 'proxy' };
@@ -61,6 +63,12 @@ export interface CoachCheckView {
   adherence: number | null;
   status: 'running' | 'done' | 'stopped';
   verdict?: CoachVerdict;
+  /** ABAB: each week, its length and the focus in finished blocks a working day (null = not yet). */
+  weeks?: Array<{ arm: 'a' | 'b'; value: number; focusPerDay: number | null; state: 'done' | 'now' | 'next' }>;
+  /** Before / after and lots: each arm's mean so far, in the check's unit. */
+  means?: { a: number | null; b: number | null; unit: string };
+  /** Plain name: "Block length: 35 against 25 minutes". */
+  title: string;
 }
 
 export interface CoachVerdict {
@@ -87,6 +95,29 @@ export type CoachDue =
   | { type: 'log'; event: CoachLogPayload }
   | { type: 'run'; command: string; reason: string };
 
+/** Something the coach has learned about you (the Coach view's Learned list). */
+export interface CoachRule {
+  id: string;
+  icon: 'sun' | 'coffee' | 'target' | 'moon' | 'drop';
+  text: string;
+  basedOn: string;
+  sure: 'sure' | 'fairly' | 'checking';
+  /** Two bars: the comparison it rests on (share 0-1 of the longer bar's scale). */
+  bars: [{ label: string; share: number; text: string }, { label: string; share: number; text: string }];
+  usesHealth: boolean;
+}
+
+/** One idea it offered and what came of it (the Coach view's History). */
+export interface CoachHistoryItem {
+  suggestionId: string;
+  kind: CoachKind;
+  day: string;
+  text: string;
+  did: 'tried' | 'notNow' | 'off' | null;
+  outcome: 'helped' | 'unclear' | 'worse' | 'checking' | null;
+  usesHealth: boolean;
+}
+
 export interface CoachOutput {
   v: 1;
   generatedAt: string;
@@ -103,6 +134,11 @@ export interface CoachOutput {
   checks: CoachCheckView[];
   baselines: CoachBaseline[];
   muted: CoachKind[];
+  learned: CoachRule[];
+  history: CoachHistoryItem[];
+  summary: { learned: number; trying: number; helped: number; checked: number; nextResultDays: number | null };
+  /** A block that just ended and is not rated yet (the one-tap rating), or null. */
+  rateBlock: { end: string; minutes: number } | null;
   /** For the coach service (main process): events and commands that are due now. */
   due: CoachDue[];
 }
@@ -234,6 +270,7 @@ export type CoachLogPayload =
   | { type: 'nudges'; on: boolean }
   | { type: 'coach'; on: boolean }
   | { type: 'healthForgotten' }
+  | { type: 'rated'; rating: 'hard' | 'ok' | 'good'; blockEnd: string }
   | { type: 'reset' };
 
 export type CoachLogEvent = CoachLogPayload & { v: 1; id: string; at: string };

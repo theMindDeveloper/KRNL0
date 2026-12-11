@@ -48,8 +48,9 @@ export function armOn(x: Experiment, day: string): 'a' | 'b' | null {
   return i >= 0 && i < x.order.length ? x.order[i]! : null;
 }
 
-function experimentArms(c: Ctx, x: Experiment): { arms: Arms; adherence: number | null; have: number } {
+function experimentArms(c: Ctx, x: Experiment): { arms: Arms; adherence: number | null; have: number; weeks: NonNullable<CoachCheckView['weeks']> } {
   const a: number[] = [], b: number[] = [];
+  const perWeek: number[][] = x.order.map(() => []);
   let followed = 0, total = 0;
   const end = Math.min(c.now, x.stoppedAt ?? Infinity, dayStartOf(x.startDay) + experimentDays(x) * DAY);
   for (let d = x.startDay; dayStartOf(d) < end && d < c.today; d = addDaysYMD(d, 1)) {
@@ -59,6 +60,8 @@ function experimentArms(c: Ctx, x: Experiment): { arms: Arms; adherence: number 
     const len = arm === 'a' ? x.a : x.b;
     const v = row!.blocks.filter((bl) => bl.finished).reduce((s, bl) => s + bl.workedMin, 0);
     (arm === 'a' ? a : b).push(v);
+    const wi = Math.floor((dayStartOf(d) - dayStartOf(x.startDay)) / DAY / x.weekDays);
+    perWeek[wi]?.push(v);
     for (const bl of row!.blocks) { if (bl.targetMin === null) continue; total++; if (bl.targetMin === len) followed++; }
   }
   return {
@@ -68,6 +71,12 @@ function experimentArms(c: Ctx, x: Experiment): { arms: Arms; adherence: number 
     },
     adherence: total ? followed / total : null,
     have: a.length + b.length,
+    weeks: x.order.map((arm, i) => {
+      const start = dayStartOf(x.startDay) + i * x.weekDays * DAY;
+      const state: 'done' | 'now' | 'next' = c.now >= start + x.weekDays * DAY || x.stoppedAt !== null ? 'done' : c.now >= start ? 'now' : 'next';
+      const vals = perWeek[i]!;
+      return { arm, value: arm === 'a' ? x.a : x.b, focusPerDay: vals.length ? Math.round(meanOf(vals)) : null, state };
+    }),
   };
 }
 
@@ -136,6 +145,21 @@ function beforeAfterArms(c: Ctx, kind: CoachKind, subject: string, at: number): 
   }
 }
 
+/** A check's plain name. */
+function checkTitle(kind: CoachKind, c: Ctx, subject: string): string {
+  switch (kind) {
+    case 'SC-12': return 'Planning closer to how long tasks take';
+    case 'SC-14': return 'Moving what does not fit to tomorrow';
+    case 'SC-50': { const h = c.input.habits.find((x) => x.id === subject); return h ? `A time for "${h.name}"` : 'A time for a habit'; }
+    case 'SC-41': return 'A day off';
+    case 'SC-40': return 'A lighter week';
+    case 'SC-23': return 'Stopping before late at night';
+    case 'SC-21': return 'Earlier nights';
+    case 'SC-10': return 'Hard work in your good hours';
+    default: return 'A change you tried';
+  }
+}
+
 const USES_HEALTH: ReadonlySet<CoachKind> = new Set(['SC-20', 'SC-21']);
 
 /** Every check, running or finished, and the verdict events that are due. */
@@ -156,12 +180,13 @@ export function checksOf(c: Ctx): { checks: CoachCheckView[]; due: CoachDue[] } 
   for (const x of c.state.experiments) {
     const total = experimentDays(x);
     const endMs = dayStartOf(x.startDay) + total * DAY;
-    const { arms, adherence, have } = experimentArms(c, x);
+    const { arms, adherence, weeks } = experimentArms(c, x);
     const over = c.now >= endMs;
     const view: CoachCheckView = {
       id: x.id, kind: x.kind, design: 'abab', arms: { a: `${x.a}-minute blocks`, b: `${x.b}-minute blocks` },
       today: x.stoppedAt === null && !over ? armOn(x, c.today) : null,
-      progress: { have, need: total, unit: 'days' }, adherence, status: x.stoppedAt !== null ? 'stopped' : over ? 'done' : 'running',
+      progress: { have: Math.min(total, Math.max(0, Math.floor((c.now - dayStartOf(x.startDay)) / DAY))), need: total, unit: 'days' }, adherence, status: x.stoppedAt !== null ? 'stopped' : over ? 'done' : 'running',
+      title: `Block length: ${x.b} against ${x.a} minutes`, weeks,
     };
     if (over && x.stoppedAt === null) view.verdict = verdictOf(arms, x.id);
     push(view, over && x.stoppedAt === null, x.kind, `exp:${x.id}`);
@@ -181,14 +206,14 @@ export function checksOf(c: Ctx): { checks: CoachCheckView[]; due: CoachDue[] } 
   const hb = heldBackArms(c);
   if (hb.a.length || hb.b.length) {
     const ready = hb.a.length >= P('minPerArm') && hb.b.length >= P('minPerArm');
-    const view: CoachCheckView = { id: 'hb:SC-03', kind: 'SC-03', design: 'held-back', arms: { a: 'held back', b: 'shown' }, today: null, progress: { have: Math.min(hb.a.length, hb.b.length), need: P('minPerArm'), unit: 'moments' }, adherence: null, status: 'running' };
+    const view: CoachCheckView = { id: 'hb:SC-03', kind: 'SC-03', design: 'held-back', arms: { a: 'held back', b: 'shown' }, today: null, progress: { have: Math.min(hb.a.length, hb.b.length), need: P('minPerArm'), unit: 'moments' }, adherence: null, status: 'running', title: 'A nudge after long stretches', means: { a: hb.a.length ? Math.round(meanOf(hb.a)) : null, b: hb.b.length ? Math.round(meanOf(hb.b)) : null, unit: 'min' } };
     if (ready) view.verdict = verdictOf(hb, 'hb:SC-03');
     push(view, ready, 'SC-03', 'nudge');
   }
   const rd = randomDayArms(c);
   if (rd.a.length || rd.b.length) {
     const ready = rd.a.length >= P('minPerArm') && rd.b.length >= P('minPerArm');
-    const view: CoachCheckView = { id: 'rd:SC-20', kind: 'SC-20', design: 'random-days', arms: { a: 'held back', b: 'shown' }, today: null, progress: { have: Math.min(rd.a.length, rd.b.length), need: P('minPerArm'), unit: 'days' }, adherence: null, status: 'running' };
+    const view: CoachCheckView = { id: 'rd:SC-20', kind: 'SC-20', design: 'random-days', arms: { a: 'held back', b: 'shown' }, today: null, progress: { have: Math.min(rd.a.length, rd.b.length), need: P('minPerArm'), unit: 'days' }, adherence: null, status: 'running', title: 'A lighter plan after a short night', means: { a: rd.a.length ? meanOf(rd.a) : null, b: rd.b.length ? meanOf(rd.b) : null, unit: 'share' } };
     if (ready) view.verdict = verdictOf(rd, 'rd:SC-20');
     push(view, ready, 'SC-20', 'day');
   }
@@ -198,7 +223,7 @@ export function checksOf(c: Ctx): { checks: CoachCheckView[]; due: CoachDue[] } 
     if (!arms) continue;
     const id = `ba:${t.suggestionId}`;
     const ready = c.now >= t.at + P('beforeAfterDays') * DAY;
-    const view: CoachCheckView = { id, kind: t.kind, design: 'before-after', arms: { a: 'before', b: 'after' }, today: null, progress: { have: Math.min(P('beforeAfterDays'), Math.floor((c.now - t.at) / DAY)), need: P('beforeAfterDays'), unit: 'days' }, adherence: null, status: 'running' };
+    const view: CoachCheckView = { id, kind: t.kind, design: 'before-after', arms: { a: 'before', b: 'after' }, today: null, progress: { have: Math.min(P('beforeAfterDays'), Math.floor((c.now - t.at) / DAY)), need: P('beforeAfterDays'), unit: 'days' }, adherence: null, status: 'running', title: checkTitle(t.kind, c, t.subject), means: { a: arms.a.length ? meanOf(arms.a) : null, b: arms.b.length ? meanOf(arms.b) : null, unit: arms.unit } };
     if (ready) view.verdict = verdictOf(arms, id);
     push(view, ready, t.kind, t.subject);
   }
