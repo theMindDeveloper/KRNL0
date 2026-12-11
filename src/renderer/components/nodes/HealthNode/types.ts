@@ -3,7 +3,7 @@
 // shows, so it reopens the way it was left.
 
 /** Now (the running session), Today (can I work hard, how it went) and Patterns (what works for you), design v4, owner 2026-12-11. */
-export type HealthView = 'now' | 'today' | 'patterns';
+export type HealthView = 'now' | 'today' | 'patterns' | 'coach';
 export type HealthStage = 'lime' | 'dark';
 export const HEALTH_RANGES = [14, 30, 90] as const;
 export type HealthRange = (typeof HEALTH_RANGES)[number];
@@ -19,9 +19,9 @@ export type HealthConfig = Record<string, unknown>;
 
 export const defaultHealthState = (): HealthNodeState => ({ view: 'today', rangeDays: 30, stage: 'lime' });
 
-const VIEWS: readonly HealthView[] = ['now', 'today', 'patterns'];
+const VIEWS: readonly HealthView[] = ['now', 'today', 'patterns', 'coach'];
 /** The first window's views (Day, Nights) open as Today. */
-export const viewOf = (v: unknown): HealthView => (v === 'patterns' ? 'patterns' : v === 'now' ? 'now' : 'today');
+export const viewOf = (v: unknown): HealthView => (v === 'patterns' ? 'patterns' : v === 'now' ? 'now' : v === 'coach' ? 'coach' : 'today');
 
 /** health.set — change the view, range or stage; anything else is ignored. */
 export function healthSet(state: Partial<HealthNodeState> | undefined, args: Record<string, unknown>): HealthNodeState {

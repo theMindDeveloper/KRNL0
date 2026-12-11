@@ -72,6 +72,9 @@ describe('labels and settings', () => {
     expect((await f.run(['health', 'window'])).ok).toBe(false);
     expect((await f.run(['health', 'window', '--view', 'now'])).ok).toBe(true);
     expect(mother('health').state).toMatchObject({ view: 'now' });
+    // Decision 75: the Coach view
+    expect((await f.run(['health', 'window', '--view', 'coach'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'coach' });
   });
 
   it('media title and image alt', async () => {

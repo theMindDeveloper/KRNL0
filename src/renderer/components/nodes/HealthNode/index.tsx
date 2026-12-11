@@ -28,6 +28,8 @@ import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
+import { useCoach } from './useCoach';
+import { CoachBox, CoachView, TotRing } from './CoachParts';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
@@ -65,7 +67,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const [sessId, setSessId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
+  const [coachSec, setCoachSec] = useState<'learned' | 'trying' | 'history'>('learned');
   const liveIn = useLiveSession();
+  // Decision 75: the study coach (its answers go through `krnl coach …`)
+  const coach = useCoach(liveIn, view === 'coach');
   const { data, unavailable, reload } = useHealthData(view === 'now' ? today : date, state.rangeDays, liveIn);
   const board = useBoardStore((s) => s.board);
   const library = useMemo(() => boardTagLibrary(board), [board]);
@@ -73,6 +78,14 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const api = window.krnl;
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // the wide layout (>= 780 px, the same line as the CSS) puts the coach's checks beside its rules
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = rootRef.current; if (!el) return undefined;
+    const ro = new ResizeObserver(() => setWide(el.offsetWidth >= 780));
+    ro.observe(el); setWide(el.offsetWidth >= 780);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (consumeConsentRequest()) setOverlay('ai');
@@ -176,7 +189,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
 
   // ── header (window-frame.md): the watch, the name, the views ──
-  const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns']];
+  const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
       {view === 'now' && !offline
@@ -186,9 +199,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
             <AirHead light={fresh ? 'steady' : 'off'} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
           </button>}
       <WindowName testId="health-title">Health</WindowName>
-      {offline ? <span className="kw-ctx">Not connected</span> : null}
+      {offline && view !== 'coach' ? <span className="kw-ctx hw-offctx">Not connected</span> : null}
       <span className="kw-sp" />
-      {!offline && (
+      {!unavailable && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
           {views.map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
@@ -198,7 +211,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </span>
       )}
       {connected && (
-        <button type="button" className="kw-btn nodrag" title="Sync now" aria-label="Sync now" onClick={(e) => { stop(e); void run(api?.healthSync?.()); }} onMouseDown={stop}>
+        <button type="button" className="kw-btn nodrag hw-syncbtn" title="Sync now" aria-label="Sync now" onClick={(e) => { stop(e); void run(api?.healthSync?.()); }} onMouseDown={stop}>
           <HIcon name="sync" size={15} />
         </button>
       )}
@@ -228,6 +241,20 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
 
   if (unavailable) {
     body = <div className="hw-body hw-v-off"><p className="hw-empty">Health runs in the KRNL0 desktop app.</p></div>;
+  } else if (view === 'coach') {
+    // Decision 75: what the study coach learned, is trying and offered. It needs no watch.
+    rangeRow = (
+      <div className="kw-range hw-range">
+        <span className="kw-range__label">What the coach has learned</span>
+        <span className="kw-sp" />
+        <span className="hw-muted">{coach.out?.demo || data?.state.demo ? 'Demo data' : 'at most one idea a day'}</span>
+      </div>
+    );
+    body = (
+      <div key="coach" className={`hw-body hw-v-coach${wide ? ' hw-wide' : ''}`} ref={bodyRef} data-testid="health-coach">
+        <CoachView out={coach.out} section={coachSec} setSection={setCoachSec} act={coach.act} onNote={setNote} wide={wide} />
+      </div>
+    );
   } else if (!data || !m) {
     body = <div className="hw-body" ref={bodyRef} />;
   } else if (offline) {
@@ -250,9 +277,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   } else if (view === 'now') {
     const lv = liveNow;
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
-    const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null) => (
-      <div className="hw-strip">
+    const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null, ring: JSX.Element | null = null) => (
+      <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
         <AirHead light={light} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
+        {ring}
         <span className="hw-who"><b>{title}</b><span>{sub}</span></span>
         {word && <span className={`hw-lightword hw-lc-${light}`}><i />{word}</span>}
       </div>
@@ -261,7 +289,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const cur = lv.now;
       const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
-      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, cur === null ? null : effortOf(cur));
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
       body = (
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
@@ -276,11 +304,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <ChartPane className="hw-p-day" title={<b>Today so far</b>}>
             {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
           </ChartPane>
-          <div className="hw-coach" data-testid="health-advice">
-            <span className="hw-aic"><HIcon name={cur !== null && cur >= 50 ? 'wind' : 'coffee'} size={15} /></span>
-            <p><b>{cur === null ? 'Waiting for your watch.' : `${cap(effortOf(cur))}${compare ? `, ${compare}` : ''}.`}</b> {lv.breakIn === 0 ? `You have worked ${lv.stretch} minutes without a real break: a break away from the screen tends to make the next block easier.` : cur !== null && cur >= 50 ? 'A minute of slow breathing can help you settle.' : `A real break in about ${lv.breakIn} minutes keeps this stretch under ${m.breakAfter}.`}</p>
-            <button type="button" className="hw-bbtn nodrag" data-breathe onClick={(e) => { stop(e); openOver({ kind: 'breathe' }, e.currentTarget.closest('.hw-coach') as HTMLElement); }} onMouseDown={stop}><HIcon name="wind" size={14} />Breathe</button>
-          </div>
+          <CoachBox out={coach.out} stretch={lv.stretch} breakAfter={m.breakAfter} act={coach.act} onNote={setNote} onOpenCoach={() => switchView('coach')} onBreathe={(el) => openOver({ kind: 'breathe' }, el)} />
         </div>
       );
     } else {
@@ -303,7 +327,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
               <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Start a session</button>
             </div>
           </div>
-          {m.advice && <div className="hw-coach"><span className="hw-aic"><HIcon name={m.advice.icon} size={15} /></span><p><b>{m.advice.lead}</b> {m.advice.text}</p></div>}
+          <CoachBox out={coach.out} stretch={null} breakAfter={m.breakAfter} act={coach.act} onNote={setNote} onOpenCoach={() => switchView('coach')} onBreathe={(el) => openOver({ kind: 'breathe' }, el)} />
         </div>
       );
     }

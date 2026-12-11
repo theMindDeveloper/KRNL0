@@ -45,7 +45,7 @@ function Act({ icon, title, sub, p3, children }: { icon: HealthIconName; title: 
   return <div className={`hw-act${p3 ? ' hw-p3' : ''}`}><span className="hw-ai"><HIcon name={icon} size={15} /></span><span><b>{title}</b><small>{sub}</small></span>{children}</div>;
 }
 
-export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; onBreathe: () => void; view: 'now' | 'today' | 'patterns' }): Detail | null {
+export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; onBreathe: () => void; view: 'now' | 'today' | 'patterns' | 'coach' }): Detail | null {
   const ch = (h: number): number => (ctx.short ? Math.round(h * 0.72) : h);
   const live = m.live;
   const brk = m.breakAfter; // a real break by this many minutes in a row: time on task (research A1)

@@ -13,6 +13,8 @@ import { buildHealthReport } from '../../shared/health/engine';
 import { buildDayDetail } from '../../shared/health/dayDetail';
 import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
 import type { LiveSpanInput } from '../../shared/health/window';
+import { coachOf, type CoachMoment } from '../../shared/coach';
+import { demoCoachInput } from '../../shared/coach/demo';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 
 type Json = Record<string, unknown>;
@@ -266,6 +268,20 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
   };
 }
 
+function previewCoach(moment: string, live?: { start: number; label: string; tag: string | null } | null): unknown {
+  const now = Date.now();
+  const pick = new URLSearchParams(location.search).get('coach');
+  // `?coach=nudge`: the running block has gone on for 95 minutes without a real break
+  const running = live ? { start: pick === 'nudge' ? now - 95 * 60_000 : live.start, label: live.label, tag: live.tag } : null;
+  const input = demoCoachInput({ now, moment: moment as CoachMoment, running, withNights: new URLSearchParams(location.search).get('health') !== 'off' });
+  // `?coach=rating`: a block ended four minutes ago
+  if (pick === 'rating' && !running) input.spans = [...input.spans, { id: 'just', kind: 'work', start: now - 29 * 60_000, end: now - 4 * 60_000, tag: 'writing', taskId: null, label: 'Thesis chapter', manual: false, targetMin: 25, completed: true }];
+  const out = coachOf(input);
+  if (pick === 'exp') return { ...out, suggestions: out.suggestions.filter((s) => s.kind === 'SC-03'), rateBlock: null };
+  if (pick === 'none') return { ...out, suggestions: [], rateBlock: null, checks: out.checks.filter((c) => c.design !== 'abab') };
+  return out;
+}
+
 export function installPreviewBridge(): void {
   const name = new URLSearchParams(location.search).get('fixture') ?? 'stress';
   const build = FIXTURES[name] ?? stressBoard;
@@ -335,9 +351,11 @@ export function installPreviewBridge(): void {
     } : {}),
     clipboardReadText: async () => '',
     clipboardWriteText: noop,
-    sysRun: async () => ({ ok: false, message: 'preview mode — no krnl' }),
+    sysRun: async (argv: string[]) => (argv[0] === 'coach' ? { ok: true, message: `Preview: krnl ${argv.join(' ')}` } : { ok: false, message: 'preview mode — no krnl' }),
     // Decision 73 — the Health window on demo data (`?health=off` shows the not-connected state).
     healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off', live as LiveSpanInput | null | undefined),
+    // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
+    coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),
     healthConnect: async () => ({ ok: true, message: 'Preview: connecting opens Google in the app.' }),
     healthSync: async () => ({ ok: true, message: 'Preview: synced.' }),
     healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
