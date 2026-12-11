@@ -176,7 +176,9 @@ function initLiveHr(svc: HealthService, boardPath: () => string): void {
 
   // krnl health live (rule 8), through the running app
   svc.live = async (op: LiveOp, arg?: string): Promise<HealthResult> => {
-    if (op === 'on' || op === 'off') { const r = live.setOn(op === 'on'); return r.ok ? { ok: true, message: r.message, data: live.view() } : { ok: false, message: r.message }; }
+    // only status gives a reading (it is the F17 read); switching and picking answer without one
+    const noReading = (): LiveView => ({ ...live.view(), bpm: null, at: null });
+    if (op === 'on' || op === 'off') { const r = live.setOn(op === 'on'); return r.ok ? { ok: true, message: r.message, data: noReading() } : { ok: false, message: r.message }; }
     if (op === 'pick') return pickByName(live, arg);
     const v = live.view();
     return { ok: true, message: liveStatusLine(v, Date.now()), data: v };
@@ -199,7 +201,7 @@ async function pickByName(live: LiveHr, name = 'fitbit'): Promise<HealthResult> 
   for (let i = 0; i < 40; i++) {
     await wait(500);
     const v = live.view();
-    if (v.device?.name === found.name && v.bpm !== null) { live.endTest(); return { ok: true, message: `Picked ${found.name} (${v.bpm} bpm). Live heart rate is on: it connects when a session starts.`, data: live.view() }; }
+    if (v.device?.name === found.name && v.bpm !== null) { live.endTest(); return { ok: true, message: `Picked ${found.name}; it sent a reading. Live heart rate is on: it connects when a session starts.`, data: { ...live.view(), bpm: null, at: null } }; }
   }
   live.endTest();
   return { ok: false, message: `Found ${found.name} but no heart rate came. If Windows asks to pair, allow it, or pair the watch once in Windows Settings → Bluetooth & devices, then try again.` };

@@ -34,12 +34,13 @@ export function useLivePulse(baseline: BaselineSummary | null | undefined): Puls
   return useMemo(() => (live ? livePulseOf(samples, baseline, Math.max(tick, Date.now())) : null), [live, samples, baseline, tick]);
 }
 
-/** Readings are arriving now (changes rarely, safe for the whole window). */
+/**
+ * Readings are arriving now. Only the status, which changes on a connect, a
+ * drop or 15 s of silence (the controller decides), so the whole window can
+ * use it without redrawing every second.
+ */
 export function useLiveOn(): boolean {
-  const status = useLiveHr((s) => s.view.status);
-  const at = useLiveHr((s) => s.view.at);
-  const tick = useTick(status === 'live');
-  return status === 'live' && at !== null && tick - at < LIVE_STALE_MS + 2000;
+  return useLiveHr((s) => s.view.status === 'live');
 }
 
 /**

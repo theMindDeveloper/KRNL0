@@ -43,7 +43,6 @@ export function makeWebBluetoothRadio(report: (m: unknown) => void, bt: Bt | und
   let ch: BtChar | null = null;
   let wanted = false;
   let gen = 0;
-  let fails = 0;
   const onValue = (e: Event): void => {
     const v = (e.target as BtChar).value;
     if (!v) return;
@@ -51,9 +50,12 @@ export function makeWebBluetoothRadio(report: (m: unknown) => void, bt: Bt | und
     if (m) report({ kind: 'sample', bpm: m.bpm, t: Date.now() });
   };
   const onGone = (): void => { ch = null; if (wanted) report({ kind: 'link', up: false }); };
+  /** Forget the held watch: the next attempt looks again (its address may have changed). */
+  const dropHeld = (): void => { held?.removeEventListener('gattserverdisconnected', onGone); held = null; };
   const stopAll = (): void => {
     if (ch) { ch.removeEventListener('characteristicvaluechanged', onValue); void ch.stopNotifications().catch(() => undefined); ch = null; }
-    try { if (held?.gatt?.connected) held.gatt.disconnect(); } catch { /* already gone */ }
+    // also ends a connect still waiting for the watch
+    try { held?.gatt?.disconnect(); } catch { /* already gone */ }
   };
   const start = async (dev: BtDevice, my: number): Promise<void> => {
     if (held !== dev) { held?.removeEventListener('gattserverdisconnected', onGone); dev.addEventListener('gattserverdisconnected', onGone); held = dev; }
@@ -63,9 +65,8 @@ export function makeWebBluetoothRadio(report: (m: unknown) => void, bt: Bt | und
     const c = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
     if (my !== gen) { server.disconnect(); return; }
     c.addEventListener('characteristicvaluechanged', onValue);
-    await c.startNotifications();
+    try { await c.startNotifications(); } catch (err) { c.removeEventListener('characteristicvaluechanged', onValue); server.disconnect(); throw err; }
     ch = c;
-    fails = 0;
     report({ kind: 'link', up: true, name: dev.name ?? '' });
   };
   const request = (): Promise<BtDevice> => {
@@ -91,15 +92,21 @@ export function makeWebBluetoothRadio(report: (m: unknown) => void, bt: Bt | und
       const my = ++gen;
       wanted = true;
       try {
-        // the watch held from before connects without the chooser; after two failures, look again
-        const d = held && held.name === name && fails < 2 ? held : await request();
+        // the watch held from before connects without the chooser; a failed attempt drops it, so the next one looks again
+        const d = held && held.name === name ? held : await request();
         if (my !== gen) return;
         await start(d, my);
       } catch {
-        if (my === gen) { fails++; report({ kind: 'link', up: false }); }
+        if (my === gen) { dropHeld(); report({ kind: 'link', up: false }); }
       }
     },
-    disconnect() { ++gen; wanted = false; stopAll(); },
+    disconnect() {
+      ++gen; wanted = false;
+      const wasUp = ch !== null;
+      stopAll();
+      // an attempt that never came up (the controller gave up on it): look again next time
+      if (!wasUp) dropHeld();
+    },
   };
 }
 
