@@ -56,6 +56,19 @@ describe('krnl health', () => {
     expect(data.topSessions[0]).not.toHaveProperty('bins');
   });
 
+  it('F51: krnl health now gives the newest heart rate, its age and an effort word, in the read envelope', async () => {
+    const { sys } = board();
+    const none = await sys.run(['health', 'now']);
+    expect(none.ok).toBe(true);
+    expect(none.message).toMatch(/No heart rate in the last 12 hours/);
+    await sys.run(['health', 'demo', '--days', '21']);
+    const j = await sys.run(['health', 'now', '--json']);
+    const env = JSON.parse(j.message) as { command: string; data: { bpm: number; ageMin: number; effort: string | null; lastHour: unknown[] } | null; notes: string[] };
+    expect(env.command).toBe('krnl health now');
+    expect(env.notes.join(' ')).toMatch(/minutes old/);
+    if (env.data) { expect(env.data.bpm).toBeGreaterThan(30); expect(env.data.lastHour).toHaveLength(60); }
+  });
+
   it('F21: the window data (main process) from stored demo data', async () => {
     const { sys, boardPath } = board();
     await sys.run(['health', 'demo', '--days', '21']);

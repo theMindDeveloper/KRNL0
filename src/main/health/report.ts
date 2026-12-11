@@ -12,6 +12,7 @@ import { BASELINE_DAYS, buildHealthReport, type HealthReport } from '../../share
 import { workSpansOf } from '../../shared/health/spans';
 import { utcDateOf } from '../../shared/health/minutes';
 import { buildDayDetail } from '../../shared/health/dayDetail';
+import { pulseOf } from '../../shared/health/pulse';
 import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
 import { DAY_MS, type WorkSpan } from '../../shared/health/types';
 import type { HealthDayDetail, HealthWindowData, LiveSpanInput } from '../../shared/health/window';
@@ -86,5 +87,7 @@ export function healthWindowData(boardPath: string, opts: { date: string; rangeD
     day: healthDayDetail(boardPath, to, loaded, now),
     meaning: meaningOf(loaded.report, to, now, loaded.store.readDaily()),
     stages,
+    // the newest heart rate Google has (F51): today's and yesterday's minutes, by UTC day
+    pulse: pulseOf(loaded.store.readDays(utcDateOf(now - DAY_MS), utcDateOf(now)), loaded.report.baseline, now),
   };
 }

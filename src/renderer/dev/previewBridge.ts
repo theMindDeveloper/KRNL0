@@ -8,6 +8,7 @@
 // `?fixture=<name>` picks the board. Fixtures are built relative to "today" so
 // the week/day views always have something to show.
 
+import { pulseOf } from '../../shared/health/pulse';
 import { makeDemo } from '../../shared/health/synthetic';
 import { buildHealthReport } from '../../shared/health/engine';
 import { buildDayDetail } from '../../shared/health/dayDetail';
@@ -276,6 +277,8 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
     day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
     meaning: meaningOf(report, date, now, daily),
     stages,
+    // F51: the newest demo minute, a few minutes old (`?pulse=none` hides it)
+    pulse: off || new URLSearchParams(location.search).get('pulse') === 'none' ? null : pulseOf(demo.days, report.baseline, now),
   };
 }
 

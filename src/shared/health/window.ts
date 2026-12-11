@@ -2,6 +2,7 @@
 // health-biometrics F18-F27). Pure types, shared by main and renderer.
 
 import type { HealthReport } from './engine';
+import type { Pulse } from './pulse';
 import type { SessionScore } from './session';
 import type { HealthState } from './types';
 import type { HealthMeaning } from './meaning';
@@ -43,4 +44,6 @@ export interface HealthWindowData {
   meaning: HealthMeaning;
   /** Sleep stage minutes per night of the report's days. */
   stages: Record<string, { deep: number | null; rem: number | null; light: number | null }>;
+  /** The newest heart rate and its age (F51); null when nothing in the last 12 hours. */
+  pulse?: Pulse | null;
 }

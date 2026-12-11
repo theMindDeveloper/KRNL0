@@ -142,8 +142,13 @@ export function parseDaily(kind: keyof typeof DAILY_TYPES, dp: unknown): [string
     if (v) out.spo2 = v;
   }
   if (kind === 'temp') {
-    const v = num(pick(body, 'nightlyRelativeCelsius', 'relativeTemperatureCelsius', 'temperatureDeltaCelsius', 'nightlyTemperatureCelsiusDelta'));
-    if (v !== undefined) out.tempDelta = v;
+    // DailySleepTemperatureDerivations: nightlyTemperatureCelsius (always), baselineTemperatureCelsius
+    // (the median of the last 30 nights, once there are enough), relativeNightlyStddev30dCelsius
+    const nightly = num(pick(body, 'nightlyTemperatureCelsius', 'nightly_temperature_celsius'));
+    const base = num(pick(body, 'baselineTemperatureCelsius', 'baseline_temperature_celsius'));
+    if (nightly !== undefined) out.tempNightly = nightly;
+    if (base !== undefined) out.tempBaseline = base;
+    if (nightly !== undefined && base !== undefined) out.tempDelta = Math.round((nightly - base) * 100) / 100;
   }
   return Object.keys(out).length ? [date, out] : null;
 }

@@ -639,3 +639,67 @@
   .hw-setup-do > .kw-action:not(.hw-copy) { padding-left: 12px; padding-right: 12px; }
   .hw-setup-do > .kw-action:not(.hw-copy) svg { display: none; }
 }
+
+/* ════ live heart rate (F51): the newest bpm, its last hour, its age; beside the watch ════ */
+.hw-strip { grid-auto-flow: column; grid-auto-columns: auto; }
+.hw-pulse { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-width: 0; }
+.hw-pspark { grid-row: 1 / 3; display: block; }
+.hw-pspark path { fill: none; stroke: var(--hw-c-coral); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hw-pspark circle { fill: var(--hw-c-coral); }
+.hw-pnum { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; color: var(--ink); }
+.hw-pnum .hw-i { align-self: center; color: var(--hw-c-coral); fill: var(--hw-c-coral); stroke: none; margin-right: 2px; }
+.hw-pnum b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.1; }
+.hw-pnum small { font-size: 11.5px; color: var(--ink-3); }
+.hw-page { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* in the device card: one line */
+.hw-pulse.hw-pulse-line { grid-template-columns: auto auto auto; grid-template-rows: auto; }
+.hw-pulse-line .hw-pspark { grid-row: 1; }
+.hw-pulse-line .hw-pnum b { font-size: 14px; }
+@container hw (max-width: 500px) { .hw-strip .hw-pspark { display: none; } .hw-strip .hw-pulse { column-gap: 0; } }
+@container hw (max-height: 360px) { .hw-strip .hw-pulse { grid-template-columns: auto auto; grid-template-rows: auto; column-gap: 6px; } .hw-strip .hw-pspark { display: none; } .hw-pnum b { font-size: 15px; } }
+
+/* card labels never cut off, under any app font (the owner's mono setting is wider): two balanced lines */
+.hw-card4 .hw-k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; text-wrap: balance; align-items: flex-start; }
+.hw-card4 .hw-k .hw-i { flex: none; margin-top: 1px; }
+@container hw (max-width: 500px) { .hw-count-x { display: none; } }
+/* a session strip also holds the ring: below the wide layout the sparkline steps aside first (number and age stay) */
+@container hw (max-width: 779px) { .hw-strip-ring .hw-pspark { display: none; } .hw-strip-ring .hw-pulse { column-gap: 0; } }
+/* the strip's name wraps to a second line rather than being cut */
+.hw-strip .hw-who b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }
+.hw-pulse-in { display: none; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.hw-pulse-in b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hw-pulse-in .hw-i { color: var(--hw-c-coral); fill: var(--hw-c-coral); stroke: none; }
+/* narrow: the heart rate is one line under the name, and takes no column of its own */
+@container hw (max-width: 500px) {
+  .hw-strip > .hw-pulse { display: none; }
+  .hw-strip .hw-who:has(.hw-pulse-in) > span:not(.hw-pulse-in) { display: none; }
+  .hw-strip .hw-pulse-in { display: inline-flex; }
+}
+@container hw (max-width: 380px) { .hw-strip-ring .hw-strip-air { width: 84px; height: 46px; } }
+/* a session strip (with the ring) below the wide layout: the heart rate is a line under the name; "Started" stays */
+@container hw (min-width: 501px) and (max-width: 779px) {
+  .hw-strip-ring > .hw-pulse { display: none; }
+  .hw-strip-ring .hw-pulse-in { display: inline-flex; }
+  .hw-strip-ring .hw-who { gap: 1px; }
+}
+/* four views in a narrow cell under a wide app font */
+@container hw (max-width: 380px) {
+  .hw-root .hw-head.kw-head .kw-views button { padding-left: 5px; padding-right: 5px; font-size: 11.5px; }
+  .hw-root .hw-head.kw-head { gap: 6px; }
+}
+/* the day's date: short in narrow windows, so the arrows always fit */
+.hw-dshort { display: none; }
+@container hw (max-width: 500px) { .hw-range .hw-dlong { display: none; } .hw-range .hw-dshort { display: inline; } .hw-range .hw-demo { display: none; } }
+/* a pane's title takes a second line rather than being cut (wider app fonts) */
+.hw-ph b { white-space: normal; text-overflow: clip; line-height: 1.15; text-wrap: balance; }
+/* the device card in a small cell: the heart rate stays one line, and the watch picture steps aside in short windows */
+@container hw (max-width: 420px) { .hw-pulse-line .hw-pspark { display: none; } }
+@container hw (max-height: 420px) { .hw-card .hw-cardart { display: none; } }
+@container hw (max-height: 520px) {
+  .hw-card { padding: 12px; gap: 8px; } .hw-card .hw-cardart { display: none; }
+  .hw-card .hw-line { min-height: 34px; padding-top: 3px; padding-bottom: 3px; }
+  .hw-card .hw-line .hw-seg button { height: 24px; }
+  .hw-card .hw-pair button { height: 34px; }
+}
+/* a card never wider than the window itself (the scrim can be wider than a narrow cell) */
+.hw-card { max-width: min(calc(100% - 24px), calc(100cqw - 24px)); }

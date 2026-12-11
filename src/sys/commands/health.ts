@@ -27,6 +27,7 @@ import { utcDateOf } from '../../shared/health/minutes';
 import { makeDemo } from '../../shared/health/synthetic';
 import { DAY_MS, MINUTE_MS, type WorkSpan } from '../../shared/health/types';
 import { setupGuideText } from '../../shared/health/setupSteps';
+import { pulseOf } from '../../shared/health/pulse';
 import { gcloudSetup } from '../../main/health/gcloud';
 import type { SessionScore } from '../../shared/health/session';
 
@@ -39,7 +40,7 @@ export interface HealthCtx {
 }
 
 /** Commands that read the user's health data (F17). */
-const READS = new Set(['brief', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
+const READS = new Set(['brief', 'now', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
 
 /** F17 — the assistant may read health data only after the user said yes, once. */
 function assistantGate(ctx: HealthCtx, sub: string | undefined): SysResult | null {
@@ -346,6 +347,20 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
       return { ok: true, message: report.findings.map((f, i) => `${i + 1}. [${f.confidence}, n=${f.n}] ${f.title}\n   ${f.evidence}\n   try: ${f.suggestion}`).join('\n'), data: report.findings };
     }
 
+    case 'now': {
+      // F51: the newest heart rate Google has, when it was, and its effort word (never shown as live)
+      const now = ctx.now?.() ?? Date.now();
+      const d = today(ctx);
+      const { report, store } = load(ctx, addDaysYMD(d, -1), d);
+      const p = pulseOf(store.readDays(utcDateOf(now - DAY_MS), utcDateOf(now)), report.baseline, now);
+      const ago = p ? (p.ageMin < 1 ? 'just now' : p.ageMin < 60 ? `${p.ageMin} min ago` : `${Math.floor(p.ageMin / 60)} h ${p.ageMin % 60} min ago`) : '';
+      const data = p ? { bpm: p.bpm, at: p.at, ageMin: p.ageMin, effort: p.effort, lastHour: p.spark } : null;
+      const notes = ['Google gets heart rate when the watch syncs through the phone, so the newest reading is minutes old'];
+      if (json) return envOut(ctx, 'now', args, rangeOne(ctx, d), data, report.demo, notes, ['krnl health sync', 'krnl health explain load']);
+      if (!p) return { ok: true, message: 'No heart rate in the last 12 hours. Sync the watch through the phone, then run krnl health sync.', data: null };
+      return { ok: true, message: `heart rate ${p.bpm} bpm · ${localTime(p.at)} (${ago})${p.effort ? ` · ${p.effort}` : ''}`, data };
+    }
+
     case 'nights': {
       const rc = rangeFor(ctx, args, 14);
       if (typeof rc === 'string') return bad(rc);
@@ -433,6 +448,7 @@ export const HELP = [
   '  sessions [range] [--tag t]           each study session: load, bpm over calm, drift (default 7 days)',
   '  session <id> [--json]                one session, every 5 minutes',
   '  day [YYYY-MM-DD] [--json]            a day: readiness, sleep, sessions, heart rate per hour',
+  '  now [--json]                         the newest heart rate, when it was, and its effort word',
   '  nights [--range N] [--json]          readiness per night (HRV, resting heart rate, sleep)',
   '  tags | insights [range]              load per tag · patterns with their evidence (default 30 days)',
   '  explain [metric|topic] [--json]      what load, baseline, drift, readiness … mean and how they are made',

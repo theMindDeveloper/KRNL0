@@ -31,6 +31,10 @@ describe('parsers (NF2: numbers as strings, unknown fields ignored)', () => {
   });
 
   it('daily values by civil date', () => {
+    // the real field names (a first sync parsed 0 of 14): the nightly value, the 30-night baseline, their difference
+    expect(parseDaily('temp', { dailySleepTemperatureDerivations: { date: { year: 2026, month: 12, day: 10 }, nightlyTemperatureCelsius: 34.62, baselineTemperatureCelsius: 34.4, relativeNightlyStddev30dCelsius: 0.21 } }))
+      .toEqual(['2026-12-10', { tempNightly: 34.62, tempBaseline: 34.4, tempDelta: 0.22 }]);
+    expect(parseDaily('temp', { dailySleepTemperatureDerivations: { date: '2026-12-10', nightlyTemperatureCelsius: 34.62 } })).toEqual(['2026-12-10', { tempNightly: 34.62 }]);
     expect(parseDaily('restingHr', { dailyRestingHeartRate: { date: { year: 2026, month: 3, day: 4 }, beatsPerMinute: '56' } })).toEqual(['2026-03-04', { restingHr: 56 }]);
     expect(parseDaily('hrv', { dailyHeartRateVariability: { date: '2026-03-04', averageHeartRateVariabilityMilliseconds: 44.2, nonRemHeartRateBeatsPerMinute: '54' } }))
       .toEqual(['2026-03-04', { hrvRmssd: 44.2, nonRemHr: 54 }]);

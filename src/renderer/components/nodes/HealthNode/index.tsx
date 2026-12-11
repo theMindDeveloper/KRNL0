@@ -30,6 +30,7 @@ import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
+import { PulseInline, PulseReadout } from './Pulse';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
@@ -286,11 +287,14 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   } else if (view === 'now') {
     const lv = liveNow;
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
+    // F51: the newest heart rate, its last hour and its age, beside the watch (Google has it after the phone syncs)
+    const pulse = data.pulse ?? null;
     const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null, ring: JSX.Element | null = null) => (
       <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
         <AirHead light={light} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
         {ring}
-        <span className="hw-who"><b>{title}</b><span>{sub}</span></span>
+        <span className="hw-who"><b>{title}</b><span>{sub}</span>{pulse && <PulseInline pulse={pulse} />}</span>
+        {pulse && <PulseReadout pulse={pulse} />}
         {word && <span className={`hw-lightword hw-lc-${light}`}><i />{word}</span>}
       </div>
     );
@@ -298,7 +302,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const cur = lv.now;
       const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
-      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
       body = (
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
@@ -319,7 +323,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     } else {
       const last = m.rows[m.rows.length - 1];
       const since = last ? Math.max(0, nowMin - last.to) : null;
-      rangeRow = strip(fresh ? 'calm' : 'off', <>No session running</>, `${agoText(syncedAgo)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, null);
+      // the battery lives in the device card and the header's tooltip; the strip keeps room for the heart rate
+      rangeRow = strip(fresh ? 'calm' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
       body = (
         <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>
           {cardRow([
@@ -345,9 +350,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     rangeRow = (
       <div className="kw-range hw-range">
         <button type="button" className="kw-btn nodrag" aria-label="Earlier day" onClick={(e) => { stop(e); setDate(addDaysYMD(date, -1)); }}><HIcon name="left" size={14} /></button>
-        <span className="kw-range__label">{isToday ? 'Today, ' : ''}{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <span className="kw-range__label">{isToday ? 'Today, ' : ''}<span className="hw-dlong">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="hw-dshort">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
         <span className="kw-sp" />
-        {data.state.demo && <span className="hw-muted">Demo data</span>}
+        {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
         <button type="button" className="kw-btn nodrag" aria-pressed={isToday} onClick={(e) => { stop(e); setDate(today); }}>Today</button>
         <button type="button" className="kw-btn nodrag" aria-label="Later day" disabled={date >= today} onClick={(e) => { stop(e); setDate(addDaysYMD(date, 1)); }}><HIcon name="right" size={14} /></button>
       </div>
@@ -391,7 +396,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     rangeRow = (
       <div className="kw-range hw-range">
         <span className="kw-range__label">Last {state.rangeDays} days</span>
-        <span className="hw-muted hw-count">{data.report.quality.sessions} {data.report.quality.sessions === 1 ? 'session' : 'sessions'} with your watch</span>
+        <span className="hw-muted hw-count">{data.report.quality.sessions} {data.report.quality.sessions === 1 ? 'session' : 'sessions'}<span className="hw-count-x"> with your watch</span></span>
         <span className="kw-sp" />
         {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
         <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="health-range">
@@ -463,6 +468,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <div className={`hw-cardart hw-stage-${state.stage}`}><AirStill /></div>
         <div className="hw-block">
           {device?.battery !== undefined && <div className="hw-line"><HIcon name="battery" /><span>Battery</span><span className="hw-lv"><span className="hw-batt"><i style={{ width: `${device.battery}%` }} /></span>{device.battery}%</span></div>}
+          {data.pulse && <div className="hw-line"><HIcon name="heart" /><span>Heart rate</span><span className="hw-lv"><PulseReadout pulse={data.pulse} className="hw-pulse-line" /></span></div>}
           <div className="hw-line"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
           {data.state.account && <div className="hw-line"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
           <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>

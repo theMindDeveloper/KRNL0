@@ -56,6 +56,9 @@ export interface DailyHealth {
   respRate?: number;
   spo2?: number;
   /** Sleep skin-temperature change from the personal baseline, °C. */
+  /** Mean skin temperature during sleep (°C) and the user's 30-night median, from Google. */
+  tempNightly?: number;
+  tempBaseline?: number;
   tempDelta?: number;
   sleep?: SleepNight;
   demo?: boolean;
