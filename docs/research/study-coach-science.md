@@ -6,7 +6,7 @@
 
 1. The best-supported advice is about **sleep** (enough of it, regularly, for weeks) and **time on task** (people do worse the longer they go without a break, and the later in a tiring day). Both can be acted on with data KRNL0 already has.
 2. **Heart-rate "effort" is a useful mirror, not a verdict.** It tells you how hard your body is working while you sit and think. It does not tell you how well you are working, and it is not stress. A rising heart rate inside a session is **not** a sign of tiredness: in the lab, heart rate tends to *fall* as people tire on a long task. So the engine must never turn "your heart rate climbed" into "you are tired, stop".
-3. **Most users will not wear a watch.** Half of the top suggestions below work from the timer, tasks, habits and calendar alone.
+3. **Most users will not wear a watch.** Eight of the ten first suggestions below work from the timer, tasks, habits and calendar alone.
 4. KRNL0 has **no measure of how well work went** (no grades, no accuracy, no mood). That is the biggest gap. A one-tap "How did that block go?" would turn many guesses into checkable answers (section 7).
 5. Every suggestion is an **offer to try something**, checked afterwards on the user's own data. The app never diagnoses, never names a condition, and says little: at most one suggestion a day.
 
@@ -194,7 +194,7 @@ What `meaning.ts`, `insights.ts` and `readiness.ts` do is fine for a **chart the
 | A5 | `meaning.ts` `sleepEffectOf` | Sleep need = the shortest sleep bucket within 6 % of the easiest; `MIN_SLEEP_DAYS = 2`. | 2 days per bucket is noise; long-sleep days are often weekends with less or different work (confounding); can output **6 h** as a "need", below the 7 h consensus. | For a suggestion: ≥ 5 days per bucket, ≥ 3 buckets, weekdays only. Never present a need under 7 h: show "7 h or more" and, if the user's data says more, the user's number. |
 | A6 | `meaning.ts` tags (F33) | Tags with ≥ 2 scored sessions get an effort. | Two sessions are anecdotes. | Chart: fine. Suggestion: ≥ 5 sessions per tag, ≥ 2 tags, difference ≥ 10 load points (SC-13). |
 | A7 | `meaning.ts` `MIN_THROUGH = 3`, `usualOf` | Curve through a session from 3 sessions per point. | Thin. | Chart: fine with a "few sessions" note. Suggestion: ≥ 10 sessions reaching that minute. |
-| A8 | `readiness.ts` `MIN_NIGHTS = 5` | A state after 5 baseline nights. | The athlete method uses 4–8 weeks of baseline. | Chart may show it after 5 nights. A proactive suggestion needs ≥ 14 baseline nights. |
+| A8 | `readiness.ts` `MIN_NIGHTS = 5` | A state after 5 baseline nights. | Five nights is a thin base for a personal normal band; the sports practice it comes from builds the band over several weeks. | Chart may show it after 5 nights. A proactive suggestion needs ≥ 14 baseline nights. |
 | A9 | Readiness and session load | No word about the large movers. | Alcohol and illness shift resting heart rate and HRV 3–4× more than other factors (Altini & Plews 2021). | Never guess the cause. In the details card only: "Late meals, alcohol, a cold coming on or a hard workout can all show up here." |
 | A10 | `insights.ts` findings | Up to 6 findings over 30 days, each tested on its own. | With many tests some will be chance. | Rank by confidence, and only "high" findings may become proactive suggestions (section 6 on false discoveries). |
 
@@ -214,8 +214,9 @@ These sit above the individual entries; the engine enforces them, not each sugge
 4. **Confidence.** A suggestion built on the user's own pattern needs its listed minimum history *and* an effect above its listed threshold. A suggestion built on general science only (e.g. SC-20) needs only the data to be present and trustworthy.
 5. **An offer, not an order.** Every suggestion has **Try it** (starts a personal experiment, section 7, or changes a setting the user can undo), **Not now** and **Don't suggest this**.
 6. **Words.** Plain sentences for anyone who works or studies. Effort words (calm, steady, high, very high), hours and minutes. No bpm, no HRV, no "strained", no stage names, no "stress", no diagnosis (section 5). Say what was seen ("you worked late 4 nights this week"), then the offer.
-7. **Silence by default.** Each entry lists when it must stay silent. In addition, every suggestion is silent on a day the user marked as a rest day or holiday, when the board is a demo board, and when its data is stale (watch data older than 36 h for watch suggestions).
+7. **Silence by default.** Each entry lists when it must stay silent. In addition, every suggestion is silent on a day the user marked as a day off (a new optional mark, section 8; habit `rest` days are per habit and do not count), when the board is a demo board, and when its data is stale (watch data older than 36 h for watch suggestions).
 8. **Explain on demand.** Every suggestion has a "Why?" that says what it rests on in one or two lines: "Based on 23 of your blocks over 4 weeks" and "Research: people tire on long stretches without a real break."
+9. **Thresholds are starting values.** The numbers in the triggers below (60 min, 40 %, 1.3×, 10 days…) are cautious starting values chosen for this document, not figures taken from the studies. Tune them with the coach's own evaluation (7.6).
 
 ### 4.2 Fields
 
@@ -243,9 +244,9 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 - **Check:** this suggestion *is* an experiment: alternate weeks, outcome = share of blocks finished and focus minutes per day, effort per block as a second outcome with the watch.
 
 **SC-03 A break now** `[no watch]`, watch adds effort, the only in-block nudge
-- **Says:** "You have been working for 1 h 45 without a real break. A 10-minute break away from the screen usually makes the next block easier." With the watch, when it applies: "…and your effort has been high for half an hour."
+- **Says:** "You have been working for 1 h 45 without a real break. A 10-minute break away from the screen can make the next block easier." With the watch, when it applies: "…and your effort has been high for half an hour."
 - **Needs:** the running span and today's spans; with the watch, live load (F35).
-- **Trigger:** continuous work (gaps < 5 min) ≥ max(90 min, 1.5 × the user's median stretch); once per stretch.
+- **Trigger:** continuous work (gaps < 5 min) ≥ 90 min (≥ 60 min if the user's median stretch is under 40 min), and never later than 120 min, however long the user's usual stretches are; once per stretch.
 - **History:** none for the general rule; the user's median stretch needs 10 working days.
 - **Silent when:** the user turned off in-block nudges; a calendar event says this is an exam or meeting; the user already dismissed it in this stretch.
 - **Grades:** S-B; K-direct. The effort clause is K-proxy and never the reason on its own.
@@ -260,6 +261,16 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 - **Grades:** S-B (movement, small effect), S-C (phone breaks); K-direct for steps, K-none for screen use.
 - **Check:** before-after on the share of moving breaks.
 - The no-watch version is a one-time tip in the tour, not a suggestion: "Breaks away from your phone and screen tend to rest you more."
+
+**SC-05 Enough for today** `[no watch]`, watch adds readiness
+- **Why no fixed count.** No study supports a number of blocks per day ("stop after 3"). What is supported is that performance falls with time on task and later in a tiring day (Sievertsen 2016) and after short sleep (2.3). So the cap comes from the user's own data, and the words name what was seen, not a rule.
+- **Says:** "That is 5 blocks today, about your usual. Your later blocks finish less often than your first ones: a good point to stop, or switch to lighter tasks." With the watch on a less-rested day (SC-30 state): "On days like today, 3 blocks may be enough for hard work."
+- **Needs:** today's blocks, `completed` by block number in the day over past days; with the watch, readiness.
+- **Trigger:** today's block count ≥ the user's median blocks per working day, *and* across past days blocks beyond that number finished ≥ 20 points less often than the earlier ones (≥ 15 such late blocks). The watch sentence needs readiness `strained` today and ≥ 14 baseline nights.
+- **History:** 4 weeks.
+- **Silent when:** a deadline is due today or tomorrow (`dueOn`); crunch flag set; shown already today.
+- **Grades:** S-B (time on task, sleep) / S-C (a block count); K-proxy.
+- **Check:** next-day finished share and focus minutes, days with the suggestion vs randomly held-back days.
 
 ### 4.4 When to do what
 
@@ -320,7 +331,7 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 - **Check:** on such days, blocks finished and effort vs other short-night days without the suggestion (randomly held back).
 
 **SC-21 A short week of sleep** `[watch]`
-- **Says:** "You averaged 6 h 10 of sleep this week. Shorter weeks add up: most people need 7 hours or more to think at their best. An earlier night or two could help."
+- **Says:** "You averaged 6 h 10 of sleep this week. Short nights add up, and most adults need 7 hours or more. An earlier night or two could help."
 - **Needs:** 7 nights of `minutesAsleep`.
 - **Trigger:** ≥ 5 of the last 7 nights < 7 h *and* the 7-night mean < 6 h 45.
 - **History:** 14 nights.
@@ -337,7 +348,7 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 - **Grades:** S-B/C; K-direct.
 
 **SC-23 Late-night work** `[no watch]`, watch adds the sleep link
-- **Says:** "You worked past midnight on 4 nights this week. Stopping an hour before bed usually helps you fall asleep and wind down." With the watch, only if it holds: "On those nights you slept about an hour less."
+- **Says:** "You worked past midnight on 4 nights this week. Stopping an hour before bed can make it easier to wind down and fall asleep." With the watch, only if it holds: "On those nights you slept about an hour less."
 - **Needs:** span `endedAt`; with the watch, sleep `start`, `minutesAsleep`.
 - **Trigger:** a work span ending after 00:00, or within 45 min of the user's median sleep start, on ≥ 3 of the last 7 days. The watch clause needs ≥ 6 such nights and ≥ 6 others and a difference ≥ 30 min.
 - **History:** 2 weeks.
@@ -354,7 +365,7 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 ### 4.6 Load and recovery
 
 **SC-30 Your body looks less rested** `[watch]`
-- **Says:** "For a few days your body has looked less rested than usual. A lighter plan and an earlier night may help. If you feel unwell, rest comes first."
+- **Says:** "For a couple of days your body has looked less rested than usual. A lighter plan and an earlier night may help." From the 4th day in a row only, add: "If you feel unwell, rest comes first."
 - **Needs:** readiness `state` per day.
 - **Trigger:** readiness `strained` on 2 days in a row (one night is noise).
 - **History:** 14 baseline nights.
@@ -394,7 +405,7 @@ Each entry gives: **Says** (the user-facing words, an example), **Needs** (field
 - **Grades:** S-B (recovery); K-direct.
 
 **SC-42 A hard stretch: a gentle check-in** `[no watch]`, watch strengthens it. The only mental-health-adjacent suggestion; section 5 governs its words.
-- **Says:** "The last few weeks have been demanding: long days, late nights and little rest. That is a lot to carry. Plan some time off, and if things feel heavy, talking to someone you trust or your university's counselling service can help." With **Show support options** (section 5.4).
+- **Says:** "The last few weeks have been demanding: long days, late nights and little rest. That is a lot to carry. Plan some time off, and if things feel heavy, talking to someone you trust, a counselling service at your university or work, or a doctor can help." With **Show support options** (section 5.4).
 - **Trigger:** for ≥ 3 weeks running, at least three of: SC-40 condition met each week; SC-41 condition met; work after midnight on ≥ 3 nights a week; with the watch, 7-night sleep mean < 6 h 30 for ≥ 2 of those weeks; tasks dropped (`droppedAt`) at ≥ 2× the user's usual rate.
 - **History:** 6 weeks.
 - **Silent when:** shown in the last 30 days; turned off. Never shown on heart data alone.
@@ -493,7 +504,7 @@ KRNL0 cannot detect a crisis and must not try. It points to help in exactly thre
 - Germany: **TelefonSeelsorge**, free, anonymous, day and night: **0800 111 0 111**, **0800 111 0 222** or **116 123**, and chat at telefonseelsorge.de ([Bundesregierung list of help lines](https://www.bundesregierung.de/breg-de/service/archiv-bundesregierung/hilfs-und-krisentelefone-1873618)).
 - Elsewhere: [findahelpline.com](https://findahelpline.com) lists free help lines by country.
 - In immediate danger: **112** (EU) or the local emergency number.
-- Students: the university's psychological counselling service (HTW Berlin and most universities have one); others: a doctor they trust.
+- Students: their university's counselling service; employees: an employee assistance or counselling service if their workplace has one; anyone: a doctor they trust.
 
 The card picks the country from the system locale and shows the international link otherwise. **Check the numbers against telefonseelsorge.de before every release that changes this card.**
 
@@ -507,7 +518,7 @@ The card picks the country from the system locale and shows the international li
 ### 5.6 Not nagging
 
 - The budget, cooldowns and learning period in 4.1.
-- Quiet hours: nothing proactive between the user's usual sleep start − 30 min and their usual first work block.
+- Quiet hours: nothing proactive from 30 min before the user's usual sleep start (with the watch) or 30 min after their usual last work end (without it) until the first time the app is opened the next day. Morning suggestions (SC-14, SC-20) are shown at that first open.
 - **Fade.** If the user ignores 5 suggestions in a row, the budget drops to one every 3 days for two weeks.
 - **Acceptance tracking.** Shown, tried, dismissed and "don't suggest" counts per suggestion, visible to the user in a "What the coach has suggested" list, so they can turn any of them back on.
 
@@ -615,7 +626,7 @@ Track (locally): suggestions shown, tried, dismissed, turned off; experiments st
 ## 8. Open questions for the owner
 
 1. **The one-tap rating (7.5).** Add it? It is the single biggest improvement to the coach's accuracy.
-2. **A crunch flag.** An optional "exam / deadline week" switch that holds overload suggestions and marks the period in experiments. Yes or no?
+2. **A crunch flag and a day-off mark.** An optional "exam / deadline week" switch that holds overload suggestions and marks the period in experiments, and a per-day "day off" mark that silences the coach (4.1 rule 7). Neither exists on the board today. Yes or no?
 3. **Held-back nudges (7.2.3).** Acceptable to hold back some suggestions at random to check they work, if the coach settings say so?
 4. **Easy mode.** Should proactive suggestions appear in Easy mode at all, or only the no-watch top five?
 5. **Locales for help lines.** Germany plus the international link to start, or more countries?
@@ -625,7 +636,7 @@ Track (locally): suggestions shown, tried, dismissed, turned off; experiments st
 
 ## References
 
-Grouped by topic; each was checked for this document. Grades are this document's, not the authors'.
+Grouped by topic. Each source was located and checked against its abstract, record or a summary of it for this document; not every full text was read, so re-check any effect size against the paper before quoting it in the app or on the website. Grades are this document's, not the authors'.
 
 **Breaks, time on task, blocks**
 - Sievertsen, Gino & Piovesan (2016). Cognitive fatigue influences students' performance on standardized tests. *PNAS*. [PMC4790980](https://pmc.ncbi.nlm.nih.gov/articles/PMC4790980)
