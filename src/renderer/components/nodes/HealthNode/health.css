@@ -42,11 +42,10 @@
 .hw-head-air { --hw-lc: transparent; --hw-lglow: 0; }
 /* health-biometrics F56: the status light is a small LED in the render's own slot
    (64 % across, 52 % down): a short narrow pill, crisp, with a tight edge glow and no halo */
-.hw-led { position: absolute; left: 63.9%; top: 51.6%; width: max(4px, 7.5%); height: max(1.5px, 2.3%); transform: translate(-50%, -50%) rotate(-1.5deg); border-radius: 999px; pointer-events: none;
-  background: var(--hw-lc); opacity: 0; transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s;
-  box-shadow: 0 0 1px 0.5px color-mix(in srgb, var(--hw-lc) 90%, transparent), 0 0 max(2px, 1.6%) max(0.5px, 0.4%) color-mix(in srgb, var(--hw-lc) 55%, transparent); }
-.hw-head-air:not([data-light='off']) .hw-led { opacity: 1; }
-.hw-head-air[data-light='dim'] { --hw-lc: #a9c4cc; } .hw-head-air[data-light='dim'] .hw-led { opacity: 0.45; box-shadow: none; }
+.hw-led { position: absolute; left: 64.3%; top: 51.9%; width: 12.4%; height: max(1.5px, 1.9%); transform: translate(-50%, -50%) rotate(4.5deg); border-radius: 999px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--hw-lc) 18%, var(--hw-lc) 82%, transparent); opacity: 0; transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow: 0 0 max(1.5px, 0.9%) 0 color-mix(in srgb, var(--hw-lc) 60%, transparent); }
+.hw-head-air:not([data-light='off']):not([data-light='dim']) .hw-led { opacity: 1; }
 .hw-head-air[data-light='calm'] { --hw-lc: #3fe0d4; } .hw-head-air[data-light='steady'] { --hw-lc: #9be83c; }
 .hw-head-air[data-light='high'] { --hw-lc: #ffb02e; } .hw-head-air[data-light='vhigh'] { --hw-lc: #ff6a4d; }
 .hw-head-air[data-light='error'] { --hw-lc: #ff3b30; }
