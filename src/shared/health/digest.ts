@@ -62,10 +62,11 @@ export function statusLines(st: HealthState, storedDays: number): string[] {
 export function meaningLines(m: HealthMeaning): string[] {
   const L: string[] = ['## What it means for work (the Health window says the same)'];
   L.push(`  today: ${m.verdict.title}${m.verdict.reasons.length ? ` (${m.verdict.reasons.map((x) => x.text).join('; ')})` : ''}`);
-  L.push(`  best hours: ${m.best ? `${hhmm(m.best.from)} to ${hhmm(m.best.to)} (calmest while working)` : 'not known yet'}`);
-  L.push(`  take a break after: ${m.breakAfter !== null ? `about ${m.breakAfter} minutes (effort starts climbing then)` : 'no climb seen yet'}`);
+  L.push(`  calmest hours: ${m.best ? `${hhmm(m.best.from)} to ${hhmm(m.best.to)} (lowest effort while working; calm is not proof of good work: easy tasks are calm too)` : 'not known yet'}`);
+  L.push(`  real break: about every ${m.breakAfter} minutes of work in a row (time on task, not heart rate)${m.stretchMin !== null ? `; usual stretch without a break ${m.stretchMin} min` : ''}`);
+  if (m.climbAt !== null) L.push(`  effort usually rises about ${m.climbAt} min into a session (a rise can be the task getting harder or pressure, not tiredness)`);
   if (m.tags.length) L.push(`  effort by kind of work: ${m.tags.map((t) => `${t.tag} ${t.effort}`).join(' · ')}`);
-  L.push(`  sleep needed: ${m.sleepNeedH !== null ? `${m.sleepNeedH} h or more (shorter nights make the next day's work harder)` : 'not known yet'}`);
+  L.push(`  sleep: ${m.sleepNeedH !== null ? `${m.sleepNeedH} h or more (after shorter nights the next day's work ran harder)` : '7 h or more is the general advice; own data not enough yet'}`);
   if (m.advice) L.push(`  now: ${m.advice.lead} ${m.advice.text}`);
   return L;
 }
@@ -101,7 +102,7 @@ export function briefText(r: HealthReport, st: HealthState, storedDays: number):
   const focus = r.days.reduce((a, d) => a + d.focusMin, 0);
   const loads = scored.map((s) => s.load!);
   L.push(`  ${fmtH(focus)} of study in ${r.sessions.length} sessions · average load ${loads.length ? Math.round(loads.reduce((a, b) => a + b, 0) / loads.length) : '–'} · ${scored.filter((s) => (s.load ?? 0) >= 50).length} high or very high`);
-  L.push('  load scale: +5 bpm over calm = 34, +10 = 57, +20 = 81 · bands calm < 25 ≤ engaged < 50 ≤ high < 75 ≤ very high');
+  L.push('  load scale: +5 bpm over calm = 34, +10 = 57, +20 = 81 · bands calm < 25 ≤ steady < 50 ≤ high < 75 ≤ very high');
   const strained = r.days.filter((d) => d.readiness.state === 'strained').length;
   const known = r.days.filter((d) => d.readiness.state !== 'unknown').length;
   if (known) L.push(`  nights: ${strained} strained of ${known} known`);

@@ -127,7 +127,7 @@ function climbFinding(scored: readonly SessionScore[]): Finding | null {
       id: 'climb', kind: 'climb',
       title: `Your heart rate holds steady through long sessions: no climb in ${long.length} sessions of 30 minutes or more.`,
       evidence: Number.isFinite(meanDrift) ? `Average drift ${round(meanDrift, 1)} bpm per 10 minutes.` : 'No session rose 3 bpm over its start.',
-      suggestion: 'Your session length suits you; keep the breaks you take now.',
+      suggestion: 'Keep taking real breaks by time on task (every 60 to 90 minutes).',
       n: long.length, effect: Number.isFinite(meanDrift) ? round(meanDrift, 1) : 0, confidence: long.length >= 10 ? 'medium' : 'low',
       data: { climbAt: null, meanDrift: Number.isFinite(meanDrift) ? round(meanDrift, 2) : null },
     };
@@ -137,7 +137,9 @@ function climbFinding(scored: readonly SessionScore[]): Finding | null {
     id: 'climb', kind: 'climb',
     title: `About ${climbAt} minutes into a session your heart rate starts climbing (+${round(median(rise.get(climbAt)!), 1)} bpm over its start).`,
     evidence: `${reaching} of ${long.length} sessions of 30+ minutes reached that point; average drift ${Number.isFinite(meanDrift) ? round(meanDrift, 1) : '–'} bpm per 10 min.`,
-    suggestion: `Try a short break around minute ${Math.max(20, climbAt - 5)}, before the climb.`,
+    // A rise is not tiredness (in the lab, tiredness shows as a fall): it can be the task getting harder,
+    // pressure, caffeine or a meal. Breaks come from time on task, not from this (research A1).
+    suggestion: 'A rise can be the task getting harder or pressure, not tiredness: take breaks by time on task (a real break every 60 to 90 minutes).',
     n: reaching, effect: round(median(rise.get(climbAt)!), 1), confidence: reaching >= 10 ? 'high' : reaching >= 5 ? 'medium' : 'low',
     data: { climbAt, meanDrift: Number.isFinite(meanDrift) ? round(meanDrift, 2) : null, bins: [...rise].sort((a, b) => a[0] - b[0]).map(([at, v]) => ({ at, n: v.length, rise: round(median(v), 1) })) },
   };

@@ -161,7 +161,7 @@ describe('F9 session load', () => {
     expect(loadOf(5)).toBe(34);
     expect(loadOf(10)).toBe(57);
     expect(loadOf(20)).toBe(81);
-    expect([bandOf(10), bandOf(30), bandOf(60), bandOf(80)]).toEqual(['calm', 'engaged', 'high', 'very high']);
+    expect([bandOf(10), bandOf(30), bandOf(60), bandOf(80)]).toEqual(['calm', 'steady', 'high', 'very high']);
   });
 });
 

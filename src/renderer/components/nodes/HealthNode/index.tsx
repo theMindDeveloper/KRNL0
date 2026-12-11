@@ -249,7 +249,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
   } else if (view === 'now') {
     const lv = liveNow;
-    const climb = m.climbAt ?? m.breakAfter;
+    // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
     const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null) => (
       <div className="hw-strip">
         <AirHead light={light} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
@@ -266,19 +266,19 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
             { id: 'effort', color: 'var(--hw-c-coral)', icon: 'activity', label: 'Effort now', value: cur === null ? 'Waiting' : cap(effortOf(cur)), pic: meter(cur) },
-            { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'timer', label: 'In this block', value: `${lv.elapsed} min`, pic: fill(climb ? lv.elapsed / climb : 0) },
-            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'up', label: lv.climbIn === null ? 'Your climb' : lv.climbIn > 0 ? 'Your climb in' : 'Past your climb', value: lv.climbIn === null ? 'None yet' : lv.climbIn > 0 ? `${lv.climbIn} min` : 'Break now', pic: fill(climb ? Math.min(1, lv.elapsed / climb) : 0) },
+            { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'timer', label: lv.stretch > lv.elapsed ? 'Without a break' : 'In this block', value: `${lv.stretch} min`, pic: fill(lv.stretch / m.breakAfter) },
+            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: lv.breakIn > 0 ? 'Break in' : 'Break', value: lv.breakIn > 0 ? `${lv.breakIn} min` : 'Now', pic: fill(Math.min(1, lv.stretch / m.breakAfter)) },
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
           ])}
           <ChartPane className="hw-p-live" title={<b>This session</b>} aside={<span className="hw-keys"><span className="hw-key"><i />now</span><span className="hw-key"><i className="band" />your usual</span></span>}>
-            {(read) => <LiveChart live={lv} usual={m.usual} climbAt={m.climbAt} onRead={read} />}
+            {(read) => <LiveChart live={lv} usual={m.usual} breakAt={lv.elapsed + lv.breakIn} onRead={read} />}
           </ChartPane>
           <ChartPane className="hw-p-day" title={<b>Today so far</b>}>
             {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
           </ChartPane>
           <div className="hw-coach" data-testid="health-advice">
             <span className="hw-aic"><HIcon name={cur !== null && cur >= 50 ? 'wind' : 'coffee'} size={15} /></span>
-            <p><b>{cur === null ? 'Waiting for your watch.' : `${cap(effortOf(cur))}${compare ? `, ${compare}` : ''}.`}</b> {cur !== null && cur >= 50 ? 'A minute of slow breathing usually brings it down.' : lv.climbIn ? `Your effort usually starts climbing at ${climb} min: plan a break in about ${lv.climbIn} minutes.` : climb !== null ? 'You are past your usual climb: a short break now keeps the next block easier.' : 'Your watch syncs every few minutes while you work.'}</p>
+            <p><b>{cur === null ? 'Waiting for your watch.' : `${cap(effortOf(cur))}${compare ? `, ${compare}` : ''}.`}</b> {lv.breakIn === 0 ? `You have worked ${lv.stretch} minutes without a real break: a break away from the screen tends to make the next block easier.` : cur !== null && cur >= 50 ? 'A minute of slow breathing can help you settle.' : `A real break in about ${lv.breakIn} minutes keeps this stretch under ${m.breakAfter}.`}</p>
             <button type="button" className="hw-bbtn nodrag" data-breathe onClick={(e) => { stop(e); openOver({ kind: 'breathe' }, e.currentTarget.closest('.hw-coach') as HTMLElement); }} onMouseDown={stop}><HIcon name="wind" size={14} />Breathe</button>
           </div>
         </div>
@@ -292,14 +292,14 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           {cardRow([
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
             { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'coffee', label: 'Since last block', value: since === null ? '–' : hoursText(since), pic: fill(since === null ? 0 : Math.min(1, since / 30)) },
-            { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Best hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(0) },
-            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'up', label: 'Break after', value: climb !== null ? `${climb} min` : '–', pic: fill(climb ? climb / 90 : 0) },
+            { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Calmest hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(0) },
+            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
           ])}
           <div className="hw-pan hw-next">
             <div className="hw-ph"><b>Your next block</b></div>
             <div className="hw-idle">
-              <h2>{climb !== null ? `Ready for a ${climb}-minute block` : 'Ready when you are'}</h2>
-              <p>{climb !== null ? 'That is how long you usually go before your effort starts climbing. ' : ''}Start the timer and this window follows the session, with your watch's light showing your effort.</p>
+              <h2>Ready when you are</h2>
+              <p>Start the timer and this window follows the session, with your watch's light showing your effort. A real break about every {m.breakAfter} minutes helps.</p>
               <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Start a session</button>
             </div>
           </div>
@@ -321,19 +321,20 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
     const allLoads = m.rows.filter((r) => r.load !== null).map((r) => r.load!);
     const avg = allLoads.length ? allLoads.reduce((a, b) => a + b, 0) / allLoads.length : null;
-    const ready = m.verdict.tone === 'good' ? 'Deep work' : m.verdict.tone === 'normal' ? 'Usual work' : m.verdict.tone === 'easy' ? 'Light work' : 'Not known';
+    // how rested the body looks, never what work it is ready for (research A4)
+    const ready = m.verdict.tone === 'good' ? 'Well rested' : m.verdict.tone === 'normal' ? 'As usual' : m.verdict.tone === 'easy' ? 'Less rested' : 'Not known';
     body = (
       <div key="today" className="hw-body hw-v-today" ref={bodyRef}>
         {cardRow([
-          { id: 'ready', color: 'var(--hw-c-lime)', icon: 'zap', label: 'Ready for', value: ready, pic: fill(m.verdict.tone === 'good' ? 0.9 : m.verdict.tone === 'normal' ? 0.6 : m.verdict.tone === 'easy' ? 0.3 : 0) },
+          { id: 'ready', color: 'var(--hw-c-lime)', icon: 'moon', label: 'Rested', value: ready, pic: fill(m.verdict.tone === 'good' ? 0.9 : m.verdict.tone === 'normal' ? 0.6 : m.verdict.tone === 'easy' ? 0.3 : 0) },
           { id: 'effortday', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Effort', value: avg === null ? '–' : cap(effortOf(avg)), pic: meter(avg) },
-          { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'In best hours', value: m.soFar.inBestMin === null ? '–' : hoursText(m.soFar.inBestMin), pic: fill(m.best && m.soFar.inBestMin !== null ? m.soFar.inBestMin / (m.best.to - m.best.from) : 0) },
+          { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'In calm hours', value: m.soFar.inBestMin === null ? '–' : hoursText(m.soFar.inBestMin), pic: fill(m.best && m.soFar.inBestMin !== null ? m.soFar.inBestMin / (m.best.to - m.best.from) : 0) },
           { id: 'blocks', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Breaks', value: String(m.soFar.breaks), pic: fill(m.rows.length > 1 ? m.soFar.breaks / (m.rows.length - 1) : 0) },
         ])}
         <ChartPane className="hw-p-work" title={<b>Your work, back to back</b>} aside={<span>{hoursText(m.soFar.workedMin)}</span>}>
           {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
         </ChartPane>
-        <ChartPane className="hw-p-ribbon" title={<b>Your day</b>} aside={<span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />best hours</span></span>}>
+        <ChartPane className="hw-p-ribbon" title={<b>Your day</b>} aside={<span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />calmest hours</span></span>}>
           {(read) => <DayRibbon rows={m.rows} best={m.best} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} onRead={read} />}
         </ChartPane>
         <div className="hw-pan hw-p-list">
@@ -368,16 +369,15 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       </div>
     );
     const top = m.tags[0];
-    const climb = m.climbAt ?? m.breakAfter;
     body = (
       <div key="pat" className="hw-body hw-v-pat" ref={bodyRef}>
         {cardRow([
-          { id: 'bestweek', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Best hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(m.best ? (m.best.to - m.best.from) / 720 : 0) },
-          { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Break after', value: climb !== null ? `${climb} min` : '–', pic: fill(climb ? climb / 90 : 0) },
-          { id: 'tags', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Hardest work', value: top ? cap(top.tag) : '–', pic: meter(top?.load ?? null) },
-          { id: 'sleep', color: 'var(--hw-c-peri)', icon: 'moon', label: 'Sleep need', value: m.sleepNeedH !== null ? `${m.sleepNeedH} h+` : '–', pic: fill(m.sleepNeedH ? m.sleepNeedH / 9 : 0) },
+          { id: 'bestweek', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Calmest hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(m.best ? (m.best.to - m.best.from) / 720 : 0) },
+          { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
+          { id: 'tags', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Most effort', value: top ? cap(top.tag) : '–', pic: meter(top?.load ?? null) },
+          { id: 'sleep', color: 'var(--hw-c-peri)', icon: 'moon', label: 'Sleep', value: `${m.sleepNeedH ?? 7} h+`, pic: fill((m.sleepNeedH ?? 7) / 9) },
         ])}
-        <ChartPane className="hw-p-map" title={<b>When work is easiest</b>} aside={<span className="hw-ramp">calm{[0, 1, 2, 3].map((s) => <i key={s} style={{ background: `var(--hw-e${s})` }} />)}very high</span>}>
+        <ChartPane className="hw-p-map" title={<b>When work is calmest</b>} aside={<span className="hw-ramp">calm{[0, 1, 2, 3].map((s) => <i key={s} style={{ background: `var(--hw-e${s})` }} />)}very high</span>}>
           {(read) => <WeekMap grid={m.grid} best={m.best} onRead={read} />}
         </ChartPane>
         <ChartPane className="hw-p-small" title={<b>Through a session</b>}>

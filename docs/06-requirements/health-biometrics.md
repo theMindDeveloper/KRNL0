@@ -72,6 +72,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F40 | **Cards open over the window.** A card grows from where it sits to fill the body in its own colour (clip-path, 0.46 s, still under reduced motion) and shows its question in detail in ink: effort now and what brings it down; blocks against the climb and the breaks between; the climb and how long blocks ended; the day split by effort; last night's sleep stages and the last 7 nights; each session's effort; best hours by hour; best two hours per weekday; kinds of work and time on each; the last 14 nights against the sleep need and effort the day after. Esc or × closes it. Secondary parts step aside in short windows; nothing scrolls. |
 | F41 | **The breather.** **Breathe** opens a teal card with the watch: its light swells for 4 seconds and fades for 6, six breaths, with "Breathe in" / "Breathe out" written under it. |
 | F42 | **The CLI** `krnl health window --view now|today|patterns` and the tour follow the three views. |
+| F43 | **Research corrections** (owner, 2026-12-11; `docs/research/study-coach-science.md` section 3). Supersedes the wording of F29, F31, F32, F34 and F37 to F40. (a) **Breaks come from time on task**, never from the heart rate, since a rise is not tiredness: a real break by 90 minutes of work in a row, by 60 when your usual stretch without a break is under 40 minutes over 10 or more working days (`breakRuleOf`; blocks with gaps under 5 minutes are one stretch). Now shows *Without a break / In this block*, *Break in*, the chart's mark "real break, by here", and the coach line from the stretch. Effort alone never calls a break. The climb point stays only as a chart mark ("rises at"). (b) **Calmest hours**, never "best hours": calm can also mean easy tasks. (c) **The verdict says how rested the body looks** (well rested / as usual / less rested) and makes no claim about what work you can do. Today's card is *Rested*. (d) **Sleep** is never presented under 7 hours. Your own number needs 5 or more days in each of 3 or more groups, and the card shows "7 h+" until then. (e) No sleep stages and no fixed recovery minutes. (f) **One set of effort words** everywhere: the engine's bands are calm, steady, high, very high (no "engaged"). |
 
 ## Non-Functional Requirements
 
@@ -247,3 +248,10 @@ Feature: The Health window
     Then it rings the window, the device button, the views and the session rows in turn
     And a part that is not shown yet (no views before connecting) rings the window instead
 ```
+
+  Scenario: F43 Breaks come from time on task
+    Given I have worked 100 minutes with gaps under 5 minutes
+    When I look at the Health window
+    Then it says it is time for a real break
+    And a high effort after 40 minutes of work does not call a break on its own
+    And no text says "best hours", "deep work", a sleep need under 7 hours or a fixed recovery time

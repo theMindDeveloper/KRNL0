@@ -11,7 +11,7 @@ export const MIN_COVERAGE = 0.4;
 export const MIN_STILL_MIN = 8;
 export const BIN_MIN = 5;
 
-export type LoadBand = 'calm' | 'engaged' | 'high' | 'very high';
+export type LoadBand = 'calm' | 'steady' | 'high' | 'very high';
 
 /**
  * bpm over calm at which load reaches 63 (1 − 1/e). Mental effort while
@@ -24,11 +24,11 @@ export function loadOf(elevation: number): number {
   return Math.round(100 * (1 - Math.exp(-Math.max(0, elevation) / LOAD_SCALE_BPM)));
 }
 
-/** calm < +3.5 bpm · engaged < +8 · high < +17 · very high beyond. */
+/** calm < +3.5 bpm · steady < +8 · high < +17 · very high beyond. */
 export function bandOf(load: number): LoadBand {
   if (load >= 75) return 'very high';
   if (load >= 50) return 'high';
-  if (load >= 25) return 'engaged';
+  if (load >= 25) return 'steady';
   return 'calm';
 }
 

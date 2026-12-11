@@ -11,7 +11,7 @@ import { mean, median, quantile } from './stats';
 import type { DailyFile } from './types';
 
 export type Effort = 'calm' | 'steady' | 'high' | 'very high';
-/** The window's word for a load 0-100 (the engine's "engaged" reads "steady"). */
+/** The window's word for a load 0-100 (the same four words as the engine's bands). */
 export const effortOf = (load: number): Effort => (load < 25 ? 'calm' : load < 50 ? 'steady' : load < 75 ? 'high' : 'very high');
 
 export type VerdictIcon = 'moon' | 'spark' | 'heart' | 'clock';
@@ -82,14 +82,19 @@ export interface HealthMeaning {
   hours: HourEffort[];
   /** Load by 10 minutes into a session (0, 10, ... 120); null = too few sessions. */
   through: Array<number | null>;
-  breakAfter: number | null;
+  /** Take a real break after this many minutes of work in a row: time on task, not heart rate
+   *  (research A1: a rising heart rate is not tiredness). 90, or 60 when your usual stretch is short. */
+  breakAfter: number;
+  /** Your usual stretch of work without a real break (median, minutes); null below 10 working days. */
+  stretchMin: number | null;
   tags: Array<{ tag: string; load: number; effort: Effort; sessions: number }>;
   sleep: SleepBucket[];
-  /** Hours of sleep from which the next day is no harder (null = not known yet). */
+  /** Hours of sleep from which the next day is no harder: never under 7 (the consensus floor), null = not known yet. */
   sleepNeedH: number | null;
   /** v4 (owner, 2026-12-11): the running session, your usual session, the day and the week in detail. */
   live: LiveSession | null;
   usual: UsualPoint[];
+  /** Minute into a session where your effort usually rises: a mark on the chart only, never a reason to break. */
   climbAt: number | null;
   effortMinutes: [number, number, number, number];
   breaksBetween: Array<{ after: string; minutes: number }>;
@@ -113,8 +118,10 @@ export interface LiveSession {
   /** The latest known load, and the one ten minutes before it. */
   now: number | null;
   before: number | null;
-  /** Minutes until the usual climb (null when there is none, 0 when past it). */
-  climbIn: number | null;
+  /** Minutes of work without a real break so far, this session and any block right before it. */
+  stretch: number;
+  /** Minutes until a real break is due (0 = now). */
+  breakIn: number;
   /** Minutes since the newest heart-rate minute. */
   dataAgeMin: number | null;
 }
@@ -123,7 +130,7 @@ export interface LiveSession {
 export interface UsualPoint { at: number; lo: number; mid: number; hi: number }
 
 export interface LastNight {
-  word: 'Recovered' | 'As usual' | 'Not recovered' | 'Not known yet';
+  word: 'Well rested' | 'As usual' | 'Less rested' | 'Not known yet';
   sleptMin: number | null;
   usualMin: number | null;
   stages: { deep: number; light: number; rem: number; awake: number } | null;
@@ -144,7 +151,15 @@ const LAST_HOUR = 23;
 const MIN_HOUR_MINUTES = 30;
 const MIN_THROUGH = 3;
 const MIN_SLEEP_DAYS = 2;
+/** A sleep need is said only from 5+ days in each of 3+ groups (research A5). */
+const NEED_DAYS = 5;
+const NEED_FLOOR_H = 7;
 const BREAK_GAP = 5;
+/** Time on task (research SC-03): a real break by 90 minutes, by 60 when your stretches are short; never later than 120. */
+const BREAK_DEFAULT = 90;
+const BREAK_SHORT = 60;
+const SHORT_STRETCH = 40;
+const MIN_STRETCH_DAYS = 10;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 export const hhmm = (m: number): string => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m) % 60)}`;
@@ -186,26 +201,27 @@ export function storyOf(efforts: ReadonlyArray<number | null>): string {
   return `${first}, then ${top} after ${Math.max(10, at * 10)} min`;
 }
 
-/** Can I do hard work today? From the night before (readiness) and the best hours. */
+/** How rested the body looks today, from the night before (readiness). It says nothing about how well
+ *  you will think: no study links a night's HRV to that (research A4), so no "deep work" claim. */
 export function verdictOf(r: Readiness | undefined, best: BestHours | null, isToday: boolean): Verdict {
   const reasons: Verdict['reasons'] = [];
   const slept = r?.sleep.minutes ?? null;
   const usual = r?.sleep.median ?? null;
   const sleptText = slept !== null ? `You slept ${hoursText(slept)}` : null;
-  const bestText = best ? { icon: 'spark' as const, text: `Your best hours: ${hhmm(best.from)} to ${hhmm(best.to)}` } : null;
+  const bestText = best ? { icon: 'spark' as const, text: `Your calmest hours: ${hhmm(best.from)} to ${hhmm(best.to)}` } : null;
   let tone: Verdict['tone'] = 'unknown';
   let title = isToday ? 'Wear the watch tonight to see how ready you are' : 'Not enough data for this day';
   if (r && r.state === 'recovered') {
     tone = 'good';
-    title = isToday ? 'A good day for deep work' : 'It was a good day for deep work';
+    title = isToday ? 'Your body looks well rested' : 'Your body looked well rested';
     reasons.push({ icon: 'moon', text: `${sleptText ?? 'You slept well'} and your body recovered well` });
   } else if (r && r.state === 'normal') {
     tone = 'normal';
-    title = isToday ? 'A usual day: hard work fits in your best hours' : 'It was a usual day';
+    title = isToday ? 'Your body looks as rested as usual' : 'Your body looked as rested as usual';
     reasons.push({ icon: 'moon', text: `${sleptText ?? 'A usual night'}; your body recovered as usual` });
   } else if (r && r.state === 'strained') {
     tone = 'easy';
-    title = isToday ? 'Go easy today: short blocks, more breaks' : 'It was a day to go easy';
+    title = isToday ? 'Your body looks less rested than usual' : 'Your body looked less rested than usual';
     const short = slept !== null && usual !== null && slept < usual - 30;
     reasons.push({ icon: 'moon', text: short ? `${sleptText}, less than your usual ${hoursText(usual!)}` : `${sleptText ?? 'Last night'}; your body has not fully recovered` });
   }
@@ -213,7 +229,8 @@ export function verdictOf(r: Readiness | undefined, best: BestHours | null, isTo
   return { tone, title, reasons };
 }
 
-/** When working is easiest for you: average load per hour of the day, and the calmest two-hour-or-longer window. */
+/** Average load per hour of the day while working, and the calmest window (2-3 h). Calm is not the same as
+ *  your best (easy tasks are calm too, research A3), so the window says "calmest hours", never "best". */
 export function bestHoursOf(sessions: readonly SessionScore[]): { hours: HourEffort[]; best: BestHours | null } {
   const acc = new Map<number, { el: number[]; minutes: number }>();
   for (const s of sessions) {
@@ -245,14 +262,44 @@ export function bestHoursOf(sessions: readonly SessionScore[]): { hours: HourEff
   return { hours, best };
 }
 
-/** Load by minutes into a session, and when to take a break (just before the climb). */
-export function throughOf(sessions: readonly SessionScore[], climbAt: number | null): { through: Array<number | null>; breakAfter: number | null } {
+/** Load by minutes into a session. */
+export function throughOf(sessions: readonly SessionScore[]): { through: Array<number | null> } {
   const through: Array<number | null> = [];
   for (let m = 0; m <= 120; m += 10) {
     const v = sessions.filter((s) => s.status === 'scored').map((s) => s.bins.filter((b) => b.at >= m && b.at < m + 10 && b.elevation !== null).map((b) => b.elevation!)).filter((x) => x.length).map((x) => mean(x));
     through.push(v.length >= MIN_THROUGH ? loadOf(median(v)) : null);
   }
-  return { through, breakAfter: climbAt === null ? null : Math.max(20, Math.round((climbAt - 5) / 5) * 5) };
+  return { through };
+}
+
+/** Stretches of work without a real break (gaps under 5 minutes join blocks), per local day. */
+export function stretchesOf(sessions: readonly SessionScore[]): { stretches: number[]; days: number } {
+  const byDay = new Map<string, Array<[number, number]>>();
+  for (const s of sessions) {
+    if (s.id === LIVE_ID) continue;
+    const a = Date.parse(s.start), b = Date.parse(s.end);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+    const k = localYmdOf(s.start);
+    byDay.set(k, [...(byDay.get(k) ?? []), [a, b]]);
+  }
+  const stretches: number[] = [];
+  for (const spans of byDay.values()) {
+    spans.sort((x, y) => x[0] - y[0]);
+    let from = spans[0]![0], to = spans[0]![1];
+    for (const [a, b] of spans.slice(1)) {
+      if (a - to < BREAK_GAP * 60_000) to = Math.max(to, b);
+      else { stretches.push(Math.round((to - from) / 60_000)); from = a; to = b; }
+    }
+    stretches.push(Math.round((to - from) / 60_000));
+  }
+  return { stretches: stretches.filter((m) => m >= 10), days: byDay.size };
+}
+
+/** When a real break is due: by time on task, never from the heart rate. */
+export function breakRuleOf(sessions: readonly SessionScore[]): { breakAfter: number; stretchMin: number | null } {
+  const { stretches, days } = stretchesOf(sessions);
+  const stretchMin = days >= MIN_STRETCH_DAYS && stretches.length ? Math.round(median(stretches)) : null;
+  return { breakAfter: stretchMin !== null && stretchMin < SHORT_STRETCH ? BREAK_SHORT : BREAK_DEFAULT, stretchMin };
 }
 
 /** Effort the day after, by hours slept. */
@@ -271,12 +318,12 @@ export function sleepEffectOf(report: HealthReport): { buckets: SleepBucket[]; n
     }
     return { label, days: days.size, load: days.size >= MIN_SLEEP_DAYS ? Math.round(mean(loads)) : null };
   });
-  const known = buckets.map((b, i) => ({ ...b, i })).filter((b) => b.load !== null);
+  const known = buckets.map((b, i) => ({ ...b, i })).filter((b) => b.load !== null && b.days >= NEED_DAYS);
   let needH: number | null = null;
-  if (known.length >= 2) {
+  if (known.length >= 3) {
     const low = Math.min(...known.map((b) => b.load!));
     const first = known.find((b) => b.load! <= low * 1.06);
-    if (first && first.i > 0) needH = [0, 6, 7, 8][first.i]!;
+    if (first) needH = Math.max(NEED_FLOOR_H, [0, 6, 7, 8][first.i]!);
   }
   return { buckets, needH };
 }
@@ -289,7 +336,8 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const { hours, best } = bestHoursOf(report.sessions);
   const climb = report.findings.find((f) => f.kind === 'climb');
   const climbAt = typeof climb?.data?.['climbAt'] === 'number' ? (climb.data['climbAt'] as number) : null;
-  const { through, breakAfter } = throughOf(report.sessions, climbAt);
+  const { through } = throughOf(report.sessions);
+  const { breakAfter, stretchMin } = breakRuleOf(report.sessions);
   const day = report.days.find((d) => d.date === date);
   const verdict = verdictOf(day?.readiness, best, isToday);
 
@@ -299,7 +347,7 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
     return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), efforts, load: s.load, story: storyOf(efforts), trace: traceOf(s) };
   });
 
-  // So far: time worked, in the best hours, breaks between blocks, the longest block
+  // So far: time worked, in the calmest hours, breaks between blocks, the longest block
   let worked = 0, inBest = 0, breaks = 0, longest = 0, blockFrom = -1, blockTo = -1;
   for (const r of rows) {
     worked += r.to - r.from;
@@ -319,17 +367,26 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
 
   // v4 details
   const liveScore = report.sessions.find((s) => s.id === LIVE_ID) ?? null;
-  const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, climbAt) : null;
+  // a block that ended under 5 minutes before the running one counts toward the stretch
+  let before = 0;
+  if (liveScore) {
+    let edge = minuteOfDay(liveScore.start, dayStart);
+    for (const r of rows.filter((x) => x.id !== LIVE_ID).slice().reverse()) {
+      if (r.to > edge || edge - r.to >= BREAK_GAP) { if (r.to <= edge) break; continue; }
+      before += r.to - r.from; edge = r.from;
+    }
+  }
+  const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, breakAfter, before) : null;
   const effortMinutes: [number, number, number, number] = [0, 0, 0, 0];
   // a bin counts the minutes of it the session really had (the last one is often short)
   for (const s of daySessions) for (const b of s.bins) if (b.elevation !== null) effortMinutes[stepOf(loadOf(b.elevation))] += Math.max(0, Math.min(5, s.minutes - b.at));
   const breaksBetween = rows.slice(1).map((r, i) => ({ after: rows[i]!.name, minutes: Math.max(0, r.from - rows[i]!.to) }));
   const longOnes = report.sessions.filter((s) => s.status === 'scored' && s.minutes >= 30);
-  const outcomes = { before: longOnes.filter((s) => breakAfter === null || s.minutes <= (climbAt ?? breakAfter)).length, past: breakAfter === null ? 0 : longOnes.filter((s) => s.minutes > (climbAt ?? breakAfter)).length };
+  const outcomes = { before: longOnes.filter((s) => s.minutes <= breakAfter).length, past: longOnes.filter((s) => s.minutes > breakAfter).length };
   const tagMinutes = report.tags.map((t) => ({ tag: t.tag, minutes: Math.round(t.minutes) })).sort((a, b) => b.minutes - a.minutes);
   const nights = report.days.slice(-14).map((d) => ({ date: d.date, minutes: d.readiness.sleep.minutes ?? d.sleepMin }));
   return {
-    verdict, rows, advice, soFar, best, hours, through, breakAfter, tags, sleep: buckets, sleepNeedH: needH,
+    verdict, rows, advice, soFar, best, hours, through, breakAfter, stretchMin, tags, sleep: buckets, sleepNeedH: needH,
     live, usual: usualOf(report.sessions), climbAt, effortMinutes, breaksBetween,
     lastNight: lastNightOf(day?.readiness, daily?.days[date]?.sleep),
     nights, sleepSpans: sleepSpansOf(daily, date, dayStart), grid: weekGridOf(report.sessions), outcomes, tagMinutes,
@@ -346,7 +403,7 @@ export function traceOf(s: SessionScore): Array<number | null> {
   return Array.from({ length: n }, (_, k) => { const b = s.bins.find((x) => x.at === k * 5); return b && b.elevation !== null ? loadOf(b.elevation) : null; });
 }
 
-export function liveOf(s: SessionScore, dayStart: number, now: number, climbAt: number | null): LiveSession {
+export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfter = BREAK_DEFAULT, before = 0): LiveSession {
   const trace = traceOf(s);
   let last = -1;
   for (let i = trace.length - 1; i >= 0; i--) if (trace[i] !== null) { last = i; break; }
@@ -356,7 +413,8 @@ export function liveOf(s: SessionScore, dayStart: number, now: number, climbAt: 
     name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), elapsed, trace,
     now: last >= 0 ? trace[last]! : null,
     before: last >= 2 ? trace[last - 2] ?? null : null,
-    climbIn: climbAt === null ? null : Math.max(0, climbAt - elapsed),
+    stretch: elapsed + before,
+    breakIn: Math.max(0, breakAfter - elapsed - before),
     dataAgeMin: ageMin,
   };
 }
@@ -373,7 +431,7 @@ export function usualOf(sessions: readonly SessionScore[]): UsualPoint[] {
 
 export function lastNightOf(r: Readiness | undefined, sleep: { minutesAsleep?: number; deepMin?: number; lightMin?: number; remMin?: number; start?: string; end?: string } | undefined): LastNight | null {
   if (!r && !sleep) return null;
-  const word: LastNight['word'] = !r || r.state === 'unknown' ? 'Not known yet' : r.state === 'recovered' ? 'Recovered' : r.state === 'normal' ? 'As usual' : 'Not recovered';
+  const word: LastNight['word'] = !r || r.state === 'unknown' ? 'Not known yet' : r.state === 'recovered' ? 'Well rested' : r.state === 'normal' ? 'As usual' : 'Less rested';
   const slept = r?.sleep.minutes ?? sleep?.minutesAsleep ?? null;
   let stages: LastNight['stages'] = null;
   if (sleep && (sleep.deepMin ?? sleep.lightMin ?? sleep.remMin) !== undefined) {
@@ -420,25 +478,26 @@ export function weekGridOf(sessions: readonly SessionScore[]): WeekGrid {
   return { days: WEEKDAYS, hours, load, bestFrom };
 }
 
-/** One thing to do now (today) or what the day came to (other days). Never medical advice. */
-export function adviceOf(rows: readonly SessionRow[], best: BestHours | null, breakAfter: number | null, nowMin: number | null, soFar: SoFar): Advice | null {
+/** One thing to do now (today) or what the day came to (other days). Never medical advice, never a
+ *  claim the data cannot carry: breaks come from time on task, calm hours are only called calm. */
+export function adviceOf(rows: readonly SessionRow[], best: BestHours | null, breakAfter: number, nowMin: number | null, soFar: SoFar): Advice | null {
   if (nowMin === null) {
     if (!rows.length) return null;
-    return { icon: 'clock', lead: `You worked ${hoursText(soFar.workedMin)}.`, text: soFar.inBestMin !== null ? `${hoursText(soFar.inBestMin)} of it in your best hours; the longest stretch without a break was ${hoursText(soFar.longestMin)}.` : `The longest stretch without a break was ${hoursText(soFar.longestMin)}.` };
+    return { icon: 'clock', lead: `You worked ${hoursText(soFar.workedMin)}.`, text: soFar.inBestMin !== null ? `${hoursText(soFar.inBestMin)} of it in your calmest hours; the longest stretch without a break was ${hoursText(soFar.longestMin)}.` : `The longest stretch without a break was ${hoursText(soFar.longestMin)}.` };
   }
   const last = rows[rows.length - 1];
   if (last && nowMin - last.to <= 15 && nowMin >= last.to - 5) {
-    // the last 30 minutes of the session just finished (or running)
-    const tail = last.efforts.slice(-3).filter((v): v is number => v !== null);
-    if (tail.length >= 2 && tail.every((v) => v >= 50)) {
-      return { icon: 'coffee', lead: 'Take a break now.', text: `Your effort has been ${effortOf(Math.min(...tail))} for ${tail.length * 10} minutes. After you stop, it usually comes back down within 8 minutes.` };
-    }
-    if (breakAfter !== null && last.to - last.from >= breakAfter) {
-      return { icon: 'coffee', lead: `A break fits now.`, text: `You have worked ${last.to - last.from} minutes in a row; your effort usually starts climbing after about ${breakAfter}.` };
+    // the stretch that just ended (or is running): blocks joined by gaps under 5 minutes
+    let from = last.from;
+    for (let i = rows.length - 2; i >= 0 && from - rows[i]!.to < BREAK_GAP; i--) from = rows[i]!.from;
+    const stretch = last.to - from;
+    if (stretch >= breakAfter) {
+      const tail = last.efforts.slice(-3).filter((v): v is number => v !== null);
+      const hot = tail.length >= 2 && tail.every((v) => v >= 50) ? ` Your effort has been ${effortOf(Math.min(...tail))} for the last ${tail.length * 10} minutes.` : '';
+      return { icon: 'coffee', lead: 'Time for a real break.', text: `You have worked ${hoursText(stretch)} without one. A break away from the screen tends to make the next block easier.${hot}` };
     }
   }
-  if (best && nowMin < best.from) return { icon: 'spark', lead: `Your best hours start at ${hhmm(best.from)}.`, text: 'Keep your hardest task for then: your body stays calmest while you work in those hours.' };
-  if (best && nowMin < best.to) return { icon: 'spark', lead: `You are in your best hours until ${hhmm(best.to)}.`, text: 'A good time for your hardest task.' };
-  if (breakAfter !== null) return { icon: 'clock', lead: `Plan blocks of about ${breakAfter} minutes.`, text: 'After that your effort usually starts climbing; a short break keeps the next block easier.' };
-  return null;
+  if (best && nowMin < best.from) return { icon: 'spark', lead: `Your calmest hours start at ${hhmm(best.from)}.`, text: 'Your effort is usually lowest while you work then.' };
+  if (best && nowMin < best.to) return { icon: 'spark', lead: `You are in your calmest hours until ${hhmm(best.to)}.`, text: 'Your effort is usually lowest while you work now.' };
+  return { icon: 'clock', lead: `Take a real break every ${breakAfter} minutes or so.`, text: 'Long stretches without one tend to make later work harder.' };
 }

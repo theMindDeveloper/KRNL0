@@ -79,17 +79,18 @@ function EffortAxis({ L, W, y, top, words }: { L: number; W: number; y: (v: numb
 
 const path = (pts: Array<[number, number]>): string => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
 
-/** NOW (F37): this session over the grey band of your usual session; your climb ahead. */
-export function LiveChart({ live, usual, climbAt, onRead }: { live: LiveSession; usual: UsualPoint[]; climbAt: number | null; onRead?: Read }): JSX.Element {
+/** NOW (F37): this session over the grey band of your usual session, and where a real break is due
+ *  (time on task: a heart-rate rise is not tiredness, so the break mark never comes from the curve). */
+export function LiveChart({ live, usual, breakAt, onRead }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
   const words = W > 330, L = words ? 74 : 12, R = 14, T = 16, B = 22;
-  const span = Math.max(90, Math.ceil((live.elapsed + 15) / 15) * 15);
+  const span = Math.max(90, Math.ceil((Math.max(live.elapsed, breakAt) + 15) / 15) * 15);
   const top = topOf([...known(live.trace), ...usual.map((u) => u.hi)]);
   const x = (m: number): number => L + (m / span) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
   const pts: Array<[number, number]> = live.trace.map((v, i) => (v === null ? null : [x(i * 5 + 2.5), y(v)] as [number, number])).filter((p): p is [number, number] => p !== null);
   const last = pts[pts.length - 1];
-  const nearClimb = !!last && climbAt !== null && Math.abs(x(climbAt) - last[0]) < 120 && last[1] < T + 60;
+  const nearClimb = !!last && Math.abs(x(breakAt) - last[0]) < 120 && last[1] < T + 60;
   const ticks = [0, 15, 30, 45, 60, 75, 90, 105, 120].filter((m) => m <= span && (span <= 90 || m % 30 === 0));
   const usualAt = (m: number): UsualPoint | undefined => usual.find((p) => p.at === Math.round(m / 5) * 5);
   const point = (e: React.PointerEvent): void => {
@@ -113,10 +114,10 @@ export function LiveChart({ live, usual, climbAt, onRead }: { live: LiveSession;
             <path d={`${path(usual.map((u) => [x(u.at), y(u.lo)]))}L${usual.slice().reverse().map((u) => `${x(u.at).toFixed(1)} ${y(u.hi).toFixed(1)}`).join('L')}Z`} className="hw-usual" />
             <path d={path(usual.map((u) => [x(u.at), y(u.mid)]))} className="hw-usualline" />
           </>}
-          {climbAt !== null && climbAt <= span && <>
-            <line x1={x(climbAt)} x2={x(climbAt)} y1={T} y2={H - B} className="hw-climb" />
-            <text x={x(climbAt) + 6} y={T + 8} className="hw-labq hw-txthalo">your climb</text>
-            <text x={x(climbAt) + 6} y={T + 22} className="hw-lab hw-txthalo">break here</text>
+          {breakAt <= span && <>
+            <line x1={x(breakAt)} x2={x(breakAt)} y1={T} y2={H - B} className="hw-climb" />
+            <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 8} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-labq hw-txthalo">real break</text>
+            <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 22} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-lab hw-txthalo">by here</text>
           </>}
           {pts.length > 1 && <path d={`${path(pts)}L${pts[pts.length - 1]![0]} ${y(0)}L${pts[0]![0]} ${y(0)}Z`} className="hw-wash" />}
           {pts.length > 1 && <path d={path(pts)} className="hw-trace" />}
@@ -196,7 +197,7 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
   );
 }
 
-/** TODAY (F38): the whole day as one ribbon: sleep, the best hours, the sessions in their tag colours, now. */
+/** TODAY (F38): the whole day as one ribbon: sleep, the calmest hours, the sessions in their tag colours, now. */
 export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: SessionRow[]; best: BestHours | null; sleep: Array<[number, number]>; nowMin: number | null; color: (tag: string | null) => string; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
@@ -213,7 +214,7 @@ export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: 
       x: x(r || s ? t5 : Math.round(t / 15) * 15), y: null, box: r ? [r.from, r.to, true] : s ? [s[0], s[1], false] : undefined,
       say: r ? <><b>{r.name}</b><span>{hhmm(r.from)}–{hhmm(r.to)}</span></>
         : s ? <><b>Asleep</b><span>{hhmm(s[0])}–{hhmm(s[1])}</span></>
-        : <><b>{hhmm(Math.round(t / 15) * 15)}</b><span>{inBest ? 'in your best hours' : 'no work'}</span></>,
+        : <><b>{hhmm(Math.round(t / 15) * 15)}</b><span>{inBest ? 'in your calmest hours' : 'no work'}</span></>,
     });
   };
   return (
@@ -235,7 +236,7 @@ export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: 
   );
 }
 
-/** PATTERNS (F39): average effort while working, by weekday and hour; the best hours marked under it. */
+/** PATTERNS (F39): average effort while working, by weekday and hour; the calmest hours marked under it. */
 export function WeekMap({ grid, best, onRead }: { grid: WeekGrid; best: BestHours | null; onRead?: Read }): JSX.Element {
   const [spot, setSpot] = useSpot(onRead);
   const cols = `34px repeat(${grid.hours.length}, minmax(0, 1fr))`;
@@ -253,18 +254,18 @@ export function WeekMap({ grid, best, onRead }: { grid: WeekGrid; best: BestHour
           ))}
         </div>
       ))}
-      {bFrom >= 0 && bTo >= bFrom && <div className="hw-mr" style={{ gridTemplateColumns: cols }}><span /><span className="hw-bestmark" style={{ gridColumn: `${bFrom + 2} / ${bTo + 3}` }}>your best hours</span></div>}
+      {bFrom >= 0 && bTo >= bFrom && <div className="hw-mr" style={{ gridTemplateColumns: cols }}><span /><span className="hw-bestmark" style={{ gridColumn: `${bFrom + 2} / ${bTo + 3}` }}>your calmest hours</span></div>}
     </div>
   );
 }
 
-/** PATTERNS (F40): your usual session, where it climbs. */
+/** PATTERNS (F40): your usual session, where its effort usually rises (a mark, not a reason to break). */
 export function UsualChart({ usual, climbAt, onRead }: { usual: UsualPoint[]; climbAt: number | null; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
   const L = 12, R = 12, T = 18, B = 20, top = topOf(usual.map((u) => u.hi));
   const x = (m: number): number => L + (m / 90) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
-  const label = W - L - R > 200 ? `climbs at ${climbAt} min` : `${climbAt} min`, right = climbAt !== null && x(climbAt) - L < label.length * 6.6;
+  const label = W - L - R > 200 ? `rises at ${climbAt} min` : `${climbAt} min`, right = climbAt !== null && x(climbAt) - L < label.length * 6.6;
   if (usual.length < 2) return <p className="hw-empty">This shows after a few sessions longer than 30 minutes.</p>;
   const point = (e: React.PointerEvent): void => {
     const m = Math.round((across(e) * 90) / 5) * 5, u = usual.find((p) => p.at === m);
