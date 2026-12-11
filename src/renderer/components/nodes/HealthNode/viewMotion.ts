@@ -6,7 +6,7 @@
 //     one thing that travels, so the eye follows a single object;
 //   - everything else stays where it is drawn and dissolves: the old top row
 //     (the Now strip or the time row) is kept as a picture that is gone in
-//     0.1 s, then the new top row and the new content fade in on the spot (a
+//     0.07 s, then the new top row and the new content fade in on the spot (a
 //     fade-through, so old and new words never sit on top of each other);
 //   - the header's name never moves (the header keeps the watch's slot in
 //     every view, see `.hw-hslot`).
@@ -25,8 +25,9 @@ export type FlipSnap = {
 const ROW = ':scope > .hw-strip:not(.hw-ghost), :scope > .hw-range:not(.hw-ghost)';
 const WATCH = '.hw-strip-air, .hw-hwatch .hw-head-air';
 /** Movement on screen: eases in and out, so it neither jumps off nor snaps in. */
-const MOVE = 'cubic-bezier(0.45, 0, 0.2, 1)';
-const FLY = 380;
+const MOVE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+/** Quick (owner, 2026-12-11: the slower switch felt too slow). */
+const FLY = 220;
 
 /** The window's own background (the frame paints it, not the Health root). */
 function surfaceOf(el: HTMLElement): string {
@@ -75,16 +76,16 @@ export function playSwitch(root: HTMLElement, body: HTMLElement | null, from: Fl
       height: `${from.rowRect.height / k}px`,
     });
     root.appendChild(ghost);
-    play(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear', fill: 'forwards' });
+    play(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 70, easing: 'linear', fill: 'forwards' });
   }
 
   // The new top row and the content fade in on the spot (the strip's watch is left to its flight).
   const row = root.querySelector<HTMLElement>(ROW);
   if (row) {
     const parts = row.classList.contains('hw-strip') ? Array.from(row.querySelectorAll(':scope > :not(.hw-strip-air)')) : [row];
-    for (const p of parts) play(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 90, easing: 'ease-out' });
+    for (const p of parts) play(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 40, easing: 'ease-out' });
   }
-  play(body, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 90, easing: 'ease-out' });
+  play(body, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 40, easing: 'ease-out' });
 
   // The watch: the one thing that travels.
   if (watch && flies && from.watch) {
