@@ -77,11 +77,10 @@ describe('MobileShell', () => {
     expect(screen.queryByRole('tab', { name: 'Clock' })).toBeNull();
   });
 
-  it('Today opens with Your day and a way to the Calendar (phone-web F1; the list itself: dayAgenda.test.ts)', () => {
+  it('Today on a phone: the day line, the Clock and the Timer card, no row of chips between them (phone-web F3, owner 2026-12-11)', () => {
     render(<MobileShell ff="phone" />);
-    expect(screen.getByTestId('m-day')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('m-day-calendar'));
-    expect(screen.getByTestId('m-nav-calendar').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByTestId('m-today-line')).toBeTruthy();
+    expect(screen.queryByTestId('m-day')).toBeNull();
   });
 
   it('phone: Insights and Canvas open from More, and More stays marked (phone-web F9)', () => {

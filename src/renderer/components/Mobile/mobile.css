@@ -247,19 +247,6 @@ body.krnl-phone .dm-morning { bottom: calc(84px + env(safe-area-inset-bottom)); 
 }
 .m-headline__line { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink-3); font-family: var(--font-mono); }
 .m-today-a__clock { flex: 1 1 auto; min-height: 250px; display: flex; flex-direction: column; }
-.m-daychips {
-  flex-shrink: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  margin: 0 calc(-1 * max(12px, env(safe-area-inset-left))); padding: 0 max(12px, env(safe-area-inset-left));
-}
-.m-daychips::-webkit-scrollbar { display: none; }
-.m-daychip {
-  height: 34px; padding: 0 12px; flex-shrink: 0; border: 0; border-radius: 999px; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
-  background: var(--paper-2); color: var(--ink-2); font-size: 13px; font-weight: 500;
-}
-.m-daychip .m-num { font-family: var(--font-mono); color: var(--ink-3); }
-.m-daychip--done { color: var(--ink-4); text-decoration: line-through; }
-.m-daychip--quiet { color: var(--ink-3); }
 .m-timercard {
   flex-shrink: 0; display: flex; align-items: center; gap: 14px;
   padding: 12px 12px 12px 16px; border-radius: 14px;
@@ -371,3 +358,66 @@ body.krnl-phone .dm-morning { bottom: calc(84px + env(safe-area-inset-bottom)); 
 /* The on-screen keyboard (src/web/keyboard.ts): the shell ends above it, so a
    field at the bottom of a window stays in sight while you type. */
 .m-shell { bottom: var(--kb-inset, 0px); }
+
+/* ── Slim shell (owner, 2026-12-11: "too blobby … most of the space is taken
+   by the top and bottom edges … the bottom a floating island") ──────────────
+   The header is a slim line with no rule under it; the phone's views sit in a
+   solid floating island (no blur, owner 2026-12-08) that lives in the layout,
+   so nothing ever slides behind it; a phone's window fills the page instead of
+   drawing a second framed box inside it; the iPad rail is narrower. */
+.m-head { min-height: 52px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; border-bottom: 0; gap: 8px; }
+.m-shell--tablet .m-head { min-height: 72px; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 10px 24px; }
+.m-logo { width: 26px; height: 26px; border-radius: 7px; }
+.m-head .m-icon-btn { width: 40px; height: 40px; }
+
+.m-tabbar {
+  margin: 2px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 5px; gap: 0;
+  border: 0; border-radius: 26px;
+  background: var(--paper-2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper-3) 80%, transparent), 0 10px 28px -10px rgba(0, 0, 0, 0.45);
+}
+.m-tabbar .m-nav__item { min-height: 50px; border-radius: 21px; gap: 2px; font-size: 10.5px; }
+.m-tabbar .m-nav__item .m-icon { width: 24px; height: 24px; padding: 0; border-radius: 0; background: none !important; }
+.m-tabbar .m-nav__item.on { background: color-mix(in srgb, var(--acid) 16%, var(--paper-3)); color: var(--ink); }
+:root[data-theme='dark'] .m-tabbar .m-nav__item.on { background: color-mix(in srgb, var(--acid) 13%, var(--paper-3)); }
+:root[data-theme='dark'] .m-tabbar .m-nav__item.on .m-icon { color: var(--acid); }
+body.krnl-phone .dm-morning { bottom: calc(80px + env(safe-area-inset-bottom)); }
+
+/* A phone's one window is the page: no second frame, border or inset. */
+.m-shell--phone .m-body:has(> .m-fill) { padding: 0; }
+.m-shell--phone .m-fill .mother-frame { border-radius: 0 !important; border-color: transparent !important; box-shadow: none !important; background: var(--paper) !important; }
+.m-shell--phone .m-fill .an-root { border-radius: 0; }
+html[data-dock="tonal"] .m-shell--phone .kw-head { height: 44px; padding-left: 16px; }
+html[data-dock="tonal"] .m-shell--tablet .kw-head { height: 46px; padding-left: 18px; }
+
+/* Today on a phone (owner, 2026-12-11): the Clock and the Timer, both large;
+   the day's plans are listed under the dial, nothing in between. */
+.m-headline h1 { font-size: 26px; }
+/* One left edge for the page: header, heading, Clock, Timer and the island all start at 16 px. */
+.m-today-a { gap: 14px; padding: 12px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); }
+.m-today-a .m-headline { padding: 0; }
+.m-today-a__clock { min-height: 250px; }
+.m-timercard { padding: 16px 16px 16px 20px; gap: 16px; border-radius: 20px; }
+.m-timercard__digits { font-size: 56px; line-height: 1; letter-spacing: -0.02em; }
+.m-timercard__label { margin-bottom: 4px; }
+.m-timercard__what { margin-top: 2px; }
+.m-timercard__go { height: 64px; padding: 0 24px; border-radius: 18px; font-size: 17px; }
+
+/* iPad: a narrower rail, the same items. */
+.m-rail { width: 72px; gap: 4px; padding-top: max(16px, env(safe-area-inset-top)); }
+.m-logo--rail { width: 32px; height: 32px; margin-bottom: 10px; }
+.m-rail .m-nav__item { width: 60px; min-height: 54px; font-size: 11px; }
+.m-shell--tablet .m-body { padding: 14px 16px max(14px, env(safe-area-inset-bottom)); }
+/* A shorter phone gives the Clock its room: the Timer card steps down in size. */
+@media (max-height: 760px) {
+  .m-timercard { padding: 12px 12px 12px 16px; border-radius: 18px; }
+  .m-timercard__digits { font-size: 44px; }
+  .m-timercard__go { height: 54px; padding: 0 20px; border-radius: 16px; font-size: 16px; }
+  .m-today-a { gap: 10px; padding-top: 8px; }
+  .m-headline h1 { font-size: 24px; }
+}
+@media (max-height: 600px) {
+  .m-timercard__digits { font-size: 38px; }
+  .m-timercard__go { height: 48px; }
+}

@@ -246,35 +246,6 @@ function phoneDayLine(a: DayAgenda): string {
   return `${base} · ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
 }
 
-/** The day's timed items, small, in one row (every one readable: the row scrolls sideways). */
-function DayChips({ items, onOpenCalendar }: { items: AgendaItem[]; onOpenCalendar: () => void }) {
-  if (items.length === 0) {
-    return (
-      <div className="m-daychips" data-testid="m-day">
-        <button type="button" className="m-daychip m-daychip--quiet" onClick={onOpenCalendar} data-testid="m-day-calendar">Nothing timed today · Calendar</button>
-      </div>
-    );
-  }
-  return (
-    <div className="m-daychips" data-testid="m-day" role="list" aria-label="Your day">
-      {items.map((it, i) => (
-        <button
-          key={it.id}
-          type="button"
-          role="listitem"
-          className={`m-daychip${it.done ? ' m-daychip--done' : ''}`}
-          onClick={onOpenCalendar}
-          {...(i === 0 ? { 'data-testid': 'm-day-calendar' } : {})}
-        >
-          <span className="m-dot" style={{ background: toneOf(it) }} />
-          <span className="m-num">{hhmm(it.startMin)}</span>
-          <span>{it.title}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** One compact Timer (design A): what it reads, what it is for, and one button. Its full window is Focus. */
 function TimerCard({ onFocus }: { onFocus: () => void }) {
   const easy = useEasyMode();
@@ -316,7 +287,7 @@ function TimerCard({ onFocus }: { onFocus: () => void }) {
   );
 }
 
-function PhoneToday({ onFocus, onOpenCalendar }: { onFocus: () => void; onOpenCalendar: () => void }) {
+function PhoneToday({ onFocus }: { onFocus: () => void }) {
   const { agenda } = useDayAgenda();
   const now = new Date();
   return (
@@ -328,9 +299,9 @@ function PhoneToday({ onFocus, onOpenCalendar }: { onFocus: () => void; onOpenCa
         </h1>
         <p className="m-headline__line" data-testid="m-today-line">{phoneDayLine(agenda)}</p>
       </header>
-      {/* The Clock shows the day's plans as arcs: your day on the clock. */}
+      {/* The Clock shows the day's plans as arcs and lists them under the dial
+          (owner, 2026-12-11: no row of chips between the Clock and the Timer). */}
       <div className="m-today-a__clock"><MotherWindow kind="clock" label="Clock" /></div>
-      <DayChips items={agenda.items} onOpenCalendar={onOpenCalendar} />
       <TimerCard onFocus={onFocus} />
     </div>
   );
@@ -402,7 +373,7 @@ function DockToday({ onFocus }: { onFocus: () => void }) {
 function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell; onFocus: () => void; onOpenCalendar: () => void }) {
   switch (view) {
     case 'more':
-    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} onOpenCalendar={onOpenCalendar} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
+    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
     case 'todos': return <div className="m-fill m-enter" data-testid="m-todos"><MotherWindow kind="todo" label="Todos" /></div>;
     case 'calendar': return <CalendarView ff={ff} />;
     case 'habits': return <div className="m-fill m-enter"><MotherWindow kind="habit" label="Habits" /></div>;
