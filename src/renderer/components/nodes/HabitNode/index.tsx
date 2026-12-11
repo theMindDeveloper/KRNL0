@@ -66,6 +66,7 @@ import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
 import { floatingSurface, popRadiusSm } from '../../ui/surface';
 import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 function getISOWeek(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -122,6 +123,10 @@ export function HabitNode({
   // phone-web F3b — on a phone the add row waits behind a green + (open: the row
   // shows as a sheet above the island) and closes after each add.
   const phoneAdd = usePhoneAdd();
+  // phone-web F3c — on a phone the name row is the page's title row (with
+  // today's count), the Week / Month / Year switch is row 2, and the gear
+  // opens these settings or the app's.
+  const phoneTop = usePhoneTop();
   const [phoneOpen, setPhoneOpen] = useState(false);
   const addShown = !phoneAdd || phoneOpen;
   // Enter asks first (HabitAddAsk): habit or routine, then when. Nothing is
@@ -315,8 +320,8 @@ export function HabitNode({
         <div className="krnl-node-header kw-head">
           <span className="kw-dot" style={{ background: 'var(--rust)' }} />
           {/* window-frame.md — the name, then one fact. */}
-          <WindowName>Habits</WindowName>
-          <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>
+          <WindowName phoneSub={`${habitsOnly.filter((x) => x.log.includes(today)).length} of ${habitsOnly.length} done today`}>Habits</WindowName>
+          {!phoneTop && <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>}
           {/* Week · Month · Year right here, not inside Settings. */}
           <span role="tablist" aria-label="Habit view" data-testid="habit-view-switch" className="nodrag kw-views">
             {HABIT_VIEWS.map((v) => (
@@ -327,7 +332,7 @@ export function HabitNode({
               </button>
             ))}
           </span>
-          <button
+          {!phoneTop && <button
             type="button"
             aria-label="habit panel settings"
             aria-expanded={settingsOpen}
@@ -336,7 +341,8 @@ export function HabitNode({
             className="kw-btn"
           >
             <SettingsIcon name="settings" size={12} />
-          </button>
+          </button>}
+          <PhoneTopEnd options={{ label: 'Habits options', open: () => setSettingsOpen(true) }} />
         </div>
 
         {/* Body */}

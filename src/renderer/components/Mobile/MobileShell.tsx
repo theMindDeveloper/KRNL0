@@ -34,6 +34,7 @@ import type { MotherKind } from './MotherWindow';
 import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/minHour';
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
 import { PhoneAddContext } from '../ui/PhoneAdd';
+import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
 import logo from '../../assets/launch/logo.webp';
 import './mobile.css';
 
@@ -244,7 +245,7 @@ function phoneDayLine(a: DayAgenda): string {
   const base = dayLine(a);
   if (!a.focus) return base;
   const { item, state } = a.focus;
-  return `${base} · ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
+  return `${base}, ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
 }
 
 /** One compact Timer (design A): what it reads, what it is for, and one button. Its full window is Focus. */
@@ -293,16 +294,21 @@ function PhoneToday({ onFocus }: { onFocus: () => void }) {
   const now = new Date();
   return (
     <div className="m-today-a m-enter" data-testid="m-today">
+      {/* phone-web F3c — the page's top row: what today is, then the board and the gear. */}
       <header className="m-headline">
-        <h1>
-          <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>{' '}
-          <span className="m-headline__date">{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span>
-        </h1>
+        <div className="m-headline__row">
+          <h1>
+            <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>{' '}
+            <span className="m-headline__date">{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span>
+          </h1>
+          <PhoneTopEnd />
+        </div>
         <p className="m-headline__line" data-testid="m-today-line">{phoneDayLine(agenda)}</p>
       </header>
       {/* The Clock shows the day's plans as arcs and lists them under the dial
           (owner, 2026-12-11: no row of chips between the Clock and the Timer). */}
-      <div className="m-today-a__clock"><MotherWindow kind="clock" label="Clock" /></div>
+      {/* The Clock here is a card on the page, not the page: it keeps its own header. */}
+      <div className="m-today-a__clock"><PhoneTopContext.Provider value={null}><MotherWindow kind="clock" label="Clock" /></PhoneTopContext.Provider></div>
       <TimerCard onFocus={onFocus} />
     </div>
   );
@@ -379,7 +385,7 @@ function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell
     case 'calendar': return <CalendarView ff={ff} />;
     case 'habits': return <div className="m-fill m-enter"><MotherWindow kind="habit" label="Habits" /></div>;
     case 'insights': return <div className="m-fill m-enter"><MotherWindow kind="analytics" label="Insights" /></div>;
-    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} /></div>;
+    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} />{ff === 'phone' && <div className="m-float-top"><PhoneTopEnd /></div>}</div>;
   }
 }
 
@@ -483,6 +489,10 @@ export function MobileShell({ ff }: { ff: Shell }) {
   ));
   const morePopup = more && <MorePopup at={more} ff={ff} onOpen={setView} onSettings={() => setSettings(true)} onClose={() => setMore(null)} />;
 
+  // phone-web F3c — the phone's top: the board (and the sync state only when it needs you) and one gear, in every view's top row.
+  const phoneTop: PhoneTop | null = ff === 'phone'
+    ? { board: <><SaveSyncBadge onlyWhenNeeded /><BoardSwitcher compact /></>, openSettings: () => setSettings(true) }
+    : null;
   const settingsButton = (
     <button type="button" className="m-icon-btn" aria-label="Settings" onClick={() => setSettings(true)} data-testid="m-settings"><Icon d={GEAR} /></button>
   );
@@ -504,6 +514,7 @@ export function MobileShell({ ff }: { ff: Shell }) {
     <MothersElsewhereContext.Provider value={true}>
     {/* phone-web F3b — a phone's add rows wait behind a green + above the island. */}
     <PhoneAddContext.Provider value={ff === 'phone'}>
+    <PhoneTopContext.Provider value={phoneTop}>
     <div className={`m-shell m-shell--${ff}`} data-testid={`m-shell-${ff}`}>
       {ff !== 'phone' && (
         <nav className="m-rail" aria-label="Views">
@@ -516,20 +527,17 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       <div className="m-main">
         {/* A phone on its side has no room for a header: the rail and More hold it all. */}
-        {ff !== 'dock' && <header className="m-head">
-          {ff === 'phone' && <img src={logo} alt="KRNL0" className="m-logo" />}
-          {ff === 'tablet' && (
-            <div className="m-head__title">
-              <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-              <p>{todayLine}</p>
-            </div>
-          )}
+        {/* phone-web F3c — a phone has no app line: each view's own top row holds the board and the gear. */}
+        {ff === 'tablet' && <header className="m-head">
+          <div className="m-head__title">
+            <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+            <p>{todayLine}</p>
+          </div>
           <BoardSwitcher />
           {/* The app's own saved badge, on the left as in the top bar: saved and synced. */}
           <SaveSyncBadge />
           <span className="m-spacer" />
-          {ff === 'tablet' && view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
-          {ff === 'phone' && settingsButton}
+          {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
         </header>}
         <main className="m-body">
           {/* A phone on its side is too short to fit a day: an hour keeps 20 px and the hours scroll. */}
@@ -544,6 +552,7 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       {settings && <SettingsModal theme={theme} onTheme={chooseTheme} onClose={() => setSettings(false)} />}
     </div>
+    </PhoneTopContext.Provider>
     </PhoneAddContext.Provider>
     </MothersElsewhereContext.Provider>
   );

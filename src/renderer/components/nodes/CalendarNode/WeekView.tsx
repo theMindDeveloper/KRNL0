@@ -80,6 +80,7 @@ import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
 import { useLocalDay } from '../../../hooks/useLocalDay';
 import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { useCalPhoneTop } from './phoneTop';
 import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -3022,6 +3023,28 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // ── Render ─────────────────────────────────────────────────────────────────
 
   const weekLabel = formatWeekLabel(baseYMD);
+  // phone-web F3c — the phone's top row says the day ("Friday 11 December",
+  // with the time recorded) or the week; the view switch comes back to sit
+  // between this row's arrows.
+  const dayRecordedMin = singleDay && layers.recorded
+    ? Math.round((realityByDay.get(weekDays[0] ?? '') ?? []).filter((x) => x.kind === 'work').reduce((acc, x) => acc + (x.endMin - x.startMin), 0))
+    : 0;
+  // Away from today the "Today" chip needs room: the words shorten (Sat 12 Dec, Week of Dec 14).
+  const phoneAway = singleDay ? baseYMD !== today : !weekDays.includes(today);
+  const phoneSwitch = useCalPhoneTop(
+    singleDay
+      ? parseYMD(baseYMD).toLocaleDateString('en-GB', phoneAway ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' })
+      : (() => {
+        // The Week switch under it says it is a week: the title is its dates ("7 to 13 December").
+        const a = parseYMD(weekDays[0] ?? baseYMD), b = parseYMD(weekDays[weekDays.length - 1] ?? baseYMD);
+        const mon = (d: Date): string => d.toLocaleDateString('en-GB', { month: phoneAway ? 'short' : 'long' });
+        const to = phoneAway ? ' – ' : ' to ';
+        return a.getMonth() === b.getMonth() ? `${a.getDate()}${to}${b.getDate()} ${mon(b)}` : `${a.getDate()} ${mon(a)}${to}${b.getDate()} ${mon(b)}`;
+      })(),
+    singleDay ? (dayRecordedMin > 0 ? `${fmtDur(dayRecordedMin)} recorded` : undefined) : undefined,
+    phoneAway,
+    setToday,
+  );
 
   // Narrow day view → agenda. A proportional hour grid can't show parallel
   // or short tasks readably in ~200px; a time-ordered list can.
@@ -3059,7 +3082,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <button type="button" className="kw-btn" data-testid="week-prev" onClick={handlePrev} aria-label="Previous">
           <CalIcon name="prev" size={13} />
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+        {phoneSwitch ?? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, minWidth: 0, flex: 1 }}>
           <span
             data-testid="week-label"
             style={{
@@ -3095,7 +3118,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             Today
           </button>
 
-        </div>
+        </div>}
         {singleDay && !useAgenda && win.pages > 1 && (
           <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
             <button type="button" className="kw-btn nodrag" aria-label={`Earlier hours (now ${String(win.startHour).padStart(2, '0')}–${String(win.endHour).padStart(2, '0')})`}

@@ -36,6 +36,7 @@ import { doneLabel, markDoneAsPlanned, plannedEndMs, wontDoItem } from '../../..
 import { parseQuickAdd, type QuickAdd } from '../../../../shared/quickAdd';
 import { effectiveDraft, type PlanDraft, type PlanOverrides } from './PlanAddCard';
 import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 
 export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TOTAL }: NodeProps<TodoState, TodoConfig>) {
@@ -47,6 +48,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
   const [inputFocused, setInputFocused] = useState(false);
   // phone-web F3b — on a phone the add row waits behind a green + and closes after each add.
   const phoneAdd = usePhoneAdd();
+  // phone-web F3c — on a phone the name row is the page's title row.
+  const phoneTop = usePhoneTop();
   const [pendingName, setPendingName] = useState('');
   const [durationValue, setDurationValue] = useState('');
   const [durationInvalid, setDurationInvalid] = useState(false);
@@ -813,11 +816,11 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         <div className="krnl-node-header kw-head">
           <span data-testid="todo-header" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <span className="kw-dot" style={{ color: 'var(--cyan)', background: 'var(--cyan)' }} />
-            <WindowName>Todos</WindowName>
-            <span className="kw-ctx" data-testid="todo-open-count">{undoneCount}</span>
+            <WindowName phoneSub={<>{undoneCount} open{overdueCount > 0 ? <>, <b className="kw-page-warn">{overdueCount} overdue</b></> : null}</>}>Todos</WindowName>
+            {!phoneTop && <span className="kw-ctx" data-testid="todo-open-count">{undoneCount}</span>}
             {/* PR8 — overdue count badge in rust. Only visible when at least
                 one undone item's scheduled-end has passed. */}
-            {overdueCount > 0 && (
+            {overdueCount > 0 && !phoneTop && (
               <span
                 data-testid="todo-overdue-badge"
                 style={{
@@ -839,6 +842,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           {/* One Done list (engagement.md F7): no "archive" step in the UI.
               Today's done items sit in "Done today"; earlier days fold below.
               `todo.archiveDone` stays for the CLI. */}
+          <PhoneTopEnd />
         </div>
 
         {/* Item list */}

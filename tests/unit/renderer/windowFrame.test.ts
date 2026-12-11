@@ -255,8 +255,9 @@ describe('The window standard: one header, time row and footer (owner pick, 2026
     expect(css).toContain('.kw-action { height: 34px; border: 0;');
   });
   it('a header is the name, then one fact: Todos and Habits no longer put the fact inside the name', () => {
-    expect(read('components/nodes/TodoNode/index.tsx')).toContain('<WindowName>Todos</WindowName>');
-    expect(read('components/nodes/HabitNode/index.tsx')).toContain('<WindowName>Habits</WindowName>');
+    // The name is just the name (a phone's one line under it is a separate prop, phone-web F3c).
+    expect(read('components/nodes/TodoNode/index.tsx')).toMatch(/>Todos<\/WindowName>/);
+    expect(read('components/nodes/HabitNode/index.tsx')).toMatch(/>Habits<\/WindowName>/);
   });
   it('the slot badge over a window header in the Free layout is not drawn', () => {
     expect(read('components/nodes/MotherFrame/index.tsx')).toContain('const SHOW_SLOT_BADGE: boolean = false;');

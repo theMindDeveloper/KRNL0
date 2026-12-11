@@ -18,6 +18,8 @@ import { useEasyMode } from '../../../store/uiMode';
 import { calendarLayersOf } from './types';
 import { YearView } from './YearView';
 import { OtherCalendarsCard } from './OtherCalendars';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
+import { CalPhoneContext, type CalTop } from './phoneTop';
 
 export function CalendarNode({
   node,
@@ -59,6 +61,27 @@ export function CalendarNode({
     if ((config.view === 'week' || config.view === 'day') && weekMenu.current) weekMenu.current(x, y);
     else setOwnMenu({ x, y });
   };
+  // phone-web F3c — on a phone the top row says the date the view shows (each
+  // view tells it), and the view switch sits between the view's own arrows.
+  const phone = usePhoneTop();
+  const [top, setTop] = useState<CalTop | null>(null);
+  const viewSwitch = (
+    <span className="kw-views nodrag" role="tablist" aria-label="Calendar view" data-testid="calendar-view-switch">
+      {(['day', 'week', 'month', 'year'] as const).map((view) => (
+        <button
+          key={view}
+          type="button"
+          role="tab"
+          aria-selected={config.view === view}
+          data-testid={`calendar-view-${view}`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => onCommand('calendar.setView', { view })}
+        >
+          {view}
+        </button>
+      ))}
+    </span>
+  );
 
   // Placeholder body — replaced by real views in Slices 2/3/4.
   const renderBody = () => {
@@ -117,24 +140,16 @@ export function CalendarNode({
       {/* window-frame.md — the standard header: name, then the views. */}
       <div className="krnl-node-header kw-head">
         <span className="kw-dot" style={{ background: 'var(--cyan)' }} />
-        <WindowName>Calendar</WindowName>
+        <WindowName phoneTitle={top?.title} phoneSub={top?.sub}>Calendar</WindowName>
         <span className="kw-sp" />
-        <span className="kw-views nodrag" role="tablist" aria-label="Calendar view" data-testid="calendar-view-switch">
-          {(['day', 'week', 'month', 'year'] as const).map((view) => (
-            <button
-              key={view}
-              type="button"
-              role="tab"
-              aria-selected={config.view === view}
-              data-testid={`calendar-view-${view}`}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={() => onCommand('calendar.setView', { view })}
-            >
-              {view}
-            </button>
-          ))}
-        </span>
-        <button
+        {!phone && viewSwitch}
+        {phone && (
+          <PhoneTopEnd
+            before={top?.away ? <button type="button" className="m-round m-round--chip nodrag" data-testid="calendar-phone-today" onClick={(e) => { e.stopPropagation(); top.toToday(); }}>Today</button> : null}
+            options={{ label: 'Calendar options', open: (a) => { const r = a.getBoundingClientRect(); openMenu(r.right - 220, r.bottom + 6); } }}
+          />
+        )}
+        {!phone && <button
           ref={menuBtn}
           type="button"
           className="kw-btn nodrag"
@@ -146,7 +161,7 @@ export function CalendarNode({
           onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 200, r.bottom + 4); }}
         >
           <MenuIcon name="list" size={12} />
-        </button>
+        </button>}
       </div>
       {ownMenu && (
         <ContextMenu
@@ -193,7 +208,9 @@ export function CalendarNode({
 
       {/* View placeholder body */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {renderBody()}
+        <CalPhoneContext.Provider value={phone ? { switcher: viewSwitch, publish: setTop } : null}>
+          {renderBody()}
+        </CalPhoneContext.Provider>
       </div>
 
     </MotherFrame>

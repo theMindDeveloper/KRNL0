@@ -498,3 +498,64 @@ html[data-dock="tonal"] .m-shell--tablet .kw-head { height: 46px; padding-left: 
 @media (max-height: 700px) { .m-today-a__clock { min-height: 300px; } }
 /* The narrowest phones (320 px): a 12 px edge, so the Clock's date row fits. */
 @media (max-width: 340px) { .m-today-a { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); } }
+
+/* ── The phone's top (phone-web F3c; owner pick 2026-12-11, docs/design/phone-top)
+   One system for every window: two rows at most. Row 1 says what you are
+   looking at (a title and one line) and ends in round 36 px buttons only: a
+   chip when there is one (Today, a range), the board, the gear. Row 2 is the
+   window's one switch, full width, in the same rounded fill, with round arrows
+   beside it when the window moves in time. No app line, no window-name row:
+   the island names the view. The iPad and the sideways dock are unchanged. */
+.m-round {
+  flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 18px;
+  background: var(--paper-2); color: var(--ink-2); display: grid; place-items: center; cursor: pointer;
+  font: 500 13px/1 var(--font-read, var(--font-sans));
+}
+.m-round--chip { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--ink); white-space: nowrap; }
+.m-top-end { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.m-top-end .krnl-sync-badge { height: 36px !important; padding: 0 12px !important; margin: 0 !important; border-radius: 18px !important; background: var(--paper-2) !important; }
+
+/* Row 1: a window's name row is the page's title row (under the notch). */
+.m-shell--phone .m-fill .mother-frame { padding-top: env(safe-area-inset-top) !important; }
+html .m-shell--phone .m-fill .kw-head {
+  height: auto !important; min-height: 52px; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0;
+  padding: 0 12px 0 16px !important; border-bottom: 0 !important; background: transparent !important;
+}
+.m-shell--phone .m-fill .kw-head .kw-dot, .m-shell--phone .m-fill .kw-head > .kw-sp { display: none; }
+.m-shell--phone [data-testid="todo-header"] { flex: 1 1 0; min-width: 0; }
+.m-shell--phone .kw-title--page {
+  display: flex; flex-direction: column; justify-content: center; flex: 1 1 0; min-width: 0; min-height: 52px;
+  text-transform: none; letter-spacing: 0; overflow: hidden;
+}
+.m-shell--phone .kw-page-t { font: 650 21px/1.2 var(--font-read, var(--font-sans)); letter-spacing: -0.015em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-shell--phone .kw-page-s { margin-top: 1px; font: 400 13px/1.3 var(--font-read, var(--font-sans)); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kw-page-warn { font-weight: 500; color: color-mix(in srgb, var(--rust) 78%, var(--ink)); }
+
+/* Row 2: a switch in the name row moves under it, full width (Habits). */
+.m-shell--phone .m-fill .kw-head > .kw-views { order: 10; flex: 1 1 100%; margin: 0 0 8px !important; }
+/* One shape for every switch: 36 px, round, the same fill; the chosen one lifted. */
+html .m-shell--phone .m-fill :is(.kw-head, .kw-range) .kw-views { height: 36px !important; padding: 3px !important; gap: 0 !important; border: 0 !important; border-radius: 18px !important; background: var(--paper-2) !important; display: flex; }
+html .m-shell--phone .m-fill :is(.kw-head, .kw-range) .kw-views > button {
+  flex: 1 1 0; min-width: 0; height: 30px !important; line-height: 30px !important; padding: 0 6px !important; border-radius: 15px !important;
+  font-size: 13.5px !important; text-transform: capitalize; letter-spacing: 0 !important;
+}
+/* Row 2 of a window that moves in time (the Calendar): round arrows around the switch. */
+html .m-shell--phone .m-fill .kw-range { height: 44px !important; padding: 0 16px 8px !important; gap: 8px !important; border: 0 !important; background: transparent !important; justify-content: flex-start !important; }
+html .m-shell--phone .m-fill .kw-range > .kw-views { flex: 1 1 auto; }
+html .m-shell--phone .m-fill .kw-range > .kw-btn:has(> svg:only-child) { width: 36px !important; min-width: 36px !important; height: 36px !important; padding: 0 !important; border-radius: 18px !important; background: var(--paper-2) !important; color: var(--ink-2); }
+/* Insights: its chapters are row 2, in the same shape; the totals live in the chapters. */
+html .m-shell--phone .an-toolbar { padding: 0 16px 8px !important; }
+html .m-shell--phone .an-toolbar .an-tot { display: none; }
+html .m-shell--phone .an-tabs { flex: 1 1 auto; height: 36px; padding: 3px; gap: 0; border-radius: 18px; background: var(--paper-2); }
+html .m-shell--phone .an-tabs button { flex: 1 1 0; min-width: 0; height: 30px; padding: 0 2px; border-radius: 15px; font-size: 13px; }
+
+/* Today: the date is the title row, with the board and the gear. */
+.m-shell--phone .m-today-a { padding-top: max(10px, env(safe-area-inset-top)); }
+.m-headline__row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.m-headline__row h1 { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+/* The canvas: the board and the gear float at its top right. */
+.m-float-top { position: absolute; z-index: 20; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+/* A window's own options panel opens under the phone's top, not over it. */
+.m-shell--phone .m-fill [data-habit-popover] { top: calc(env(safe-area-inset-top) + 100px) !important; right: 16px !important; border-radius: 14px !important; }
+/* The narrowest phones: Today's date steps down to the other pages' title size so the whole date fits beside the board and the gear. */
+@media (max-width: 359px) { .m-shell--phone .m-headline__row h1 { font-size: 21px; } }

@@ -24,6 +24,7 @@ import type { Habit, HabitSchedule, IsoDow } from '../HabitNode/types';
 import { LineGlyph } from '../../ui/LineGlyph';
 import { allDayOn, linksOf, partOnDay, type CalendarLink, type LinkedEvent } from '../../../../shared/calsync/types';
 import { LinkedEmptyHint, LinkedInfoCard, linkedLook } from './OtherCalendars';
+import { useCalPhoneTop } from './phoneTop';
 
 interface ScheduledTask {
   id: string;
@@ -164,6 +165,8 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
   const showHabits = config?.showHabits !== false && calendarLayersOf(state).habits;
   const cells = useMemo(() => buildMonthGrid(anchor), [state.anchorDate]);
   const monthLabel = formatMonthLabel(anchor);
+  // phone-web F3c — the phone's top row says the month; the view switch sits between the arrows.
+  const phoneSwitch = useCalPhoneTop(monthLabel, undefined, todayYMD.slice(0, 7) !== `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, '0')}`, () => onCommand('calendar.setAnchor', { date: todayYMD }));
   // Determine which month's days belong to this calendar page.
   const currentMonth = anchor.getMonth();
   const currentYear = anchor.getFullYear();
@@ -386,7 +389,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
         <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
           <LineGlyph name="chevronLeft" size={13} />
         </button>
-        <span data-testid="month-label" className="kw-range__label" style={{ minWidth: 110, textAlign: 'center' }}>{monthLabel}</span>
+        {phoneSwitch ?? <span data-testid="month-label" className="kw-range__label" style={{ minWidth: 110, textAlign: 'center' }}>{monthLabel}</span>}
         <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
           <LineGlyph name="chevron" size={13} />
         </button>

@@ -32,7 +32,8 @@ import { VIEW_CHAPTER, chapterOfCard, chaptersFor, isChapterCard, EASY_HIDDEN_CH
 import { AnalyticsSettings } from './AnalyticsSettings';
 import { AnalyticsChapter, type ChapterCtx } from './Chapters';
 import type { HabitInfo } from './charts';
-import { hm } from './kit';
+import { dMonth, hm } from './kit';
+import { PhoneChoiceChip, PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 import './analytics.css';
 
 const RANGE_PRESETS = [7, 30, 90, 365] as const;
@@ -138,24 +139,35 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
     narrow: rootSize.width > 0 && rootSize.width < 470,
   };
   const settingsOpen = state.settingsOpen ?? false;
+  // phone-web F3c — on a phone: "Insights" and its period in the title row, the
+  // range as one chip, the gear for these settings or the app's; the chapters
+  // stay as row 2.
+  const phoneTop = usePhoneTop();
 
   return (
     <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle}>
       {/* Decision 59 — the header every window has: the dot, the name, the range at the right, settings last. */}
       <div className="krnl-node-header an-head-row kw-head" style={titlebarStyle}>
         <span className="kw-dot" style={dotStyle} aria-hidden />
-        <WindowName>Analytics</WindowName>
+        <WindowName phoneTitle="Insights" phoneSub={`${dMonth(range.start)} to ${dMonth(range.end)}`}>Analytics</WindowName>
         <span className="kw-sp" />
-        <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch">
+        {phoneTop && (
+          <PhoneTopEnd
+            before={<PhoneChoiceChip label={`${rangeDays} days`} ariaLabel={`Range: the last ${rangeDays} days`} testId="analytics-range-chip"
+              items={RANGE_PRESETS.map((days) => ({ label: `The last ${days} days`, on: rangeDays === days, onSelect: () => onCommand('analytics.setRangeDays', { days }) }))} />}
+            options={{ label: 'Insights options', open: () => onCommand('analytics.setSettingsOpen', { open: true }) }}
+          />
+        )}
+        {!phoneTop && <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch">
           {RANGE_PRESETS.map((days) => (
             <button key={days} type="button" data-testid={`analytics-range-${days}`} aria-pressed={rangeDays === days} title={`The last ${days} days`}
               onClick={(e) => { stop(e); onCommand('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
           ))}
-        </span>
-        <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn" aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
+        </span>}
+        {!phoneTop && <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn" aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
           onClick={(e) => { stop(e); onCommand('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
           {settingsOpen ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
-        </button>
+        </button>}
       </div>
 
       {/* Decision 74 — the second row: the chapters, then the range's Done and Focus. */}
