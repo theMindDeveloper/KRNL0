@@ -8,7 +8,7 @@
 import type { Pulse } from '../../../../shared/health/pulse';
 import { HIcon } from './icons';
 
-/** F65: a Bluetooth reading says "live"; Google's reading says how old it is. */
+/** F66: a Bluetooth reading says "live"; Google's reading says how old it is. */
 export const pulseWhen = (p: Pulse): string => (p.live ? 'live' : pulseAge(p.ageMin));
 export const pulseAge = (m: number): string => (m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} ago`);
 

@@ -80,7 +80,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F48 | **gcloud does steps 1 and 2.** When the gcloud tool is installed, the overview offers **Do steps 1 and 2 for me**: it makes a project `krnl0-health-xxxxxx`, turns on `health.googleapis.com`, and continues at step 3 with the console pages opened in that project. Not installed, signed out or a project limit each read as one plain sentence. |
 | F49 | **Connect and the first sync.** The last screen explains Google's "not verified" page (Advanced, then Go to KRNL0, allow every box) and has **Connect**. After it the window says it is reading the last 14 days with a moving bar, and the views take over as soon as the first day is stored. Every failure is a plain sentence (not set up, sign-in not finished, no Fitbit data on this account yet, a box not ticked, Google not answering), never the technical message. |
 | F50 | **CLI parity.** `krnl health setup` prints the same six steps with their pages and what to type; `krnl health setup --gcloud` does steps 1 and 2; `--find` and `--client` take the key; `krnl health connect own` connects. |
-| F51 | **Live heart rate** (owner, 2026-12-11). The newest heart rate Google has, in bpm, shows beside the watch in Now (with a session and without), with the last hour as a sparkline and its age ("4 min ago"); the device card has it as a line. It is never shown as live: Google has the minutes only after the watch syncs through the phone, so the age is always written, and nothing pulses. Older than 12 hours, it is not shown. It carries the same effort word as everything else (over your calm heart rate for that time of day). Narrow windows show it as one line under the session name. `krnl health now [--json]` gives the reading, its time, its age, the effort word and the last hour in the read envelope. *Amended by F65: while the watch sends over Bluetooth in a session, the reading is shown as "live" instead of an age.* |
+| F51 | **Live heart rate** (owner, 2026-12-11). The newest heart rate Google has, in bpm, shows beside the watch in Now (with a session and without), with the last hour as a sparkline and its age ("4 min ago"); the device card has it as a line. It is never shown as live: Google has the minutes only after the watch syncs through the phone, so the age is always written, and nothing pulses. Older than 12 hours, it is not shown. It carries the same effort word as everything else (over your calm heart rate for that time of day). Narrow windows show it as one line under the session name. `krnl health now [--json]` gives the reading, its time, its age, the effort word and the last hour in the read envelope. *Amended by F66: while the watch sends over Bluetooth in a session, the reading is shown as "live" instead of an age.* |
 | F52 | **Labels fit any app font.** Card labels, pane titles and the strip's name take a second line instead of being cut; the day's date is short in narrow windows; checked with the monospace app font at every size. |
 | F53 | **The sync button tells every sync** (owner, 2026-12-11). Any sync (Sync now, the 15-minute one, the 5-minute one while a session runs) turns the button lime with its arrows turning, says "Syncing since HH:MM" beside it in wide windows, and lights the watch; when it ends the button shows a check and "Synced HH:MM" for a few seconds, with no pop-up. A failed sync turns the button coral until the next one and says why in one plain sentence; hovering the button gives the last sync time, the newest reading's time and how often KRNL0 syncs. The main process sends `health:syncState` at each start and end. |
 | F54 | **Heart rate through the day, zoomable** (owner, 2026-12-11). Today's main chart switches between Your work and Heart rate. Heart rate draws the day minute by minute with your calm heart rate as a dashed line, sleep shaded and the sessions as a strip under it; drag across a stretch (a game, a lecture) to zoom to it, double-click or Whole day to go back; pointing reads the time, the bpm and the session. A short Station cell keeps the line and the times. `krnl health hr [DAY] [--from HH:MM] [--to HH:MM] [--json]` gives the lowest, average and highest heart rate of a stretch, when it peaked, the minutes well above calm and 10-minute averages. |
@@ -91,13 +91,14 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F59 | **A lighter routine sync.** The current UTC day's minutes are read from the last stored minute minus 60 minutes, not from midnight, and merged into the stored day (earlier minutes kept). Earlier days are read whole as before (yesterday until complete, back to the last day with heart rate, at most 7 days), nights from 3 to 4 nights back; `sync --days N` reads whole days. The parse counts count what was read. |
 | F60 | **How long a sync takes.** Each sync records its duration and its number of requests (`lastSyncMs`, `lastSyncRequests` in `health/state.json`); the sync button's hover and `krnl health status` show them ("took 2.4 s, 13 requests"). |
 | F61 | **Health files stay unencrypted, like board.json** (Decision 73 amendment). The CLI and the assistant read the files directly; an OS-keychain key is tied to the Windows account, so a new PC or a Windows reinstall would lose the coach log; the Google sign-in is already sealed. To protect the files at rest, turn on Windows Device encryption (BitLocker) or FileVault on a Mac. |
-| F62 | **Live heart rate over Bluetooth** (owner, 2026-12-11: true live heart rate in a session). While a study session runs, KRNL0 reads the watch's standard Bluetooth heart rate (GATT Heart Rate Service `0x180D`, Heart Rate Measurement `0x2A37`) about once a second, straight from the computer: nothing goes through the phone or Google. Web Bluetooth in the window, steered by the main process (`executeJavaScript` with a user gesture, the chooser answered in the main process, never the system chooser); "just works" pairing is confirmed for the watch KRNL0 connects to, a PIN is never guessed. The watch is remembered by id and by name (its address rotates). Research: [live-heart-rate-bluetooth.md](../research/live-heart-rate-bluetooth.md). |
-| F63 | **A guided setup**, only from the device card's **Live heart rate** line (Set up), in the Google Health setup's style: three steps with a progress bar and a picture each, no links. 1: in Google Health, Connections, Fitbit Air, Share heart rate, with Always visible on (a drawing of the three phone screens, the thing to tap ringed); a line on the battery cost. 2: pick the watch from an app-styled list of watches sharing heart rate nearby (one found: "Use this watch"); KRNL0 connects to test it and moves on by itself at the first reading; nothing after 25 s says what to check, a chosen watch silent for 20 s says to allow pairing. 3: done, with the reading live. The first reading remembers the watch and turns live heart rate on. |
-| F64 | **Only while a session runs.** KRNL0 connects when the timer runs and lets go on pause, a break or stop (also when the app opens with a session running). A dropped link is retried quietly (3, 5, 10, 20, then every 30 s); 15 s without a reading counts as dropped; a connect not up in 30 s is retried. Meanwhile, and whenever no reading came in the last 10 s, the window shows Google's reading with its age, with no message. The device card's line has an On/Off switch and a word: Live now, Looking for the watch, Reconnecting, Connects when a session starts, Off. |
-| F65 | **Live in Now.** The heart rate beside the watch (and its one-line form, and the device card's Heart rate line) shows the Bluetooth reading, the mean of the last 5 s, with "live" in place of an age and the last minute second by second as its line; nothing pulses. The effort now (the card, the watch light, the strip's word, the header watch) comes from the last 30 s of readings. The live chart draws the session's effort from the per-second readings (15-second steps, 30 after an hour) where it has them, Google's five-minute trace before that. Only these parts redraw as readings come. |
-| F66 | **No new store.** The per-second readings stay in memory for the session (at most 4 hours). Each finished minute with at least 10 readings is merged into `health/minutes/` as one value (mean, min, max, count), marked `ble`, only where Google has no minute; Google's minute replaces it when the phone syncs. The routine sync's "last stored minute" (F59) ignores `ble` minutes; a sync re-reads the day just before writing; nothing is written into demo data. A Bluetooth minute has no steps, so until Google's steps for it arrive the session's score counts it as still (a walk during the session counts as effort until the phone syncs). |
-| F67 | **CLI parity.** `krnl health live [status\|on\|off] [--json]` through the running app: the state, the watch, the newest bpm and its age; with the app closed, the setting and "nothing is read now". `krnl health live pick [NAME]` scans for a watch sharing heart rate whose name holds NAME (default fitbit), tests it and turns live heart rate on. `status` gives a heart rate, so an assistant needs the user's OK (F17); on, off and pick do not read. |
-| F68 | **A fake source for development.** A development build started with `KRNL0_FAKE_HR=1` reads a made-up, repeatable study heart rate instead of Bluetooth (`=drop` also drops the link 45 s after each connect, to watch the reconnect); the browser preview has the same through the real controller (`?live=on`, `?live=drop`). Never in a packaged build. |
+| F62 | **Sharp on a zoomed canvas** (owner, 2026-12-12: the window went blurry after zooming, again and again). Nothing in the Health window runs a compositor animation (canvas-smoothness F14, Decision 65): every blink, breath, spin, fade, press and the view switch animate registered custom properties (`--hw-a`, `--hw-s`, `--hw-ty`, `--hw-tx`, `--hw-r`, `--hw-fx`, `--hw-fy`) that opacity and transform only read; no `will-change`, `translateZ` or `backdrop-filter`; the view switch removes every animation and inline style when it ends. `tests/unit/renderer/healthNoLayers.test.ts` fails if a keyframe or transition names opacity, transform, rotate, scale, translate or filter again. |
+| F63 | **Live heart rate over Bluetooth** (owner, 2026-12-11: true live heart rate in a session). While a study session runs, KRNL0 reads the watch's standard Bluetooth heart rate (GATT Heart Rate Service `0x180D`, Heart Rate Measurement `0x2A37`) about once a second, straight from the computer: nothing goes through the phone or Google. Web Bluetooth in the window, steered by the main process (`executeJavaScript` with a user gesture, the chooser answered in the main process, never the system chooser); "just works" pairing is confirmed for the watch KRNL0 connects to, a PIN is never guessed. The watch is remembered by id and by name (its address rotates). Research: [live-heart-rate-bluetooth.md](../research/live-heart-rate-bluetooth.md). |
+| F64 | **A guided setup**, only from the device card's **Live heart rate** line (Set up), in the Google Health setup's style: three steps with a progress bar and a picture each, no links. 1: in Google Health, Connections, Fitbit Air, Share heart rate, with Always visible on (a drawing of the three phone screens, the thing to tap ringed); a line on the battery cost. 2: pick the watch from an app-styled list of watches sharing heart rate nearby (one found: "Use this watch"); KRNL0 connects to test it and moves on by itself at the first reading; nothing after 25 s says what to check, a chosen watch silent for 20 s says to allow pairing. 3: done, with the reading live. The first reading remembers the watch and turns live heart rate on. |
+| F65 | **Only while a session runs.** KRNL0 connects when the timer runs and lets go on pause, a break or stop (also when the app opens with a session running). A dropped link is retried quietly (3, 5, 10, 20, then every 30 s); 15 s without a reading counts as dropped; a connect not up in 30 s is retried. Meanwhile, and whenever no reading came in the last 10 s, the window shows Google's reading with its age, with no message. The device card's line has an On/Off switch and a word: Live now, Looking for the watch, Reconnecting, Connects when a session starts, Off. |
+| F66 | **Live in Now.** The heart rate beside the watch (and its one-line form, and the device card's Heart rate line) shows the Bluetooth reading, the mean of the last 5 s, with "live" in place of an age and the last minute second by second as its line; nothing pulses. The effort now (the card, the watch light, the strip's word, the header watch) comes from the last 30 s of readings. The live chart draws the session's effort from the per-second readings (15-second steps, 30 after an hour) where it has them, Google's five-minute trace before that. Only these parts redraw as readings come. |
+| F67 | **No new store.** The per-second readings stay in memory for the session (at most 4 hours). Each finished minute with at least 10 readings is merged into `health/minutes/` as one value (mean, min, max, count), marked `ble`, only where Google has no minute; Google's minute replaces it when the phone syncs. The routine sync's "last stored minute" (F59) ignores `ble` minutes; a sync re-reads the day just before writing; nothing is written into demo data. A Bluetooth minute has no steps, so until Google's steps for it arrive the session's score counts it as still (a walk during the session counts as effort until the phone syncs). |
+| F68 | **CLI parity.** `krnl health live [status\|on\|off] [--json]` through the running app: the state, the watch, the newest bpm and its age; with the app closed, the setting and "nothing is read now". `krnl health live pick [NAME]` scans for a watch sharing heart rate whose name holds NAME (default fitbit), tests it and turns live heart rate on. `status` gives a heart rate, so an assistant needs the user's OK (F17); on, off and pick do not read. |
+| F69 | **A fake source for development.** A development build started with `KRNL0_FAKE_HR=1` reads a made-up, repeatable study heart rate instead of Bluetooth (`=drop` also drops the link 45 s after each connect, to watch the reconnect); the browser preview has the same through the real controller (`?live=on`, `?live=drop`). Never in a packaged build. |
 
 ## Non-Functional Requirements
 
@@ -346,12 +347,16 @@ Feature: The Health window
     Then the health files are plain files beside the board, readable by the CLI
     And the docs tell me to turn on Device encryption or FileVault to protect them at rest
 
-  Scenario: F62 Live heart rate straight from the watch
+  Scenario: F62 Sharp after a zoom, while the light blinks
+    Given the Health window is on the Free canvas and a sync is running
+    When I zoom out and back in
+    Then the window is as sharp as at rest
+  Scenario: F63 Live heart rate straight from the watch
     Given Share heart rate is on for my Fitbit Air and live heart rate is set up
     When I start a session
     Then KRNL0 reads the watch's Bluetooth heart rate about once a second, without the phone or Google
 
-  Scenario: F63 Set up live heart rate step by step
+  Scenario: F64 Set up live heart rate step by step
     When I open the device card and press Set up beside Live heart rate
     Then step 1 shows the Google Health screens to Share heart rate with Always visible ringed
     And step 2 lists the watches sharing heart rate nearby in the app's own list
@@ -359,32 +364,32 @@ Feature: The Health window
     Then KRNL0 connects, and at the first reading moves to step 3 with my heart rate live
     And live heart rate is on
 
-  Scenario: F64 Only while a session runs, and quiet when the link drops
+  Scenario: F65 Only while a session runs, and quiet when the link drops
     Given live heart rate is on
     When the timer runs, KRNL0 connects; when I pause, take a break or stop, it lets go of the watch
     When the link drops during the session
     Then Now shows Google's reading with its age, without a message
     And KRNL0 connects again by itself, and Now is live again
 
-  Scenario: F65 Live in Now
+  Scenario: F66 Live in Now
     Given the watch is sending
     Then the heart rate beside the watch says "live" instead of an age
     And the effort now and the watch light come from the last 30 seconds
     And the session chart draws the effort from the per-second readings
 
-  Scenario: F66 One value per minute, Google's wins
+  Scenario: F67 One value per minute, Google's wins
     Given a session read over Bluetooth from 10:00 to 10:50 and Google has nothing after 09:58
     Then the minutes 10:00 to 10:49 are stored, marked as Bluetooth
     When the phone syncs later
     Then the routine sync still reads from 08:58, and Google's minutes replace the Bluetooth ones
 
-  Scenario: F67 The CLI
+  Scenario: F68 The CLI
     When I run "krnl health live"
     Then it says whether live heart rate is on, which watch, its state and the newest bpm
     And "krnl health live off" turns it off, "krnl health live pick Fitbit" picks the watch
     And an assistant asking "krnl health live" needs my OK first
 
-  Scenario: F68 Try it without a watch
+  Scenario: F69 Try it without a watch
     Given a development build started with KRNL0_FAKE_HR=1
     Then the setup finds "Google Fitbit Air" and Now shows a made-up live heart rate
 

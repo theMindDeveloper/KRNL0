@@ -1,5 +1,5 @@
 /**
- * The live heart rate setup (health-biometrics F63), in the style of the
+ * The live heart rate setup (health-biometrics F64), in the style of the
  * Google Health setup: one step at a time with a picture, Back / Next and a
  * progress bar, no links. 1: turn on Share heart rate in the Google Health app
  * (Always visible on). 2: pick the watch from an app-styled list of watches

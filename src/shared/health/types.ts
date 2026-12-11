@@ -25,7 +25,7 @@ export interface MinuteDay {
   hrv: Array<number | null>;
   /** Share (0–1) of the minute's heart-rate samples Google marked as moving (motion context); absent on older files. */
   move?: Array<number | null>;
-  /** F66: 1 where the minute's heart rate was read over Bluetooth during a session (Google had none yet); absent on older files. */
+  /** F67: 1 where the minute's heart rate was read over Bluetooth during a session (Google had none yet); absent on older files. */
   ble?: Array<number | null>;
   /** Synthetic (krnl health demo, F16). */
   demo?: boolean;
@@ -110,7 +110,7 @@ export interface HealthState {
   assistantAt?: string;
   /** Data came from krnl health demo. */
   demo?: boolean;
-  /** F62: live heart rate over Bluetooth: turned on, and the watch picked in the guided setup. */
+  /** F63: live heart rate over Bluetooth: turned on, and the watch picked in the guided setup. */
   live?: { on: boolean; device?: { id: string; name: string } };
 }
 

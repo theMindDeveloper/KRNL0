@@ -12,8 +12,15 @@
 //     every view, see `.hw-hslot`).
 //
 // FLIP for the watch: measured before the switch (snapOf), played from there
-// after it (playSwitch). Only transform and opacity animate. On the Free canvas
-// the window is drawn at the canvas zoom, so screen distances are divided by it (k).
+// after it (playSwitch). On the Free canvas the window is drawn at the canvas
+// zoom, so screen distances are divided by it (k).
+//
+// No GPU layers (canvas-smoothness F14, health-biometrics F62): an opacity or
+// transform animation runs on the compositor and gives its element a layer drawn
+// at the zoom of that moment, so the window went soft after a zoom. Here the
+// animations move registered custom properties (--hw-a, --hw-fx, --hw-fy, --hw-s,
+// see health.css) on the main thread; opacity and transform only read them, and
+// every inline style and animation is removed when the switch ends.
 
 export type FlipSnap = {
   root: DOMRect;
@@ -53,8 +60,16 @@ export function playSwitch(root: HTMLElement, body: HTMLElement | null, from: Fl
   const rr = root.getBoundingClientRect();
   const k = root.offsetWidth > 0 ? rr.width / root.offsetWidth : 1;
   const anims: Animation[] = [];
-  const play = (el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions): void => {
-    if (el) anims.push(el.animate(frames, { fill: 'backwards', ...opts }));
+  const styled: Array<[HTMLElement, string[]]> = [];
+  /** Give an element style that reads the animated custom properties; removed at the end. */
+  const read = (el: HTMLElement, props: Record<string, string>): void => {
+    styled.push([el, Object.keys(props)]);
+    for (const [k, v] of Object.entries(props)) el.style.setProperty(k, v);
+  };
+  const fade = (el: Element | null | undefined, from: number, to: number, opts: KeyframeAnimationOptions): void => {
+    if (!(el instanceof HTMLElement)) return;
+    read(el, { opacity: 'var(--hw-a)' });
+    anims.push(el.animate([{ '--hw-a': String(from) }, { '--hw-a': String(to) }] as Keyframe[], { fill: 'backwards', ...opts }));
   };
   const watch = root.querySelector<HTMLElement>(WATCH);
   const flies = !!watch && !!from.watch && from.watch.width > 0;
@@ -76,30 +91,40 @@ export function playSwitch(root: HTMLElement, body: HTMLElement | null, from: Fl
       height: `${from.rowRect.height / k}px`,
     });
     root.appendChild(ghost);
-    play(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 70, easing: 'linear', fill: 'forwards' });
+    fade(ghost, 1, 0, { duration: 70, easing: 'linear', fill: 'forwards' });
   }
 
   // The new top row and the content fade in on the spot (the strip's watch is left to its flight).
   const row = root.querySelector<HTMLElement>(ROW);
   if (row) {
     const parts = row.classList.contains('hw-strip') ? Array.from(row.querySelectorAll(':scope > :not(.hw-strip-air)')) : [row];
-    for (const p of parts) play(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 40, easing: 'ease-out' });
+    for (const p of parts) fade(p, 0, 1, { duration: 140, delay: 40, easing: 'ease-out' });
   }
-  play(body, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 40, easing: 'ease-out' });
+  fade(body, 0, 1, { duration: 150, delay: 40, easing: 'ease-out' });
 
   // The watch: the one thing that travels.
   if (watch && flies && from.watch) {
     const to = watch.getBoundingClientRect();
     if (to.width > 0 && (Math.abs(to.left - from.watch.left) > 1 || Math.abs(to.top - from.watch.top) > 1)) {
       watch.style.zIndex = '8';
-      play(watch, [
-        { transformOrigin: '0 0', transform: `translate(${(from.watch.left - to.left) / k}px, ${(from.watch.top - to.top) / k}px) scale(${from.watch.width / to.width})` },
-        { transformOrigin: '0 0', transform: 'none' },
-      ], { duration: FLY, easing: MOVE });
+      read(watch, { 'transform-origin': '0 0', transform: 'translate(var(--hw-fx), var(--hw-fy)) scale(var(--hw-s))' });
+      anims.push(watch.animate([
+        { '--hw-fx': `${(from.watch.left - to.left) / k}px`, '--hw-fy': `${(from.watch.top - to.top) / k}px`, '--hw-s': String(from.watch.width / to.width) },
+        { '--hw-fx': '0px', '--hw-fy': '0px', '--hw-s': '1' },
+      ] as Keyframe[], { duration: FLY, easing: MOVE, fill: 'backwards' }));
     }
   }
 
-  const done = (): void => { ghost?.remove(); if (watch) watch.style.zIndex = ''; };
+  // the end: nothing of the switch stays (no animation, no inline style, no picture of the old row)
+  let ended = false;
+  const done = (): void => {
+    if (ended) return;
+    ended = true;
+    anims.forEach((a) => a.cancel());
+    for (const [el, props] of styled) for (const k of props) el.style.removeProperty(k);
+    ghost?.remove();
+    if (watch) watch.style.zIndex = '';
+  };
   const t = window.setTimeout(done, FLY + 60);
-  return () => { window.clearTimeout(t); anims.forEach((a) => a.cancel()); done(); };
+  return () => { window.clearTimeout(t); done(); };
 }

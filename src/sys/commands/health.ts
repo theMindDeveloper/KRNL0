@@ -45,7 +45,7 @@ const READS = new Set(['brief', 'now', 'hr', 'days', 'sessions', 'session', 'day
 
 /** F17 — the assistant may read health data only after the user said yes, once. */
 function assistantGate(ctx: HealthCtx, sub: string | undefined, args: readonly string[] = []): SysResult | null {
-  // F67: `health live` (status) gives a heart rate, so it is a read too
+  // F68: `health live` (status) gives a heart rate, so it is a read too
   const reads = !!sub && (READS.has(sub) || (sub === 'live' && (positional(args)[0] ?? 'status') === 'status'));
   if (!ctx.byAssistant || !reads) return null;
   const st = new HealthStore(healthDirOf(ctx.boardPath)).readState();
@@ -524,7 +524,7 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
     }
 
     case 'live': {
-      // F67: live heart rate over Bluetooth, through the running app (the radio lives in the window)
+      // F68: live heart rate over Bluetooth, through the running app (the radio lives in the window)
       const [op = 'status', ...rest] = positional(args);
       if (op !== 'status' && op !== 'on' && op !== 'off' && op !== 'pick') return { ok: false, message: 'health live [status|on|off|pick [NAME]] [--json]' };
       if (!ctx.health?.live) {

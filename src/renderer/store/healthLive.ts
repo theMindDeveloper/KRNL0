@@ -1,5 +1,5 @@
 // Live heart rate over Bluetooth, the window's half (health-biometrics
-// F62-F68). Installed once for the whole app, not in the Health window: the
+// F63-F69). Installed once for the whole app, not in the Health window: the
 // window can be hidden while a session runs.
 //
 //  1. Tells the main process whether the timer runs (it connects on running

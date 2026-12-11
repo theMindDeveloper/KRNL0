@@ -1,4 +1,4 @@
-/** health-biometrics F67 — `krnl health live` (hard rule 8): on, off, status (the newest bpm), pick. */
+/** health-biometrics F68 — `krnl health live` (hard rule 8): on, off, status (the newest bpm), pick. */
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'fs';
 import { join } from 'path';

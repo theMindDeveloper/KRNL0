@@ -1,4 +1,4 @@
-// Live heart rate over Bluetooth (health-biometrics F62-F68): the one owner of
+// Live heart rate over Bluetooth (health-biometrics F63-F69): the one owner of
 // its state. It decides when to hold the watch (a session runs, or the guided
 // setup tests it), keeps the session's per-second readings in memory, stores
 // one value per minute in health/minutes/ (Google's own minute wins), and

@@ -76,7 +76,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // health-biometrics F45-F50: the guided own-project setup, and whether this build has the shared key
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [shared, setShared] = useState<boolean | null>(null);
-  // health-biometrics F62-F68: live heart rate over Bluetooth (its setup step, and what changes rarely)
+  // health-biometrics F63-F69: live heart rate over Bluetooth (its setup step, and what changes rarely)
   const [liveSetup, setLiveSetup] = useState<number | null>(null);
   const liveOn = useLiveOn();
   const liveStatus = useLiveHr((s) => s.view.status);
@@ -227,7 +227,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const syncTitle = sync?.running ? `Syncing since ${clock(sync.since)}…`
     : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}${data.state.lastSyncMs !== undefined ? ` (${syncCost(data.state).slice(3)})` : ''}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
-  // F65: while the watch sends over Bluetooth, the effort now comes from its last 30 seconds
+  // F66: while the watch sends over Bluetooth, the effort now comes from its last 30 seconds
   const nowLoad = liveLoad ?? liveNow?.now ?? null;
   // the setup shows until the first sync has stored something (then the views take over)
   // (also when signed out with stored days or demo data: the device card's Own project opens it)
@@ -605,13 +605,13 @@ function Breather(): JSX.Element {
   );
 }
 
-/** F65: the device card's word for live heart rate. */
+/** F66: the device card's word for live heart rate. */
 function liveWords(status: string, on: boolean): string {
   if (!on) return 'Off';
   return status === 'live' ? 'Live now' : status === 'searching' ? 'Looking for the watch' : status === 'lost' ? 'Reconnecting' : 'Connects when a session starts';
 }
 
-/** The live chart with the watch's per-second readings (F65); only it redraws as they come. */
+/** The live chart with the watch's per-second readings (F66); only it redraws as they come. */
 function LiveChartLive({ start, baseline, ...rest }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Parameters<typeof LiveChart>[0]['onRead']; start: number | null; baseline: BaselineSummary | null }): JSX.Element {
   const fine = useLiveTrace(start, baseline);
   return <LiveChart {...rest} fine={fine} />;

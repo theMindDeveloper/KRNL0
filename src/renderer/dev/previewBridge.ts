@@ -256,7 +256,7 @@ const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBo
 const syncMock: { state: { running: boolean; since: number; ok?: boolean; message?: string } | null; subs: Set<(s: unknown) => void> } = { state: null, subs: new Set() };
 const setupMock = { keyAt: 0, connectedAt: 0 };
 
-// health-biometrics F62-F68: live heart rate from the fake source, through the real controller.
+// health-biometrics F63-F69: live heart rate from the fake source, through the real controller.
 // `?live=on` has the watch picked and on (a session then reads it); `?live=drop` also drops the link 45 s in.
 const liveSubs = { view: new Set<(v: unknown) => void>(), sample: new Set<(v: unknown) => void>(), found: new Set<(v: unknown) => void>() };
 let liveState: HealthState = { v: 1, connected: true };

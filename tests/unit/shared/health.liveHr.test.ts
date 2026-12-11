@@ -1,4 +1,4 @@
-/** health-biometrics F62-F68 — live heart rate over Bluetooth: the pure parts. */
+/** health-biometrics F63-F69 — live heart rate over Bluetooth: the pure parts. */
 import { describe, it, expect } from 'vitest';
 import { calmAt, fakeBpm, foldLiveMinutes, liveStatusLine, livePulseOf, liveTraceOf, mergeLiveMinutes, OFF_VIEW, parseHrMeasurement, type LiveSample } from '../../../src/shared/health/liveHr';
 import { buildDay, emptyDay, lastStoredMinute, mergeDayFrom, resyncFrom, utcDayStart } from '../../../src/shared/health/minutes';
@@ -8,7 +8,7 @@ import type { MinuteDay } from '../../../src/shared/health/types';
 const MIN = 60_000;
 const baseline = (center: number): BaselineSummary => ({ ok: true, centerHr: center, spreadHr: 4, calmMinutes: 900, blocks: Array.from({ length: 6 }, () => ({ centerHr: center, spreadHr: 4, n: 150 })) } as unknown as BaselineSummary);
 
-describe('F62 the Heart Rate Measurement (0x2A37)', () => {
+describe('F63 the Heart Rate Measurement (0x2A37)', () => {
   it('reads an 8-bit rate', () => {
     expect(parseHrMeasurement(Uint8Array.from([0x00, 72]))).toEqual({ bpm: 72, contact: null, rr: [] });
   });
@@ -29,7 +29,7 @@ describe('F62 the Heart Rate Measurement (0x2A37)', () => {
   });
 });
 
-describe('F66 per-second readings into stored minutes', () => {
+describe('F67 per-second readings into stored minutes', () => {
   const t0 = Date.parse('2026-12-11T10:00:00Z');
   const secs = (from: number, n: number, bpm: (i: number) => number): LiveSample[] => Array.from({ length: n }, (_, i) => ({ t: from + i * 1000, bpm: bpm(i) }));
 
@@ -70,7 +70,7 @@ describe('F66 per-second readings into stored minutes', () => {
   });
 });
 
-describe('F66 the Google sync and Bluetooth minutes', () => {
+describe('F67 the Google sync and Bluetooth minutes', () => {
   const date = '2026-12-11';
   const a = utcDayStart(date);
   const withBle = (): MinuteDay => {
@@ -111,7 +111,7 @@ describe('F66 the Google sync and Bluetooth minutes', () => {
   });
 });
 
-describe('F64 F65 what the window draws', () => {
+describe('F65 F66 what the window draws', () => {
   const now = Date.parse('2026-12-11T10:30:00Z');
   const samples = Array.from({ length: 90 }, (_, i) => ({ t: now - (89 - i) * 1000, bpm: 70 + (i % 2) }));
 

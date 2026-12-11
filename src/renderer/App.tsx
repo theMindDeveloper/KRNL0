@@ -266,7 +266,7 @@ export function App() {
   useEffect(() => installTimeLogWriter(), []);
   // health-biometrics F57: a session starting or ending asks the main process for a Google Health sync
   useEffect(() => installHealthAutoSync(), []);
-  // health-biometrics F62-F68: live heart rate over Bluetooth while a session runs
+  // health-biometrics F63-F69: live heart rate over Bluetooth while a session runs
   useEffect(() => installHealthLive(), []);
 
   useEffect(() => {

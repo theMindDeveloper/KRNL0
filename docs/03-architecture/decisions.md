@@ -3205,7 +3205,7 @@ Sleep stages and the fixed "8 minutes" recovery line are gone, and the engine's 
 - **Not chosen.** *A native BLE module* (`@abandonware/noble`): needs WinUSB/Zadig on Windows or a WinRT build per Electron version. *Always connected*: costs battery for readings nobody looks at. *Storing per-second data*: a new store for little gain; the minute is what the analytics use.
 - **Untested on the real watch** (2026-12-12): a full session over Bluetooth, whether the Air asks to pair on Windows, whether the phone and the laptop can both hold it, the battery cost. The fake source and the browser preview tested the rest.
 
-Requirements: health-biometrics F62-F68.
+Requirements: health-biometrics F63-F69.
 
 ---
 

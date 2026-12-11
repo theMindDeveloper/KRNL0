@@ -1,4 +1,4 @@
-// The Bluetooth radio (health-biometrics F62-F68, research in
+// The Bluetooth radio (health-biometrics F63-F69, research in
 // docs/research/live-heart-rate-bluetooth.md). Web Bluetooth runs in the
 // window; this side answers Chromium's device chooser with an app-styled list
 // (never a native one) and starts every request from here with a user gesture

@@ -1,9 +1,9 @@
 /**
- * Live heart rate in the Health window (health-biometrics F64, F65). The
+ * Live heart rate in the Health window (health-biometrics F65, F66). The
  * Bluetooth reading changes every second, so only these small parts listen to
  * it: the readout beside the watch, its one-line form, the device card's line
  * and the live chart. When no reading came in the last 10 seconds they show
- * Google's reading with its age, without a word about it (F64).
+ * Google's reading with its age, without a word about it (F65).
  */
 
 import { useEffect, useMemo, useState } from 'react';

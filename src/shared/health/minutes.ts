@@ -114,7 +114,7 @@ export function buildDay(
     const keep = base.ble ? { hr: base.hr, hrMin: base.hrMin, hrMax: base.hrMax, hrN: base.hrN, ble: base.ble } : null;
     Object.assign(base, foldHeartRate(date, parts.hr));
     delete base.ble;
-    // F66: a Bluetooth minute stays where Google still has none
+    // F67: a Bluetooth minute stays where Google still has none
     if (keep) keepBle(base, keep, 0);
   }
   if (parts.steps) base.steps = foldSteps(date, parts.steps);
@@ -122,7 +122,7 @@ export function buildDay(
   return base;
 }
 
-/** F66: from minute `from` on, puts back the Bluetooth minutes of `prev` where `out` has no heart rate (Google's minute wins). */
+/** F67: from minute `from` on, puts back the Bluetooth minutes of `prev` where `out` has no heart rate (Google's minute wins). */
 function keepBle(out: MinuteDay, prev: Pick<MinuteDay, 'hr' | 'hrMin' | 'hrMax' | 'hrN' | 'ble'>, from: number): void {
   if (!prev.ble) return;
   const ble = out.ble ? [...out.ble] : nulls();
@@ -191,7 +191,7 @@ export const minuteIndex = (s: MinuteSeries, ms: number): number => Math.floor((
 /** F59: how far back a routine sync re-reads the current day: the last stored minute minus this. */
 export const RESYNC_OVERLAP_MIN = 60;
 
-/** The last minute of the day (0-1439) that has heart rate or steps from Google; null when none. Bluetooth minutes (F66) do not count: Google may still send the minutes under them. */
+/** The last minute of the day (0-1439) that has heart rate or steps from Google; null when none. Bluetooth minutes (F67) do not count: Google may still send the minutes under them. */
 export function lastStoredMinute(d: MinuteDay | null | undefined): number | null {
   if (!d) return null;
   for (let i = MINUTES_PER_DAY - 1; i >= 0; i--) if ((d.hr[i] != null && d.ble?.[i] !== 1) || d.steps[i] != null) return i;
@@ -231,7 +231,7 @@ export function mergeDayFrom(
   if (parts.steps) keys.push('steps');
   if (parts.hrv) keys.push('hrv');
   for (const k of keys) for (let i = from; i < MINUTES_PER_DAY; i++) out[k][i] = fresh[k][i] ?? null;
-  // F66: Bluetooth minutes Google does not have yet stay (Google's minute wins where it has one)
+  // F67: Bluetooth minutes Google does not have yet stay (Google's minute wins where it has one)
   if (parts.hr && prev.ble) keepBle(out, prev, from);
   if (parts.hr && (fresh.move || prev.move)) {
     const move = prev.move ? [...prev.move] : nulls();

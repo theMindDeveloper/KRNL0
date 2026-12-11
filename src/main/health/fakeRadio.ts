@@ -1,4 +1,4 @@
-// The fake heart-rate source (health-biometrics F68): a development build
+// The fake heart-rate source (health-biometrics F69): a development build
 // started with KRNL0_FAKE_HR=1 reads this instead of Bluetooth, so the setup,
 // the Now view and `krnl health live` can be tried without a watch.
 // KRNL0_FAKE_HR=drop also drops the link 45 s after each connect and refuses

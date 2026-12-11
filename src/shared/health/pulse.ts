@@ -21,7 +21,7 @@ export interface Pulse {
   spark: Array<number | null>;
   /** Over your calm heart rate for that time of day; null until there is a baseline. */
   effort: Effort | null;
-  /** Read over Bluetooth from the watch this second (F65): shown as "live", never with an age. */
+  /** Read over Bluetooth from the watch this second (F66): shown as "live", never with an age. */
   live?: boolean;
 }
 

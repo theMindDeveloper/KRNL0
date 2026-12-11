@@ -59,7 +59,7 @@ export interface HealthServiceDeps {
 export interface SyncState { running: boolean; since: number; ok?: boolean; message?: string; durationMs?: number; requests?: number }
 
 export class HealthService implements HealthPort {
-  /** F67: live heart rate over Bluetooth, set by ./index (it needs Electron). */
+  /** F68: live heart rate over Bluetooth, set by ./index (it needs Electron). */
   live?: HealthPort['live'];
   private readonly file: string;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -302,7 +302,7 @@ export class HealthService implements HealthPort {
         const hr = await fetchType('heartRate', parseHeartRate); if (hr) parts.hr = hr;
         const steps = await fetchType('steps', parseSteps); if (steps) parts.steps = steps;
         const hrv = await fetchType('hrv', parseHrv); if (hrv) parts.hrv = hrv;
-        // F66: read the day again, so Bluetooth minutes written while Google answered are kept
+        // F67: read the day again, so Bluetooth minutes written while Google answered are kept
         const latest = store.readDay(date) ?? prev;
         const day: MinuteDay = partial ? mergeDayFrom(date, parts, latest, a) : buildDay(date, parts, latest?.demo ? null : latest);
         if (dayHasData(day) || prev) { store.writeDay(day); summary.minuteDays++; }

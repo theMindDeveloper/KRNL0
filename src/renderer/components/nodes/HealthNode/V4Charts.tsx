@@ -82,7 +82,7 @@ const path = (pts: Array<[number, number]>): string => pts.map((p, i) => `${i ? 
 /**
  * NOW (F37): this session over the grey band of your usual session, and where a real break is due
  * (time on task: a heart-rate rise is not tiredness, so the break mark never comes from the curve).
- * F65: `fine` is the effort from the watch's per-second Bluetooth readings ([minutes in, load],
+ * F66: `fine` is the effort from the watch's per-second Bluetooth readings ([minutes in, load],
  * every 15-30 s); where it exists it replaces the five-minute trace from Google's minutes.
  */
 export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read | undefined; fine?: ReadonlyArray<[number, number]> }): JSX.Element {

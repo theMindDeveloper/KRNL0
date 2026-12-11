@@ -1,5 +1,5 @@
 /**
- * Pictures for the live heart rate setup (health-biometrics F63): the three
+ * Pictures for the live heart rate setup (health-biometrics F64): the three
  * phone screens of the Google Health app on the way to Share heart rate (the
  * thing to tap ringed in lime), and the watch talking to the laptop. Drawn in
  * SVG so they scale to any window size, light like a phone screen.

@@ -1,4 +1,4 @@
-/** health-biometrics F62-F68 — the live heart rate controller, the Bluetooth radio's glue and the page's radio. */
+/** health-biometrics F63-F69 — the live heart rate controller, the Bluetooth radio's glue and the page's radio. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync } from 'fs';
 import { join } from 'path';
@@ -30,7 +30,7 @@ function setup(opts: { picked?: boolean; on?: boolean } = {}) {
   return { store, live, radio, views };
 }
 
-describe('F62 F63 the live heart rate controller', () => {
+describe('F63 F64 the live heart rate controller', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-11T10:00:30Z')); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -151,7 +151,7 @@ describe('F62 F63 the live heart rate controller', () => {
   });
 });
 
-describe('F62 the Bluetooth radio', () => {
+describe('F63 the Bluetooth radio', () => {
   it('finds the remembered watch by id, else by name', () => {
     expect(matchDevice([{ id: 'X', name: 'Other' }, AIR], AIR)).toEqual(AIR);
     expect(matchDevice([{ id: 'ZZ', name: AIR.name }], AIR)).toEqual({ id: 'ZZ', name: AIR.name });

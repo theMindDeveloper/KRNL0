@@ -130,7 +130,7 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   return service;
 }
 
-// ── F62-F68: live heart rate over Bluetooth while a session runs ─────────────
+// ── F63-F69: live heart rate over Bluetooth while a session runs ─────────────
 
 function send(channel: string, payload: unknown): void {
   const w = getMainWindow();

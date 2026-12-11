@@ -102,7 +102,7 @@ contextBridge.exposeInMainWorld('krnl', {
   healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
   /** health-biometrics F57: a session started or ended, or the Health window opened (the main process decides whether to sync). */
   healthTrigger: (reason: 'start' | 'end' | 'open'): Promise<unknown> => ipcRenderer.invoke('health:trigger', reason),
-  /** health-biometrics F62-F68: live heart rate over Bluetooth (view, samples, found, on, off, scan, choose, endTest). */
+  /** health-biometrics F63-F69: live heart rate over Bluetooth (view, samples, found, on, off, scan, choose, endTest). */
   healthLive: (op: string, arg?: unknown): Promise<unknown> => ipcRenderer.invoke('health:live', op, arg ?? null),
   healthLiveReport: (msg: unknown): void => { ipcRenderer.send('health:liveReport', msg); },
   healthLiveSession: (running: boolean): void => { ipcRenderer.send('health:liveSession', running); },
