@@ -4217,6 +4217,16 @@ Typecheck clean; all tests pass (354 files).
 - Not done: the `analytics` health columns do not sync before reading.
 
 
+## [2026-12-11] — Health: the watch light is the real status dot, rendered in Blender (F56 amended)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/assets/health/head/` (head-off plus seven lit layers: calm, steady, high, vhigh, error, saved, sync), `src/renderer/components/nodes/HealthNode/{AirHead.tsx,health.css}`, `.design/health/blender/{fitbit_air.py,post_head.py}`, `docs/06-requirements/health-biometrics.md`
+
+**Summary:**
+- The owner rejected the CSS-drawn LED and the long bar. The light is now the watch's small round status dot, rendered in Blender (`--view head`, `AIR_LED` emitter behind the frosted window, `AIR_LED_SX` 2.4): an unlit render and one lit layer per colour at the same size; the current state's layer fades over the unlit one, blinks while syncing and swells in the breather.
+- Checked at 540x700, 430x474, 900x620 and 430x300, dark and light, on the Now watch and the header watch: every layer is the same size and lines up exactly; sync, saved, error, effort and breathing states switch the right layer.
+
 ## [2026-12-12] — Health: live heart rate over Bluetooth while a session runs (health-biometrics F62-F68)
 
 **Type:** Feature
