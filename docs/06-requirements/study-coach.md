@@ -118,6 +118,21 @@ Every kind is a research catalogue entry (R §4.3 to §4.8). Its **Says**, **Tri
 | F38 | **Settings.** Coach on or off (on by default, **O5**), the break nudge on or off, the muted list with Turn back on, a day off today, a crunch period, and one line saying that some nudges are held back to check they help (if **O3** is yes). |
 | F39 | **Tour.** The Timer tour (`pomo`) gains a step on the coach line under the face, the Health tour one on Patterns' "What the coach has suggested". Each makes sense with no suggestion showing ("When KRNL0 knows your days, an idea to try appears here"). |
 
+### Coach v2 in the Health window (built 2026-12-11)
+
+*Design: `.design/health/coach-v2.html` (owner, 2026-12-11: "build it"; it replaces coach-v1, rejected as "a small bubble at the bottom"). Owner on the box: "make it a fixed size and make sure the text inside it is not clipping." Supersedes the sketch in F35 to F38 for the Health window; the timer's own coach line (F35) waits for its own draft.*
+
+| # | Requirement |
+|---|---|
+| F45 | **A Coach view.** A fourth view beside Now, Today and Patterns (`HealthView` `coach`; `krnl health window --view coach`). It needs no watch: it is the one view shown when Google Health is not connected. Four solid cards (Learned, Trying, Helped, Next result) switch the section below. **Today's idea** is the day's one suggestion with its headline, what it rests on, and Try it / Not now / Why?; a block-length idea shows the last 20 blocks as dots (finished, finished and went on past the bell, stopped early). With no idea: "Nothing new today" or "Getting to know your days (day N of 14)". |
+| F46 | **What it learned** (`learnedOf`, `src/shared/coach/learned.ts`): up to five rules, each a comparison on your own data with two bars, its base ("Based on 38 blocks over 4 weeks") and how sure (Sure / Fairly sure / Checking, from a seeded permutation test): when your blocks run their course (windows with 10 blocks or more each, 10 points apart); your usual stretch against when a break is due (`breakRuleOf`); time taken against planned (5 tasks or more, 15 % off); blocks finished after nights of 7 hours or more against under 7 (watch; 5 days each); and a habit's new time while it is being tried. Never "best", never "stress". |
+| F47 | **What it is trying, and what came of each idea.** Every check with its title: an ABAB experiment as four week columns (its length, focus in finished blocks a day, which week is now, the weeks to come hatched); before / after and lots as two bars; a finished check's verdict as a chip (Helped / No clear difference / Seemed worse) and its words. History lists each idea offered (from the log's `shown` events, which keep the headline), what you did (tried, not now, turned off) and what came of it. Wide windows (780 px and up) show Trying beside Learned / History. |
+| F48 | **The coach service** (`src/main/coach/`, IPC `coach:get`): computes for the window's moment (open; in-block while a block runs, except in the Coach view, which is a natural moment of its own), writes the due events once (verdicts, `config.seen`, experiment weeks), runs due commands through the same `krnl` path as the terminal (`runSys`), and logs `shown` for what it returns, with the headline. The window answers through `krnl coach try|dismiss|rate` (sys:run), so the window and the CLI are one path. |
+| F49 | **The time-on-task ring** beside the watch in Now: minutes since the last real break (`LiveSession.stretch`) against when one is due (`breakAfter`), lime up to it and coral past it, "on task" / "break due" inside. The watch's light still shows effort. |
+| F50 | **The coach box in Now**, one fixed height in every state (72 px; 60 px at 520 px tall and under; 44 px at 360 and under), in this order: **break due** (SC-03; Take a break, Breathe), **rate the block** (a block of 10 minutes or more ended in the last 20 minutes and is not rated), **an idea** (the day's one; Try it, Not now), **an experiment's week** (its four weeks small; Open), **on track** (or "Getting to know your days"; Coach). Its words come in up to four lengths; the box shows the longest that fits, measured after every resize (`FitWords`), so no word is ever cut. Secondary buttons become icons at 500 px wide and under; at 360 px tall only the first line shows. |
+| F51 | **The block rating**: three equal one-tap choices (Hard, Okay, Good) that fill with their colour, then "Thanks". `krnl coach rate hard|okay|good` (rule 8) logs `rated` for the block that just ended; once per block. Ratings are kept for later checks (O9: research §7.5); v1 checks do not use them yet. |
+| F52 | **Narrow Station cells.** Four views fit the header down to 340 px: at 500 px wide and under Sync now moves to the device card (it is there already) and the tabs tighten; at 380 px and under the small header watch steps aside (the device button opens its card), the cards go two by two without icons, and the Coach panel's title gives way to its switch. |
+
 ## Non-Functional Requirements
 
 | # | Requirement |
@@ -465,6 +480,22 @@ Feature: Where it shows
     Given the coach is still learning
     When the Timer tour reaches the coach step
     Then it explains where ideas to try will appear
+
+Feature: Coach v2 in the Health window
+  Scenario: F45 Coach without a watch
+    Given Google Health is not connected
+    When I open Health and choose Coach
+    Then I see what the coach learned, what it is trying and what came of each idea
+
+  Scenario: F50 One height in every state
+    Given the Now view at 540x700, 430x474, 900x620 and 430x300, dark and light
+    When the box shows a break, a rating, an idea, an experiment or nothing new
+    Then the box keeps one height for that size and no word in it is cut off
+
+  Scenario: F51 One tap
+    Given a 25-minute block ended four minutes ago
+    When I press Good
+    Then it fills lime, says Thanks, and the coach log holds one rating for that block
 
 Feature: Speed
   Scenario: NF2 A year in under 50 ms
