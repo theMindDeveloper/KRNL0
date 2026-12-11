@@ -168,7 +168,7 @@
 @keyframes kw-card-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
 .kw-card button { transition: transform 90ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
 .kw-card button:active:not(:disabled) { transform: scale(0.97); }
-.kw-card button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 1px; }
+.kw-card button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .kw-card { animation: none; }
   .kw-card button { transition: none; }
@@ -333,3 +333,12 @@
 /* Settings › Clock › Sweep (SecondHand.tsx): the seconds hand over the dial, turned by the GPU. */
 .clock-sweep { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; transform-origin: 50% 50%; animation: krnl-clock-sweep 60s linear infinite; }
 @keyframes krnl-clock-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ── Nothing is cut at an edge (frame rule, owner 2026-12-11: "once and for
+   all fix the clipping") ───────────────────────────────────────────────────
+   Windows scroll and round their corners, so anything drawn outside an
+   element (a focus ring, a highlight, a glow) is cut by the nearest scrolling
+   or rounded parent. So a focus ring is always drawn inside its element, in
+   every window, card and on the phone and iPad. A highlight inside a picture
+   is drawn a stroke's width inside its cell for the same reason. */
+.mother-frame :focus-visible, .kw-card :focus-visible, .m-shell :focus-visible { outline-offset: -2px !important; }

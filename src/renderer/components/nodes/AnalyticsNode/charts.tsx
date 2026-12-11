@@ -180,7 +180,7 @@ export function LightBoard({ lines, best, compact, width: W, height: H, onRead }
     for (let d = 0; d < 7; d++) {
       const v = B.focus[d]![h]!, fr = v / peak, cy = aT + (d + 0.5) * rh;
       g.push(<circle key={`c${c}-${d}`} cx={f1(cx)} cy={f1(cy)} r={f1(v ? Math.max(2, maxR * Math.sqrt(fr)) : 1.6)} fill={v ? 'var(--an-focus)' : 'var(--an-line-2)'} fillOpacity={v ? (0.35 + 0.65 * fr).toFixed(2) : 1} />);
-      if (best && best.dow === d && best.hour === h) g.push(<circle key="best" cx={f1(cx)} cy={f1(cy)} r={f1(maxR + 1.5)} fill="none" stroke="var(--an-ink)" strokeWidth={1.2} />);
+      if (best && best.dow === d && best.hour === h) g.push(<circle key="best" cx={f1(cx)} cy={f1(cy)} r={f1(maxR + 0.8)} fill="none" stroke="var(--an-ink)" strokeWidth={1.2} />);
     }
     if (aB && h % 3 === 0) g.push(<text key={`x${c}`} x={f1(cx)} y={H - 3} textAnchor="middle" fontSize={TICK} fill="var(--an-ink-3)">{String(h).padStart(2, '0')}</text>);
   }

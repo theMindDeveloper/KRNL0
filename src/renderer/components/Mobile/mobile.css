@@ -20,7 +20,7 @@
 .m-shell * { scrollbar-width: none; }
 .m-shell *::-webkit-scrollbar { display: none; }
 .m-shell button { font-family: inherit; }
-.m-shell button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 2px; }
+.m-shell button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
 .m-shell ::selection { background: color-mix(in srgb, var(--acid) 35%, transparent); color: var(--ink); }
 
 .m-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
