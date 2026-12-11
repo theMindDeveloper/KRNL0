@@ -47,16 +47,17 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 
 | # | Requirement |
 |---|---|
-| F18 | **A window of its own.** A fixed window `mother-health` (like Analytics): Station toolbar toggle **Health**, Free canvas node (520 x 680), My layout, phone window slot, `krnl window show health`, `krnl show health`. Hidden by default in the Classic Station layout. Older boards get it by migration. |
+| F18 | **A window of its own.** A fixed window `mother-health` (like Analytics): Station toolbar toggle **Health**, Free canvas node (540 x 700), My layout, phone window slot, `krnl window show health`, `krnl show health`; `krnl health window --view … --range … --stage …` sets what it shows. Hidden by default in the Classic Station layout. Older boards get it by migration. |
 | F19 | **The frame standard.** Header: status dot, **Health**, the view switch **Day / Nights / Patterns**, Sync, Device and settings. Time row: the day (Day), the last 14 nights (Nights), 14 / 30 / 90 days (Patterns). No footer except when not connected. |
-| F20 | **Every view fits its window.** Rows add up to the window: no scrolling and no empty bands in the narrow (520) and wide (900) sizes. Wide windows put the chart on the left and the device and sessions on the right. |
+| F20 | **Every view fits its window.** Rows add up to the window: no clipping and no empty bands from a 300 px Station cell to a wide window. Wide windows (760 px and up) put the chart on the left and the device and sessions on the right. Short windows fold the device strip and put the stats in one row; long lists scroll inside their own panel; at 400 px and under the Day chart takes the height (every session stays a clickable label on it). Cards always fit whole. |
 | F21 | **Day.** The device panel (the Fitbit Air turning on the KRNL0-lime stage, name, last sync, battery, steps, heart rate now), four solid stat cards (Study, Load, Calm, Night), the heartline (5-minute heart rate, the calm line, each session's lift filled from calm to hot with its load badge, sleep and walks marked, a reading on hover), and the day's sessions (tag icon, time, length, bpm over calm, load pill). A session opens its card (5-minute bars, time, load, over calm, climb, came down after). |
 | F22 | **Nights.** Four stat cards (HRV, Resting, Sleep, Strained), 14 nights of sleep stages with the HRV line over its usual band and a readiness dot per night, and last night's reasons. |
 | F23 | **Patterns.** Four stat cards (Sessions, Load, Climbs at, Recovery), load by tag, where sessions start to climb (wide windows), and the findings with their confidence. |
 | F24 | **Not connected.** The Fitbit Air on the lime stage, one sentence, **Connect Google Health** and **Use my own Google project** (the six steps, each with Open, and the key file found in Downloads). |
-| F25 | **Device card.** The Fitbit Air, battery, last sync, band, account, **Sync now**, **Disconnect**. |
+| F25 | **Device card.** The Fitbit Air, battery, last sync, account, the assistant's access (**May read** / **Off**), the stage colour (Lime / Dark), **Sync now**, **Disconnect**. |
 | F26 | **The assistant's question (F17) in the window.** When the assistant asks for health data the Health window opens with the one-time card: what it reads, where it goes, **Allow** / **Not now**. |
 | F27 | **The device is a real render.** The Fitbit Air is a Blender model built from Google's product photos (`.design/health/blender/fitbit_air.py`), shown as a 36-frame turntable (24-frame close-up in the device strip) that turns slowly and follows a drag; still under reduced motion. |
+| F28 | **A guided tour.** `health` (Help, desktop only): the window, where to connect, the three views, what load and calm mean, and the assistant's question. Its steps make sense whether or not a watch is connected. |
 
 ## Non-Functional Requirements
 
@@ -166,4 +167,42 @@ Feature: Your data
   Scenario: F15 Forget
     When I run "krnl health forget --yes"
     Then the health folder is empty and status says nothing is stored
+
+Feature: The Health window
+  Scenario: F18 An older board gets the window, hidden
+    Given a board saved before the Health window
+    When it is opened
+    Then it has one window "mother-health", hidden in the Station
+    And "krnl window show health" shows it
+
+  Scenario: F18 The window from the terminal
+    When I run "krnl health window --view nights --range 90 --stage dark"
+    Then the Health window shows Nights over 90 nights on the dark stage
+    And "krnl health window --range 7" is refused
+
+  Scenario: F20 Every size fits
+    Given demo data
+    When the window is 300, 474 or 700 px tall, and 320 to 1200 px wide
+    Then no panel is cut off and nothing sits outside the window
+    And long lists scroll inside their own panel
+
+  Scenario: F21 A past day
+    Given demo data
+    When I press Earlier day
+    Then the date reads yesterday and the heartline shows yesterday's sessions, walking left out
+
+  Scenario: F24 Not connected
+    Given no Google account is connected
+    Then the window shows the Fitbit Air, Connect Google Health and Use my own Google project
+    And Use my own Google project lists the six steps, each with Open
+
+  Scenario: F25 Assistant access in the device card
+    Given I am connected
+    When I open the device card and pick Off under Assistant
+    Then "krnl health brief" run by an assistant is refused
+
+  Scenario: F28 The tour
+    When I start the Health tour from Help
+    Then it rings the window, the device button, the views and the stats in turn
+    And a part that is not shown yet (no views before connecting) rings the window instead
 ```

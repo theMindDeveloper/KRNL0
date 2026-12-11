@@ -3148,7 +3148,7 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 ## Decision 73 — Study biometrics: Google Health read into minutes, scored against your own calm (2026-12-10)
 
-**Status:** Proposed (backend built 2026-12-10; the window is the next step). Requirements: [health-biometrics.md](../06-requirements/health-biometrics.md).
+**Status:** Accepted (backend 2026-12-10; the Health window 2026-12-11). Requirements: [health-biometrics.md](../06-requirements/health-biometrics.md).
 
 **Context.** The owner wants a biometric tracker for study sessions: the Fitbit Air's heart, sleep and steps beside what KRNL0 knows about the work. The Fitbit Web API was turned off on 2026-11-02; its successor is the Google Health API (`health.googleapis.com/v4`). An unverified Google Cloud project is capped at 100 users for its whole life (Google: the cap "applies over the entire lifetime of the project, and it cannot be reset"), in Testing and in production; lifting the cap needs a paid third-party security review. In Testing, refresh tokens expire after 7 days. KRNL0 is open source and will not pay for verification now.
 
@@ -3169,4 +3169,12 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Privacy and Google's Limited Use rules.** Health data is stored on the device only. The in-app assistant reading `krnl health …` sends that text to the user's AI provider, which Google's User Data Policy counts as a transfer: allowed for a user-facing feature with the user's consent. So the assistant asks once (owner, 2026-12-10: "Yes, ask once"; F17): `bin/krnl.js` marks commands an AI assistant runs (Claude Code sets `CLAUDECODE`, other agents `AI_AGENT`), health reads from an assistant are refused until the user answers in the window or types `krnl health assistant allow`, and the answer is kept. A privacy guard, not a security wall. Still open: a privacy policy linked from the shared project's consent screen.
 
-**Consequences.** The shared mode serves at most 100 people ever; everyone else uses the own-app path, so it must stay easy. A Testing-mode project re-asks for sign-in every 7 days, so the guide says "In production". The window (a Health node or Analytics pages) is designed next on its own drafts.
+**Consequences.** The shared mode serves at most 100 people ever; everyone else uses the own-app path, so it must stay easy. A Testing-mode project re-asks for sign-in every 7 days, so the guide says "In production".
+
+**Amendment — the Health window (2026-12-11).** Health is its own fixed window (`mother-health`), not Analytics pages: the Analytics frontend is being redesigned apart, and health needs its own states (not connected, own-project steps, the assistant's question).
+- **Placement.** Free canvas 540 × 700 (fixed size, like the other mothers), My layout and Station (hidden by default, slot `bottom-right-pre`), phone window slot, toolbar toggle **Health**. Names: `health`, `watch`, `fitbit`. Older boards get it hidden by migration (`migrateAddHealthMother`).
+- **Data.** One IPC call, `health:data(date, rangeDays)`, returns state, report, the day's 5-minute curve and the nights' stages (`src/main/health/report.ts`; the day maths in `src/shared/health/dayDetail.ts`, shared with the dev preview). The window reloads on `health:changed` (after a sync or sign-out) and every minute.
+- **Views.** Day, Nights, Patterns. Container queries decide the layout from the window's own size: wide (760 px and up) puts the chart left and the device and sessions right; short windows fold the device strip, put the four stats in one compact row and let lists scroll inside their own panel; very short ones (400 px and under) give the chart the height, every session staying a clickable label on it. Cards (device, session, assistant, own project) fit whole at every size.
+- **The device.** A Blender render of the Fitbit Air (`.design/health/blender/fitbit_air.py`), black Obsidian band on the KRNL0-lime stage (owner's pick), shipped as WebP turntable frames.
+- **CLI.** `krnl health window [--view day|nights|patterns] [--range 14|30|90] [--stage lime|dark]` (rule 8).
+- **Tour.** `health` in Help (desktop only), written to make sense connected or not.
