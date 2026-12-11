@@ -4237,3 +4237,15 @@ Typecheck clean; all tests pass.
 - Size sweep in the browser preview with the header / footer / clipping audit: Station 1440 × 900, wide Calendar 1100, iPad 820 × 1180 and 1180 × 820, phone 375 × 812 (web build: Today, Calendar). One fault found and fixed: at iPad landscape the Calendar header (286 px) overflowed by 26 px; under 330 px it now hides its dot and the view key's caret.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Timer's time grows with the free height
+
+**Type:** Design fix (owner: "why is the number so small while it has so much place?")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,ObserveDash}.tsx`, `tests/unit/renderer/windowFrame.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** The time was sized from the window's width only (17 % up to 136 px). It now takes the smaller of a larger share of the width and the height left after the other rows, measured from those rows only. Checked in the browser preview (Tonal): 376 × 545 59 → 87 px, 540 × 540 → 128 px, 760 × 320 → 139 px with START 18 px clear, 300 × 420, Station 1440 × 900 in Sessions and Stopwatch, audit clean.
+
+Typecheck clean; all tests pass.

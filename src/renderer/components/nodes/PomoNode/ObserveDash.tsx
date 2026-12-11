@@ -37,7 +37,7 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
   if (digits === 'pill') {
     return (
       <div data-testid="pomo-timer-clock" style={{ display: 'flex', justifyContent: 'center', width: '100%', containerType: 'inline-size' }}>
-        <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1, fontSize: text.length > 5 ? 'clamp(40px, 12cqw, 100px)' : 'clamp(52px, 17cqw, 136px)', color: 'var(--ink)' }}>
+        <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1, fontSize: text.length > 5 ? 'clamp(40px, min(18cqw, var(--pomo-time-room, 108px) * 0.84), 180px)' : 'clamp(52px, min(25cqw, var(--pomo-time-room, 150px) * 0.84), 240px)', color: 'var(--ink)' }}>
           <PillTime text={text} />
         </div>
       </div>
@@ -56,8 +56,9 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
           zeros. The colon is two drawn dots centred on the digits: a typed ":"
           sits low beside large numerals. */}
       <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontFamily: 'var(--font-clock)', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1,
-        // Grows with the window, so a large window is not mostly empty; smaller once it shows hours.
-        fontSize: text.length > 5 ? 'clamp(44px, 14cqw, 112px)' : 'clamp(60px, 20cqw, 152px)', fontWeight: 500, letterSpacing: '-0.05em', color: 'var(--ink)' }}>
+        // Grows with the window's width and its free height (owner, 2026-12-11), so a
+        // large window is not mostly empty; smaller once it shows hours.
+        fontSize: text.length > 5 ? 'clamp(44px, min(20cqw, var(--pomo-time-room, 124px) * 0.9), 200px)' : 'clamp(60px, min(28cqw, var(--pomo-time-room, 168px) * 0.9), 260px)', fontWeight: 500, letterSpacing: '-0.05em', color: 'var(--ink)' }}>
         {segments ? <SegmentTime text={text} /> : parts.flatMap((p, k) => (k === 0 ? [<span key={`p${k}`}>{p}</span>] : [colon(k - 1), <span key={`p${k}`}>{p}</span>]))}
       </div>
     </div>

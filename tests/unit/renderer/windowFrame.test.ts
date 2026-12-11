@@ -215,7 +215,7 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(css).toContain('.kw-btn.clock-day-today {');
   });
   it('the Timer body fills its window in both layouts, so nothing is left empty under START', () => {
-    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0 }}>");
+    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0,");
   });
   it('a card shows a time range as "start – end" after the field, not a grey "to" before it', () => {
     const c = read('components/nodes/CalendarNode/EventCard.tsx');
@@ -384,7 +384,8 @@ describe('The Timer clock, the layout switch and a flat Analytics header (owner,
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
   it('the time is set in the clock font, grows with the window, and its colon is two drawn dots centred on the digits', () => {
     const d = read('components/nodes/PomoNode/ObserveDash.tsx');
-    expect(d).toContain("text.length > 5 ? 'clamp(44px, 14cqw, 112px)' : 'clamp(60px, 20cqw, 152px)'");
+    // Owner, 2026-12-11: the size follows the width and the free height (--pomo-time-room).
+    expect(d).toContain("text.length > 5 ? 'clamp(44px, min(20cqw, var(--pomo-time-room, 124px) * 0.9), 200px)' : 'clamp(60px, min(28cqw, var(--pomo-time-room, 168px) * 0.9), 260px)'");
     expect(d).toContain("alignItems: 'center', fontFamily: 'var(--font-clock)'");
     expect(d).toContain("'pomo-colon' : 'pomo-colon-h'} role=\"presentation\"");
     // Every colon is drawn, the one after the hours too (owner, 2026-11-21).
