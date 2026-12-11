@@ -1,5 +1,6 @@
 export type SysCommand =
   | { kind: 'health'; sub: string | undefined; args: string[] }
+  | { kind: 'coach'; sub: string | undefined; args: string[] }
   // Audit #52 — window actions that had no command (commands/window.ts).
   | { kind: 'window'; sub: 'list'; json: boolean }
   | { kind: 'window'; sub: 'show' | 'hide'; name: string | undefined }
@@ -1148,6 +1149,9 @@ export class SysParser {
 
     // Decision 73 — Google Health × study sessions (flags parsed in commands/health.ts).
     if (cmd === 'health') return { kind: 'health', sub, args: rest };
+
+    // Decision 75 — the study coach (flags parsed in commands/coach.ts).
+    if (cmd === 'coach') return { kind: 'coach', sub, args: rest };
 
     // Decision 29 — analytics reads
     if (cmd === 'analytics') {

@@ -68,6 +68,7 @@ import { themeShow, themeFrames } from './commands/theme';
 import { runHealth } from './commands/health';
 import { isAnalyticsRead, runAnalyticsRead } from './commands/analyticsReads';
 import { recapFromFile } from './commands/recap';
+import { runCoach } from './commands/coach';
 import type { HealthPort } from '../shared/health/port';
 import { resolveFrameStyleId } from '../shared/frameStyles';
 import type { ThemeCtx } from './commands/theme';
@@ -682,6 +683,9 @@ export class SysFacade {
 
     if (command.kind === 'health' && command.sub === 'window') {
       return windowCmd.healthWindowSet({ boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) }, command.args);
+    }
+    if (command.kind === 'coach') {
+      return runCoach({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), exec: (argv) => this.run(argv) }, command.sub, command.args);
     }
     if (command.kind === 'health') {
       return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}), ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.sub, command.args);

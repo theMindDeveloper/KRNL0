@@ -8,6 +8,7 @@ import { homedir } from 'os';
 import type { SysResult } from '../SysFacade';
 import type { HealthPort } from '../../shared/health/port';
 import { HealthStore, healthDirOf } from '../../main/health/store';
+import { forgetHealthInCoach } from '../../main/coach/store';
 import { findClientFile, loadHealthReport, localStart, type LoadedReport } from '../../main/health/report';
 import { queryTimeLog } from '../../main/persistence/timelog';
 import { foldTimeLog } from '../../shared/timelog';
@@ -401,7 +402,8 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
     case 'forget': {
       if (!has(args, 'yes')) return { ok: false, message: 'This deletes every stored heart-rate minute and night on this computer. Run `krnl health forget --yes` to go ahead.' };
       new HealthStore(healthDirOf(ctx.boardPath)).forget();
-      return { ok: true, message: 'Stored health data deleted.' };
+      forgetHealthInCoach(ctx.boardPath, ctx.now?.() ?? Date.now());
+      return { ok: true, message: 'Stored health data deleted (and the coach\'s health-based notes).' };
     }
 
     case 'demo': {

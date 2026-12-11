@@ -158,6 +158,28 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     ],
   },
   {
+    group: 'coach',
+    summary: 'The study coach: at most one idea a day from your own history, each checked on your data afterwards (Decision 75)',
+    subcommands: [
+      { name: 'now', usage: 'coach [now] [--json]', summary: "Today's suggestion, the break nudge if it applies, and any running check" },
+      { name: 'list', usage: 'coach list [--all] [--json]', summary: 'Suggestions; --all also says why every kind is silent' },
+      { name: 'why', usage: 'coach why <id|SC-xx> [--json]', summary: 'What a suggestion rests on: its numbers, window, grades and the commands that print them' },
+      { name: 'baselines', usage: 'coach baselines [--json]', summary: 'Your usual values: stretch without a break, blocks a day, hours a week, sleep' },
+      { name: 'history', usage: 'coach history [--range N] [--json]', summary: 'What the coach offered, what you did, and whether it helped' },
+      { name: 'explain', usage: 'coach explain [topic]', summary: 'Every threshold with its value and its source in the research' },
+      { name: 'brief', usage: 'coach brief [--json]', summary: "The assistant's entry: coverage, your usual, suggestions, silent ones and why, checks, rules" },
+      { name: 'try', usage: 'coach try <id>', summary: 'Try a suggestion (runs its action; block length starts a four-week experiment)' },
+      { name: 'dismiss', usage: 'coach dismiss <id> [--never]', summary: 'Not now, or with --never turn that kind off' },
+      { name: 'unmute', usage: 'coach unmute <SC-xx>', summary: 'Turn a kind back on' },
+      { name: 'experiment', usage: 'coach experiment start SC-02 --a N --b N | status | stop', summary: 'Alternate two block lengths week by week, then see which gave you more focus' },
+      { name: 'nudges', usage: 'coach nudges on|off', summary: 'The break nudge during a long stretch' },
+      { name: 'dayoff', usage: 'coach dayoff [YYYY-MM-DD]', summary: 'A day off: the coach stays quiet' },
+      { name: 'crunch', usage: 'coach crunch on --until YYYY-MM-DD | off', summary: 'An exam or deadline period: no suggestions about rest or long days' },
+      { name: 'onoff', usage: 'coach on|off', summary: 'Turn the coach on or off (it keeps learning quietly)' },
+      { name: 'reset', usage: 'coach reset --yes', summary: "Forget the coach's memory (your data stays)" },
+    ],
+  },
+  {
     group: 'health',
     summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 73)',
     subcommands: [
