@@ -12,6 +12,9 @@ import { defaultTodoConfig, defaultTodoState } from '../../../src/renderer/compo
 import { todoAdd } from '../../../src/renderer/components/nodes/TodoNode/commands';
 import { HabitNode } from '../../../src/renderer/components/nodes/HabitNode';
 import { defaultHabitState } from '../../../src/renderer/components/nodes/HabitNode/types';
+import { MonthView } from '../../../src/renderer/components/nodes/CalendarNode/MonthView';
+import { CalPhoneContext } from '../../../src/renderer/components/nodes/CalendarNode/phoneTop';
+import { defaultCalendarConfig, defaultCalendarState } from '../../../src/renderer/components/nodes/CalendarNode/types';
 import type { Node } from '../../../src/shared/types/node';
 import type { HabitState, HabitConfig } from '../../../src/renderer/components/nodes/HabitNode/types';
 
@@ -56,6 +59,25 @@ describe('the phone top (phone-web F3c)', () => {
     expect(screen.getByTestId('m-window-options').textContent).toContain('Habits options');
     fireEvent.click(screen.getByTestId('m-app-settings'));
     expect(openSettings).toHaveBeenCalled();
+  });
+
+  it('Calendar: a view tells the top its title before the first paint, and its switch sits between the arrows', () => {
+    const publish = vi.fn();
+    const onCommand = vi.fn();
+    const state = { ...defaultCalendarState(), anchorDate: '2020-03-15' };
+    let atFirstPaint: unknown;
+    const Probe = () => { React.useLayoutEffect(() => { atFirstPaint = publish.mock.calls.at(-1)?.[0]; }); return null; };
+    render(
+      <CalPhoneContext.Provider value={{ switcher: <span data-testid="cal-switch" />, publish }}>
+        <MonthView state={state} config={defaultCalendarConfig()} onCommand={onCommand} />
+        <Probe />
+      </CalPhoneContext.Provider>,
+    );
+    expect(atFirstPaint).toMatchObject({ title: 'March 2020', away: true });
+    expect(screen.getByTestId('cal-switch').closest('.kw-range')).toBeTruthy();
+    expect(screen.queryByTestId('month-label')).toBeNull();
+    (publish.mock.calls.at(-1)![0] as { toToday: () => void }).toToday();
+    expect(onCommand).toHaveBeenCalledWith('calendar.setAnchor', expect.objectContaining({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
   });
 
   it('off the phone every window keeps its own header', () => {

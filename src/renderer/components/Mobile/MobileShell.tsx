@@ -12,7 +12,7 @@
 // own tab; Insights and Canvas sit under More. Focus: the Timer on its own.
 // The open view is this browser's own (sessionStorage), never synced.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNodesInitialized, useReactFlow } from '@xyflow/react';
 import { CANVAS_FIT_PADDING } from '../Canvas/fitPadding';
 import { useBoardStore } from '../../store/boardStore';
@@ -298,8 +298,9 @@ function PhoneToday({ onFocus }: { onFocus: () => void }) {
       <header className="m-headline">
         <div className="m-headline__row">
           <h1>
-            <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>{' '}
-            <span className="m-headline__date">{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span>
+            {/* The same words and order as every phone top (the Calendar's "Friday 11 December"). */}
+            <span>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</span>{' '}
+            <span className="m-headline__date">{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</span>
           </h1>
           <PhoneTopEnd />
         </div>
@@ -468,6 +469,12 @@ export function MobileShell({ ff }: { ff: Shell }) {
     return () => window.removeEventListener('krnl:open-settings', open);
   }, []);
 
+  // phone-web F3c — the phone's top: the board (and the sync state only when it needs you) and one gear, in every view's top row.
+  // One value per form factor, so the windows below do not redraw on every change here (a hook: above the early return).
+  const phoneTop = useMemo<PhoneTop | null>(() => ff === 'phone'
+    ? { board: <><SaveSyncBadge onlyWhenNeeded /><BoardSwitcher compact /></>, openSettings: () => setSettings(true) }
+    : null, [ff]);
+
   if (!boardReady) return <div className="m-shell" />;
 
   // On a phone, Insights and Canvas live under More: the More tab stays marked there.
@@ -489,10 +496,6 @@ export function MobileShell({ ff }: { ff: Shell }) {
   ));
   const morePopup = more && <MorePopup at={more} ff={ff} onOpen={setView} onSettings={() => setSettings(true)} onClose={() => setMore(null)} />;
 
-  // phone-web F3c — the phone's top: the board (and the sync state only when it needs you) and one gear, in every view's top row.
-  const phoneTop: PhoneTop | null = ff === 'phone'
-    ? { board: <><SaveSyncBadge onlyWhenNeeded /><BoardSwitcher compact /></>, openSettings: () => setSettings(true) }
-    : null;
   const settingsButton = (
     <button type="button" className="m-icon-btn" aria-label="Settings" onClick={() => setSettings(true)} data-testid="m-settings"><Icon d={GEAR} /></button>
   );

@@ -167,6 +167,8 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     el.querySelector<HTMLButtonElement>('.an-sheet__close')?.focus({ preventScroll: true });
     return () => window.clearTimeout(t);
   }, [from]);
+  const closeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   /** `keyboard`: closed with Esc or the keyboard, so the focus goes back to
    *  the card. A click or a tap leaves no focus ring behind. */
   const close = (keyboard: boolean): void => {
@@ -174,11 +176,15 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     // It closes into the card where the card is now (the chapter may have scrolled).
     if (ref.current && from.isConnected) ref.current.style.setProperty('--from', insetOf(ref.current, from));
     setOpen(false);
-    window.setTimeout(() => {
+    // With reduced motion nothing moves, so it goes at once (no sheet held in the card's box).
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+    closeTimer.current = window.setTimeout(() => {
+      // Only the sheet's own focus is let go: whatever was clicked meanwhile keeps its focus.
+      const active = document.activeElement;
+      if (!keyboard && active instanceof HTMLElement && ref.current?.contains(active)) active.blur();
       onClose();
-      if (keyboard) from.focus({ preventScroll: true });
-      else (document.activeElement as HTMLElement | null)?.blur?.();
-    }, SHEET_MS);
+      if (keyboard && from.isConnected) from.focus({ preventScroll: true });
+    }, still ? 0 : SHEET_MS);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } };

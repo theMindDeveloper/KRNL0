@@ -4,7 +4,7 @@
 // back to today, and puts the view switch between its own arrows (row 2). The
 // desktop and the iPad never see any of it: there is no context off the phone.
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 export interface CalTop { title: string; sub?: string | undefined; away: boolean; toToday: () => void }
 
@@ -18,6 +18,7 @@ export function useCalPhoneTop(title: string, sub: string | undefined, away: boo
   const go = useRef(toToday);
   go.current = toToday;
   const publish = ctx?.publish;
-  useEffect(() => { publish?.({ title, sub, away, toToday: () => go.current() }); }, [publish, title, sub, away]);
+  // Before the first paint, so the top never shows "Calendar" for a frame.
+  useLayoutEffect(() => { publish?.({ title, sub, away, toToday: () => go.current() }); }, [publish, title, sub, away]);
   return ctx ? ctx.switcher : null;
 }

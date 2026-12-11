@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach, vi, beforeAll } from 'vitest';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act, createEvent } from '@testing-library/react';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import { AnalyticsNode } from '../../../src/renderer/components/nodes/AnalyticsNode';
 import { CHAPTERS } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
@@ -204,6 +204,33 @@ describe('F33 — closing a card leaves no ring behind a click (window-frame: no
     expect(document.activeElement).toBe(screen.getByTestId('analytics-card-focus'));
     vi.useRealTimers();
   });
+  it('with reduced motion a closed card goes at once (no sheet held in the card\'s box)', () => {
+    vi.useFakeTimers();
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    show(board());
+    fireEvent.click(screen.getByTestId('analytics-card-focus'));
+    act(() => { vi.advanceTimersByTime(50); });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }), { detail: 1 });
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.queryByTestId('analytics-sheet-focus')).toBeNull();
+    window.matchMedia = mm;
+    vi.useRealTimers();
+  });
+  it('a field you go to while the card closes keeps its focus', () => {
+    vi.useFakeTimers();
+    show(board());
+    const field = document.body.appendChild(document.createElement('input'));
+    fireEvent.click(screen.getByTestId('analytics-card-focus'));
+    act(() => { vi.advanceTimersByTime(50); });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }), { detail: 1 });
+    field.focus();
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(screen.queryByTestId('analytics-sheet-focus')).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+    vi.useRealTimers();
+  });
 });
 
 describe('F34 — the readout: what is under the pointer, said in the title row', () => {
@@ -220,6 +247,30 @@ describe('F34 — the readout: what is under the pointer, said in the title row'
     fireEvent.pointerLeave(chapter.querySelector('.an-body')!);
     expect(screen.queryByTestId('analytics-readout')).toBeNull();
     expect(chapter.querySelector('.an-head__t')?.textContent).toBe('Your year, day by day');
+  });
+  /** A finger in the middle of a picture: a press (a tap sends no move), then the lift's leave. */
+  const tapMiddle = (svg: HTMLElement): (() => void) => {
+    const W = Number(svg.getAttribute('width')), H = Number(svg.getAttribute('height'));
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H, x: 0, y: 0, toJSON: () => ({}) });
+    const touch = (type: 'pointerDown' | 'pointerLeave'): void => {
+      const ev = createEvent[type](svg);
+      for (const [k, v] of Object.entries({ pointerType: 'touch', clientX: W / 2, clientY: H / 2 })) Object.defineProperty(ev, k, { value: v });
+      fireEvent(svg, ev);
+    };
+    touch('pointerDown');
+    return () => touch('pointerLeave');
+  };
+  it('a tap on the week board (a press, no move) reads out that light, and it stays when the finger lifts', () => {
+    show(board({ state: { chapter: 'rhythm', rhythmView: 'week' } }));
+    const lift = tapMiddle(screen.getByTestId('analytics-light-board'));
+    expect(screen.getByTestId('analytics-readout').textContent).toMatch(/^[A-Z][a-z]+days \d\d:00/);
+    lift();
+    expect(screen.getByTestId('analytics-readout')).toBeTruthy();
+  });
+  it('a tap on a year of weeks (no day to open) reads out that week', () => {
+    show(board({ state: { rangeDays: 365 } }));
+    tapMiddle(screen.getByTestId('analytics-day-columns'));
+    expect(screen.getByTestId('analytics-readout').textContent).toMatch(/^Week of /);
   });
   it('no tooltip box follows the pointer any more', () => {
     const src = readFileSync(join(__dirname, '../../../src/renderer/components/nodes/AnalyticsNode/charts.tsx'), 'utf8');
