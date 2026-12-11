@@ -1,27 +1,9 @@
-// What `krnl coach …` prints (study-coach F32, F34): the krnl.read/1 envelope
-// of the analytics CLI standard (analytics-cli.md §2.3) and short texts. Pure.
+// What `krnl coach …` prints as text (study-coach F32, F34). The JSON reads use
+// the standard envelope (src/shared/insight/envelope.ts, Decision 74). Pure.
 
 import { COACH_PARAMS, type CoachParamId } from './params';
 import type { CoachOutput, CoachSuggestion } from './types';
 import { hhmm } from './words';
-
-export interface ReadEnvelope<T> {
-  schema: 'krnl.read/1';
-  command: string;
-  range: { from: string; to: string; days: number; tz: string } | null;
-  generatedAt: string;
-  sources: Record<string, string>;
-  demo: boolean;
-  data: T;
-  units: Record<string, string>;
-  notes: string[];
-  more: string[];
-  truncated: null;
-}
-
-export function envelope<T>(command: string, data: T, o: { generatedAt: string; demo: boolean; sources: Record<string, string>; notes?: string[]; more?: string[]; units?: Record<string, string>; range?: ReadEnvelope<T>['range'] }): ReadEnvelope<T> {
-  return { schema: 'krnl.read/1', command, range: o.range ?? null, generatedAt: o.generatedAt, sources: o.sources, demo: o.demo, data, units: o.units ?? {}, notes: o.notes ?? [], more: o.more ?? [], truncated: null };
-}
 
 export const HEALTH_WITHHELD_NOTE = 'Suggestions from your health data are hidden from the assistant until you allow it.';
 

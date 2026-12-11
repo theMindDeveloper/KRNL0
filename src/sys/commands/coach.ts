@@ -7,10 +7,11 @@ import type { SysResult } from '../SysFacade';
 import { loadCoachInput, type CoachLoadOpts } from '../../main/coach/load';
 import { CoachStore, coachDirOf } from '../../main/coach/store';
 import {
-  baselinesText, briefText, coachOf, coachText, envelope, explainText, foldCoachLog, HEALTH_WITHHELD_NOTE, isCoachKind, listText, whyText,
+  baselinesText, briefText, coachOf, coachText, explainText, foldCoachLog, HEALTH_WITHHELD_NOTE, isCoachKind, listText, whyText,
   type CoachLogPayload, type CoachMoment, type CoachOutput, type CoachSuggestion,
 } from '../../shared/coach';
 import { seeded } from '../../shared/coach/stats';
+import { envelope } from '../../shared/insight/envelope';
 import { addDaysYMD, isValidYMD, localYMD } from '../../shared/ymd';
 import { dayStartOf } from '../../shared/coach/days';
 
@@ -51,7 +52,7 @@ function sources(out: CoachOutput, ctx: CoachCtx): Record<string, string> {
 
 function reply(ctx: CoachCtx, command: string, json: boolean, out: CoachOutput, data: unknown, text: string, more: string[] = []): SysResult {
   if (json) {
-    const env = envelope(command, data, { generatedAt: out.generatedAt, demo: out.demo, sources: sources(out, ctx), notes: [...(out.withheld.length ? [HEALTH_WITHHELD_NOTE] : []), ...(out.demo ? ['demo data'] : [])], more, units: { value: 'see each evidence unit' } });
+    const env = envelope({ command, range: null, now: Date.parse(out.generatedAt), data, demo: out.demo, sources: sources(out, ctx), notes: [...(out.withheld.length ? [HEALTH_WITHHELD_NOTE] : []), ...(out.demo ? ['DEMO DATA: made-up numbers, not the user\'s'] : [])], more });
     return { ok: true, message: JSON.stringify(env), data: env };
   }
   return { ok: true, message: text, data };

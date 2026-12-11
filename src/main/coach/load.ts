@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { loadBoardFrom } from '../persistence/board';
-import { queryTimeLog } from '../persistence/timelog';
+import { asBackfillBoard, ensureTimeLogBackfilled, queryTimeLog } from '../persistence/timelog';
 import { foldTimeLog } from '../../shared/timelog';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 import { HealthStore, healthDirOf } from '../health/store';
@@ -54,6 +54,8 @@ export function loadCoachInput(boardPath: string, opts: CoachLoadOpts = {}): Loa
 
   // ── time log ──
   let fold: ReturnType<typeof foldTimeLog> | null = null;
+  // One span store (Decision 74): the folded time log, filled once from the board's timer history.
+  try { ensureTimeLogBackfilled(dirname(boardPath), () => asBackfillBoard(board)); } catch { /* answer from what the log holds */ }
   try { fold = foldTimeLog(queryTimeLog(dirname(boardPath), from, today), { fromYMD: from, toYMD: today }); } catch { fold = null; }
   const spans: CoachSpan[] = (fold?.spans ?? []).map((s) => {
     const rec = recById.get(s.spanId);

@@ -9,6 +9,7 @@ import type { SysResult } from '../SysFacade';
 import type { HealthPort } from '../../shared/health/port';
 import { HealthStore, healthDirOf } from '../../main/health/store';
 import { forgetHealthInCoach } from '../../main/coach/store';
+import { coachSlot, slotLines } from '../../main/coach/slot';
 import { findClientFile, loadHealthReport, localStart, type LoadedReport } from '../../main/health/report';
 import { queryTimeLog } from '../../main/persistence/timelog';
 import { foldTimeLog } from '../../shared/timelog';
@@ -267,11 +268,12 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
           meaning,
           findings: report.findings, tags: report.tags,
           topSessions: report.sessions.filter((s) => s.status === 'scored').sort((x, y) => y.load! - x.load!).slice(0, 3).map(sessionRow),
-          suggestions: [] as unknown[],
+          suggestions: coachSlot(ctx.boardPath, { now: ctx.now?.() ?? Date.now(), ...(ctx.byAssistant ? { byAssistant: true } : {}) }).suggestions,
         };
         return envOut(ctx, 'brief', args, range, data, report.demo, [DISCLAIMER], ['krnl health days', 'krnl health sessions', 'krnl health insights', 'krnl health explain load', 'krnl analytics series --by span --sources focus,health']);
       }
-      return { ok: true, message: fitBrief(briefText(report, store.readState(), store.listDays().length)), data: { findings: report.findings.length } };
+      const slot = coachSlot(ctx.boardPath, { now: ctx.now?.() ?? Date.now(), ...(ctx.byAssistant ? { byAssistant: true } : {}) });
+      return { ok: true, message: fitBrief(`${briefText(report, store.readState(), store.listDays().length).trimEnd()}\n\n## What to try (coach)\n${slotLines(slot).map((l) => `  ${l}`).join('\n')}`), data: { findings: report.findings.length } };
     }
 
     case 'days': {

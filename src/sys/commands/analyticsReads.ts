@@ -12,6 +12,7 @@ import {
 } from '../insight/data';
 import { localYMD } from '../../shared/ymd';
 import { accessNote, canRead, healthAccess, loadHealthJoin } from '../insight/health';
+import { coachSlot, HELD_BACK_NOTE, slotLines } from '../../main/coach/slot';
 
 export const ANALYTICS_READS = ['brief', 'days', 'sessions', 'tasks', 'habits', 'tags', 'patterns', 'series', 'timeline', 'explain'] as const;
 export type AnalyticsRead = typeof ANALYTICS_READS[number];
@@ -148,6 +149,8 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
   const best = bestOf(L);
   const evMin = rows.reduce((a, r) => a + r.eventsMin, 0);
   const evCount = rows.reduce((a, r) => a + r.eventCount, 0);
+  // The coach's suggestions for today (Decision 74 F19): the same engine as `krnl coach`, consent kept.
+  const slot = coachSlot(ctx.boardPath, { now, ...(ctx.byAssistant ? { byAssistant: true } : {}) });
   const data = {
     focus: { focusMin: t.focusMin, breakMin: t.breakMin, sessions: t.sessions, activeDays: t.activeDays, days: range.days },
     before: { from: prevRange.from, to: prevRange.to, focusMin: p.focusMin, sessions: p.sessions, tasksDone: p.tasksDone, habitsDone: p.habitsDone },
@@ -157,10 +160,10 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
     best: { dow: best.dow, hour: best.hour, medianSpanMin: best.medianSpanMin, longestSpanMin: best.longestSpanMin },
     calendar: { eventsMin: evMin, eventCount: evCount },
     quality: { daysWithLog: range.days - L.emptyLogDays, emptyLogDays: L.emptyLogDays, manualSpans: L.spans.filter((s) => s.manual).length },
-    suggestions: [] as unknown[],
+    suggestions: slot.suggestions,
   };
   const more = ['krnl analytics days', 'krnl analytics sessions', 'krnl analytics habits', 'krnl analytics tasks', 'krnl analytics patterns', 'krnl analytics series --by day|span', 'krnl analytics explain <metric>'];
-  const env = envelope({ command, range, now, data, sources: sourcesOf(L, false), notes: qualityNotes(L), more });
+  const env = envelope({ command, range, now, data, sources: sourcesOf(L, false), notes: [...qualityNotes(L), ...(slot.heldBack ? [HELD_BACK_NOTE] : [])], more: [...more, 'krnl coach why <id>'] });
   const ch = (a: number, b: number, f: (n: number) => string): string => (b === 0 ? (a === 0 ? '' : ' (none the period before)') : ` (${a >= b ? '+' : '−'}${f(Math.abs(a - b))} on the period before)`);
   return out(env, json, () => renderText(env, 'Analytics brief', [
     { title: 'Focus', lines: [
@@ -176,7 +179,7 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
     { title: 'Tags', lines: tg.map((x) => `${x.tag}: ${fmtMin(x.focusMin)} (${Math.round(x.tagShare * 100)}%) · ${x.tasksDone} done`) },
     { title: 'Calendar', lines: evCount ? [`${evCount} events, ${fmtMin(evMin)}`] : [] },
     { title: 'Data', lines: [`time log has entries on ${data.quality.daysWithLog} of ${range.days} days${data.quality.manualSpans ? ` · ${data.quality.manualSpans} spans added by hand` : ''}`] },
-    { title: 'Suggestions (coach)', lines: data.suggestions.length ? [] : ['none yet'] },
+    { title: 'Suggestions (coach)', lines: slotLines(slot) },
   ]));
 }
 

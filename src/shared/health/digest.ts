@@ -112,7 +112,6 @@ export function briefText(r: HealthReport, st: HealthState, storedDays: number):
   r.findings.forEach((f, i) => {
     L.push(`  ${i + 1}. [${f.confidence}] ${f.title}`);
     L.push(`     evidence: ${f.evidence}`);
-    L.push(`     try: ${f.suggestion}`);
   });
   L.push('');
   L.push('## Most loaded sessions');

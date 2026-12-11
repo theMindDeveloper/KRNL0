@@ -8,6 +8,7 @@ import { STILL_MAX_STEPS, WALK_STEPS, SETTLE_MIN, MIN_BASELINE_MINUTES, MIN_BLOC
 import { BASELINE_NIGHTS, MIN_NIGHTS } from '../health/readiness';
 import { MAX_FINDINGS } from '../health/insights';
 import { BASELINE_DAYS } from '../health/engine';
+import { COACH_PARAMS } from '../coach/params';
 
 export type GlossaryArea = 'analytics' | 'health' | 'shared';
 
@@ -87,6 +88,9 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { id: 'sleepNeedH', area: 'health', label: 'Sleep you need', unit: 'hours', means: 'Hours of sleep from which the next day\'s work is no harder; never under 7.', how: 'Next-day load by sleep length, 5 days in each of 3 groups at least.', store: HEALTH },
   { id: 'hrvBand', area: 'health', label: 'HRV band', unit: 'ms', means: 'Nightly HRV: its 7-night average (avg7) and your usual band (bandLow to bandHigh).', how: 'Band = mean ± 0.5 SD of the log HRV of the nights before.', store: HEALTH, fields: ['avg7', 'bandLow', 'bandHigh'] },
   { id: 'readinessParts', area: 'health', label: 'Readiness parts', unit: 'hrv: ms · restingHr: bpm · sleep: min', means: 'The parts of a night\'s readiness: tonight\'s value, your median and the difference.', how: 'Each against its own last 28 nights.', store: HEALTH, fields: ['tonight', 'median', 'delta'] },
+  // ── the study coach (Decision 75) ──
+  { id: 'value', area: 'shared', label: 'Evidence value', unit: 'the unit beside it', means: 'A number a coach suggestion rests on; its own unit, n, range and the command that prints it again are beside it.', how: 'From the coach engine (src/shared/coach), on the same data as the reads.', store: `${TIMELOG}, ${BOARD}, ${HEALTH}` },
+  { id: 'coachThresholds', area: 'shared', label: 'Coach thresholds', unit: 'see each (krnl coach explain)', means: 'Every threshold the study coach uses, each from the research or marked as a product default.', how: 'From COACH_PARAMS in src/shared/coach/params.ts; `krnl coach explain` prints each with its unit and source.', thresholds: Object.fromEntries(Object.entries(COACH_PARAMS).map(([k, p]) => [k, p.value])), store: 'docs/research/study-coach-science.md' },
   { id: 'findings', area: 'health', label: 'Findings', unit: 'list', means: 'Patterns between work and body, each with n, effect and confidence; never a cause.', how: `At most ${MAX_FINDINGS}, strongest first; each needs a minimum amount of data.`, thresholds: { maxFindings: MAX_FINDINGS }, store: HEALTH, fields: ['effect'] },
 ];
 
