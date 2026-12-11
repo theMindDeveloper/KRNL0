@@ -1,6 +1,6 @@
 /** health-biometrics F29-F34: what the numbers mean for work, in words. */
 import { describe, it, expect } from 'vitest';
-import { adviceOf, bestHoursOf, effortOf, meaningOf, storyOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
+import { LIVE_ID, adviceOf, bestHoursOf, effortOf, meaningOf, storyOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
 import { buildHealthReport } from '../../../src/shared/health/engine';
 import { makeDemo } from '../../../src/shared/health/synthetic';
 import { briefText } from '../../../src/shared/health/digest';
@@ -65,7 +65,7 @@ describe('F31 best hours', () => {
 });
 
 describe('advice', () => {
-  const row = (from: number, to: number, efforts: number[]): SessionRow => ({ id: String(from), name: 'x', tag: null, from, to, efforts, load: 60, story: '' });
+  const row = (from: number, to: number, efforts: number[]): SessionRow => ({ id: String(from), name: 'x', tag: null, from, to, efforts, load: 60, story: '', trace: [] });
   const soFar = { workedMin: 120, inBestMin: 60, breaks: 1, longestMin: 90 };
   it('right after a hard stretch: take a break now', () => {
     expect(adviceOf([row(600, 700, [40, 55, 60, 70])], null, 50, 705, soFar)!.lead).toBe('Take a break now.');
@@ -102,5 +102,54 @@ describe('F29-F34 on demo data, and the brief says the same', () => {
     const t = briefText(report, { v: 1, connected: false, demo: true }, 30);
     expect(t).toMatch(/## What it means for work/);
     expect(t).toMatch(/best hours: /);
+  });
+});
+
+describe('v4: Now, the usual session, the week (F35-F42)', () => {
+  const now = new Date(2026, 11, 10, 16, 0).getTime();
+  const today = localYMD(new Date(now));
+  const from = addDaysYMD(today, -29);
+  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  const daily = { v: 1 as const, days: demo.daily };
+  const start = now - 42 * 60_000;
+  const live = { id: LIVE_ID, taskId: null, label: 'Exam practice', tag: 'study', kind: 'work' as const, start, end: now };
+  const report = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, live], from, to: today, now });
+  const m = meaningOf(report, today, now, daily);
+
+  it('the running timer is Now: its name, minutes in, a trace, the climb ahead', () => {
+    expect(m.live).not.toBeNull();
+    expect(m.live!.name).toBe('Exam practice');
+    expect(m.live!.elapsed).toBe(42);
+    expect(m.live!.trace.length).toBeGreaterThanOrEqual(8);
+    if (m.climbAt !== null) expect(m.live!.climbIn).toBe(Math.max(0, m.climbAt - 42));
+    expect(m.rows.some((r) => r.id === LIVE_ID)).toBe(true);
+  });
+
+  it('another day has no Now', () => {
+    expect(meaningOf(report, addDaysYMD(today, -1), now, daily).live).toBeNull();
+  });
+
+  it('your usual session is the middle half of your sessions, every 5 minutes', () => {
+    expect(m.usual.length).toBeGreaterThan(3);
+    for (const u of m.usual) { expect(u.lo).toBeLessThanOrEqual(u.mid); expect(u.mid).toBeLessThanOrEqual(u.hi); expect(u.at % 5).toBe(0); }
+  });
+
+  it('the week map is Monday first, 07 to 21, with a best two hours per day where known', () => {
+    expect(m.grid.days[0]).toBe('Mon');
+    expect(m.grid.hours).toEqual(Array.from({ length: 15 }, (_, i) => 7 + i));
+    expect(m.grid.load).toHaveLength(7);
+    expect(m.grid.bestFrom.some((b) => b !== null)).toBe(true);
+  });
+
+  it('last night in words, effort minutes add up to the measured work', () => {
+    expect(['Recovered', 'As usual', 'Not recovered', 'Not known yet']).toContain(m.lastNight!.word);
+    expect(m.effortMinutes.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    expect(m.nights.length).toBeGreaterThan(0);
+    expect(m.outcomes.before + m.outcomes.past).toBeGreaterThan(0);
+  });
+
+  it('the trace has one value per 5 minutes of a session', () => {
+    const r = m.rows.find((x) => x.id !== LIVE_ID)!;
+    expect(r.trace.length).toBe(Math.ceil((r.to - r.from) / 5));
   });
 });

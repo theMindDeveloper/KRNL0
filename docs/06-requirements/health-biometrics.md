@@ -64,6 +64,14 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F32 | **Break after.** Five minutes before the climb point (F11), at least 20 minutes; load by 10 minutes into a session needs 3 sessions per point. |
 | F33 | **What drains you.** Kinds of work (tags with 2 or more scored sessions) by average effort. |
 | F34 | **Sleep you need.** Next-day effort by hours slept (under 6, 6 to 7, 7 to 8, 8 or more; 2 days per group); the need is the shortest group within 6% of the easiest. The assistant's brief opens with the same answers (`## What it means for work`). |
+| F35 | **Now: the running session** (design v4, owner 2026-12-11). While the timer runs, the window passes its start, label and tag to the main process, which scores it like any session up to now (`LIVE_ID`) and syncs every 5 minutes instead of 15. |
+| F36 | **The watch has a job.** The Fitbit Air's head (a Blender render in five light states: off, teal, lime, amber, coral) sits in the Now strip; its status light shows your effort now (calm, steady, high, very high), with its word beside it. In Today and Patterns a small watch in the header shows the data is fresh and opens the device card. The light bar is drawn larger than the real one so it reads at window size. |
+| F37 | **Now.** Four cards (Effort now with a four-step meter, In this block, Your climb in, Focused), this session's effort over the grey band of your usual session (the middle half of your sessions every 5 minutes) with your climb marked "break here", and a coach line with **Breathe**. With no session running: Focused, Since last block, Best hours, Break after, and "Your next block" with **Start a session** (starts the timer). |
+| F38 | **Today.** Cards Ready for, Effort, In best hours, Breaks; your work placed back to back (no empty hours), each session named and in its tag colour, breaks as gaps; "Your day": sleep, best hours, sessions and now on one 24-hour ribbon. Wide windows add the session list with a small effort line per session. |
+| F39 | **Patterns.** Cards Best hours, Break after, Hardest work, Sleep need; "When work is easiest": effort while working by weekday and hour (07 to 21), the best hours marked; through a session (your usual curve and its climb); kind of work or sleep (a switch; wide windows show both). |
+| F40 | **Cards open over the window.** A card grows from where it sits to fill the body in its own colour (clip-path, 0.46 s, still under reduced motion) and shows its question in detail in ink: effort now and what brings it down; blocks against the climb and the breaks between; the climb and how long blocks ended; the day split by effort; last night's sleep stages and the last 7 nights; each session's effort; best hours by hour; best two hours per weekday; kinds of work and time on each; the last 14 nights against the sleep need and effort the day after. Esc or × closes it. Secondary parts step aside in short windows; nothing scrolls. |
+| F41 | **The breather.** **Breathe** opens a teal card with the watch: its light swells for 4 seconds and fades for 6, six breaths, with "Breathe in" / "Breathe out" written under it. |
+| F42 | **The CLI** `krnl health window --view now|today|patterns` and the tour follow the three views. |
 
 ## Non-Functional Requirements
 
@@ -219,6 +227,20 @@ Feature: The Health window
     Given I am connected
     When I open the device card and pick Off under Assistant
     Then "krnl health brief" run by an assistant is refused
+
+  Scenario: F35 A running session is Now
+    Given the timer has been running for 30 minutes on "Exam practice"
+    Then Now shows "Exam practice", 30 min in, its effort so far over my usual session
+    And the watch's light shows my effort now
+
+  Scenario: F40 A card opens over the window
+    When I click "Sleep need"
+    Then it grows to fill the window in its colour with the last 14 nights and the effort the day after
+    And Esc closes it
+
+  Scenario: F41 The breather
+    When I press Breathe
+    Then the window turns teal and the watch light swells and fades: four seconds in, six out, six breaths
 
   Scenario: F28 The tour
     When I start the Health tour from Help

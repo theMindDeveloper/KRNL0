@@ -223,7 +223,7 @@ export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: numb
   return { ok: true, message: `Analytics: ${String(s['view'] ?? 'overview')} · ${String(s['rangeDays'] ?? 30)} days · ${String(s['metric'] ?? 'taskCount')}` };
 }
 
-/** `krnl health window [--view today|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 73). */
+/** `krnl health window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 73). */
 export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysResult {
   const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
   const rawView = flag('view');
@@ -231,7 +231,7 @@ export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysRes
   const rangeRaw = flag('range');
   const range = rangeRaw !== undefined ? Number(rangeRaw) : undefined;
   const stage = flag('stage');
-  if (view !== undefined && !['today', 'patterns'].includes(view)) return { ok: false, message: '--view must be today or patterns' };
+  if (view !== undefined && !['now', 'today', 'patterns'].includes(view)) return { ok: false, message: '--view must be now, today or patterns' };
   if (range !== undefined && ![14, 30, 90].includes(range)) return { ok: false, message: '--range must be 14, 30 or 90' };
   if (stage !== undefined && !['lime', 'dark'].includes(stage)) return { ok: false, message: '--stage must be lime or dark' };
   if (view === undefined && range === undefined && stage === undefined) return { ok: false, message: 'health window needs --view, --range or --stage' };

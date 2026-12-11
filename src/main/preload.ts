@@ -88,7 +88,7 @@ contextBridge.exposeInMainWorld('krnl', {
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
   // Decision 73 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
-  healthData: (date: string, rangeDays: number): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays),
+  healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
   healthConnect: (mode: 'shared' | 'own'): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:connect', mode),
   healthSync: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:sync'),
   healthDisconnect: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:disconnect'),

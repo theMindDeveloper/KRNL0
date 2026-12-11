@@ -9,9 +9,16 @@ import { join } from 'path';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData } from './report';
 import { localYMD } from '../../shared/ymd';
-import type { HealthWindowData } from '../../shared/health/window';
+import type { HealthWindowData, LiveSpanInput } from '../../shared/health/window';
 
 const windowCache = new Map<string, { at: number; data: HealthWindowData }>();
+/** The running timer from the renderer, checked. */
+function liveOf(v: unknown): LiveSpanInput | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o['start'] !== 'number' || !Number.isFinite(o['start'])) return null;
+  return { start: o['start'], label: typeof o['label'] === 'string' ? o['label'].slice(0, 200) : '', tag: typeof o['tag'] === 'string' ? o['tag'] : null, taskId: typeof o['taskId'] === 'string' ? o['taskId'] : null };
+}
 /** When the board (its sessions) or the stored health data last changed: a CLI demo, forget or consent change shows at once. */
 function stampOf(boardPath: string): string {
   const dir = healthDirOf(boardPath);
@@ -20,7 +27,7 @@ function stampOf(boardPath: string): string {
 }
 import { HealthService } from './service';
 import { setHealth } from './registry';
-import { healthDirOf } from './store';
+import { HealthStore, healthDirOf } from './store';
 
 export { getHealth } from './registry';
 
@@ -59,13 +66,16 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   // The Health window (health-biometrics F18-F27). Reads come from the files; actions go through the service.
   // Scoring weeks of minutes is heavy and blocks this process, so a result is
   // kept until new data arrives (onChanged) or five minutes pass (today moves on).
-  ipcMain.handle('health:data', (_e, date: unknown, rangeDays: unknown) => {
+  ipcMain.handle('health:data', (_e, date: unknown, rangeDays: unknown, liveIn: unknown) => {
     const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localYMD(new Date());
     const r = [14, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30;
-    const key = `${deps.boardPath()}|${d}|${r}|${stampOf(deps.boardPath())}`;
+    const live = liveOf(liveIn);
+    // While a session runs, the window wants fresher data: sync every 5 minutes instead of 15.
+    if (live) { const st = new HealthStore(healthDirOf(deps.boardPath())).readState(); const last = st.lastSyncAt ? Date.parse(st.lastSyncAt) : 0; if (st.connected && Date.now() - last > 5 * 60_000) void svc.sync().catch(() => undefined); }
+    const key = `${deps.boardPath()}|${d}|${r}|${stampOf(deps.boardPath())}|${live ? `${live.start}|${Math.floor(Date.now() / 60_000)}` : ''}`;
     const hit = windowCache.get(key);
     if (hit && Date.now() - hit.at < 5 * 60_000) return hit.data;
-    const data = healthWindowData(deps.boardPath(), { date: d, rangeDays: r });
+    const data = healthWindowData(deps.boardPath(), { date: d, rangeDays: r, live });
     if (windowCache.size > 24) windowCache.clear();
     windowCache.set(key, { at: Date.now(), data });
     return data;

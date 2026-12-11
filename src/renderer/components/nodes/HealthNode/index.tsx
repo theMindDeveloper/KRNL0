@@ -1,38 +1,47 @@
 /**
- * The Health window (Decision 73, health-biometrics F18-F34). What the body
- * says about the work (owner, 2026-12-11): Today answers "can I do hard work,
- * how did my sessions go, what now"; Patterns answers "when am I at my best,
- * when should I stop, what drains me, how much sleep do I need". Heart rate,
- * HRV and sleep only feed those answers. The standard frame (window-frame.md):
- * header with Today / Patterns, a time row, no footer unless not connected.
+ * The Health window (Decision 73, health-biometrics F18-F42), design v4
+ * (owner-approved 2026-12-11). Three views answer what a person at work asks:
+ * Now (the running session: how hard is it, keep going or break?), Today (can
+ * I do hard work, how did the day go?), Patterns (when am I at my best, when
+ * should I stop, what drains me, how much sleep do I need?). Each view opens
+ * with a row of answer cards; a card opens over the window in its colour with
+ * the detail. The Fitbit Air's status light shows your effort now, and paces a
+ * one-minute breather. Heart rate, HRV and sleep only feed these answers.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
 import type { NodeProps } from '../types';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
 import type { HealthWindowData } from '../../../../shared/health/window';
-import { effortOf, hhmm, hoursText } from '../../../../shared/health/meaning';
+import { LIVE_ID, effortOf, hhmm, hoursText, type HealthMeaning } from '../../../../shared/health/meaning';
+import { useBoardStore } from '../../../store/boardStore';
+import { boardTagLibrary, spanTagColor } from '../../../store/spanTags';
+import { makeCommandHandler } from '../../Canvas/commandDispatch';
+import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { AirStill } from './AirStill';
+import { AirHead, lightOf } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
-import { DayPlot, EffortLegend, HoursChart, SleepChart, TagBars, ThroughChart, stepOf, tagColor } from './MeaningCharts';
+import { DayRibbon, LiveChart, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
+import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
+import { useLiveSession } from './useLiveSession';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
 
 export const HEALTH_CANVAS_HEIGHT = 700;
 
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-const ago = (iso?: string): string => {
-  if (!iso) return 'not synced yet';
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  return m < 1 ? 'synced just now' : m < 60 ? `synced ${m} min ago` : m < 1440 ? `synced ${Math.round(m / 60)} h ago` : `synced ${Math.round(m / 1440)} d ago`;
-};
+const TAG_COLORS: Record<string, string> = { study: 'var(--hw-t-study)', writing: 'var(--hw-t-writing)', code: 'var(--hw-t-code)', reading: 'var(--hw-t-reading)' };
+const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : null);
+const agoText = (m: number | null): string => (m === null ? 'not synced yet' : m < 1 ? 'updated just now' : m < 60 ? `updated ${m} min ago` : m < 1440 ? `updated ${Math.round(m / 60)} h ago` : `updated ${Math.round(m / 1440)} d ago`);
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 type Overlay = null | 'device' | 'session' | 'ai' | 'own';
+type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
+type Open = { kind: 'card'; id: CardId; color: string } | { kind: 'breathe' };
+type Box = { left: number; top: number; width: number; height: number };
 
 const OWN_STEPS: Array<[string, string]> = [
   ['Make a project', 'https://console.cloud.google.com/projectcreate'],
@@ -42,15 +51,27 @@ const OWN_STEPS: Array<[string, string]> = [
   ['Make a Desktop key and download it', 'https://console.cloud.google.com/auth/clients'],
 ];
 
+/** A card's small picture: the four effort steps, or how full something is. */
+const meter = (load: number | null): JSX.Element => <span className="hw-pic" aria-hidden>{[0, 1, 2, 3].map((s) => <i key={s} className={load !== null && s <= stepIx(load) ? 'on' : ''} />)}</span>;
+const fill = (f: number): JSX.Element => <span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, f)) * 100)}%` }} /></span>;
+
 export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {
   const state = { ...defaultHealthState(), ...(node.state ?? {}) };
+  const view = viewOf(state.view);
   const today = localYMD(new Date());
   const [date, setDate] = useState(today);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [sessId, setSessId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const { data, unavailable, reload } = useHealthData(date, state.rangeDays);
+  const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
+  const liveIn = useLiveSession();
+  const { data, unavailable, reload } = useHealthData(view === 'now' ? today : date, state.rangeDays, liveIn);
+  const board = useBoardStore((s) => s.board);
+  const library = useMemo(() => boardTagLibrary(board), [board]);
+  const color = useCallback((tag: string | null): string => (tag && TAG_COLORS[tag]) || spanTagColor(library, tag) || 'var(--ink-3)', [library]);
   const api = window.krnl;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (consumeConsentRequest()) setOverlay('ai');
@@ -64,26 +85,86 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const r = await p.catch((e: unknown) => ({ ok: false, message: String(e) }));
     setNote(r.message); reload();
   }, [reload]);
+  const startTimer = useCallback(() => {
+    const pomo = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother);
+    if (!pomo || blockedByOtherBoard()) return;
+    void makeCommandHandler(pomo.id)('pomo.start');
+  }, []);
+
+  // ── a card (or the breather) opens over the body: it grows from where it sits ──
+  const [open, setOpen] = useState<(Open & { box: Box; from: string; shown: boolean }) | null>(null);
+  const openFrom = useRef<HTMLElement | null>(null);
+  const geometry = useCallback((el: HTMLElement | null): { box: Box; from: string } | null => {
+    const root = rootRef.current, body = bodyRef.current;
+    if (!root || !body) return null;
+    const rr = root.getBoundingClientRect(), br = body.getBoundingClientRect(), cs = getComputedStyle(body);
+    const pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
+    const box = { left: br.left - rr.left + pl, top: br.top - rr.top + pt, width: br.width - pl * 2, height: br.height - pt - pb };
+    const c = el?.getBoundingClientRect() ?? { left: br.left + br.width / 2, right: br.left + br.width / 2, top: br.bottom - 30, bottom: br.bottom - 30 };
+    const from = `${c.top - (rr.top + box.top)}px ${(rr.left + box.left + box.width) - c.right}px ${(rr.top + box.top + box.height) - c.bottom}px ${c.left - (rr.left + box.left)}px`;
+    return { box, from };
+  }, []);
+  const closing = useRef(false);
+  const openOver = useCallback((o: Open, el: HTMLElement | null) => {
+    const g = geometry(el); if (!g) return;
+    closing.current = false;
+    openFrom.current = el;
+    setOpen({ ...o, ...g, shown: false });
+  }, [geometry]);
+  const closeOver = useCallback(() => {
+    closing.current = true;
+    setOpen((cur) => {
+      if (!cur) return null;
+      const g = geometry(openFrom.current && openFrom.current.isConnected ? openFrom.current : null);
+      return { ...cur, from: g?.from ?? cur.from, shown: false };
+    });
+    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 460);
+  }, [geometry]);
+  // two frames after it mounts at the card's place, it grows to the body (closing sets shown back to false)
+  const opening = !!open && !open.shown && !closing.current;
+  useLayoutEffect(() => {
+    if (!opening) return undefined;
+    let raf2 = 0;
+    const raf = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setOpen((c) => (c && !c.shown ? { ...c, shown: true } : c))); });
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
+  }, [opening]);
+  // the view changing closes what is open
+  useEffect(() => { setOpen(null); }, [view]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); closeOver(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, closeOver]);
 
   const connected = !!data?.state.connected;
   const hasData = !!data && (data.storedDays > 0 || data.state.demo === true);
   const offline = !!data && !connected && !hasData;
   const device = data?.state.devices?.[0];
-  const live = connected && !!data?.state.lastSyncAt && Date.now() - Date.parse(data.state.lastSyncAt) < 30 * 60_000;
+  const syncedAgo = agoMin(data?.state.lastSyncAt);
+  const fresh = (connected && syncedAgo !== null && syncedAgo < 30) || data?.state.demo === true;
+  const m: HealthMeaning | undefined = data?.meaning;
+  const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
 
-  // ── header and time row (window-frame.md) ──
-  const view = viewOf(state.view);
-  const views: Array<[HealthView, string]> = [['today', 'Today'], ['patterns', 'Patterns']];
+  // ── header (window-frame.md): the watch, the name, the views ──
+  const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
-      <span className={`kw-dot${live ? ' hw-live' : ''}`} aria-hidden />
+      {view === 'now' && !offline
+        ? <span className={`kw-dot${fresh ? ' hw-live' : ''}`} aria-hidden />
+        : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}
+            title={`${device?.model ?? 'Fitbit Air'}: ${agoText(syncedAgo)}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
+            <AirHead light={fresh ? 'steady' : 'off'} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
+          </button>}
       <WindowName testId="health-title">Health</WindowName>
       {offline ? <span className="kw-ctx">Not connected</span> : null}
       <span className="kw-sp" />
       {!offline && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
           {views.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); set({ view: v }); }} onMouseDown={stop}>{label}</button>
+            <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); set({ view: v }); }} onMouseDown={stop}>
+              {v === 'now' && liveIn ? <span className="hw-livedot" aria-label="a session is running" /> : null}{label}
+            </button>
           ))}
         </span>
       )}
@@ -98,24 +179,35 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     </div>
   );
 
-  const report = data?.report;
-  const sessRow = sessId ? data?.meaning.rows.find((r) => r.id === sessId) ?? null : null;
+  const cardRow = (cards: CardSpec[]): JSX.Element => (
+    <div className="hw-cards" data-testid="health-stats">
+      {cards.map((c) => (
+        <button key={c.id} type="button" className="hw-card4 nodrag" data-card={c.id} style={{ ['--c' as string]: c.color }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
+          onClick={(e) => { stop(e); openOver({ kind: 'card', id: c.id, color: c.color }, e.currentTarget); }} onMouseDown={stop}>
+          <span className="hw-k"><HIcon name={c.icon} size={14} />{c.label}</span>
+          <span className="hw-v">{c.value}</span>
+          {c.pic ?? <span />}
+        </button>
+      ))}
+    </div>
+  );
 
   let rangeRow: JSX.Element | null = null;
   let body: JSX.Element;
   let foot: JSX.Element | null = null;
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
 
   if (unavailable) {
     body = <div className="hw-body hw-v-off"><p className="hw-empty">Health runs in the KRNL0 desktop app.</p></div>;
-  } else if (!data) {
-    body = <div className="hw-body" />;
+  } else if (!data || !m) {
+    body = <div className="hw-body" ref={bodyRef} />;
   } else if (offline) {
     body = (
-      <div className="hw-body hw-v-off">
+      <div className="hw-body hw-v-off" ref={bodyRef}>
         <div className={`hw-hero hw-stage-${state.stage}`}><AirStill /></div>
         <div className="hw-hello">
-          <h2>See what studying does to your body</h2>
-          <p>Connect your Fitbit through Google Health. KRNL0 lays your heart rate, sleep and steps over every study session.</p>
+          <h2>See what your work does to your body</h2>
+          <p>Connect your Fitbit through Google Health. KRNL0 shows how hard each work session is on you, when you work best, and when to take a break.</p>
           <div className="hw-factsrow"><span><HIcon name="lock" size={14} />Stored only on this computer</span><span><HIcon name="watch" size={14} />Fitbit Air and other Fitbits</span></div>
         </div>
       </div>
@@ -126,8 +218,63 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay('own'); }}>Use my own Google project</button>
       </div>
     );
+  } else if (view === 'now') {
+    const lv = liveNow;
+    const climb = m.climbAt ?? m.breakAfter;
+    const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null) => (
+      <div className="hw-strip">
+        <AirHead light={light} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
+        <span className="hw-who"><b>{title}</b><span>{sub}</span></span>
+        {word && <span className={`hw-lightword hw-lc-${light}`}><i />{word}</span>}
+      </div>
+    );
+    if (lv) {
+      const cur = lv.now;
+      const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
+      const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, cur === null ? null : effortOf(cur));
+      body = (
+        <div className="hw-body hw-v-now" ref={bodyRef}>
+          {cardRow([
+            { id: 'effort', color: 'var(--hw-c-coral)', icon: 'activity', label: 'Effort now', value: cur === null ? 'Waiting' : cap(effortOf(cur)), pic: meter(cur) },
+            { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'timer', label: 'In this block', value: `${lv.elapsed} min`, pic: fill(climb ? lv.elapsed / climb : 0) },
+            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'up', label: lv.climbIn === null ? 'Your climb' : lv.climbIn > 0 ? 'Your climb in' : 'Past your climb', value: lv.climbIn === null ? 'None yet' : lv.climbIn > 0 ? `${lv.climbIn} min` : 'Break now', pic: fill(climb ? Math.min(1, lv.elapsed / climb) : 0) },
+            { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
+          ])}
+          <div className="hw-pan hw-chartpan hw-p-live"><div className="hw-ph"><b>This session</b><span className="hw-keys"><span className="hw-key"><i />now</span><span className="hw-key"><i className="band" />your usual</span></span></div><LiveChart live={lv} usual={m.usual} climbAt={m.climbAt} /></div>
+          <div className="hw-pan hw-chartpan hw-p-day"><div className="hw-ph"><b>Today so far</b></div><WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} /></div>
+          <div className="hw-coach" data-testid="health-advice">
+            <span className="hw-aic"><HIcon name={cur !== null && cur >= 50 ? 'wind' : 'coffee'} size={15} /></span>
+            <p><b>{cur === null ? 'Waiting for your watch.' : `${cap(effortOf(cur))}${compare ? `, ${compare}` : ''}.`}</b> {cur !== null && cur >= 50 ? 'A minute of slow breathing usually brings it down.' : lv.climbIn ? `Your effort usually starts climbing at ${climb} min: plan a break in about ${lv.climbIn} minutes.` : climb !== null ? 'You are past your usual climb: a short break now keeps the next block easier.' : 'Your watch syncs every few minutes while you work.'}</p>
+            <button type="button" className="hw-bbtn nodrag" data-breathe onClick={(e) => { stop(e); openOver({ kind: 'breathe' }, e.currentTarget.closest('.hw-coach') as HTMLElement); }} onMouseDown={stop}><HIcon name="wind" size={14} />Breathe</button>
+          </div>
+        </div>
+      );
+    } else {
+      const last = m.rows[m.rows.length - 1];
+      const since = last ? Math.max(0, nowMin - last.to) : null;
+      rangeRow = strip(fresh ? 'calm' : 'off', <>No session running</>, `${agoText(syncedAgo)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, null);
+      body = (
+        <div className="hw-body hw-v-idle" ref={bodyRef}>
+          {cardRow([
+            { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
+            { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'coffee', label: 'Since last block', value: since === null ? '–' : hoursText(since), pic: fill(since === null ? 0 : Math.min(1, since / 30)) },
+            { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Best hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(0) },
+            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'up', label: 'Break after', value: climb !== null ? `${climb} min` : '–', pic: fill(climb ? climb / 90 : 0) },
+          ])}
+          <div className="hw-pan hw-next">
+            <div className="hw-ph"><b>Your next block</b></div>
+            <div className="hw-idle">
+              <h2>{climb !== null ? `Ready for a ${climb}-minute block` : 'Ready when you are'}</h2>
+              <p>{climb !== null ? 'That is how long you usually go before your effort starts climbing. ' : ''}Start the timer and this window follows the session, with your watch's light showing your effort.</p>
+              <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Start a session</button>
+            </div>
+          </div>
+          {m.advice && <div className="hw-coach"><span className="hw-aic"><HIcon name={m.advice.icon} size={15} /></span><p><b>{m.advice.lead}</b> {m.advice.text}</p></div>}
+        </div>
+      );
+    }
   } else if (view === 'today') {
-    const m = data.meaning;
     const isToday = date === today;
     rangeRow = (
       <div className="kw-range hw-range">
@@ -139,70 +286,95 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <button type="button" className="kw-btn nodrag" aria-label="Later day" disabled={date >= today} onClick={(e) => { stop(e); setDate(addDaysYMD(date, 1)); }}><HIcon name="right" size={14} /></button>
       </div>
     );
-    const nowMin = isToday ? new Date().getHours() * 60 + new Date().getMinutes() : null;
-    const sofar: Array<[HealthIconName, string, string]> = [
-      ['clock', 'Worked', hoursText(m.soFar.workedMin)],
-      ['spark', 'In your best hours', m.soFar.inBestMin !== null ? hoursText(m.soFar.inBestMin) : '–'],
-      ['coffee', 'Breaks', String(m.soFar.breaks)],
-      ['timer', 'Longest without a break', hoursText(m.soFar.longestMin)],
-    ];
+    const allLoads = m.rows.filter((r) => r.load !== null).map((r) => r.load!);
+    const avg = allLoads.length ? allLoads.reduce((a, b) => a + b, 0) / allLoads.length : null;
+    const ready = m.verdict.tone === 'good' ? 'Deep work' : m.verdict.tone === 'normal' ? 'Usual work' : m.verdict.tone === 'easy' ? 'Light work' : 'Not known';
     body = (
-      <div className="hw-body hw-v-today">
-        <div className={`hw-verdict hw-stage-${state.stage}`} data-testid="health-verdict">
-          <div className="hw-vtxt">
-            <h2>{m.verdict.title}</h2>
-            <div className="hw-why">{m.verdict.reasons.map((r) => <span key={r.text}><HIcon name={r.icon} size={14} />{r.text}</span>)}</div>
+      <div className="hw-body hw-v-today" ref={bodyRef}>
+        {cardRow([
+          { id: 'ready', color: 'var(--hw-c-lime)', icon: 'zap', label: 'Ready for', value: ready, pic: fill(m.verdict.tone === 'good' ? 0.9 : m.verdict.tone === 'normal' ? 0.6 : m.verdict.tone === 'easy' ? 0.3 : 0) },
+          { id: 'effortday', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Effort', value: avg === null ? '–' : cap(effortOf(avg)), pic: meter(avg) },
+          { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'In best hours', value: m.soFar.inBestMin === null ? '–' : hoursText(m.soFar.inBestMin), pic: fill(m.best && m.soFar.inBestMin !== null ? m.soFar.inBestMin / (m.best.to - m.best.from) : 0) },
+          { id: 'blocks', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Breaks', value: String(m.soFar.breaks), pic: fill(m.rows.length > 1 ? m.soFar.breaks / (m.rows.length - 1) : 0) },
+        ])}
+        <div className="hw-pan hw-chartpan hw-p-work"><div className="hw-ph"><b>Your work, back to back</b><span>{hoursText(m.soFar.workedMin)}</span></div><WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} /></div>
+        <div className="hw-pan hw-chartpan hw-p-ribbon"><div className="hw-ph"><b>Your day</b><span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />best hours</span></span></div><DayRibbon rows={m.rows} best={m.best} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} /></div>
+        <div className="hw-pan hw-p-list">
+          <div className="hw-ph"><b>Sessions</b><span>{m.rows.length} {m.rows.length === 1 ? 'session' : 'sessions'}</span></div>
+          <div className="hw-slist">
+            {m.rows.map((r) => (
+              <button key={r.id} type="button" className="hw-srow nodrag" onClick={(e) => { stop(e); setSessId(r.id); setOverlay('session'); }} onMouseDown={stop} title={`${r.name}: ${r.story}`}>
+                <span className="hw-tg" style={{ background: color(r.tag) }} />
+                <span className="hw-nm"><b>{r.name}</b><span>{hhmm(r.from)}–{hhmm(r.to)}</span></span>
+                <svg className="hw-spark" viewBox="0 0 72 24" preserveAspectRatio="none" aria-hidden>
+                  {r.trace.some((v) => v !== null) && <path d={`M${r.trace.map((v, i) => `${(i / Math.max(1, r.trace.length - 1)) * 72} ${22 - ((v ?? 0) / 100) * 20}`).join('L')}`} />}
+                </svg>
+                <span className="hw-ef">{r.load !== null && <i style={{ background: stepColor(r.load) }} />}{r.load === null ? '–' : effortOf(r.load)}</span>
+              </button>
+            ))}
           </div>
-          <div className="hw-watch"><AirStill /></div>
         </div>
-        <div className="hw-pan hw-daypan" data-testid="health-stats">
-          <div className="hw-ph"><b>How hard each session was on you</b><EffortLegend /></div>
-          <DayPlot rows={m.rows} best={m.best} nowMin={nowMin} onOpen={(id) => { setSessId(id); setOverlay('session'); }} />
-        </div>
-        <div className="hw-pan hw-sofar">
-          <div className="hw-ph"><b>{isToday ? 'So far today' : 'That day'}</b></div>
-          {sofar.map(([i, k, v]) => <div key={k} className="hw-sorow"><HIcon name={i} size={15} /><span>{k}</span><b>{v}</b></div>)}
-        </div>
-        {m.advice && (
-          <div className="hw-pan hw-advice" data-testid="health-advice">
-            <span className="hw-aic"><HIcon name={m.advice.icon} size={16} /></span>
-            <p><b>{m.advice.lead}</b> {m.advice.text}</p>
-          </div>
-        )}
       </div>
     );
   } else {
-    const m = data.meaning;
     rangeRow = (
       <div className="kw-range hw-range">
         {[14, 30, 90].map((r) => <button key={r} type="button" className="kw-btn nodrag" aria-pressed={state.rangeDays === r} onClick={(e) => { stop(e); set({ rangeDays: r as HealthNodeState['rangeDays'] }); }}>{r} days</button>)}
         <span className="kw-sp" />
-        <span className="hw-muted">{report!.quality.sessions} sessions with the watch on</span>
+        <span className="hw-muted">{data.report.quality.sessions} sessions with the watch on</span>
       </div>
     );
-    const top = m.tags[0], least = m.tags[m.tags.length - 1];
-    const cards: Array<[string, string, string, string]> = [
-      ['var(--hw-c-teal)', 'Best hours', m.best ? `${hhmm(m.best.from)}–${hhmm(m.best.to)}` : '–', m.best ? 'calmest at work' : 'needs more sessions'],
-      ['var(--hw-c-sand)', 'Break after', m.breakAfter !== null ? `${m.breakAfter} min` : '–', m.breakAfter !== null ? 'before it climbs' : 'no climb seen yet'],
-      ['var(--hw-c-coral)', 'Drains you most', top ? cap(top.tag) : '–', top && least && least !== top ? `${cap(least.tag)} least` : 'needs more sessions'],
-      ['var(--hw-c-peri)', 'Sleep you need', m.sleepNeedH !== null ? `${m.sleepNeedH} h+` : '–', m.sleepNeedH !== null ? 'less costs you' : 'needs more nights'],
-    ];
+    const top = m.tags[0];
+    const climb = m.climbAt ?? m.breakAfter;
     body = (
-      <div className="hw-body hw-v-pat">
-        <div className="hw-cards" data-testid="health-stats">
-          {cards.map(([c, k, v, sub]) => <div key={k} className="hw-card4" style={{ background: c }}><span className="hw-k">{k}</span><span className="hw-v">{v}</span><span className="hw-s">{sub}</span></div>)}
+      <div className="hw-body hw-v-pat" ref={bodyRef}>
+        {cardRow([
+          { id: 'bestweek', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Best hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(m.best ? (m.best.to - m.best.from) / 720 : 0) },
+          { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Break after', value: climb !== null ? `${climb} min` : '–', pic: fill(climb ? climb / 90 : 0) },
+          { id: 'tags', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Hardest work', value: top ? cap(top.tag) : '–', pic: meter(top?.load ?? null) },
+          { id: 'sleep', color: 'var(--hw-c-peri)', icon: 'moon', label: 'Sleep need', value: m.sleepNeedH !== null ? `${m.sleepNeedH} h+` : '–', pic: fill(m.sleepNeedH ? m.sleepNeedH / 9 : 0) },
+        ])}
+        <div className="hw-pan hw-chartpan hw-p-map"><div className="hw-ph"><b>When work is easiest</b><span className="hw-ramp">calm{[0, 1, 2, 3].map((s) => <i key={s} style={{ background: `var(--hw-e${s})` }} />)}very high</span></div><WeekMap grid={m.grid} best={m.best} /></div>
+        <div className="hw-pan hw-chartpan hw-p-small"><div className="hw-ph"><b>Through a session</b></div><UsualChart usual={m.usual} climbAt={m.climbAt} /></div>
+        <div className="hw-pan hw-chartpan hw-p-small hw-p-sw" data-sw={sw}>
+          <div className="hw-ph"><span className="hw-sw nodrag" role="group" aria-label="Show">{([['tags', 'Kind of work'], ['sleep', 'Sleep']] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={sw === v} onClick={(e) => { stop(e); setSw(v); }} onMouseDown={stop}>{l}</button>)}</span></div>
+          {sw === 'tags' ? <TagRows tags={m.tags} color={color} /> : <SleepBars buckets={m.sleep} />}
         </div>
-        <div className="hw-pan hw-chartpan hw-c-hours"><div className="hw-ph"><b>Effort by hour</b><span>lower is easier</span></div><HoursChart hours={m.hours} best={m.best} /></div>
-        <div className="hw-pan hw-chartpan hw-c-sess"><div className="hw-ph"><b>Through a session</b><span>minutes in</span></div><ThroughChart through={m.through} breakAfter={m.breakAfter} /></div>
-        <div className="hw-pan hw-chartpan hw-c-tags"><div className="hw-ph"><b>Effort by kind of work</b></div><TagBars tags={m.tags} /></div>
-        <div className="hw-pan hw-chartpan hw-c-sleep"><div className="hw-ph"><b>The day after</b><span>by hours slept</span></div><SleepChart buckets={m.sleep} /></div>
+        <div className="hw-pan hw-chartpan hw-p-small hw-p-sleep2"><div className="hw-ph"><b>The day after a night of</b></div><SleepBars buckets={m.sleep} /></div>
       </div>
     );
   }
 
-  // ── cards ──
+  // ── what is open over the body ──
+  let over: JSX.Element | null = null;
+  if (open && m) {
+    const short = (rootRef.current?.clientHeight ?? 700) < 560;
+    const style = { left: open.box.left, top: open.box.top, width: open.box.width, height: open.box.height, ['--from' as string]: open.from } as React.CSSProperties;
+    const closeBtn = <button type="button" className="hw-xclose nodrag" aria-label="Close" onClick={(e) => { stop(e); closeOver(); }} onMouseDown={stop} autoFocus><HIcon name="x" size={16} /></button>;
+    if (open.kind === 'breathe') {
+      over = (
+        <section className={`hw-xo hw-breathe${open.shown ? ' open' : ''}`} style={style} role="dialog" aria-label="Breathe for a minute" onMouseDown={stop}>
+          <div className="hw-xh"><HIcon name="wind" size={22} /><h2>Breathe for a minute<small>Follow the light on your watch</small></h2>{closeBtn}</div>
+          <Breather />
+        </section>
+      );
+    } else {
+      const d = cardDetail(open.id, m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
+      if (d) {
+        over = (
+          <section className={`hw-xo${open.shown ? ' open' : ''}`} style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
+            <div className="hw-xh"><HIcon name={d.icon} size={22} /><h2>{d.title}<small>{d.sub}</small></h2>{closeBtn}</div>
+            <div className="hw-xb">{d.body}</div>
+          </section>
+        );
+      }
+    }
+  }
+
+  // ── the small cards (window-frame card standard) ──
   let card: JSX.Element | null = null;
   const close = <button type="button" className="hw-x nodrag" aria-label="Close" onClick={(e) => { stop(e); setOverlay(null); }}><HIcon name="x" size={14} /></button>;
+  const sessRow = sessId && m ? m.rows.find((r) => r.id === sessId) ?? null : null;
   if (overlay === 'device' && data) {
     card = (
       <section className="hw-card" aria-label="Device">
@@ -220,19 +392,19 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           : <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthConnect?.('shared')); }}><HIcon name="cloud" size={15} />Connect</button><button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay('own'); }}>Own project</button></div>}
       </section>
     );
-  } else if (overlay === 'session' && data && sessRow) {
+  } else if (overlay === 'session' && sessRow) {
     const r = sessRow;
-    const sc = report?.sessions.find((x) => x.id === r.id);
+    const sc = data?.report.sessions.find((x) => x.id === r.id);
     const after = sc?.recovery ?? null;
     card = (
       <section className="hw-card" aria-label={r.name}>
-        <div className="hw-ctop"><span className="hw-ic" style={{ ['--c' as string]: tagColor(r.tag) }}><HIcon name={tagIcon(r.tag)} size={15} /></span><h2>{r.name}</h2>{close}</div>
-        <div className="hw-cstrip" aria-hidden>{r.efforts.map((v, i) => <i key={i} style={{ background: v === null ? 'var(--paper-3)' : stepOf(v) }} />)}</div>
+        <div className="hw-ctop"><span className="hw-ic" style={{ ['--c' as string]: color(r.tag) }}><HIcon name={tagIcon(r.tag)} size={15} /></span><h2>{r.name}</h2>{close}</div>
+        <div className="hw-cstrip" aria-hidden>{r.trace.map((v, i) => <i key={i} style={{ background: v === null ? 'var(--paper-3)' : stepColor(v) }} />)}</div>
         <div className="hw-block">
           <div className="hw-line"><HIcon name="clock" /><span>Time</span><span className="hw-lv">{hhmm(r.from)} to {hhmm(r.to)}</span></div>
-          <div className="hw-line"><HIcon name="activity" /><span>Effort</span><span className="hw-lv">{r.load !== null ? <span className="hw-pill" style={{ ['--c' as string]: stepOf(r.load) }}><i />{effortOf(r.load)}</span> : 'not enough heart rate'}</span></div>
+          <div className="hw-line"><HIcon name="activity" /><span>Effort</span><span className="hw-lv">{r.load !== null ? <span className="hw-pill" style={{ ['--c' as string]: stepColor(r.load) }}><i />{effortOf(r.load)}</span> : 'not enough heart rate'}</span></div>
           <div className="hw-line"><HIcon name="up" /><span>How it went</span><span className="hw-lv hw-lw">{r.story}</span></div>
-          <div className="hw-line"><HIcon name="down" /><span>After you stopped</span><span className="hw-lv hw-lw">{after === null ? 'not measured' : after >= 5 ? 'came back down quickly' : 'stayed up a while'}</span></div>
+          {r.id !== LIVE_ID && <div className="hw-line"><HIcon name="down" /><span>After you stopped</span><span className="hw-lv hw-lw">{after === null ? 'not measured' : after >= 5 ? 'came back down quickly' : 'stayed up a while'}</span></div>}
         </div>
       </section>
     );
@@ -267,13 +439,29 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   }
 
   return (
-    <div className="hw-root" data-testid="health-root" data-view={offline ? 'off' : view}>
+    <div className="hw-root" ref={rootRef} data-testid="health-root" data-view={offline ? 'off' : view}>
       {header}
       {rangeRow}
       {body}
       {foot}
+      {over}
       {note && <div className="hw-note" role="status">{note}</div>}
       {card && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
+    </div>
+  );
+}
+
+/** One minute of slow breathing, paced by the watch's light: four seconds in, six out, six breaths. */
+function Breather(): JSX.Element {
+  const [t, setT] = useState(0);
+  useEffect(() => { if (t > 60) return undefined; const id = window.setTimeout(() => setT((x) => x + 1), 1000); return () => clearTimeout(id); }, [t]);
+  const done = t > 60, phase = t % 10 < 4 ? 'Breathe in' : 'Breathe out', breath = Math.min(6, Math.floor(t / 10) + 1);
+  return (
+    <div className="hw-xb hw-breathbody">
+      <AirHead light="calm" breathe={!done} className="hw-breath-air" label="The watch light swells as you breathe in and fades as you breathe out" />
+      <div className="hw-phase" aria-live="polite">{done ? 'Done' : phase}</div>
+      <div className="hw-dots" aria-hidden>{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < breath ? 'on' : ''} />)}</div>
+      <p className="hw-say">{done ? 'Your next reading shows whether it helped.' : 'Four seconds in, six out. Six breaths.'}</p>
     </div>
   );
 }

@@ -7,7 +7,8 @@ import type { HealthReport } from './engine';
 import type { Readiness } from './readiness';
 import type { SessionScore } from './session';
 import { loadOf } from './session';
-import { mean, median } from './stats';
+import { mean, median, quantile } from './stats';
+import type { DailyFile } from './types';
 
 export type Effort = 'calm' | 'steady' | 'high' | 'very high';
 /** The window's word for a load 0-100 (the engine's "engaged" reads "steady"). */
@@ -48,6 +49,8 @@ export interface SessionRow {
   load: number | null;
   /** "calm, then high after 50 min". */
   story: string;
+  /** Load per 5 minutes, for the drawn trace (null = no heart rate then). */
+  trace: Array<number | null>;
 }
 
 export interface Advice {
@@ -84,6 +87,56 @@ export interface HealthMeaning {
   sleep: SleepBucket[];
   /** Hours of sleep from which the next day is no harder (null = not known yet). */
   sleepNeedH: number | null;
+  /** v4 (owner, 2026-12-11): the running session, your usual session, the day and the week in detail. */
+  live: LiveSession | null;
+  usual: UsualPoint[];
+  climbAt: number | null;
+  effortMinutes: [number, number, number, number];
+  breaksBetween: Array<{ after: string; minutes: number }>;
+  lastNight: LastNight | null;
+  nights: Array<{ date: string; minutes: number | null }>;
+  /** Night sleep on this local day, minutes of the day (the night that ended and the one that began). */
+  sleepSpans: Array<[number, number]>;
+  grid: WeekGrid;
+  outcomes: { before: number; past: number };
+  tagMinutes: Array<{ tag: string; minutes: number }>;
+}
+
+export interface LiveSession {
+  name: string;
+  tag: string | null;
+  /** Minute of the day it started. */
+  from: number;
+  elapsed: number;
+  /** Load per 5 minutes so far (null = not synced yet). */
+  trace: Array<number | null>;
+  /** The latest known load, and the one ten minutes before it. */
+  now: number | null;
+  before: number | null;
+  /** Minutes until the usual climb (null when there is none, 0 when past it). */
+  climbIn: number | null;
+  /** Minutes since the newest heart-rate minute. */
+  dataAgeMin: number | null;
+}
+
+/** Your usual session: load at a minute into it (the middle half of your sessions, and the median). */
+export interface UsualPoint { at: number; lo: number; mid: number; hi: number }
+
+export interface LastNight {
+  word: 'Recovered' | 'As usual' | 'Not recovered' | 'Not known yet';
+  sleptMin: number | null;
+  usualMin: number | null;
+  stages: { deep: number; light: number; rem: number; awake: number } | null;
+}
+
+export interface WeekGrid {
+  /** Monday first. */
+  days: string[];
+  hours: number[];
+  /** Average load while working, per weekday and hour (null = too little work then). */
+  load: Array<Array<number | null>>;
+  /** The calmest two hours of each weekday (hour of the day), or null. */
+  bestFrom: Array<number | null>;
 }
 
 const FIRST_HOUR = 6;
@@ -229,7 +282,7 @@ export function sleepEffectOf(report: HealthReport): { buckets: SleepBucket[]; n
 }
 
 /** Everything the window says, for one local day, from the report. */
-export function meaningOf(report: HealthReport, date: string, now = Date.now()): HealthMeaning {
+export function meaningOf(report: HealthReport, date: string, now = Date.now(), daily?: DailyFile): HealthMeaning {
   const dayStart = localDayStart(date);
   const isToday = now >= dayStart && now < dayStart + 86_400_000;
   const nowMin = isToday ? Math.floor((now - dayStart) / 60_000) : null;
@@ -243,7 +296,7 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now()):
   const daySessions = report.sessions.filter((s) => localYmdOf(s.start) === date).sort((a, b) => a.start.localeCompare(b.start));
   const rows: SessionRow[] = daySessions.map((s) => {
     const efforts = effortsOf(s);
-    return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), efforts, load: s.load, story: storyOf(efforts) };
+    return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), efforts, load: s.load, story: storyOf(efforts), trace: traceOf(s) };
   });
 
   // So far: time worked, in the best hours, breaks between blocks, the longest block
@@ -263,7 +316,107 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now()):
     .map((t) => ({ tag: t.tag, load: Math.round(t.meanLoad!), effort: effortOf(t.meanLoad!), sessions: t.scored }))
     .sort((a, b) => b.load - a.load);
   const { buckets, needH } = sleepEffectOf(report);
-  return { verdict, rows, advice, soFar, best, hours, through, breakAfter, tags, sleep: buckets, sleepNeedH: needH };
+
+  // v4 details
+  const liveScore = report.sessions.find((s) => s.id === LIVE_ID) ?? null;
+  const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, climbAt) : null;
+  const effortMinutes: [number, number, number, number] = [0, 0, 0, 0];
+  for (const s of daySessions) for (const b of s.bins) if (b.elevation !== null) effortMinutes[stepOf(loadOf(b.elevation))] += 5;
+  const breaksBetween = rows.slice(1).map((r, i) => ({ after: rows[i]!.name, minutes: Math.max(0, r.from - rows[i]!.to) }));
+  const longOnes = report.sessions.filter((s) => s.status === 'scored' && s.minutes >= 30);
+  const outcomes = { before: longOnes.filter((s) => breakAfter === null || s.minutes <= (climbAt ?? breakAfter)).length, past: breakAfter === null ? 0 : longOnes.filter((s) => s.minutes > (climbAt ?? breakAfter)).length };
+  const tagMinutes = report.tags.map((t) => ({ tag: t.tag, minutes: Math.round(t.minutes) })).sort((a, b) => b.minutes - a.minutes);
+  const nights = report.days.slice(-14).map((d) => ({ date: d.date, minutes: d.readiness.sleep.minutes ?? d.sleepMin }));
+  return {
+    verdict, rows, advice, soFar, best, hours, through, breakAfter, tags, sleep: buckets, sleepNeedH: needH,
+    live, usual: usualOf(report.sessions), climbAt, effortMinutes, breaksBetween,
+    lastNight: lastNightOf(day?.readiness, daily?.days[date]?.sleep),
+    nights, sleepSpans: sleepSpansOf(daily, date, dayStart), grid: weekGridOf(report.sessions), outcomes, tagMinutes,
+  };
+}
+
+/** The running timer's span carries this id; the window shows it as Now. */
+export const LIVE_ID = 'live';
+const stepOf = (load: number): 0 | 1 | 2 | 3 => (load < 25 ? 0 : load < 50 ? 1 : load < 75 ? 2 : 3);
+
+/** Load per 5 minutes, from the session's bins. */
+export function traceOf(s: SessionScore): Array<number | null> {
+  const n = Math.max(1, Math.ceil(s.minutes / 5));
+  return Array.from({ length: n }, (_, k) => { const b = s.bins.find((x) => x.at === k * 5); return b && b.elevation !== null ? loadOf(b.elevation) : null; });
+}
+
+export function liveOf(s: SessionScore, dayStart: number, now: number, climbAt: number | null): LiveSession {
+  const trace = traceOf(s);
+  let last = -1;
+  for (let i = trace.length - 1; i >= 0; i--) if (trace[i] !== null) { last = i; break; }
+  const elapsed = Math.max(0, Math.round((now - Date.parse(s.start)) / 60_000));
+  const ageMin = last >= 0 ? Math.max(0, elapsed - (last * 5 + 5)) : null;
+  return {
+    name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), elapsed, trace,
+    now: last >= 0 ? trace[last]! : null,
+    before: last >= 2 ? trace[last - 2] ?? null : null,
+    climbIn: climbAt === null ? null : Math.max(0, climbAt - elapsed),
+    dataAgeMin: ageMin,
+  };
+}
+
+/** Load by minutes into a session (every 5, to 90): the middle half of your scored sessions and its median. */
+export function usualOf(sessions: readonly SessionScore[]): UsualPoint[] {
+  const out: UsualPoint[] = [];
+  for (let at = 0; at <= 90; at += 5) {
+    const v = sessions.filter((s) => s.status === 'scored' && s.id !== LIVE_ID).map((s) => s.bins.find((b) => b.at === at)).filter((b) => b && b.elevation !== null).map((b) => loadOf(b!.elevation!));
+    if (v.length >= MIN_THROUGH) out.push({ at, lo: Math.round(quantile(v, 0.25)), mid: Math.round(median(v)), hi: Math.round(quantile(v, 0.75)) });
+  }
+  return out;
+}
+
+export function lastNightOf(r: Readiness | undefined, sleep: { minutesAsleep?: number; deepMin?: number; lightMin?: number; remMin?: number; start?: string; end?: string } | undefined): LastNight | null {
+  if (!r && !sleep) return null;
+  const word: LastNight['word'] = !r || r.state === 'unknown' ? 'Not known yet' : r.state === 'recovered' ? 'Recovered' : r.state === 'normal' ? 'As usual' : 'Not recovered';
+  const slept = r?.sleep.minutes ?? sleep?.minutesAsleep ?? null;
+  let stages: LastNight['stages'] = null;
+  if (sleep && (sleep.deepMin ?? sleep.lightMin ?? sleep.remMin) !== undefined) {
+    const inBed = sleep.start && sleep.end ? Math.round((Date.parse(sleep.end) - Date.parse(sleep.start)) / 60_000) : null;
+    const deep = sleep.deepMin ?? 0, light = sleep.lightMin ?? 0, rem = sleep.remMin ?? 0;
+    stages = { deep, light, rem, awake: inBed !== null ? Math.max(0, inBed - deep - light - rem) : 0 };
+  }
+  return { word, sleptMin: slept, usualMin: r?.sleep.median ?? null, stages };
+}
+
+export function sleepSpansOf(daily: DailyFile | undefined, date: string, dayStart: number): Array<[number, number]> {
+  if (!daily) return [];
+  const out: Array<[number, number]> = [];
+  for (const d of Object.values(daily.days)) {
+    const sl = d.sleep; if (!sl) continue;
+    const a = (Date.parse(sl.start) - dayStart) / 60_000, b = (Date.parse(sl.end) - dayStart) / 60_000;
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= 0 || a >= 1440) continue;
+    out.push([Math.max(0, Math.round(a)), Math.min(1440, Math.round(b))]);
+  }
+  void date;
+  return out.sort((x, y) => x[0] - y[0]);
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export function weekGridOf(sessions: readonly SessionScore[]): WeekGrid {
+  const hours = Array.from({ length: 15 }, (_, i) => 7 + i);
+  const acc = WEEKDAYS.map(() => hours.map(() => [] as number[]));
+  for (const s of sessions) {
+    if (s.status !== 'scored' || s.id === LIVE_ID) continue;
+    const start = Date.parse(s.start);
+    for (const b of s.bins) {
+      if (b.elevation === null) continue;
+      const t = new Date(start + b.at * 60_000);
+      const hi = hours.indexOf(t.getHours()); if (hi < 0) continue;
+      acc[(t.getDay() + 6) % 7]![hi]!.push(b.elevation);
+    }
+  }
+  const load = acc.map((row) => row.map((v) => (v.length * 5 >= 15 ? loadOf(mean(v)) : null)));
+  const bestFrom = load.map((row) => {
+    let bi = -1, bv = Infinity;
+    for (let i = 0; i + 1 < row.length; i++) if (row[i] !== null && row[i + 1] !== null && row[i]! + row[i + 1]! < bv) { bv = row[i]! + row[i + 1]!; bi = i; }
+    return bi < 0 ? null : hours[bi]!;
+  });
+  return { days: WEEKDAYS, hours, load, bestFrom };
 }
 
 /** One thing to do now (today) or what the day came to (other days). Never medical advice. */

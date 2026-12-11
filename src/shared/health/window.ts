@@ -6,6 +6,15 @@ import type { SessionScore } from './session';
 import type { HealthState } from './types';
 import type { HealthMeaning } from './meaning';
 
+/** The timer's running session, as the window passes it (health-biometrics F35). */
+export interface LiveSpanInput {
+  /** ms epoch the work started (pauses not counted out). */
+  start: number;
+  label: string;
+  tag: string | null;
+  taskId: string | null;
+}
+
 /** What the Health window draws for one local day (F21). */
 export interface HealthDayDetail {
   date: string;

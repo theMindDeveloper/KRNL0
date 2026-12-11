@@ -73,6 +73,10 @@ describe('krnl health', () => {
     // A day after today is read as today; a short range still reads two weeks.
     expect(healthWindowData(boardPath, { date: addDaysYMD(today, 3), rangeDays: 14 }).day.date).toBe(today);
     expect(healthWindowData(boardPath, { date: today, rangeDays: 14 }).report.days.length).toBe(14);
+    // the running timer is scored as Now
+    const live = healthWindowData(boardPath, { date: today, rangeDays: 14, live: { start: Date.now() - 30 * 60_000, label: 'Exam practice', tag: 'study', taskId: null } });
+    expect(live.meaning.live?.name).toBe('Exam practice');
+    expect(live.meaning.live?.elapsed).toBe(30);
   });
 
   it('F13: sessions, one session by id prefix, day, tags, nights, insights', async () => {

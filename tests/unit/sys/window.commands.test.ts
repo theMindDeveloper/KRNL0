@@ -70,6 +70,8 @@ describe('labels and settings', () => {
     expect((await f.run(['health', 'window', '--view', 'week'])).ok).toBe(false);
     expect((await f.run(['health', 'window', '--range', '7'])).ok).toBe(false);
     expect((await f.run(['health', 'window'])).ok).toBe(false);
+    expect((await f.run(['health', 'window', '--view', 'now'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'now' });
   });
 
   it('media title and image alt', async () => {

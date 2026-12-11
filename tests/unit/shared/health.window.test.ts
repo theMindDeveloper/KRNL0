@@ -45,6 +45,8 @@ describe('health.set', () => {
     const s = healthSet(defaultHealthState(), { view: 'patterns', rangeDays: 90, stage: 'dark' });
     expect(s).toEqual({ view: 'patterns', rangeDays: 90, stage: 'dark' });
     expect(healthSet(s, { view: 'bogus', rangeDays: 7, stage: 'pink' })).toEqual(s);
+    expect(healthSet(s, { view: 'now' }).view).toBe('now');
+    expect(healthSet({ view: 'nights' as never }, {}).view).toBe('today');
   });
 });
 

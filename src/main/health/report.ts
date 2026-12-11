@@ -12,9 +12,9 @@ import { BASELINE_DAYS, buildHealthReport, type HealthReport } from '../../share
 import { workSpansOf } from '../../shared/health/spans';
 import { utcDateOf } from '../../shared/health/minutes';
 import { buildDayDetail } from '../../shared/health/dayDetail';
-import { meaningOf } from '../../shared/health/meaning';
+import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
 import { DAY_MS, type WorkSpan } from '../../shared/health/types';
-import type { HealthDayDetail, HealthWindowData } from '../../shared/health/window';
+import type { HealthDayDetail, HealthWindowData, LiveSpanInput } from '../../shared/health/window';
 
 export const localStart = (ymd: string): number => {
   const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
@@ -37,11 +37,11 @@ export function spansFor(boardPath: string, store: HealthStore, from: string, to
   return spans;
 }
 
-export function loadHealthReport(boardPath: string, from: string, to: string, now = Date.now()): LoadedReport {
+export function loadHealthReport(boardPath: string, from: string, to: string, now = Date.now(), extra: readonly WorkSpan[] = []): LoadedReport {
   const store = new HealthStore(healthDirOf(boardPath));
   const winFrom = addDaysYMD(from, -BASELINE_DAYS - 1);
   const days = store.readDays(utcDateOf(localStart(winFrom) - DAY_MS), utcDateOf(localStart(to) + 2 * DAY_MS));
-  const spans = spansFor(boardPath, store, winFrom, to);
+  const spans = [...spansFor(boardPath, store, winFrom, to), ...extra];
   const report = buildHealthReport({ days, daily: store.readDaily(), spans, from, to, now });
   return { store, report, spans };
 }
@@ -65,11 +65,13 @@ export function healthDayDetail(_boardPath: string, date: string, loaded: Loaded
 }
 
 /** Everything the Health window needs in one call. */
-export function healthWindowData(boardPath: string, opts: { date: string; rangeDays: number }, now = Date.now()): HealthWindowData {
+export function healthWindowData(boardPath: string, opts: { date: string; rangeDays: number; live?: LiveSpanInput | null }, now = Date.now()): HealthWindowData {
   const today = localYMD(new Date(now));
   const to = opts.date > today ? today : opts.date;
   const from = addDaysYMD(today, -(Math.max(14, opts.rangeDays) - 1));
-  const loaded = loadHealthReport(boardPath, from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13), today, now);
+  // the running timer is scored like any session, up to now (LIVE_ID marks it)
+  const live = opts.live && opts.live.start < now && now - opts.live.start < 12 * 3_600_000 ? [{ id: LIVE_ID, taskId: opts.live.taskId, label: opts.live.label, tag: opts.live.tag, kind: 'work' as const, start: opts.live.start, end: now }] : [];
+  const loaded = loadHealthReport(boardPath, from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13), today, now, live);
   const daily = loaded.store.readDaily().days;
   const stages: HealthWindowData['stages'] = {};
   for (const d of loaded.report.days) {
@@ -81,7 +83,7 @@ export function healthWindowData(boardPath: string, opts: { date: string; rangeD
     storedDays: loaded.store.listDays().length,
     report: loaded.report,
     day: healthDayDetail(boardPath, to, loaded, now),
-    meaning: meaningOf(loaded.report, to, now),
+    meaning: meaningOf(loaded.report, to, now, loaded.store.readDaily()),
     stages,
   };
 }

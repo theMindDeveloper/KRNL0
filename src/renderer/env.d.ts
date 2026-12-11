@@ -72,7 +72,7 @@ interface KrnlBridge {
   /** Decision 73 F17: answer the one-time question; and hear when the assistant asks. */
   healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
   onHealthAssistantConsentRequested?: (cb: () => void) => () => void
-  healthData?: (date: string, rangeDays: number) => Promise<unknown>
+  healthData?: (date: string, rangeDays: number, live?: unknown) => Promise<unknown>
   healthConnect?: (mode: 'shared' | 'own') => Promise<{ ok: boolean; message: string }>
   healthSync?: () => Promise<{ ok: boolean; message: string }>
   healthDisconnect?: () => Promise<{ ok: boolean; message: string }>

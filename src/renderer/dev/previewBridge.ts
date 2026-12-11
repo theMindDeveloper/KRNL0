@@ -11,7 +11,8 @@
 import { makeDemo } from '../../shared/health/synthetic';
 import { buildHealthReport } from '../../shared/health/engine';
 import { buildDayDetail } from '../../shared/health/dayDetail';
-import { meaningOf } from '../../shared/health/meaning';
+import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
+import type { LiveSpanInput } from '../../shared/health/window';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 
 type Json = Record<string, unknown>;
@@ -245,13 +246,14 @@ function freshBoard(): Json {
 const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard };
 
 // Demo health data through the real engine (shared/health), for render checks.
-function previewHealth(date: string, rangeDays: number, off: boolean): unknown {
+function previewHealth(date: string, rangeDays: number, off: boolean, live?: LiveSpanInput | null): unknown {
   const now = Date.now();
   const today = localYMD(new Date(now));
   const from = addDaysYMD(today, -(Math.max(14, rangeDays) - 1));
   const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
   const daily = { v: 1 as const, days: demo.daily };
-  const report = buildHealthReport({ days: demo.days, daily, spans: demo.spans, from, to: today, now });
+  const liveSpan = live ? [{ id: LIVE_ID, taskId: live.taskId, label: live.label, tag: live.tag ?? 'study', kind: 'work' as const, start: live.start, end: now }] : [];
+  const report = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, ...liveSpan], from, to: today, now });
   const stages: Record<string, { deep: number | null; rem: number | null; light: number | null }> = {};
   for (const d of report.days) { const sl = demo.daily[d.date]?.sleep; stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null }; }
   return {
@@ -259,7 +261,7 @@ function previewHealth(date: string, rangeDays: number, off: boolean): unknown {
     storedDays: off ? 0 : demo.days.length,
     report,
     day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
-    meaning: meaningOf(report, date, now),
+    meaning: meaningOf(report, date, now, daily),
     stages,
   };
 }
@@ -285,6 +287,11 @@ export function installPreviewBridge(): void {
       const r = el.getBoundingClientRect();
       el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
     }, 4500);
+  }
+  // `?pomo=run` — a work session running for 42 minutes (the Health window's Now view).
+  if (new URLSearchParams(location.search).get('pomo') === 'run') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'running', startedAt: new Date(Date.now() - 42 * 60_000).toISOString(), label: 'Exam practice', sessionWorkSec: 0 };
   }
   // `?mode=easy` — show the board in Easy mode (render checks).
   if (new URLSearchParams(location.search).get('mode') === 'easy') (board as Json)['uiMode'] = 'easy';
@@ -330,7 +337,7 @@ export function installPreviewBridge(): void {
     clipboardWriteText: noop,
     sysRun: async () => ({ ok: false, message: 'preview mode — no krnl' }),
     // Decision 73 — the Health window on demo data (`?health=off` shows the not-connected state).
-    healthData: async (date: string, rangeDays: number) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off'),
+    healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off', live as LiveSpanInput | null | undefined),
     healthConnect: async () => ({ ok: true, message: 'Preview: connecting opens Google in the app.' }),
     healthSync: async () => ({ ok: true, message: 'Preview: synced.' }),
     healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
