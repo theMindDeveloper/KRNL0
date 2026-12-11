@@ -98,6 +98,14 @@ describe('the kinds', () => {
     expect(s.actions?.[0]?.command).toBe('krnl pomo stop');
     expect(s.text).toContain('1 h 35');
   });
+  it('F7 the coach and the Health window agree on when a break is due (breakRuleOf)', () => {
+    // usual stretches of 25 minutes (under 40): due at 60, not 90
+    const at65 = coachOf(input({ moment: 'in-block', running: { start: at(0, 7, 55), label: 'x', tag: null }, log: [helped('SC-03')] }));
+    expect(at65.suggestions.find((x) => x.kind === 'SC-03')?.details).toMatchObject({ threshold: 60, usualStretchMin: 25 });
+    const spans = history(30, (d) => [work(d, 9, 0, 50, { targetMin: 50 }), work(d, 14, 0, 50, { targetMin: 50 })]);
+    const at65long = coachOf(input({ spans, moment: 'in-block', running: { start: at(0, 7, 55), label: 'x', tag: null }, log: [helped('SC-03')] }));
+    expect(at65long.silent?.find((x) => x.kind === 'SC-03')?.detail).toBe('stretch 65 of 90 min');
+  });
   it('F7 silent while an event is on; effort is never the reason alone', () => {
     const run = { start: at(0, 7, 25), label: 'x', tag: null };
     const busy = coachOf(input({ moment: 'in-block', running: run, log: [helped('SC-03')], events: [{ start: at(0, 8, 30), end: at(0, 10), title: 'Exam' }] }));

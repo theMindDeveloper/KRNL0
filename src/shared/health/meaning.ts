@@ -273,7 +273,10 @@ export function throughOf(sessions: readonly SessionScore[]): { through: Array<n
 }
 
 /** Stretches of work without a real break (gaps under 5 minutes join blocks), per local day. */
-export function stretchesOf(sessions: readonly SessionScore[]): { stretches: number[]; days: number } {
+/** Spans need only id, start and end (the study coach passes time-log spans). */
+export type StretchSpan = Pick<SessionScore, 'id' | 'start' | 'end'>;
+
+export function stretchesOf(sessions: readonly StretchSpan[]): { stretches: number[]; days: number } {
   const byDay = new Map<string, Array<[number, number]>>();
   for (const s of sessions) {
     if (s.id === LIVE_ID) continue;
@@ -296,7 +299,7 @@ export function stretchesOf(sessions: readonly SessionScore[]): { stretches: num
 }
 
 /** When a real break is due: by time on task, never from the heart rate. */
-export function breakRuleOf(sessions: readonly SessionScore[]): { breakAfter: number; stretchMin: number | null } {
+export function breakRuleOf(sessions: readonly StretchSpan[]): { breakAfter: number; stretchMin: number | null } {
   const { stretches, days } = stretchesOf(sessions);
   const stretchMin = days >= MIN_STRETCH_DAYS && stretches.length ? Math.round(median(stretches)) : null;
   return { breakAfter: stretchMin !== null && stretchMin < SHORT_STRETCH ? BREAK_SHORT : BREAK_DEFAULT, stretchMin };

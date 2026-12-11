@@ -59,8 +59,8 @@ function sc03(c: Ctx): KindResult {
     if ((start - s.end) / MIN < P('stretchGapMin') && ymdOf(s.start) === ymdOf(run.start)) start = s.start; else break;
   }
   const minutes = (c.now - start) / MIN;
-  const usual = c.usual.stretchN >= 1 && c.workingDays.length >= P('sc03UsualDays') ? c.usual.stretchMin : null;
-  const threshold = Math.min(P('sc03CapMin'), usual !== null && usual < P('sc03ShortUsualMin') ? P('sc03ShortStretchMin') : P('sc03StretchMin'));
+  const usual = c.usual.stretchMin;
+  const threshold = c.usual.breakAfter;
   if (minutes < threshold) return silent(k, 'threshold', `stretch ${Math.round(minutes)} of ${threshold} min`);
   if (c.input.events.some((e) => e.start <= c.now && e.end > c.now)) return silent(k, 'not-applicable', 'an event is on now');
   const stretchId = `${Math.round(start / MIN)}`;

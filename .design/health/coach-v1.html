@@ -581,7 +581,7 @@ function render() {
     if (st.run === 'off') {
       range.innerHTML = `<span class="lbl">No session running</span><span class="sp"></span><span class="fresh">updated 2 min ago</span>`;
       body.className = 'body v-idle';
-      body.innerHTML = `${cards([['--m-effort', 'Effort now', 'Calm', meter(14), 'effort', 'activity'], ['--m-time', 'Focused', '2 h 57 m', track(0.6), 'focused', 'target'], ['--m-break', 'Since last block', '18 min', track(0.6), 'blocks', 'coffee'], ['--m-best', 'Best hours', '09–12', track(0), 'best', 'sun']])}
+      body.innerHTML = `${cards([['--m-effort', 'Effort now', 'Calm', meter(14), 'effort', 'activity'], ['--m-time', 'Focused', '2 h 57 m', track(0.6), 'focused', 'target'], ['--m-break', 'Since last block', '18 min', track(0.6), 'blocks', 'coffee'], ['--m-best', 'Calmest hours', '09–12', track(0), 'best', 'sun']])}
         <div class="pan"><div class="ph"><b>Your next block</b></div><div class="idle"><div><h2>Ready for your next block</h2><p>Your timer is set to 25 minutes. Start it and this window follows the session.</p><button class="go">${icon('play', 14)}Start a session</button></div></div></div>
         <div class="coach-slot">${coachLine()}</div>`;
       return;
@@ -611,7 +611,7 @@ function render() {
   } else {
     range.innerHTML = `<span class="lbl">Last 30 days</span><span class="sp"></span><button class="pill">14 days</button><button class="pill" aria-pressed="true">30 days</button><button class="pill">90 days</button>`;
     body.className = 'body v-pat';
-    body.innerHTML = `${cards([['--m-best', 'Best hours', '09–12', track(0.25), 'bestweek', 'sun'], ['--m-break', 'Break after', `${CLIMB} min`, track(CLIMB / 90), 'climb', 'coffee'], ['--m-effort', 'Hardest work', 'Study', meter(66), 'tags', 'flame'], ['--m-sleep', 'Sleep need', '7 h +', track(7 / 9), 'sleep', 'moon']])}
+    body.innerHTML = `${cards([['--m-best', 'Calmest hours', '09–12', track(0.25), 'bestweek', 'sun'], ['--m-break', 'Break after', `${CLIMB} min`, track(CLIMB / 90), 'climb', 'coffee'], ['--m-effort', 'Hardest work', 'Study', meter(66), 'tags', 'flame'], ['--m-sleep', 'Sleep need', '7 h +', track(7 / 9), 'sleep', 'moon']])}
       <div class="pan p-map"><div class="ph"><b>When work is easiest</b><span class="sub"><span class="key" style="gap:3px">calm${[0, 1, 2, 3].map((s) => `<i style="width:12px;height:10px;border-radius:2px;background:var(--e${s})"></i>`).join('')}very high</span></span></div><div class="map" id="map"></div></div>
       <div class="pan p-small"><div class="ph"><b>Through a session</b></div><div class="plot"><svg id="cthru" role="img" aria-label="Your usual effort by minutes into a session"></svg></div></div>
       <div class="pan p-small p-sw" data-sw="${st.sw}"><div class="ph"><span class="sw" role="group" aria-label="Show"><button data-k="sw" data-v="tags" aria-pressed="${st.sw === 'tags'}">Kind of work</button><button data-k="sw" data-v="sleep" aria-pressed="${st.sw === 'sleep'}">Sleep</button></span></div><div class="tagrows" id="tags"></div><div class="plot c-sleep"><svg id="csleep" role="img" aria-label="Effort the day after, by hours slept"></svg></div></div>

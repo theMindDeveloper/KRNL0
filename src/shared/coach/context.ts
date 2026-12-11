@@ -2,6 +2,7 @@
 // (study-coach F6). Pure.
 
 import { addDaysYMD } from '../ymd';
+import { breakRuleOf } from '../health/meaning';
 import { buildBlocks, buildDays, buildStretches, cleanWork, isWorkingDay, minuteOfDay, ymdOf, type Block, type DayRow, type Stretch } from './days';
 import { foldCoachLog, type CoachState } from './log';
 import { P } from './params';
@@ -10,6 +11,8 @@ import type { CoachBaseline, CoachEffort, CoachInput, CoachNight, CoachSpan } fr
 
 export interface Usual {
   stretchMin: number | null; stretchN: number;
+  /** Time on task before a real break is due (health breakRuleOf, research SC-03). */
+  breakAfter: number;
   blocksPerDay: number | null; blocksN: number;
   weeklyHours: number | null;
   lastWorkEndMin: number | null;
@@ -55,7 +58,11 @@ export function buildCtx(input: CoachInput): Ctx {
   const workingDays = [...days.values()].filter((r) => r.day < today && isWorkingDay(r)).map((r) => r.day).sort().reverse();
 
   const lastN = (n: number): DayRow[] => workingDays.slice(0, n).map((d) => days.get(d)!);
-  const stretchVals = lastN(P('sc03UsualDays')).flatMap((r) => r.stretches.filter((s) => s.minutes >= 10).map((s) => s.minutes));
+  // Your usual stretch and when a break is due: the Health window's rule, on the last 10 working days (one rule, one answer).
+  const recentDays = new Set(workingDays.slice(0, P('sc03UsualDays')));
+  const recentSpans = work.filter((s) => recentDays.has(ymdOf(s.start))).map((s) => ({ id: s.id, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() }));
+  const rule = breakRuleOf(recentSpans);
+  const stretchN = lastN(P('sc03UsualDays')).reduce((a, r) => a + r.stretches.filter((s) => s.minutes >= 10).length, 0);
   const since28 = addDaysYMD(today, -28);
   const recent = workingDays.filter((d) => d >= since28).map((d) => days.get(d)!);
   const weekly: number[] = [];
@@ -69,7 +76,7 @@ export function buildCtx(input: CoachInput): Ctx {
   const timed = [...input.tasksDone].filter((t) => t.plannedMin > 0 && t.actualMin >= P('sc12Untimed') * t.plannedMin).sort((a, b) => b.completedAt - a.completedAt).slice(0, P('sc12Tasks'));
   const fin = blocks.filter((b) => b.day >= since28 && b.finished !== null);
   const usual: Usual = {
-    stretchMin: stretchVals.length ? medianOf(stretchVals) : null, stretchN: stretchVals.length,
+    stretchMin: rule.stretchMin, stretchN, breakAfter: Math.min(P('sc03CapMin'), rule.breakAfter),
     blocksPerDay: recent.length ? medianOf(recent.map((r) => r.blocks.length)) : null, blocksN: recent.length,
     weeklyHours: workingDays.length ? medianOf(weekly) : null,
     lastWorkEndMin: ends.length ? medianOf(ends) : null,

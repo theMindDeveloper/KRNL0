@@ -39,8 +39,8 @@ export const COACH_PARAMS = {
   highP: p(0.01, 'p', 'product default (R §5.7: only high is proactive)', 'A comparison is high confidence below this p'),
   mediumP: p(0.05, 'p', 'product default', 'A comparison is medium confidence below this p'),
   // SC-03 a break after a long stretch
-  sc03StretchMin: p(90, 'min', 'R SC-03', 'Continuous work before the nudge'),
-  sc03ShortStretchMin: p(60, 'min', 'R SC-03', 'The nudge for people whose usual stretch is short'),
+  sc03StretchMin: p(90, 'min', 'R SC-03 (computed by health breakRuleOf)', 'Continuous work before the nudge'),
+  sc03ShortStretchMin: p(60, 'min', 'R SC-03 (computed by health breakRuleOf)', 'The nudge for people whose usual stretch is short'),
   sc03ShortUsualMin: p(40, 'min', 'R SC-03', 'A usual stretch under this is short'),
   sc03CapMin: p(120, 'min', 'R SC-03', 'Never later than this'),
   sc03UsualDays: p(10, 'working days', 'R SC-03', 'History for your usual stretch'),
