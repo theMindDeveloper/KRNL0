@@ -244,6 +244,8 @@ export type SysCommand =
   | { kind: 'analytics'; sub: 'cards'; json: boolean }
   | { kind: 'analytics'; sub: 'hide' | 'unhide'; card: string | undefined }
   | { kind: 'analytics'; sub: 'reset-cards' }
+  // Decision 74 — the read standard (flags parsed in commands/analyticsReads.ts).
+  | { kind: 'analytics'; sub: 'read'; read: string; args: string[] }
   | { kind: 'log'; sub: 'tail'; limit: number | undefined; json: boolean }
   | { kind: 'log'; sub: 'stats'; json: boolean }
   | { kind: 'theme'; sub: 'show'; json: boolean }
@@ -1149,6 +1151,10 @@ export class SysParser {
 
     // Decision 29 — analytics reads
     if (cmd === 'analytics') {
+      // Decision 74 — the read standard (brief, days, sessions, …).
+      if (sub !== undefined && ['brief', 'days', 'sessions', 'tasks', 'habits', 'tags', 'patterns', 'series', 'timeline', 'explain'].includes(sub)) {
+        return { kind: 'analytics', sub: 'read', read: sub, args: rest };
+      }
       if (sub === 'show') {
         const rangeRaw = flag(rest, 'range');
         return {

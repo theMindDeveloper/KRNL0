@@ -66,6 +66,8 @@ import type { AnalyticsCtx } from './commands/analytics';
 import { logTail, logStats, requiresRenderer as logRequiresRenderer } from './commands/log';
 import { themeShow, themeFrames } from './commands/theme';
 import { runHealth } from './commands/health';
+import { isAnalyticsRead, runAnalyticsRead } from './commands/analyticsReads';
+import { recapFromFile } from './commands/recap';
 import type { HealthPort } from '../shared/health/port';
 import { resolveFrameStyleId } from '../shared/frameStyles';
 import type { ThemeCtx } from './commands/theme';
@@ -688,6 +690,9 @@ export class SysFacade {
     if (command.kind === 'analytics') {
       const aCtx: AnalyticsCtx = { boardPath: this.deps.boardPath };
       switch (command.sub) {
+        case 'read':
+          if (!isAnalyticsRead(command.read)) return { ok: false, message: `unknown: analytics ${command.read}` };
+          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.read, command.args);
         case 'show': {
           const showOpts: Parameters<typeof analyticsShow>[1] = {};
           if (command.view !== undefined) showOpts.view = command.view;
@@ -767,6 +772,10 @@ export class SysFacade {
       if (command.sub === 'list') return this.deps.cliDispatch('sfx.list', {});
     }
 
+    // Decision 74 F22 — the recap reads stored data; only `recap show` needs the window.
+    if (command.kind === 'recap' && command.sub !== 'show' && (!this.deps.cliDispatch || !this.deps.hasOpenRenderer())) {
+      return recapFromFile(this.deps.boardPath, command.sub);
+    }
     if (command.kind === 'finished' || command.kind === 'recap') {
       if (!this.deps.cliDispatch) {
         return { ok: false, message: `${command.kind} requires an open renderer window`, data: { exitCode: 2 } };
