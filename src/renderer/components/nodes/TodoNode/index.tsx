@@ -35,6 +35,7 @@ import { scheduleTaskAt, setTaskReminder, showTask, unscheduleTask } from '../..
 import { doneLabel, markDoneAsPlanned, plannedEndMs, wontDoItem } from '../../../store/planActions';
 import { parseQuickAdd, type QuickAdd } from '../../../../shared/quickAdd';
 import { effectiveDraft, type PlanDraft, type PlanOverrides } from './PlanAddCard';
+import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
 
 
 export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TOTAL }: NodeProps<TodoState, TodoConfig>) {
@@ -44,6 +45,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
   // Add-task input — two-phase FSM (phase 'name' → 'duration' → dispatch)
   const [inputPhase, setInputPhase] = useState<'name' | 'duration'>('name');
   const [inputFocused, setInputFocused] = useState(false);
+  // phone-web F3b — on a phone the add row waits behind a green + and closes after each add.
+  const phoneAdd = usePhoneAdd();
   const [pendingName, setPendingName] = useState('');
   const [durationValue, setDurationValue] = useState('');
   const [durationInvalid, setDurationInvalid] = useState(false);
@@ -221,8 +224,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     setDurationValue('');
     setDurationInvalid(false);
     setInputPhase('name');
-    // NF3: re-focus after submit so successive entries require no click
-    setInputFocused(true);
+    // NF3: re-focus after submit so successive entries require no click (a phone puts the + back)
+    setInputFocused(!phoneAdd);
   };
 
   // Quick add: "Call mom tomorrow at 5pm" → the day, time and length are read
@@ -254,7 +257,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     setPendingName('');
     setPlanOv({});
     setInputPhase('name');
-    setInputFocused(true);
+    setInputFocused(!phoneAdd);
   };
   const addTyped = () => {
     const name = pendingName.trim();
@@ -279,7 +282,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     });
     setPendingName('');
     setInputPhase('name');
-    setInputFocused(true);
+    setInputFocused(!phoneAdd);
   };
 
   const handleAddKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -921,7 +924,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
 
         {/* F4: add-task row — "add task" placeholder swaps to input on click, ↵ always visible */}
         {/* window-frame.md — the standard footer row. */}
-        <div className="todo-add kw-foot" ref={addRowRef}>
+        <div className={`todo-add kw-foot${phoneAdd ? (inputFocused ? ' kw-foot--sheet' : ' kw-foot--away') : ''}`} ref={addRowRef}>
           {inputFocused ? (
             <input
               ref={inputRef}
@@ -966,6 +969,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
                 ...(durationInvalid ? { borderBottom: '1px solid var(--rust)' } : {}),
               }}
             />
+          ) : phoneAdd ? (
+            <AddFab label="Add a plan" testId="phone-add-plan" onOpen={() => setInputFocused(true)} />
           ) : (
             <span
               data-testid="add-task-placeholder"

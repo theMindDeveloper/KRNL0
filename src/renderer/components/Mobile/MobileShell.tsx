@@ -33,6 +33,7 @@ import { Popover, TimerPill, WindowSlots, useSlots } from './WindowSlots';
 import type { MotherKind } from './MotherWindow';
 import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/minHour';
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
+import { PhoneAddContext } from '../ui/PhoneAdd';
 import logo from '../../assets/launch/logo.webp';
 import './mobile.css';
 
@@ -501,6 +502,8 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
   return (
     <MothersElsewhereContext.Provider value={true}>
+    {/* phone-web F3b — a phone's add rows wait behind a green + above the island. */}
+    <PhoneAddContext.Provider value={ff === 'phone'}>
     <div className={`m-shell m-shell--${ff}`} data-testid={`m-shell-${ff}`}>
       {ff !== 'phone' && (
         <nav className="m-rail" aria-label="Views">
@@ -541,6 +544,7 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       {settings && <SettingsModal theme={theme} onTheme={chooseTheme} onClose={() => setSettings(false)} />}
     </div>
+    </PhoneAddContext.Provider>
     </MothersElsewhereContext.Provider>
   );
 }

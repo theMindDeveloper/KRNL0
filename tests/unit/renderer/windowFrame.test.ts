@@ -46,13 +46,14 @@ describe('The thing you do sits in the footer', () => {
   it('Todo, Habits, Calendar and the Timer each have the standard footer row', () => {
     expect(src('TodoNode/index.tsx')).toContain('todo-add kw-foot');
     expect(src('HabitNode/index.tsx')).toContain('habit-add kw-foot');
-    expect(src('CalendarNode/WeekView.tsx')).toContain('className="kw-foot"');
+    // phone-web F3b — the footer row (a phone adds a sheet or "away" class to it).
+    expect(src('CalendarNode/WeekView.tsx')).toContain('className={`kw-foot${phoneAdd');
     expect(src('PomoNode/index.tsx')).toContain('kw-foot pomo-foot');
   });
   it('the Calendar adds from its footer, not from a + in the time row', () => {
     const s = src('CalendarNode/WeekView.tsx');
     // Decision 58 — the footer is a field like Todo's; "add a plan" opens it.
-    const foot = s.slice(s.indexOf('className="kw-foot"'));
+    const foot = s.slice(s.indexOf('className={`kw-foot${phoneAdd'));
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-add-input"');
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-new"');
     expect(s.split('data-testid="calendar-new"').length - 1).toBe(1);

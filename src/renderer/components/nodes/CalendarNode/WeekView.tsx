@@ -79,6 +79,7 @@ import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
 import { useLocalDay } from '../../../hooks/useLocalDay';
+import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
 import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -1191,6 +1192,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const DAY_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const daysOf = (h: Habit): number[] => !h.schedule || h.schedule.kind === 'daily' ? [1, 2, 3, 4, 5, 6, 7] : h.schedule.kind === 'weekdays' ? [1, 2, 3, 4, 5] : [...h.schedule.days];
   const [calAdding, setCalAdding] = useState(false);
+  // phone-web F3b — on a phone the add row waits behind a green + and closes after each add.
+  const phoneAdd = usePhoneAdd();
   const [calAddText, setCalAddText] = useState('');
   // Decision 59 — one rule with Todo and Habits: while you type, the plan
   // card shows above the field, filled from the words; Enter adds.
@@ -1230,6 +1233,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     setCalAddText('');
     setCalOv({});
     setCalEvOv({});
+    if (phoneAdd) setCalAdding(false);
   };
   const calAddRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2389,7 +2393,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               onMouseDown={(e) => e.stopPropagation()}
               style={{
                 position: 'absolute', top: blockH >= 24 ? 3 : '50%', transform: blockH >= 24 ? undefined : 'translateY(-50%)', right: 3, zIndex: 4,
-                width: 18, height: 18, padding: 0, borderRadius: 5, cursor: 'pointer', display: 'grid', placeItems: 'center',
+                // Never taller than a short block (the block's edge would cut it; window-frame.md).
+                width: Math.max(12, Math.min(18, blockH - 2)), height: Math.max(12, Math.min(18, blockH - 2)), padding: 0, borderRadius: 5, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 border: 0, background: 'var(--paper)', color: 'var(--rust)',
               }}
             >
@@ -3604,7 +3609,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           the words ("Dentist fri 15:00 1h") adds the event at once (its ghost
           shows where while you type); without one, the event card opens with
           the name in it; "every …" opens it on Repeats. */}
-      <div className="kw-foot" ref={calAddRowRef}>
+      <div className={`kw-foot${phoneAdd ? (calAdding ? ' kw-foot--sheet' : ' kw-foot--away') : ''}`} ref={calAddRowRef}>
         {calAdding ? (
           <>
             <input
@@ -3661,6 +3666,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               );
             })()}
           </>
+        ) : phoneAdd ? (
+          <AddFab label="Add an event to the Calendar" testId="phone-add-event" onOpen={() => setCalAdding(true)} />
         ) : (
           <button
             type="button"

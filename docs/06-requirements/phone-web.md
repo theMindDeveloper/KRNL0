@@ -11,7 +11,8 @@ The owner asked (2026-11-21) for big changes to the phone website: a better layo
 | F1 | **Today answers "what now?"** The date as the title, one line under it (plans done today, the day's events), then **Your day**: every plan with a Calendar time, repeating event and habit set for a time today, in time order, with a red line where now is. The item going on now (or the next one) opens out as a card: its name large, its time and place, "Now · 25 min left" with a progress bar, or "Next · in 2 h". Every item is shown; nothing hides behind a count. A row opens the Calendar on today. |
 | F2 | The open-out card of a plan offers **Focus on it** (Pomo) or **Track it now** (Observe), the same action as the Calendar's; not in Easy mode. |
 | F3 | **Today on a phone fits one screen, no scrolling** (owner, 2026-11-22; design "KRNL0 phone Today", direction A): the date, one line (the day so far and what is on now or next), the **Clock**, large, with the day's plans as arcs and listed under the dial (owner, 2026-12-11: no row of chips between the Clock and the Timer), and **one Timer card**, large (it steps down on a short phone): what it reads, what it is for, and one button (Start, Pause or Resume). The card's reading or "What are you doing?" opens Focus (the full Timer). There is no second Start. An iPad keeps its two-column Today. |
-| F3a | **A slim, premium frame** (owner, 2026-12-11: "too blobby … most of the space is taken by the top and bottom"). The phone's header is one slim line (52 px, no rule under it). Its views sit in a solid floating island (no blur, owner 2026-12-08) with rounded ends, held in the layout so nothing is ever behind it. A phone's window fills the page instead of drawing a framed box inside it. The header, heading, windows and island share one left edge (16 px). The iPad's rail is narrower (72 px) and its header keeps room above the date. |
+| F3a | **A slim, premium frame** (owner, 2026-12-11: "too blobby … most of the space is taken by the top and bottom"; then "the top is too thick … no black bar behind the island"). The phone's header is one slim line (44 px, no rule under it) and a window's name row is 40 px with smaller pills. Its views sit in a solid island (no blur, owner 2026-12-08) with rounded ends that **floats over the page**: the page and a window's background run to the foot of the screen behind it, and every view keeps its last row clear of it. The island's chosen item sits 6 px inside its edge on every side. While the keyboard is up the island steps away. A phone's window fills the page instead of drawing a framed box inside it. The header, heading, windows and island share one left edge (16 px; 12 px on a 320 px phone). The iPad's rail is narrower (72 px) and its header keeps room above the date. |
+| F3b | **Add with a green +** (owner, 2026-12-11: "this add event or add a plan big thing … summarize it as a plus green icon at the right corner"). On a phone, the add rows of Todos ("add a plan"), the Calendar ("add an event") and Habits ("add a habit") wait behind a round green + beside the island, in its row, so it covers nothing. A tap opens the same row as a sheet above the island, the field focused in the same tap (the keyboard opens); while the keyboard is up the sheet sits right above it, so you see what you type, and the add card opens above the sheet. Adding, Esc, or leaving the empty field puts the + back. The iPad and the desktop keep their rows. (`components/ui/PhoneAdd.tsx`) |
 | F4 | The Calendar tab gives the Calendar the whole screen (a phone shows a day by default, its choice kept on this phone). An iPad shows the Calendar beside the Clock. |
 | F5 | The canvas tab runs edge to edge. One finger pans, two pinch to zoom, a card drags with one finger, and the map of the board is hidden on a phone. |
 | F6 | **A long-press is the right-click menu and nothing else**: one menu at the finger (the phone's own long-press menu is dropped), no text selected (UI text is not selectable on touch screens: dial numbers, headers, buttons, chips, rows), and the lift is not a tap (it never picks the menu row that opened under the finger). Fields, text being edited and anything marked `data-selectable` keep the system's long-press. A move or a second finger cancels it. |
@@ -121,6 +122,15 @@ Feature: Carry to the Calendar tab (F21)
   Given the phone shows Todos
   When I hold a to-do and carry it over the Calendar tab for half a second
   Then the Calendar opens and the to-do drops on the time I let go at
+
+Feature: Island and add button (F3a, F3b)
+  Given the phone shows Todos
+  Then the island floats over the page with the window behind it, and the last row sits above it
+  And a green + sits beside the island
+  When I tap the +
+  Then the "add a plan" field opens above the island and the keyboard opens
+  When I type "Buy milk" and press Enter
+  Then "Buy milk" is added and the + is back
 
 Feature: First layout (F23)
   Given my board has never been opened on this iPad
