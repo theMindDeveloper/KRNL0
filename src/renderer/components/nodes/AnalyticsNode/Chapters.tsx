@@ -3,7 +3,7 @@
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useElementSize } from '../../../analytics/useElementSize';
 import type { DayLine } from '../../../analytics/days';
 import { median } from '../../../analytics/days';
@@ -15,7 +15,7 @@ import { UNTAGGED_ID } from '../../../analytics/tags';
 import type { AnalyticsCardId, AnalyticsEmphasis, ChapterId, PlansView, RhythmView, TimeView } from './types';
 import { ANALYTICS_CARD_LABELS } from './types';
 import { DayColumns, Dumbbells, HabitBeads, LightBoard, PlanDays, River, Spread, YearDots, type HabitInfo } from './charts';
-import { CardSheet, Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, type StatCard } from './kit';
+import { CardSheet, Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, readOf, type Read, type StatCard } from './kit';
 import { TimeLogHeatmap } from './TimeLogHeatmap';
 import { habitsDetails, overviewDetails, plansDetails, rhythmDetails, timeDetails } from './details';
 
@@ -83,17 +83,33 @@ function minBodyOf(ctx: ChapterCtx): number {
   }
 }
 
-function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }) => ReactNode }) {
+function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }, read: Read) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const [sheet, setSheet] = useState<{ card: StatCard; el: HTMLElement } | null>(null);
+  // The readout: what the pointer is on, said in the title row in place of the
+  // title (one line). A picture sends it itself, or a mark carries `data-read`.
+  const [reading, setReading] = useState<ReactNode | null>(null);
+  const fromMark = useRef(false);
+  const read = useCallback<Read>((r) => { fromMark.current = false; setReading(r); }, []);
+  useEffect(() => { fromMark.current = false; setReading(null); }, [title]);
+  const onOver = (e: React.PointerEvent): void => {
+    const mark = (e.target as Element).closest?.('[data-read]');
+    const text = mark?.getAttribute('data-read');
+    if (text) { fromMark.current = true; setReading(readOf(text)); }
+    else if (fromMark.current) { fromMark.current = false; setReading(null); }
+  };
+  const onOut = (): void => { if (fromMark.current) { fromMark.current = false; setReading(null); } };
   return (
     <>
     <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
       <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} onOpen={(card, el) => setSheet({ card, el })} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
-      <div className="an-head" style={ctx.short ? { margin: '8px 0 6px' } : undefined}><span className="an-head__t">{title}</span><span className="an-head__sp" />{controls}</div>
-      <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }}>{size.width > 0 && size.height > 0 ? children(size) : null}</div>
+      <div className="an-head" style={ctx.short ? { margin: '8px 0 6px' } : undefined}>
+        {reading !== null ? <span className="an-read" data-testid="analytics-readout" aria-hidden="true">{reading}</span> : <span className="an-head__t">{title}</span>}
+        <span className="an-head__sp" />{controls}
+      </div>
+      <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }} onPointerOver={onOver} onPointerLeave={onOut}>{size.width > 0 && size.height > 0 ? children(size, read) : null}</div>
       {!ctx.short && facts}
     </section>
     {sheet && <CardSheet card={cards.find((c) => c.id === sheet.card.id) ?? sheet.card} from={sheet.el} onClose={() => setSheet(null)} />}
@@ -143,9 +159,9 @@ function Overview({ ctx }: { ctx: ChapterCtx }) {
   const nothing = tot.focusMin + tot.tasksDone + tot.habitCheckins === 0;
   return (
     <Chapter ctx={ctx} testId="analytics-overview" cards={cards} title="Your days" controls={<>{!ctx.narrow && keys}<span className="an-head__sp" /><PeriodCtl ctx={ctx} /></>} facts={facts}>
-      {(size) => ctx.isHidden('overview.activity') ? <Hidden id="overview.activity" />
+      {(size, read) => ctx.isHidden('overview.activity') ? <Hidden id="overview.activity" />
         : nothing ? <p className="an-empty" data-testid="analytics-summary-hint">Your days show up here, hour by hour. <b>Start the Timer</b>, finish a task or tick a habit, and this page fills in by itself.</p>
-          : <DayColumns lines={ctx.lines} prev={ctx.compare ? ctx.prevLines : null} emphasis={ctx.emphasis} todayMarked={ctx.latest} openIndex={ctx.openDay} onOpen={ctx.setOpenDay} compact={ctx.short} width={size.width} height={size.height} habits={ctx.habits} />}
+          : <DayColumns lines={ctx.lines} prev={ctx.compare ? ctx.prevLines : null} emphasis={ctx.emphasis} todayMarked={ctx.latest} openIndex={ctx.openDay} onOpen={ctx.setOpenDay} compact={ctx.short} width={size.width} height={size.height} habits={ctx.habits} onRead={read} />}
     </Chapter>
   );
 }
@@ -172,8 +188,8 @@ function Rhythm({ ctx }: { ctx: ChapterCtx }) {
   );
   return (
     <Chapter ctx={ctx} testId="analytics-rhythm" cards={cards} title={titles[view]} controls={controls}>
-      {(size) => ctx.isHidden(ids[view]) ? <Hidden id={ids[view]} />
-        : view === 'week' ? <LightBoard lines={ctx.lines} best={b.dow !== null && b.hour !== null ? { dow: b.dow, hour: b.hour } : null} compact={ctx.short} width={size.width} height={size.height} />
+      {(size, read) => ctx.isHidden(ids[view]) ? <Hidden id={ids[view]} />
+        : view === 'week' ? <LightBoard lines={ctx.lines} best={b.dow !== null && b.hour !== null ? { dow: b.dow, hour: b.hour } : null} compact={ctx.short} width={size.width} height={size.height} onRead={read} />
           : view === 'year' ? <YearDots days={ctx.yearByDay} compact={ctx.short} width={size.width} height={size.height} />
             : <Spread days={ctx.byDay} lines={ctx.lines} width={size.width} height={size.height} />}
     </Chapter>

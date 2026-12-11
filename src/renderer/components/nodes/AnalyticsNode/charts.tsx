@@ -1,5 +1,7 @@
 // The Analytics pictures (Decision 74). Each draws at its real pixel size
-// (measured by the chapter), answers the pointer with one tooltip, and keeps
+// (measured by the chapter), answers the pointer in the chapter's title row
+// (a mark under the pointer carries `data-read`, or the picture sends a
+// richer line itself), and keeps
 // every label in its own clear space: a label that would collide is dropped,
 // never stacked.
 
@@ -10,7 +12,7 @@ import type { DayBucket } from '../../../analytics/types';
 import type { TagDay, TagItem, TagSlice } from '../../../analytics/tags';
 import type { DayPlanActual, TaskEstimate } from '../../../analytics/estimates';
 import type { AnalyticsEmphasis } from './types';
-import { Chevron, MON, MONL, Tip, WD, WDL, clock, dLong, dMonth, dShort, hh, hm, localPoint, type TipState } from './kit';
+import { Chevron, MON, MONL, WD, WDL, clock, dLong, dMonth, dShort, hh, hm, localPoint, useReadout, type Read } from './kit';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const f1 = (n: number): string => n.toFixed(1);
@@ -23,9 +25,9 @@ export interface HabitInfo { id: string; name: string; color: string }
 
 // ── Overview: every day a column of light ─────────────────────────────────
 
-export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOpen, compact, width: W, height: H, habits }: {
+export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOpen, compact, width: W, height: H, habits, onRead }: {
   lines: readonly DayLine[]; prev: readonly DayLine[] | null; emphasis: AnalyticsEmphasis | null; todayMarked: boolean;
-  openIndex: number | null; onOpen: (i: number | null) => void; compact: boolean; width: number; height: number; habits: readonly HabitInfo[];
+  openIndex: number | null; onOpen: (i: number | null) => void; compact: boolean; width: number; height: number; habits: readonly HabitInfo[]; onRead?: Read | undefined;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hov, setHov] = useState<{ col: number; hour: number } | null>(null);
@@ -97,15 +99,17 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
     const hour = Math.max(h0, Math.min(h1 - 1, Math.floor(h0 + (Math.max(0, yy - top) / ph) * (h1 - h0))));
     if (!hov || hov.col !== i || hov.hour !== hour) setHov({ col: i, hour });
   };
-  let tip: TipState | null = null;
+  let reading: ReactNode = null;
   let hoverMarks: ReactNode = null;
-  if (hov && cols[hov.col]) {
-    const c = cols[hov.col]!, cx = aL + (hov.col + 0.5) * pitch, yy = y(hov.hour + 0.5);
-    const m = c.reduce((a, l) => a + l.focusMin, 0), t = c.reduce((a, l) => a + l.done.length, 0), se = c.reduce((a, l) => a + l.spans.length, 0), hb = c.reduce((a, l) => a + l.habits.length, 0);
-    const at = cols.filter((cc) => cc.some((l) => l.spans.some((s) => s.a < hov.hour + 1 && s.b > hov.hour))).length;
+  const pointed = hov && cols[hov.col] && openCol === null ? hov : null;
+  if (pointed) {
+    const c = cols[pointed.col]!, cx = aL + (pointed.col + 0.5) * pitch, yy = y(pointed.hour + 0.5);
+    const m = c.reduce((a, l) => a + l.focusMin, 0), t = c.reduce((a, l) => a + l.done.length, 0);
+    const at = cols.filter((cc) => cc.some((l) => l.spans.some((s) => s.a < pointed.hour + 1 && s.b > pointed.hour))).length;
     hoverMarks = <><rect x={f1(cx - pitch / 2 + 1)} y={0} width={f1(pitch - 2)} height={f1(ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.08} /><line x1={aL} x2={W} y1={f1(yy)} y2={f1(yy)} stroke="var(--an-ink)" strokeOpacity={0.35} /></>;
-    tip = { x: cx, y: yy, content: <><b>{m ? hm(m) : 'No focus'}</b><span>{fold ? `Week of ${dShort(c[0]!.date)}` : dShort(c[0]!.date)}</span><span>{t} {t === 1 ? 'task' : 'tasks'} done, {se} {se === 1 ? 'session' : 'sessions'}, {hb} {hb === 1 ? 'habit' : 'habits'}</span><i>{hh(hov.hour)} to {hh(hov.hour + 1)}: focus on {at} of {n} {fold ? 'weeks' : 'days'}</i>{!fold && <i>Click to open the day</i>}</> };
+    reading = <><b>{fold ? `Week of ${dMonth(c[0]!.date)}` : dShort(c[0]!.date)}</b><span>{m ? hm(m) : 'No focus'}, {t} {t === 1 ? 'task' : 'tasks'}</span><span className="an-read__more">{hh(pointed.hour)} on {at} of {n} {fold ? 'weeks' : 'days'}</span></>;
   }
+  useReadout(onRead, pointed ? `${pointed.col}:${pointed.hour}:${n}` : null, reading);
   const total = lines.reduce((a, l) => a + l.focusMin, 0);
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
@@ -119,7 +123,6 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
         {marks}{labels}{hoverMarks}
       </svg>
       {openCol !== null && lines[openCol] && <DayCard line={lines[openCol]!} habits={habits} today={todayMarked && openCol === lines.length - 1} onClose={() => onOpen(null)} onStep={(d) => onOpen(Math.max(0, Math.min(lines.length - 1, openCol + d)))} atStart={openCol === 0} atEnd={openCol === lines.length - 1} />}
-      <Tip tip={openCol !== null ? null : tip} box={{ width: W, height: H }} />
     </div>
   );
 }
@@ -159,7 +162,7 @@ function DayCard({ line, habits, today, onClose, onStep, atStart, atEnd }: { lin
 
 // ── Rhythm: the week as a board of lights ─────────────────────────────────
 
-export function LightBoard({ lines, best, compact, width: W, height: H }: { lines: readonly DayLine[]; best: { dow: number; hour: number } | null; compact: boolean; width: number; height: number }) {
+export function LightBoard({ lines, best, compact, width: W, height: H, onRead }: { lines: readonly DayLine[]; best: { dow: number; hour: number } | null; compact: boolean; width: number; height: number; onRead?: Read | undefined }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hov, setHov] = useState<{ c: number; d: number } | null>(null);
   const B = useMemo(() => weekBoard(lines), [lines]);
@@ -188,12 +191,14 @@ export function LightBoard({ lines, best, compact, width: W, height: H }: { line
   }
   if (aT) { g.push(<text key="tl" x={0} y={12} fontSize={TICK} fill="var(--an-ink-3)">Tasks done</text>); }
   if (aR) g.push(<text key="al" x={W} y={12} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">A day</text>);
-  let tip: TipState | null = null, hl: ReactNode = null;
+  let reading: ReactNode = null, hl: ReactNode = null;
   if (hov) {
     const h = h0 + hov.c, cx = aL + (hov.c + 0.5) * cwid, cy = aT + (hov.d + 0.5) * rh, v = B.focus[hov.d]![h]!, tk = B.tasks[hov.d]![h]!;
-    hl = <rect x={f1(cx - cwid / 2)} y={f1(cy - rh / 2)} width={f1(cwid)} height={f1(rh)} rx={5} fill="none" stroke="var(--an-ink)" strokeOpacity={0.6} />;
-    tip = { x: cx, y: cy, content: <><b>{v ? hm(v) : 'No focus'}</b><span>{WDL[hov.d]}s, {hh(h)} to {hh(h + 1)}</span><span>{tk} {tk === 1 ? 'task' : 'tasks'} done, over {B.days[hov.d]} {WDL[hov.d]}s</span></> };
+    // The ring sits a stroke's width inside the cell, so the edge of the picture never cuts it.
+    hl = <rect x={f1(cx - cwid / 2 + 1)} y={f1(cy - rh / 2 + 1)} width={f1(Math.max(0, cwid - 2))} height={f1(Math.max(0, rh - 2))} rx={5} fill="none" stroke="var(--an-ink)" strokeOpacity={0.6} />;
+    reading = <><b>{WDL[hov.d]}s {hh(h)}</b><span>{v ? hm(v) : 'No focus'}, {tk} {tk === 1 ? 'task' : 'tasks'}</span></>;
   }
+  useReadout(onRead, hov ? `${hov.c}:${hov.d}` : null, reading);
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
       <svg ref={svgRef} className="an-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-light-board"
@@ -202,7 +207,6 @@ export function LightBoard({ lines, best, compact, width: W, height: H }: { line
         onPointerLeave={() => setHov(null)}>
         {g}{hl}
       </svg>
-      <Tip tip={tip} box={{ width: W, height: H }} />
     </div>
   );
 }
@@ -221,7 +225,7 @@ export function YearDots({ days, compact, width: W, height: H }: { days: readonl
   cells.forEach((d, i) => {
     if (!d) return;
     const c = Math.floor(i / 7), w = i % 7, cx = aL + (c + 0.5) * pitch, cy = aT + (w + 0.5) * pitch, fr = d.focusMin / mx;
-    g.push(<circle key={d.date} cx={f1(cx)} cy={f1(cy)} r={(d.focusMin ? Math.max(1.4, r0 * (0.45 + 0.55 * Math.sqrt(fr))) : 1.1).toFixed(2)} fill={d.focusMin ? 'var(--an-focus)' : 'var(--an-line-2)'} fillOpacity={d.focusMin ? (0.3 + 0.7 * fr).toFixed(2) : 1}><title>{`${dShort(d.date)}: ${d.focusMin ? hm(d.focusMin) : 'no focus'}`}</title></circle>);
+    g.push(<circle key={d.date} cx={f1(cx)} cy={f1(cy)} r={(d.focusMin ? Math.max(1.4, r0 * (0.45 + 0.55 * Math.sqrt(fr))) : 1.1).toFixed(2)} fill={d.focusMin ? 'var(--an-focus)' : 'var(--an-line-2)'} fillOpacity={d.focusMin ? (0.3 + 0.7 * fr).toFixed(2) : 1} data-read={`${dShort(d.date)}: ${d.focusMin ? hm(d.focusMin) : 'no focus'}`} />);
     if (d.date.endsWith('-01') && cx - pitch / 2 - lastMonthX > 24 && cx - pitch / 2 + 22 <= W) { lastMonthX = cx - pitch / 2; g.push(<text key={`m${d.date}`} x={f1(cx - pitch / 2)} y={11} fontSize={TICK} fill="var(--an-ink-3)">{MON[Number(d.date.slice(5, 7)) - 1]}</text>); }
   });
   (pitch * 2 >= 13 ? ['Mon', 'Wed', 'Fri', 'Sun'] : ['Mon', 'Sun']).forEach((l) => { const w = l === 'Mon' ? 0 : l === 'Wed' ? 2 : l === 'Fri' ? 4 : 6; g.push(<text key={`w${l}`} x={0} y={f1(aT + (w + 0.5) * pitch + 3.8)} fontSize={TICK} fill="var(--an-ink-3)">{l}</text>); });
@@ -234,7 +238,7 @@ export function YearDots({ days, compact, width: W, height: H }: { days: readonl
     if (W > 420) g.push(<text key="fa" x={W} y={gridH + 18} textAnchor="end" fontSize={11.5} fill="var(--an-ink-3)">{`Active on ${act} of ${list.length} days, ${hm(list.reduce((a, d) => a + d.focusMin, 0))} in all`}</text>);
     mv.forEach(([k, v], i) => {
       const bh = (v / mm) * barH, x = aL + i * bw + bw * 0.2, best = v === mm;
-      g.push(<rect key={`b${k}`} x={f1(x)} y={f1(barTop + barH - bh)} width={f1(ww)} height={f1(bh)} rx={3} fill="var(--an-focus)" fillOpacity={best ? 1 : 0.45}><title>{`${MONL[Number(k.slice(5, 7)) - 1]}: ${hm(v)}`}</title></rect>);
+      g.push(<rect key={`b${k}`} x={f1(x)} y={f1(barTop + barH - bh)} width={f1(ww)} height={f1(bh)} rx={3} fill="var(--an-focus)" fillOpacity={best ? 1 : 0.45} data-read={`${MONL[Number(k.slice(5, 7)) - 1]}: ${hm(v)}`} />);
       g.push(<text key={`bl${k}`} x={f1(x + ww / 2)} y={barTop + barH + 15} textAnchor="middle" fontSize={TICK} fill={best ? 'var(--an-ink)' : 'var(--an-ink-3)'}>{MON[Number(k.slice(5, 7)) - 1]![0]}</text>);
       if (best) g.push(<text key="bv" x={f1(x + ww / 2)} y={f1(barTop + barH - bh - 5)} textAnchor="middle" fontSize={TICK} fontWeight={600} fill="var(--an-ink)">{hm(v)}</text>);
     });
@@ -296,7 +300,7 @@ export function River({ tags, items, days, showDays, compact, width: W, height: 
   flow.forEach((it) => {
     const l = L.get(it.tagId)!, h = it.minutes * scaleR, hl = it.minutes * scaleL, ly = l.y + l.used; l.used += hl;
     const col = colorOf.get(it.tagId) ?? 'var(--an-quiet)';
-    g.push(<path key={`f${it.key}`} d={`M${x0} ${f1(ly)}C${mx} ${f1(ly)} ${mx} ${f1(yR)} ${x1} ${f1(yR)}L${x1} ${f1(yR + h)}C${mx} ${f1(yR + h)} ${mx} ${f1(ly + hl)} ${x0} ${f1(ly + hl)}Z`} fill={col} fillOpacity={0.34}><title>{`${it.label}: ${hm(it.minutes)}`}</title></path>);
+    g.push(<path key={`f${it.key}`} d={`M${x0} ${f1(ly)}C${mx} ${f1(ly)} ${mx} ${f1(yR)} ${x1} ${f1(yR)}L${x1} ${f1(yR + h)}C${mx} ${f1(yR + h)} ${mx} ${f1(ly + hl)} ${x0} ${f1(ly + hl)}Z`} fill={col} fillOpacity={0.34} data-read={`${it.label}: ${hm(it.minutes)}`} />);
     g.push(<rect key={`r${it.key}`} x={x1} y={f1(yR)} width={4} height={f1(Math.max(1, h))} rx={1} fill={col} />);
     if (h >= 11) lab.push(<g key={`lt${it.key}`}><text x={x1 + 10} y={f1(yR + h / 2 + 3.8)} fontSize={11} fill="var(--an-ink-2)">{cut(it.label, W >= 640 ? 28 : 22)}</text><text x={W} y={f1(yR + h / 2 + 3.8)} textAnchor="end" fontSize={11} fill="var(--an-ink-3)">{hm(it.minutes)}</text></g>);
     yR += h + gapR;
@@ -311,7 +315,7 @@ export function River({ tags, items, days, showDays, compact, width: W, height: 
   if (stripH) {
     const n = Math.max(1, days.length), bw = W / n, mxd = Math.max(1, ...days.map((d) => Object.values(d.minutes).reduce((a, v) => a + v, 0)));
     const rects: ReactNode[] = [];
-    days.forEach((d, i) => { let yy = stripH; tags.forEach((t) => { const v = d.minutes[t.id] ?? 0; if (!v) return; const bh = (v / mxd) * (stripH - 2); yy -= bh; rects.push(<rect key={`${d.date}-${t.id}`} x={f1(i * bw + 0.6)} y={f1(yy)} width={f1(Math.max(0.8, bw - 1.2))} height={f1(Math.max(0.6, bh - 0.6))} fill={t.color} fillOpacity={0.85}><title>{`${dShort(d.date)}: ${t.label} ${hm(v)}`}</title></rect>); }); });
+    days.forEach((d, i) => { let yy = stripH; tags.forEach((t) => { const v = d.minutes[t.id] ?? 0; if (!v) return; const bh = (v / mxd) * (stripH - 2); yy -= bh; rects.push(<rect key={`${d.date}-${t.id}`} x={f1(i * bw + 0.6)} y={f1(yy)} width={f1(Math.max(0.8, bw - 1.2))} height={f1(Math.max(0.6, bh - 0.6))} fill={t.color} fillOpacity={0.85} data-read={`${dShort(d.date)}: ${t.label} ${hm(v)}`} />); }); });
     strip = <div style={{ marginTop: 16 }}><div className="an-sec">Each day, by tag</div><svg className="an-svg" width={W} height={stripH} viewBox={`0 0 ${W} ${stripH}`} role="img" data-testid="analytics-tag-days" aria-label="Focus each day, split by tag">{rects}</svg></div>;
   }
   return (
@@ -334,7 +338,7 @@ export function Dumbbells({ tasks, mix, compact, width: W, height: H }: { tasks:
   const g: ReactNode[] = shown.map((r, i) => {
     const cy = i * rh + rh / 2, by = r.trackedMin - r.plannedMin, over = r.trackedMin > r.plannedMin * 1.05, col = over ? 'var(--an-over)' : 'var(--an-focus)', x0 = x(r.plannedMin), x1 = x(r.trackedMin);
     return (
-      <g key={r.taskId}><title>{`${r.text}: planned ${hm(r.plannedMin)}, spent ${hm(r.trackedMin)}`}</title>
+      <g key={r.taskId} data-read={`${r.text}: planned ${hm(r.plannedMin)}, spent ${hm(r.trackedMin)}`}>
         <line x1={nameW + 8} x2={nameW + 8 + tw} y1={cy} y2={cy} stroke="var(--an-line)" />
         <line x1={f1(Math.min(x0, x1))} x2={f1(Math.max(x0, x1))} y1={cy} y2={cy} stroke={col} strokeWidth={3} strokeLinecap="round" strokeOpacity={over ? 0.9 : 0.55} />
         <circle cx={f1(x0)} cy={cy} r={4.5} fill="var(--an-bg)" stroke="var(--an-ink-2)" strokeWidth={1.6} />
@@ -371,7 +375,7 @@ export function PlanDays({ days, todayMarked, width: W, height: H }: { days: rea
   for (let h = 0; h <= topH; h += Math.max(1, Math.ceil(topH / 4))) g.push(<g key={`h${h}`}><line x1={aL} x2={W} y1={f1(y(h * 60))} y2={f1(y(h * 60))} stroke="var(--an-line)" /><text x={aL - 6} y={f1(y(h * 60) + 3.8)} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">{h}h</text></g>);
   days.forEach((d, i) => {
     const cx = aL + (i + 0.5) * pitch, within = d.plannedMin > 0 ? Math.min(d.workedMin, d.plannedMin) : d.workedMin, over = d.plannedMin > 0 ? Math.max(0, d.workedMin - d.plannedMin) : 0;
-    g.push(<g key={d.date}><title>{`${dShort(d.date)}: planned ${hm(d.plannedMin)}, worked ${hm(d.workedMin)}`}</title>
+    g.push(<g key={d.date} data-read={`${dShort(d.date)}: planned ${hm(d.plannedMin)}, worked ${hm(d.workedMin)}`}>
       {d.plannedMin > 0 && <rect x={f1(cx - bw / 2 - Math.min(2, pitch * 0.15))} y={f1(y(d.plannedMin))} width={f1(bw + 2 * Math.min(2, pitch * 0.15))} height={f1(y(0) - y(d.plannedMin))} rx={4} fill="none" stroke="var(--an-ink-3)" strokeOpacity={0.7} />}
       {within > 0 && <rect x={f1(cx - bw / 2)} y={f1(y(within))} width={f1(bw)} height={f1(y(0) - y(within))} rx={3} fill="var(--an-focus)" />}
       {over > 0 && <rect x={f1(cx - bw / 2)} y={f1(y(within + over))} width={f1(bw)} height={f1(y(within) - y(within + over))} rx={3} fill="var(--an-over)" />}
@@ -420,7 +424,7 @@ export function HabitBeads({ habits, lines, streak, showWeek, compact, width: W,
     let run = -1;
     for (let i = 0; i <= on.length; i++) {
       if (i < on.length && on[i]) { if (run < 0) run = i; continue; }
-      if (run >= 0) { const len = i - run, x = nameW + run * step + (step - bead) / 2; g.push(<rect key={`${p.h.id}-${run}`} x={f1(x)} y={f1(y - bead / 2)} width={f1(len * step - (step - bead))} height={f1(bead)} rx={f1(bead / 2)} fill={p.h.color} fillOpacity={len >= 3 ? 1 : 0.7}><title>{`${p.h.name}: ${len} ${len === 1 ? 'day' : 'days'}${len > 1 ? ' in a row' : ''}`}</title></rect>); run = -1; }
+      if (run >= 0) { const len = i - run, x = nameW + run * step + (step - bead) / 2; g.push(<rect key={`${p.h.id}-${run}`} x={f1(x)} y={f1(y - bead / 2)} width={f1(len * step - (step - bead))} height={f1(bead)} rx={f1(bead / 2)} fill={p.h.color} fillOpacity={len >= 3 ? 1 : 0.7} data-read={`${p.h.name}: ${len} ${len === 1 ? 'day' : 'days'}${len > 1 ? ' in a row' : ''}`} />); run = -1; }
       if (i < on.length && !on[i]) g.push(<circle key={`${p.h.id}-o${i}`} cx={f1(nameW + i * step + step / 2)} cy={f1(y)} r={f1(Math.max(1, bead * 0.14))} fill="var(--an-line-2)" />);
     }
     g.push(<text key={`${p.h.id}-n`} x={0} y={f1(y - (lite ? -4 : 2))} fontSize={12} fontWeight={600} fill="var(--an-ink)">{cut(p.h.name, W >= 640 ? 18 : 15)}</text>);

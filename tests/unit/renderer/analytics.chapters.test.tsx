@@ -168,7 +168,7 @@ describe('F33 — a stat card opens into the window in its colour', () => {
       expect(sheet.getAttribute('role')).toBe('dialog');
       act(() => { vi.advanceTimersByTime(50); });
       fireEvent.keyDown(window, { key: 'Escape' });
-      act(() => { vi.advanceTimersByTime(400); });
+      act(() => { vi.advanceTimersByTime(500); });
       expect(screen.queryByTestId(`analytics-sheet-${id}`)).toBeNull();
     }
     vi.useRealTimers();
@@ -181,7 +181,7 @@ describe('F33 — a stat card opens into the window in its colour', () => {
       fireEvent.click(screen.getByTestId(`analytics-card-${id}`));
       expect(screen.getByTestId(`analytics-sheet-${id}`)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-      act(() => { vi.advanceTimersByTime(400); });
+      act(() => { vi.advanceTimersByTime(500); });
       expect(screen.queryByTestId(`analytics-sheet-${id}`)).toBeNull();
     }
     vi.useRealTimers();

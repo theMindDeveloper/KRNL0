@@ -136,45 +136,68 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
 // ── A card, opened: the window in the card's colour ─────────────────────────
 // It grows from the card itself (a clip that opens from the card's box to the
 // whole picture area), its parts arrive one after another, and it closes back
-// into the card. Same movement as the Health window's cards.
+// into the card. Same movement as the Health window's cards. The sheet is
+// solid all the way (only its clip moves); a plain layer behind it fades in
+// so the window does not show in its rounded corners.
+/** How long the clip takes to open or close (analytics.css `.an-sheet`). */
+export const SHEET_MS = 460;
+/** The card's box inside the sheet's box, as clip-path inset() lengths (canvas zoom divided out). */
+function insetOf(sheet: HTMLElement, card: HTMLElement): string {
+  const s = sheet.getBoundingClientRect(), c = card.getBoundingClientRect(), k = s.width / (sheet.offsetWidth || 1) || 1;
+  return `${(c.top - s.top) / k}px ${(s.right - c.right) / k}px ${(s.bottom - c.bottom) / k}px ${(c.left - s.left) / k}px`;
+}
 export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLElement; onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const closing = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    // Reading the sheet's style or box makes the browser work out its clip
+    // (fully open, as --from is not set yet); setting --from after that would
+    // play a transition from open to the card. So the start is set with the
+    // transition off, and the open plays from the card's box.
+    el.style.transition = 'none';
     el.style.setProperty('--on', inkFor(getComputedStyle(el).backgroundColor));
-    const s = el.getBoundingClientRect(), c = from.getBoundingClientRect(), k = s.width / (el.offsetWidth || 1) || 1;
-    el.style.setProperty('--from', `${(c.top - s.top) / k}px ${(s.right - c.right) / k}px ${(s.bottom - c.bottom) / k}px ${(c.left - s.left) / k}px`);
+    el.style.setProperty('--from', insetOf(el, from));
+    void el.offsetWidth;
+    el.style.transition = '';
     // The start (the card's box) is painted, then it opens: a short timer, not a
     // frame callback, so it also opens in a page the browser is not painting.
-    void el.offsetWidth;
-    const t = window.setTimeout(() => setOpen(true), 20);
+    const t = window.setTimeout(() => setOpen(true), 30);
     el.querySelector<HTMLButtonElement>('.an-sheet__close')?.focus({ preventScroll: true });
     return () => window.clearTimeout(t);
   }, [from]);
-  const close = (): void => {
+  /** `keyboard`: closed with Esc or the keyboard, so the focus goes back to
+   *  the card. A click or a tap leaves no focus ring behind. */
+  const close = (keyboard: boolean): void => {
     if (closing.current) return; closing.current = true;
+    // It closes into the card where the card is now (the chapter may have scrolled).
+    if (ref.current && from.isConnected) ref.current.style.setProperty('--from', insetOf(ref.current, from));
     setOpen(false);
-    window.setTimeout(() => { onClose(); from.focus({ preventScroll: true }); }, 300);
+    window.setTimeout(() => {
+      onClose();
+      if (keyboard) from.focus({ preventScroll: true });
+      else (document.activeElement as HTMLElement | null)?.blur?.();
+    }, SHEET_MS);
   };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
   const d = card.detail!;
   return (
-    <div className="an-sheet-wrap" data-open={open || undefined}>
+    <>
+    <div className="an-sheet-back" data-open={open || undefined} aria-hidden="true" />
     <section ref={ref} className="an-sheet nodrag" data-open={open || undefined} role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
       <div className="an-sheet__h">
         <span className="an-sheet__ic"><Icon name={card.icon} size={18} /></span>
         <h3>{d.title}<small>{d.sub}</small></h3>
-        <button type="button" className="an-sheet__close" aria-label="Close" onClick={close}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        <button type="button" className="an-sheet__close" aria-label="Close" onClick={(e) => close(e.detail === 0)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       </div>
       <div className="an-sheet__b">{d.body}</div>
     </section>
-    </div>
+    </>
   );
 }
 
@@ -266,20 +289,23 @@ export function Period({ label, earlier, later, onEarlier, onLater, unit }: { la
   );
 }
 
-// ── The tooltip ─────────────────────────────────────────────────────────────
-export interface TipState { x: number; y: number; content: ReactNode }
-/** A tooltip inside a chart box: placed beside the pointer, kept inside the box. */
-export function Tip({ tip, box }: { tip: TipState | null; box: { width: number; height: number } }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!tip || !ref.current) { setPos(null); return; }
-    const w = ref.current.offsetWidth, h = ref.current.offsetHeight;
-    let left = tip.x + 14; if (left + w > box.width) left = tip.x - 14 - w;
-    setPos({ left: Math.max(0, left), top: Math.max(0, Math.min(box.height - h, tip.y - h / 2)) });
-  }, [tip, box.width, box.height]);
-  if (!tip) return null;
-  return <div ref={ref} className="an-tip" role="status" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0 }}>{tip.content}</div>;
+// ── The readout (the Health window's small tooltip) ─────────────────────────
+// Pointing at a picture never opens a box that follows the pointer: the
+// chapter's title row says, on one line, what is under it, and goes back to
+// the title when the pointer leaves. The picture marks the spot itself.
+/** Tells the chapter's title row what is under the pointer (null: nothing). */
+export type Read = (r: ReactNode | null) => void;
+/** Sends `content` to the title row whenever `key` (what is pointed at) changes. */
+export function useReadout(read: Read | undefined, key: string | null, content: ReactNode): void {
+  const c = useRef(content);
+  c.current = content;
+  useEffect(() => { read?.(key === null ? null : c.current); }, [read, key]);
+  useEffect(() => () => read?.(null), [read]);
+}
+/** A `data-read` text ("Tue 8 Dec: 2h 10m") as a readout: the name in ink, then the value. */
+export function readOf(text: string): ReactNode {
+  const i = text.indexOf(': ');
+  return i < 0 ? <b>{text}</b> : <><b>{text.slice(0, i)}</b><span className="an-read__more">{text.slice(i + 2)}</span></>;
 }
 
 /** Pointer to chart coordinates. Divides by the drawn size, so it holds at any canvas zoom. */

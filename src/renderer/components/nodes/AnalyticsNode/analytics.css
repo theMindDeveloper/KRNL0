@@ -80,7 +80,7 @@
 .an-period button { width: 20px; height: 20px; border: 0; border-radius: 5px; display: grid; place-items: center; background: transparent; color: var(--an-ink-3); cursor: pointer; }
 .an-period button:hover { background: var(--an-track); color: var(--an-ink); }
 .an-period button:disabled { opacity: .35; cursor: default; }
-.an-root button:focus-visible { outline: 2px solid var(--focus-ring, var(--acid)); outline-offset: 2px; }
+.an-root button:focus-visible { outline: 2px solid var(--focus-ring, var(--acid)); outline-offset: -2px; }
 
 /* ── Stat cards: solid colour, dark or light text by the fill ─────────── */
 .an-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
@@ -113,9 +113,13 @@
 .an-empty b { color: var(--an-ink); font-weight: 600; }
 
 /* The tooltip: values lead, names follow. */
-.an-tip { position: absolute; z-index: 4; display: flex; flex-direction: column; gap: 1px; padding: 7px 9px; border-radius: 8px; background: var(--an-raise); border: 1px solid var(--an-line-2); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); font-size: 11.5px; color: var(--an-ink-2); white-space: nowrap; pointer-events: none; }
-.an-tip b { font-size: 13px; font-weight: 600; color: var(--an-ink); }
-.an-tip i { font-style: normal; color: var(--an-ink-3); }
+/* The readout (the Health window's small tooltip): one line in the title row
+   in place of the title while the pointer is on the picture; nothing floats. */
+.an-read { display: inline-flex; align-items: baseline; gap: 8px; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 12.5px; color: var(--an-ink-2); font-variant-numeric: tabular-nums; animation: an-read-in .12s ease-out; }
+.an-read > * { flex: none; }
+.an-read b { color: var(--an-ink); font-weight: 600; }
+.an-read > .an-read__more { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--an-ink-3); }
+@keyframes an-read-in { from { opacity: 0; } }
 
 /* An opened day, over the right of the chart. */
 .an-day { position: absolute; right: 0; top: 0; z-index: 3; width: min(240px, 64%); max-height: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border-radius: 10px; background: var(--an-raise); border: 1px solid var(--an-line-2); box-shadow: 0 14px 36px rgba(0, 0, 0, .35); animation: an-in .24s cubic-bezier(.16, 1, .3, 1); }
@@ -139,15 +143,17 @@
 .an-card--open { border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), filter .16s; }
 .an-card--open:hover { filter: brightness(1.05); }
 .an-card--open:active { transform: scale(.98); }
-.an-card--open:focus-visible { outline: 2px solid var(--an-ink); outline-offset: 2px; }
-/* The window behind fades out as the card opens, so nothing shows in its corners. */
-.an-sheet-wrap { position: absolute; inset: 0; z-index: 6; background: var(--k-an-bg, var(--node-bg)); opacity: 0; transition: opacity .2s ease-out; }
-.an-sheet-wrap[data-open] { opacity: 1; }
-.an-sheet-wrap .an-sheet { opacity: 1; }
+.an-root .an-card--open:focus-visible { outline: 2px solid var(--on, var(--an-ink)); outline-offset: -5px; }
+/* A card opens: the sheet is solid from the first frame and only its clip
+   moves, from the card's own box and corner (14 px) to the whole picture area.
+   A plain layer behind it fades in, so the window does not show in its
+   rounded corners, and fades out again as it closes into the card. */
+.an-sheet-back { position: absolute; inset: 0; z-index: 6; background: var(--k-an-bg, var(--node-bg)); opacity: 0; transition: opacity .34s ease; pointer-events: none; }
+.an-sheet-back[data-open] { opacity: 1; pointer-events: auto; }
 .an-sheet {
-  position: absolute; inset: 0; z-index: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
+  position: absolute; inset: 0; z-index: 7; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
   background: var(--c); color: var(--on, var(--ink-on-bright)); border-radius: 16px;
-  clip-path: inset(var(--from, 0) round 16px); transition: clip-path .42s cubic-bezier(.23, 1, .32, 1);
+  clip-path: inset(var(--from, 0) round 14px); transition: clip-path .46s cubic-bezier(.23, 1, .32, 1);
 }
 .an-sheet[data-open] { clip-path: inset(0 round 16px); }
 .an-sheet__h { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px 20px; }
@@ -197,7 +203,7 @@
 .an-sheet__figs b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .an-sheet { container-type: inline-size; }
 @container (min-width: 600px) { .an-sheet__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 22px; } }
-@media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } .an-sheet-back { transition: none; } }
 
 /* ── Settings: Compare as a tile, a card per chapter in its colour ──────── */
 .an-set { container-type: inline-size; animation: an-in .22s cubic-bezier(.16, 1, .3, 1); }
