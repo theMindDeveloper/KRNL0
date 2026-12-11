@@ -321,7 +321,8 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const liveScore = report.sessions.find((s) => s.id === LIVE_ID) ?? null;
   const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, climbAt) : null;
   const effortMinutes: [number, number, number, number] = [0, 0, 0, 0];
-  for (const s of daySessions) for (const b of s.bins) if (b.elevation !== null) effortMinutes[stepOf(loadOf(b.elevation))] += 5;
+  // a bin counts the minutes of it the session really had (the last one is often short)
+  for (const s of daySessions) for (const b of s.bins) if (b.elevation !== null) effortMinutes[stepOf(loadOf(b.elevation))] += Math.max(0, Math.min(5, s.minutes - b.at));
   const breaksBetween = rows.slice(1).map((r, i) => ({ after: rows[i]!.name, minutes: Math.max(0, r.from - rows[i]!.to) }));
   const longOnes = report.sessions.filter((s) => s.status === 'scored' && s.minutes >= 30);
   const outcomes = { before: longOnes.filter((s) => breakAfter === null || s.minutes <= (climbAt ?? breakAfter)).length, past: breakAfter === null ? 0 : longOnes.filter((s) => s.minutes > (climbAt ?? breakAfter)).length };

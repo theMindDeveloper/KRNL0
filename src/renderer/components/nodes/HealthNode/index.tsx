@@ -97,11 +97,17 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const geometry = useCallback((el: HTMLElement | null): { box: Box; from: string } | null => {
     const root = rootRef.current, body = bodyRef.current;
     if (!root || !body) return null;
+    // On the Free canvas the window is drawn at the canvas zoom: screen rectangles
+    // are scaled, the overlay's own pixels are not, so every measure is divided back.
     const rr = root.getBoundingClientRect(), br = body.getBoundingClientRect(), cs = getComputedStyle(body);
+    const k = root.offsetWidth > 0 ? rr.width / root.offsetWidth : 1;
     const pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
-    const box = { left: br.left - rr.left + pl, top: br.top - rr.top + pt, width: br.width - pl * 2, height: br.height - pt - pb };
-    const c = el?.getBoundingClientRect() ?? { left: br.left + br.width / 2, right: br.left + br.width / 2, top: br.bottom - 30, bottom: br.bottom - 30 };
-    const from = `${c.top - (rr.top + box.top)}px ${(rr.left + box.left + box.width) - c.right}px ${(rr.top + box.top + box.height) - c.bottom}px ${c.left - (rr.left + box.left)}px`;
+    const box = { left: (br.left - rr.left) / k + pl, top: (br.top - rr.top) / k + pt, width: br.width / k - pl * 2, height: br.height / k - pt - pb };
+    const sc = el?.getBoundingClientRect();
+    const c = sc
+      ? { left: (sc.left - rr.left) / k, right: (sc.right - rr.left) / k, top: (sc.top - rr.top) / k, bottom: (sc.bottom - rr.top) / k }
+      : { left: box.left + box.width / 2, right: box.left + box.width / 2, top: box.top + box.height - 30, bottom: box.top + box.height - 30 };
+    const from = `${c.top - box.top}px ${box.left + box.width - c.right}px ${box.top + box.height - c.bottom}px ${c.left - box.left}px`;
     return { box, from };
   }, []);
   const closing = useRef(false);
@@ -130,12 +136,44 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   }, [opening]);
   // the view changing closes what is open
   useEffect(() => { setOpen(null); }, [view]);
+
+  // Switching between Now and the other views, the watch flies between the Now
+  // strip (big) and the header (small): it is measured before the switch and
+  // played from there to its new place (transform only; still under reduced motion).
+  const watchFrom = useRef<DOMRect | null>(null);
+  const findWatch = (): HTMLElement | null => rootRef.current?.querySelector<HTMLElement>('.hw-strip-air, .hw-hwatch .hw-head-air') ?? null;
+  const switchView = useCallback((v: HealthView) => { watchFrom.current = findWatch()?.getBoundingClientRect() ?? null; set({ view: v }); }, [set]);
+  useLayoutEffect(() => {
+    const from = watchFrom.current; watchFrom.current = null;
+    const el = findWatch(), root = rootRef.current;
+    if (!from || !el || !root || !from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const to = el.getBoundingClientRect();
+    if (!to.width || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1)) return undefined;
+    const k = root.offsetWidth ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+    el.style.transition = 'none'; el.style.transformOrigin = '0 0'; el.style.zIndex = '8';
+    el.style.transform = `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width})`;
+    void el.offsetWidth;
+    el.style.transition = 'transform 0.55s cubic-bezier(0.23, 1, 0.32, 1)';
+    el.style.transform = '';
+    const t = window.setTimeout(() => { el.style.transition = ''; el.style.transformOrigin = ''; el.style.zIndex = ''; }, 620);
+    return () => window.clearTimeout(t);
+  }, [view]);
+  // Esc, or a click anywhere outside the open card, closes it
+  const overRef = useRef<HTMLElement>(null);
+  const isOpen = !!open;
   useEffect(() => {
-    if (!open) return undefined;
+    if (!isOpen) return undefined;
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); closeOver(); } };
+    const onDown = (e: PointerEvent): void => {
+      const t = e.target as Node | null;
+      if (!t || overRef.current?.contains(t)) return;
+      if (openFrom.current && openFrom.current.contains(t)) return; // its own card toggles it
+      closeOver();
+    };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, closeOver]);
+    window.addEventListener('pointerdown', onDown, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
+  }, [isOpen, closeOver]);
 
   const connected = !!data?.state.connected;
   const hasData = !!data && (data.storedDays > 0 || data.state.demo === true);
@@ -162,7 +200,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {!offline && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
           {views.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); set({ view: v }); }} onMouseDown={stop}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
               {v === 'now' && liveIn ? <span className="hw-livedot" aria-label="a session is running" /> : null}{label}
             </button>
           ))}
@@ -183,7 +221,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     <div className="hw-cards" data-testid="health-stats">
       {cards.map((c) => (
         <button key={c.id} type="button" className="hw-card4 nodrag" data-card={c.id} style={{ ['--c' as string]: c.color }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
-          onClick={(e) => { stop(e); openOver({ kind: 'card', id: c.id, color: c.color }, e.currentTarget); }} onMouseDown={stop}>
+          onClick={(e) => { stop(e); if (open?.kind === 'card' && open.id === c.id) closeOver(); else openOver({ kind: 'card', id: c.id, color: c.color }, e.currentTarget); }} onMouseDown={stop}>
           <span className="hw-k"><HIcon name={c.icon} size={14} />{c.label}</span>
           <span className="hw-v">{c.value}</span>
           {c.pic ?? <span />}
@@ -234,7 +272,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
       rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, cur === null ? null : effortOf(cur));
       body = (
-        <div className="hw-body hw-v-now" ref={bodyRef}>
+        <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
             { id: 'effort', color: 'var(--hw-c-coral)', icon: 'activity', label: 'Effort now', value: cur === null ? 'Waiting' : cap(effortOf(cur)), pic: meter(cur) },
             { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'timer', label: 'In this block', value: `${lv.elapsed} min`, pic: fill(climb ? lv.elapsed / climb : 0) },
@@ -255,7 +293,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const since = last ? Math.max(0, nowMin - last.to) : null;
       rangeRow = strip(fresh ? 'calm' : 'off', <>No session running</>, `${agoText(syncedAgo)}${device?.battery !== undefined ? ` · battery ${device.battery}%` : ''}`, null);
       body = (
-        <div className="hw-body hw-v-idle" ref={bodyRef}>
+        <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>
           {cardRow([
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
             { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'coffee', label: 'Since last block', value: since === null ? '–' : hoursText(since), pic: fill(since === null ? 0 : Math.min(1, since / 30)) },
@@ -290,7 +328,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const avg = allLoads.length ? allLoads.reduce((a, b) => a + b, 0) / allLoads.length : null;
     const ready = m.verdict.tone === 'good' ? 'Deep work' : m.verdict.tone === 'normal' ? 'Usual work' : m.verdict.tone === 'easy' ? 'Light work' : 'Not known';
     body = (
-      <div className="hw-body hw-v-today" ref={bodyRef}>
+      <div key="today" className="hw-body hw-v-today" ref={bodyRef}>
         {cardRow([
           { id: 'ready', color: 'var(--hw-c-lime)', icon: 'zap', label: 'Ready for', value: ready, pic: fill(m.verdict.tone === 'good' ? 0.9 : m.verdict.tone === 'normal' ? 0.6 : m.verdict.tone === 'easy' ? 0.3 : 0) },
           { id: 'effortday', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Effort', value: avg === null ? '–' : cap(effortOf(avg)), pic: meter(avg) },
@@ -327,7 +365,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const top = m.tags[0];
     const climb = m.climbAt ?? m.breakAfter;
     body = (
-      <div className="hw-body hw-v-pat" ref={bodyRef}>
+      <div key="pat" className="hw-body hw-v-pat" ref={bodyRef}>
         {cardRow([
           { id: 'bestweek', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Best hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(m.best ? (m.best.to - m.best.from) / 720 : 0) },
           { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Break after', value: climb !== null ? `${climb} min` : '–', pic: fill(climb ? climb / 90 : 0) },
@@ -353,7 +391,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const closeBtn = <button type="button" className="hw-xclose nodrag" aria-label="Close" onClick={(e) => { stop(e); closeOver(); }} onMouseDown={stop} autoFocus><HIcon name="x" size={16} /></button>;
     if (open.kind === 'breathe') {
       over = (
-        <section className={`hw-xo hw-breathe${open.shown ? ' open' : ''}`} style={style} role="dialog" aria-label="Breathe for a minute" onMouseDown={stop}>
+        <section ref={overRef} className={`hw-xo hw-breathe${open.shown ? ' open' : ''}`} style={style} role="dialog" aria-label="Breathe for a minute" onMouseDown={stop}>
           <div className="hw-xh"><HIcon name="wind" size={22} /><h2>Breathe for a minute<small>Follow the light on your watch</small></h2>{closeBtn}</div>
           <Breather />
         </section>
@@ -362,7 +400,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const d = cardDetail(open.id, m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
       if (d) {
         over = (
-          <section className={`hw-xo${open.shown ? ' open' : ''}`} style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
+          <section ref={overRef} className={`hw-xo${open.shown ? ' open' : ''}`} style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
             <div className="hw-xh"><HIcon name={d.icon} size={22} /><h2>{d.title}<small>{d.sub}</small></h2>{closeBtn}</div>
             <div className="hw-xb">{d.body}</div>
           </section>
