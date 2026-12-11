@@ -14,7 +14,7 @@ import type { NodeProps } from '../types';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
 import type { HealthWindowData } from '../../../../shared/health/window';
 import type { SessionScore } from '../../../../shared/health/session';
-import { AirTurntable, replayAirIntro } from './AirTurntable';
+import { AirStill } from './AirStill';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ClimbChart, Heartline, NightsChart, SessionBars, bandOf, heatOf, hm, tagColor } from './HealthCharts';
 import { useHealthData } from './useHealthData';
@@ -71,8 +71,6 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     if (consumeConsentRequest()) setOverlay('ai');
     return onConsentRequest(() => setOverlay('ai'));
   }, []);
-  // The watch turns once each time the window opens.
-  useEffect(() => { replayAirIntro(); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);
 
   const set = useCallback((patch: Partial<HealthNodeState>) => onCommand('health.set', patch as Record<string, unknown>), [onCommand]);
@@ -129,7 +127,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   } else if (offline) {
     body = (
       <div className="hw-body hw-v-off">
-        <div className={`hw-hero hw-stage-${state.stage}`}><AirTurntable kind="hero" /></div>
+        <div className={`hw-hero hw-stage-${state.stage}`}><AirStill /></div>
         <div className="hw-hello">
           <h2>See what studying does to your body</h2>
           <p>Connect your Fitbit through Google Health. KRNL0 lays your heart rate, sleep and steps over every study session.</p>
@@ -169,8 +167,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     body = (
       <div className="hw-body hw-v-day">
         <div className={`hw-pan hw-device hw-stage-${state.stage}`}>
-          <AirTurntable kind="hero" className="hw-air-strip" />
-          <AirTurntable kind="hero" className="hw-air-big" />
+          <AirStill className="hw-air-strip" />
+          <AirStill className="hw-air-big" />
           <div className="hw-dmeta">{deviceMeta}</div>
           {nowEl}
         </div>
@@ -289,7 +287,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     card = (
       <section className="hw-card" aria-label="Device">
         <div className="hw-ctop"><span className="hw-ic hw-ic-plain"><HIcon name="watch" size={15} /></span><h2>{device?.model ?? 'Fitbit Air'}</h2>{close}</div>
-        <div className={`hw-cardart hw-stage-${state.stage}`}><AirTurntable kind="hero" /></div>
+        <div className={`hw-cardart hw-stage-${state.stage}`}><AirStill /></div>
         <div className="hw-block">
           {device?.battery !== undefined && <div className="hw-line"><HIcon name="battery" /><span>Battery</span><span className="hw-lv"><span className="hw-batt"><i style={{ width: `${device.battery}%` }} /></span>{device.battery}%</span></div>}
           <div className="hw-line"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>

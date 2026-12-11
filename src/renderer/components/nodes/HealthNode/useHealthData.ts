@@ -1,5 +1,5 @@
 // Loads what the Health window draws (IPC health:data) and reloads it when the
-// health service stores new data (health:changed) and once a minute.
+// health service stores new data (health:changed) and every five minutes.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HealthWindowData } from '../../../../shared/health/window';
@@ -28,7 +28,7 @@ export function useHealthData(date: string, rangeDays: number): HealthDataState 
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => {
     const off = api?.onHealthChanged?.(reload);
-    const t = setInterval(reload, 60_000);
+    const t = setInterval(reload, 5 * 60_000);
     return () => { off?.(); clearInterval(t); };
   }, [api, reload]);
 

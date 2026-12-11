@@ -4,12 +4,23 @@
 
 import { app, ipcMain, safeStorage, shell } from 'electron';
 import { getMainWindow } from '../mainWindow';
-import { writeFileSync } from 'fs';
+import { statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData } from './report';
+import { localYMD } from '../../shared/ymd';
+import type { HealthWindowData } from '../../shared/health/window';
+
+const windowCache = new Map<string, { at: number; data: HealthWindowData }>();
+/** When the board (its sessions) or the stored health data last changed: a CLI demo, forget or consent change shows at once. */
+function stampOf(boardPath: string): string {
+  const dir = healthDirOf(boardPath);
+  return [boardPath, join(dir, 'state.json'), join(dir, 'daily.json'), join(dir, 'minutes'), join(dir, 'demo-spans.json')]
+    .map((f) => { try { return Math.round(statSync(f).mtimeMs); } catch { return 0; } }).join('.');
+}
 import { HealthService } from './service';
 import { setHealth } from './registry';
+import { healthDirOf } from './store';
 
 export { getHealth } from './registry';
 
@@ -38,6 +49,7 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
       if (w && !w.isDestroyed()) w.webContents.send('health:assistantConsentRequested');
     },
     onChanged: () => {
+      windowCache.clear();
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:changed');
     },
@@ -45,8 +57,19 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   const svc = service;
   ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
   // The Health window (health-biometrics F18-F27). Reads come from the files; actions go through the service.
-  ipcMain.handle('health:data', (_e, date: unknown, rangeDays: unknown) =>
-    healthWindowData(deps.boardPath(), { date: typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10), rangeDays: [14, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30 }));
+  // Scoring weeks of minutes is heavy and blocks this process, so a result is
+  // kept until new data arrives (onChanged) or five minutes pass (today moves on).
+  ipcMain.handle('health:data', (_e, date: unknown, rangeDays: unknown) => {
+    const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localYMD(new Date());
+    const r = [14, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30;
+    const key = `${deps.boardPath()}|${d}|${r}|${stampOf(deps.boardPath())}`;
+    const hit = windowCache.get(key);
+    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.data;
+    const data = healthWindowData(deps.boardPath(), { date: d, rangeDays: r });
+    if (windowCache.size > 24) windowCache.clear();
+    windowCache.set(key, { at: Date.now(), data });
+    return data;
+  });
   ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
   ipcMain.handle('health:sync', () => svc.sync());
   ipcMain.handle('health:disconnect', () => svc.disconnect());
