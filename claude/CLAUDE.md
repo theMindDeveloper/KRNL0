@@ -188,19 +188,19 @@ krnl frame contents <ref> --json
 
 See `skills/frame-grouping.md`.
 
-### Analytics — read-only dashboard derived from board state
+### Analytics — reading the user's own data (Decision 74)
 
-The AnalyticsNode renders four views (overview, calendar, patterns, sources) computed by `buildAnalytics(board)` (pure function over board.nodes). The CLI taps the same engine:
+Every analytics read follows one standard: `krnl analytics <read> [--range N | --from D --to D] [--json]`. **Start with `krnl analytics brief`**: focus, tasks, habits, tags, best hours, calendar time, data quality and the coach's suggestions on one page, with the drill-down commands at its end. Go deeper only as far as the question needs:
 
 ```
-krnl analytics show [--view overview|calendar|patterns|sources] [--range 7|30|90|365] [--metric taskCount|habitCount|focusMin|sessions] [--json]
-krnl analytics totals [--range N] [--json]
-krnl analytics streaks [--json]
+krnl analytics brief [--range N | --from D --to D] [--compare]   # start here
+krnl analytics days | sessions | tasks | habits | tags | patterns [range] [--json]
+krnl analytics series --by day|hour|span [--sources focus,breaks,tasks,plans,habits,events] [--fields a,b] [--csv]
+krnl analytics timeline --date D                                  # everything that happened, in time order
+krnl analytics explain [metric|join|sources|hypotheses]           # what a number means; never guess
 ```
 
-Headless-capable (no renderer needed). What the user sees in the AnalyticsNode, you can read from the CLI.
-
-See `skills/analytics-and-log.md`.
+Every `--json` answer is one object: `range` (with time zone), `data`, `units` (the unit of every number), `notes`, `more` (next commands) and `truncated` (follow `truncated.next` only when you need the rest). The older `analytics show|totals|streaks|summary` still work and keep their shapes. Read [`skills/analytics-and-log.md`](skills/analytics-and-log.md) for which read answers which question, and [`skills/patterns.md`](skills/patterns.md) before looking for patterns across sources: **your patterns are hypotheses**, give their n, never claim a cause, offer a small test.
 
 ### Log — EventLog ring buffer (renderer-only)
 
@@ -303,7 +303,9 @@ krnl edge list [--json]
 
 ### Analytics & Log
 ```
-krnl analytics show|totals|streaks  [--json]
+krnl analytics brief|days|sessions|tasks|habits|tags|patterns|series|timeline|explain  [--json]
+krnl analytics show|totals|streaks|summary  [--json]   # older reads, same shapes as before
+krnl recap [today]|yesterday|week                      # works without the window; recap show opens the card
 krnl log tail|stats                 [--json]      # renderer-only
 ```
 
@@ -496,7 +498,7 @@ User: "Did the last command actually do anything?"
 
 ```
 krnl log tail --limit 5 --json                 # last 5 events; needs renderer
-krnl analytics totals --range 1 --json         # today's counts
+krnl analytics days --range 1 --json          # today's counts
 ```
 
 ---
@@ -536,7 +538,8 @@ Skills are detailed playbooks for specific scenarios. Read the relevant one befo
 - [`skills/habit-lifecycle.md`](skills/habit-lifecycle.md) — color/icon/note/rename/schedule/pin/archive in one place
 - [`skills/frame-grouping.md`](skills/frame-grouping.md) — create + size frames, tint, how childIds works
 - [`skills/pipelines.md`](skills/pipelines.md) — multi-step authoring patterns (parallel, addNext, chain, schedule, frames, habits) in the right order
-- [`skills/analytics-and-log.md`](skills/analytics-and-log.md) — what queries are available, when to use which
+- [`skills/analytics-and-log.md`](skills/analytics-and-log.md) — which analytics read answers which question; the event log
+- [`skills/patterns.md`](skills/patterns.md) — finding patterns across habits, sessions, plans, calendar and health, and saying them as hypotheses
 - [`skills/health.md`](skills/health.md) — reading the watch data: what load means, which command for which question, how to talk about it safely
 
 ---
@@ -583,6 +586,6 @@ krnl frame add --near <first-prefix> --label "..." --tint cyan
 
 **User:** "show my habit streaks"
 ```
-krnl analytics streaks --json
+krnl analytics habits --json
 ```
 **Reply:** "Longest streak is meditation at 12 days."

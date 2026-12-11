@@ -156,8 +156,8 @@ User: "What's on the schedule this week?"
 
 ```bash
 krnl cal show --from 2026-05-17 --to 2026-05-24 --json
-krnl analytics totals --range 7 --json
-krnl analytics streaks --json
+krnl analytics brief --range 7 --json
+krnl analytics habits --json
 ```
 
 Read-only. Summarize in 1–2 sentences for the spoken reply.

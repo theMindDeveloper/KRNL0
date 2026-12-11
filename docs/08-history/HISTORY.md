@@ -4101,3 +4101,17 @@ Typecheck clean; all tests pass (354 files).
 - v0.20.0 published on GitHub with the Windows installer, `latest.yml`, the web app, and the Mac `.dmg` built on the owner's Mac. Installed apps update from it.
 - The server follow workflow opened krnl0-server PR #42 (`web-version` 0.20.0, server 0.3.1), merged. 0.3.1's release build stopped at `npm audit` (minimatch, low, GHSA-3924-r96c-gp9w) and was never released; the fix shipped as server **0.3.2** (krnl0-server PR #43), published with `:latest` on the signed digest from its `release.json`.
 - No website change and no in-app What's new slides this time (owner, 2026-12-09).
+
+---
+
+## [2026-12-11] — Analytics read standard, phase A (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb` (not merged yet)
+**Files changed:** `src/shared/insight/` (envelope, args, glossary), `src/sys/insight/data.ts`, `src/sys/commands/analyticsReads.ts`, `src/sys/commands/recap.ts`, `src/sys/commands/analytics.ts`, `src/sys/commands/time.ts`, `src/shared/timelog/fold.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/analytics-and-log.md`, `claude/skills/patterns.md` (new), `claude/skills/pipelines.md`, `docs/06-requirements/analytics-cli.md`, `docs/03-architecture/decisions.md`, `tests/unit/sys/analytics.reads.test.ts`
+
+**Summary:**
+- One read standard for analytics-style reads (`krnl.read/1`): one JSON envelope (range with time zone, data, units, notes, next commands, truncation), one text form made from it, the same range flags everywhere (`--range`, `--from/--to` with today/yesterday/weekdays, `--date`, `--compare`), `--fields`, `--limit/--offset`, `--csv`.
+- New reads: `analytics brief | days | sessions | tasks | habits | tags | patterns | series --by day|hour|span | timeline | explain`. Spans come from the folded time log; sources are joined on local time by fixed rules (`explain join`); a glossary gives every number its unit, meaning and thresholds (taken from the algorithms' constants).
+- Fixes: `analytics show|totals|summary` reported 0 tasks done (the CLI dropped the completion ledger); `show --view patterns|calendar|insights|sources` and `--metric` now give their data (added keys only); `recap today|yesterday|week` work without the window; `time report --by tag` uses the same tag rule as Analytics (an untagged "Reading" span is `reading`, not `untagged`).
+- Assistant prompt and skills updated; new `skills/patterns.md` (cross-source patterns as hypotheses). Questions Q1–Q9 decided by default and written in the requirements doc. Health moves onto the standard in phase B.

@@ -1,6 +1,6 @@
 # Analytics CLI: one read standard for Analytics, Health and the coach
 
-*ADR: Decision 74 in [decisions.md](../03-architecture/decisions.md) (number to confirm at merge; parallel branches may take 74 first). Builds on [ai-full-visibility-cli.md](ai-full-visibility-cli.md) §3 (the JSON-or-human rule), Decision 29 §6 (analytics reads), [time-log.md](time-log.md) (Decision 35, the span history), [health-biometrics.md](health-biometrics.md) (Decision 73) and [analytics-window.md](analytics-window.md). Status: **draft, 2026-12-11, waiting for the owner's OK. No code yet.***
+*ADR: Decision 74 in [decisions.md](../03-architecture/decisions.md) (number to confirm at merge; parallel branches may take 74 first). Builds on [ai-full-visibility-cli.md](ai-full-visibility-cli.md) §3 (the JSON-or-human rule), Decision 29 §6 (analytics reads), [time-log.md](time-log.md) (Decision 35, the span history), [health-biometrics.md](health-biometrics.md) (Decision 73) and [analytics-window.md](analytics-window.md). Status: **owner said go 2026-12-11; questions answered by default (see the end). Analytics first, then Health.***
 
 The in-app assistant can already read totals and a health brief. What it cannot do is the work the deterministic code cannot: look across habits, timer sessions, plans, calendar events, finished tasks, sleep and heart rate at once, and notice that, say, sessions after a two-hour lecture block run shorter, or that the gym habit is missed on days that start before 08:00. This file sets one standard for every analytics-style read so the assistant gets small summaries first, raw rows joined on time when it asks, the definitions of every number, the coach's suggestions with their evidence, and the rule that its own patterns are hypotheses.
 
@@ -178,7 +178,7 @@ Sources: `focus` (work spans), `breaks`, `tasks` (finished tasks), `plans` (plan
 5. A night belongs to the local date it **ends** on: "the sleep before this day".
 6. Habit ticks have a date and no time: they join on the day only and never get an hour.
 7. A finished task joins at its completion time; a plan joins on the day and hours it was planned for (the last `plan.set` in effect).
-8. **One tag resolver** for every reader: the span's stored tag, else the todo item's tag, else the completion ledger's, else the classifier on the task text, else one no-tag id (today Analytics says `other`, Health and `time report` say `untagged`; A2 picks one). (Today Analytics does this and `time report` and Health do not; see Q3.)
+8. **One tag resolver** for every reader: the todo item's tag (the user's latest choice), else the span's stored tag, else the completion ledger's, else the classifier on the task text, else one no-tag id (today Analytics says `other`, Health and `time report` say `untagged`; A2 picks one). (Today Analytics does this and `time report` and Health do not; see Q3.)
 9. **Board scope.** Every read covers the open board: its `board.json` and its own `timelog/` (Decision 49: boards share nothing). Health minutes and nights belong to the person and are shared by every board of the folder, so sleep and resting heart rate are the same whichever board is open, while session load is scored only for the open board's spans.
 
 ### 2.7 Health inside analytics reads, and consent
@@ -484,14 +484,23 @@ Analytics first, then Health, then the coach slot, then the prompt. Each phase i
 | **C Coach slot** | `data.suggestions` in both briefs, held back by consent (F19); `krnl coach …` shapes checked against the envelope | A1, coach-engine |
 | **D Prompt** | `claude/CLAUDE.md`, `skills/analytics-and-log.md` (rewrite; fix the fields that do not exist), `skills/health.md`, new `skills/patterns.md` (F23); a tour only if the owner wants one for a feature with no UI (Q9) | A–C as shipped |
 
-## Questions for the owner
+## Questions for the owner (decided by default 2026-12-11, owner can change)
 
 - **Q1 Raw rows for the assistant.** May the assistant get per-session and per-hour rows that include health numbers (with your one-time OK), which changes Decision 73's "a brief, not samples" to "a brief first, then sessions and hours, never minutes"?
+  Decided (default): yes. A brief first, then per-session and per-hour rows; never minutes.
 - **Q2 One span source.** Analytics (and its window) read the timer history inside `board.json`; the time log is what Health and `time report` read. Should Analytics move onto the time log (Decision 35 expected this), so the window and every read count the same spans?
+  Decided (default): yes. The new reads take spans from the folded time log; the legacy `show|totals|streaks|summary` and the window stay on the engine until a parity check passes.
 - **Q3 One tag rule.** An untagged session on "Reading chapter 3" counts as `reading` in Analytics and as `untagged` in Health and `time report`. Use Analytics' rule (auto tag from the text) everywhere?
+  Decided (default): yes. One resolver everywhere; the no-tag id is `untagged`.
 - **Q4 Default range.** 30 days for summaries and patterns everywhere, which changes `health brief` from 14 to 30 days?
+  Decided (default): 30 days for summaries and patterns; `health brief` and `health insights` share it.
 - **Q5 The assistant's own hypotheses.** Should the assistant be able to save a pattern it found (`krnl coach hypothesis add "…"`), so the coach checks it over the next weeks and reports back?
+  Decided (default): later, with the coach engine (not in this build).
 - **Q6 One word per band.** Load 25–49 is "engaged" in session rows and "steady" in the Health window. Which word should both use (and `explain`)?
+  Decided (default): "steady" (the owner approved calm / steady / high / very high on the health branch).
 - **Q7 Issues.** Open GitHub issues for phases A–D (AGENTS.md rule 7), and one now for the `tasksDone` = 0 bug?
+  Decided (default): no issues opened by the assistant; listed for the owner.
 - **Q8 Other calendars.** Linked calendars (Google, iCloud) hold other people's meetings. Keep them out of the assistant's rows unless it names them, and send their titles only when it asks for them?
+  Decided (default): yes. `linked` only when named; titles only with `--fields title`.
 - **Q9 Tour.** Every big feature ends with a guided tour; this one has no window. Skip the tour, or show the assistant using it (a short tour in the terminal)?
+  Decided (default): no tour; the feature has no window. The prompt and skill carry it.
