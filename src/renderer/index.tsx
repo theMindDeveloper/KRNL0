@@ -11,6 +11,7 @@ import './styles/tokens.css';
 import './styles/reactflow-theme.css';
 import './styles/chassis.css';
 import './styles/window-frame.css';
+import './styles/layout-maker.css';
 import './styles/themes-2026.css';
 import './styles/launch.css';
 import '@xterm/xterm/css/xterm.css';

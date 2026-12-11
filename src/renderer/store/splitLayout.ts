@@ -9,7 +9,9 @@ import { useBoardStore } from './boardStore';
 import { saveBoard } from './eventLog';
 import { splitLayoutOf, withPreset, type OldPlace } from '../../shared/stationLayouts';
 import { contains, insertBeside, isWindow, removeWindow, showWindow, windowsIn, type LayoutWindow, type Side, type SplitLayout } from '../../shared/splitLayout';
-import { fitsNoWorse, shortfallOf, splitAreaSize } from '../components/Station/minSize';
+import { layoutGate, placeInRow, rowsOf } from '../../shared/layoutShape';
+import { shortfallOf } from '../../shared/windowSizes';
+import { splitAreaSize } from '../components/Station/minSize';
 import type { Board, MotherNodeConfig } from '../../shared/types';
 import { IS_WEB } from '../platform';
 
@@ -77,7 +79,8 @@ export function changeSplit(fn: (l: SplitLayout) => SplitLayout, opts?: { force?
   const before = splitOf(board);
   const after = fn(before);
   if (after === before) return false;
-  if (!opts?.force && !fitsNoWorse(drawnTree(before), drawnTree(after), splitAreaSize())) return false;
+  // Decision 73 — one gate for every change: two rows at most, then room on this screen.
+  if (!opts?.force && !layoutGate(drawnTree(before), drawnTree(after), splitAreaSize()).ok) return false;
   saveSplit(after);
   return true;
 }
@@ -87,7 +90,7 @@ export function changeFits(fn: (l: SplitLayout) => SplitLayout): boolean {
   const board = useBoardStore.getState().board;
   if (!board) return true;
   const before = splitOf(board);
-  return fitsNoWorse(drawnTree(before), drawnTree(fn(before)), splitAreaSize());
+  return layoutGate(drawnTree(before), drawnTree(fn(before)), splitAreaSize()).ok;
 }
 
 /**
@@ -97,17 +100,16 @@ export function changeFits(fn: (l: SplitLayout) => SplitLayout): boolean {
  */
 export function showWindowFitting(layout: SplitLayout, w: LayoutWindow): SplitLayout {
   const area = splitAreaSize();
-  const first = showWindow(layout, w);
-  if (!area || shortfallOf(first.tree, area.width, area.height) === 0) return first;
-  let best = first;
-  let bestShort = shortfallOf(first.tree, area.width, area.height);
-  for (const near of windowsIn(layout.tree)) {
-    for (const side of ['right', 'bottom', 'left', 'top'] as Side[]) {
-      const tree = insertBeside(layout.tree, w, near, side);
-      const short = shortfallOf(tree, area.width, area.height);
-      if (short < bestShort) { best = { ...first, tree }; bestShort = short; }
-      if (short === 0) return best;
-    }
+  // Every candidate keeps two rows at most; the first that fits wins, else the least squeezed.
+  const candidates: SplitLayout[] = [showWindow(layout, w)];
+  const rows = rowsOf(layout.tree);
+  rows.forEach((_, ri) => candidates.push(placeInRow(layout, w, ri, 99)));
+  if (rows.length < 2) candidates.push(placeInRow(layout, w, rows.length, 0));
+  for (const near of windowsIn(layout.tree)) for (const side of ['bottom', 'top', 'right', 'left'] as Side[]) {
+    candidates.push({ ...candidates[0]!, tree: insertBeside(layout.tree, w, near, side) });
   }
-  return best;
+  const allowed = candidates.filter((c) => layoutGate(layout.tree, c.tree, null).ok);
+  const pool = allowed.length ? allowed : candidates;
+  if (!area) return pool[0]!;
+  return pool.reduce((best, c) => (shortfallOf(c.tree, area) < shortfallOf(best.tree, area) ? c : best), pool[0]!);
 }

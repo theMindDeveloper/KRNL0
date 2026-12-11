@@ -3143,3 +3143,9 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** `PlainCharts.tsx` and `SummaryHero.tsx` are gone; the analytics chart library under `src/renderer/analytics/charts/` is no longer used by the window but stays for other consumers. The Analytics tour gains four steps (the answer, the colours, the measure switch) and waits for its voice (`voicePending`).
 
+
+## Decision 73 — My layout: two rows at most, good minimums, presets and a layout maker (2026-12-11)
+
+**Context.** Decision 70 let My layout nest without limit; the owner found small windows "cheap" and asked for a maker: "maximum 2 rows", a big Calendar, presets (his laptop layout as default), smooth drag animations, every screen.
+
+**Decision.** The split tree stays the one truth but is limited to one or two rows; a place in a row may be a stack (`layoutShape.ts`). Each window has good minimums in `shared/windowSizes.ts`; the Calendar has two (wide strip 960 × 260, or large 720 × 520). One pure gate (`layoutGate`) decides every change, from the app or the CLI: shape first, then room on this screen. Presets (`layoutPresets.ts`) are worked out per screen from the minimums; *Laptop* replaces draft A as default and Reset. The maker (`components/LayoutMaker/`) edits a draft and commits once, animated with transforms only (FLIP), and is reached from My layout → Arrange. Supersedes F1, F4 (the screen edge makes a row only while a second row is free), F6 (240 px floor) and F8 (default) of split-layout.md. Requirements: [layout-maker.md](../06-requirements/layout-maker.md).

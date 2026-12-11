@@ -9,6 +9,7 @@
  * first paint — satisfying NF4 / Gherkin F6b.
  */
 
+import { LayoutMakerHost } from './components/LayoutMaker/LayoutMaker';
 import { CANVAS_FIT_PADDING } from './components/Canvas/fitPadding';
 import { useEffect, useRef, useState, Component, type ReactNode } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
@@ -189,6 +190,8 @@ function AppInner() {
       }}
     >
       <TopBar />
+      {/* Decision 73 — the layout maker (My layout → Arrange). */}
+      <LayoutMakerHost />
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
         {/* ADR 0008 § 9.3 strategy A — one remount on toggle, same provider. */}
         {effectiveMode === 'station' ? <StationLayout /> : <Canvas />}

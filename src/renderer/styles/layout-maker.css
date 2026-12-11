@@ -1,0 +1,172 @@
+/* The layout maker (Decision 73, layout-maker.md). Theme tokens only, so every
+   style and light / dark apply (F9). Motion: the board's windows glide with
+   one curve (transform, width, height on a handful of small boxes); the held
+   copy moves on the GPU (carry.ts). Reduced motion: no glide. */
+
+.lm-root {
+  --lm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lm-glide: 340ms;
+  --lm-radius: var(--k-pop-radius, 18px);
+  --lm-card-radius: clamp(6px, calc(var(--k-mother-radius, 8px) * 0.42), 14px);
+  position: fixed; inset: 0; display: grid; place-items: center;
+  font-family: var(--font-read, system-ui); color: var(--ink);
+}
+.lm-scrim {
+  position: absolute; inset: 0;
+  background: color-mix(in srgb, var(--paper, #000) 40%, rgba(0, 0, 0, 0.62));
+  animation: lm-fade 220ms var(--lm-ease) both;
+}
+.lm-panel {
+  position: relative; display: flex; flex-direction: column; gap: 16px;
+  width: min(1120px, calc(100vw - 32px)); height: min(760px, calc(100vh - 48px));
+  padding: 20px 22px 22px; box-sizing: border-box;
+  background: var(--k-pop-bg, var(--node-bg, var(--paper)));
+  border-radius: var(--lm-radius);
+  box-shadow: var(--k-pop-shadow, 0 24px 60px rgba(0, 0, 0, 0.45)), inset 0 0 0 1px var(--k-pop-line, var(--paper-3));
+  animation: lm-rise 280ms var(--lm-ease) both;
+}
+.lm-root.is-closing .lm-scrim { animation: lm-fade-out 180ms ease-in both; }
+.lm-root.is-closing .lm-panel { animation: lm-sink 180ms ease-in both; }
+@keyframes lm-fade { from { opacity: 0; } }
+@keyframes lm-fade-out { to { opacity: 0; } }
+@keyframes lm-rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+@keyframes lm-sink { to { opacity: 0; transform: translateY(8px) scale(0.99); } }
+
+/* Header */
+.lm-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.lm-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lm-title__name { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.lm-title__hint { font-size: 12.5px; color: var(--ink-3); }
+.lm-sp { flex: 1; }
+.lm-btn {
+  height: var(--k-ctl-h, 32px); padding: 0 16px; border: 0; border-radius: var(--k-ctl-radius, 8px);
+  background: var(--paper-2); color: var(--ink); font: 600 13px var(--font-read, system-ui); cursor: pointer;
+  transition: background 120ms, transform 120ms var(--lm-ease), opacity 120ms;
+}
+.lm-btn:hover { background: var(--paper-3); }
+.lm-btn:active { transform: scale(0.97); }
+.lm-btn--primary { background: var(--btn-primary-bg, var(--acid)); color: var(--btn-primary-fg, var(--ink-on-bright, #10130a)); }
+.lm-btn--primary:hover { background: var(--btn-primary-bg-hover, var(--acid)); }
+.lm-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+/* Presets */
+.lm-presets { display: flex; gap: 10px; flex: none; overflow-x: auto; padding: 2px; }
+.lm-preset {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; min-width: 0; flex: 1 1 0;
+  border: 0; border-radius: calc(var(--lm-radius) - 6px); background: var(--paper-2); color: var(--ink); text-align: left; cursor: pointer;
+  font: inherit; box-shadow: inset 0 0 0 1.5px transparent;
+  transition: box-shadow 160ms var(--lm-ease), background 160ms, transform 160ms var(--lm-ease);
+}
+.lm-preset:hover:not(:disabled) { background: var(--paper-3); }
+.lm-preset:active:not(:disabled) { transform: scale(0.985); }
+.lm-preset.is-on { box-shadow: inset 0 0 0 1.5px var(--acid-ink, var(--acid)); }
+.lm-preset:disabled { cursor: default; opacity: 0.55; }
+.lm-preset__mini { position: relative; flex: none; border-radius: 8px; background: var(--paper); overflow: hidden; padding: 0; }
+.lm-preset__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lm-preset__name { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; }
+.lm-preset__tag { font-size: 11px; font-weight: 650; padding: 1px 8px; border-radius: 999px; background: var(--acid); color: var(--ink-on-bright, #10130a); }
+.lm-preset__hint { font-size: 12px; line-height: 1.35; color: var(--ink-3); }
+
+/* Board and list */
+.lm-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 196px; gap: 16px; }
+.lm-stage { min-width: 0; min-height: 0; display: grid; place-items: center; }
+.lm-board {
+  position: relative; border-radius: calc(var(--lm-radius) - 6px);
+  background: var(--paper); box-shadow: inset 0 0 0 1px var(--paper-3);
+  transition: box-shadow 200ms var(--lm-ease);
+  touch-action: none;
+}
+.lm-board.is-new-row { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acid-ink, var(--acid)) 70%, transparent); }
+.lm-board.is-empty { box-shadow: inset 0 0 0 1.5px var(--paper-3); }
+.lm-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-4); font-size: 14px; border: 1.5px dashed var(--paper-3); border-radius: inherit; }
+
+/* A window on the board */
+.lm-card {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  border-radius: var(--lm-card-radius); background: var(--node-bg, var(--paper-2));
+  box-shadow: inset 0 0 0 1px var(--paper-3);
+  cursor: grab; user-select: none; touch-action: none;
+  transition: transform var(--lm-glide) var(--lm-ease), width var(--lm-glide) var(--lm-ease), height var(--lm-glide) var(--lm-ease), opacity 200ms, box-shadow 200ms;
+  will-change: transform;
+}
+.lm-card:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+.lm-card--cal { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lm-dot) 30%, var(--paper-3)); }
+.lm-card.is-placeholder {
+  background: color-mix(in srgb, var(--acid-ink, var(--acid)) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acid-ink, var(--acid)) 75%, transparent);
+}
+.lm-card.is-placeholder > * { opacity: 0; transition: opacity 120ms; }
+.lm-card--mini { padding: 4px 5px; gap: 0; border-radius: 4px; cursor: inherit; transition: none; }
+.lm-card--mini .lm-card__name { font-size: 9px; }
+.lm-card--mini .lm-card__dot { width: 5px; height: 5px; }
+.lm-card__head { display: flex; align-items: center; gap: 7px; min-width: 0; flex: none; }
+.lm-card__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.lm-card__name { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-card__body { flex: 1; min-height: 0; display: grid; place-items: center; color: var(--ink-3); opacity: 0.9; }
+
+/* What each window shows, small */
+.lm-art { width: 100%; height: 100%; max-height: 120px; }
+svg.lm-art { width: auto; aspect-ratio: 1; color: var(--ink-2); }
+.lm-art--time { display: grid; place-items: center; font: 600 clamp(14px, 4.2vmin, 34px) var(--font-clock, var(--font-read)); color: var(--ink); letter-spacing: -0.02em; }
+.lm-art--cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; max-height: none; }
+.lm-art--cal span { position: relative; border-radius: 3px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.lm-art--cal i { position: absolute; left: 2px; right: 2px; border-radius: 3px; }
+.lm-art--rows { display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.lm-art--rows span { display: flex; align-items: center; gap: 7px; }
+.lm-art--rows b { width: 7px; height: 7px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--ink) 25%, transparent); }
+.lm-art--rows em { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.lm-art--dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; align-content: center; max-width: 160px; }
+.lm-art--dots span { aspect-ratio: 1; border-radius: 4px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.lm-art--bars { display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding: 10% 6% 0; }
+.lm-art--bars span { flex: 1; max-width: 22px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.lm-art--term { display: flex; align-items: center; justify-content: flex-start; font: 12px var(--font-mono); color: var(--ink-3); }
+.lm-art--canvas { background-image: radial-gradient(color-mix(in srgb, var(--ink) 22%, transparent) 1px, transparent 1.2px); background-size: 12px 12px; border-radius: 6px; }
+
+/* The list of windows not on the board */
+.lm-tray {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; min-height: 0; overflow-y: auto;
+  border-radius: calc(var(--lm-radius) - 6px); background: var(--paper-2);
+  transition: box-shadow 200ms var(--lm-ease), background 200ms;
+}
+.lm-tray.is-hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acid-ink, var(--acid)) 70%, transparent); background: color-mix(in srgb, var(--acid-ink, var(--acid)) 7%, var(--paper-2)); }
+.lm-tray__label { font-size: 12px; color: var(--ink-3); padding: 0 2px 2px; }
+.lm-tray__drop { margin-top: auto; padding: 10px 6px 2px; font-size: 11.5px; line-height: 1.35; color: var(--ink-4); text-align: center; border-top: 1px dashed var(--paper-3); }
+.lm-chip {
+  display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; flex: none;
+  border-radius: calc(var(--lm-card-radius) + 2px); background: var(--node-bg, var(--paper)); box-shadow: inset 0 0 0 1px var(--paper-3);
+  font-size: 13.5px; font-weight: 600; cursor: grab; user-select: none; touch-action: none;
+  transition: transform 160ms var(--lm-ease), box-shadow 160ms;
+  animation: lm-chip-in 260ms var(--lm-ease) both;
+}
+.lm-chip:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+.lm-chip__note { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--ink-4); }
+@keyframes lm-chip-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* The held copy */
+.lm-ghost {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38), 0 0 0 1.5px color-mix(in srgb, var(--ink) 18%, transparent) !important;
+  cursor: grabbing; transition: box-shadow 180ms var(--lm-ease), opacity 180ms; opacity: 0.96;
+}
+.lm-ghost--placed { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3), 0 0 0 1.5px var(--acid-ink, var(--acid)) !important; }
+body.lm-carrying, body.lm-carrying * { cursor: grabbing !important; }
+
+/* Narrow screens (an iPad upright): the list goes under the board, in a row. */
+@media (max-width: 900px) {
+  .lm-panel { height: min(900px, calc(100vh - 32px)); }
+  .lm-work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .lm-tray { flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; }
+  .lm-tray__label { width: 100%; }
+  .lm-tray__drop { margin-top: 0; width: 100%; border-top: 0; padding: 2px; }
+  .lm-presets { flex-wrap: nowrap; }
+  .lm-preset { flex: 0 0 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-card, .lm-chip, .lm-preset, .lm-btn, .lm-board, .lm-tray { transition: none; }
+  .lm-scrim, .lm-panel, .lm-chip { animation: none; }
+}
+
+/* The real Station morphing into a new layout (View Transitions; LayoutMaker apply). */
+::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*) { animation: none; } }

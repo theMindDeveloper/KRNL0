@@ -31,7 +31,7 @@ import { StationCell } from './StationCell';
 import { EmbeddedCanvasCell } from './EmbeddedCanvasCell';
 import { StationToolbar } from './StationToolbar';
 import { CellWrapper, EmptyShellHint } from './StationShell';
-import { minExtentOf, partMins } from './minSize';
+import { partMins, partNeeds } from './minSize';
 import { sashHandlers } from './sashIntent';
 import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
@@ -96,9 +96,11 @@ export function SplitStationLayout() {
 
 function ItemView({ item, path }: { item: Item; path: number[] }) {
   if (isLeaf(item)) {
-    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell movable /></div>;
+    // Each window keeps one name across a layout change, so "Use this layout" morphs it (LayoutMaker).
+    const vt = { viewTransitionName: `krnl-win-${item.window}` } as React.CSSProperties;
+    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%', ...vt }}><EmbeddedCanvasCell movable /></div>;
     return (
-      <div data-split-window={item.window} style={{ width: '100%', height: '100%' }}>
+      <div data-split-window={item.window} style={{ width: '100%', height: '100%', ...vt }}>
         <CellWrapper><StationCell kind={item.window} /></CellWrapper>
       </div>
     );
@@ -114,8 +116,9 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
   // Sizes are read when this arrangement first draws, never from a save (#199).
   const sizes = useSnapshot(`${split.dir}|${ids.join('|')}`, () => split.parts.map((p) => p.share * 100));
   const extent = horizontal ? box.width : box.height;
-  // Each part keeps its windows' good minimum (minSize.ts): a Calendar never gets cheap-small.
-  const mins = partMins(split.parts.map((p) => minExtentOf(p.item, horizontal ? 'width' : 'height')), extent);
+  // Each part keeps its windows' good minimum for the room it has the other way
+  // (shared/windowSizes.ts; a Calendar strip may be short only when it is wide).
+  const mins = partMins(partNeeds(split.parts.map((p) => p.item), horizontal ? 'width' : 'height', horizontal ? box.height : box.width), extent);
 
   const onLayoutChanged = useCallback((dropped: Layout) => {
     let layout: Layout = dropped;

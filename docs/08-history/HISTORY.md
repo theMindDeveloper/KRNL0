@@ -4273,3 +4273,20 @@ Typecheck clean; all tests pass.
 **Summary:** A drag that would squeeze any window under its good minimum shows no drop preview and the window goes back; layout changes are refused unless they fit (or fit no worse on a screen that never fitted). Showing a hidden window picks the place where it fits. The Calendar's minimum is 720 × 520. Todo rows keep one line: the name takes what the time and length leave, a long name wraps inside its own column (checked at 280 px: every row 27 px).
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The layout maker: two rows, good minimums, presets, animated drag and drop
+
+**Type:** Feature (Decision 73, issue #343)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/{windowSizes,layoutShape,layoutPresets,splitLayout}.ts`, `renderer/components/LayoutMaker/{LayoutMaker,carry,boardGeometry,WindowArt}.ts(x)`, `styles/layout-maker.css`, `Station/{minSize,SplitStationLayout,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `ui/LayoutMenu.tsx`, `App.tsx`, `index.tsx`, `sys/{parser,SysFacade,commands/window}.ts`, `shared/cli/commandRegistry.ts`, tests (`shared/layoutMaker.model`, `renderer/layoutMakerBoard`, `renderer/stationMinSize`, `shared/splitLayout`, `sys/window.split`, `renderer/station-grid-preset`), docs (`06-requirements/layout-maker.md`, `split-layout.md`, `03-architecture/decisions.md`)
+
+**Summary:**
+- **One pure model** in `src/shared`: good minimums per window (the Calendar wide 960 × 260 or large 720 × 520), every size a layout can take (`needsOf`), the two-row shape, one gate (`layoutGate`: shape, then room on this screen) used by the maker, the Station drag, the keyboard, showing a window and `krnl window`; presets built per screen.
+- **Presets:** *Laptop* (Timer, Clock, Todos on top; the Calendar across the bottom) is the new default and Reset; *Calendar first* (stacked column, tall Calendar) is offered when the screen is tall enough (its stack needs 1098 px), otherwise shown as "Needs a taller screen".
+- **The maker** (My layout → Arrange): presets, a board in the Station's proportions, the windows not on it. Pointer carry for mouse, touch and pen: the window lifts, the board makes room only when the place changes, letting go settles it (the copy flies into its new box), letting go nowhere flies it home; places that break two rows or squeeze a window never open. Use this layout morphs the real Station (View Transitions). Theme tokens only; reduced motion respected.
+- **CLI:** `krnl window preset <laptop|calendar-first>`; `move` / `show` refuse a third row.
+- Checked in the browser preview: Tonal 1440 × 900 (drop from list, drop into row, swap from list, hide by dragging to the list, apply), Pro light 1180 × 820 with a touch drag that is refused for room.
+
+Typecheck clean; all tests pass. Owed: the guided tour for the maker.

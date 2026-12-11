@@ -5,6 +5,7 @@ export type SysCommand =
   | { kind: 'window'; sub: 'swap'; a: string | undefined; b: string | undefined }
   | { kind: 'window'; sub: 'move'; name: string | undefined; side: string | undefined; target: string | undefined }
   | { kind: 'window'; sub: 'size'; name: string | undefined; width: number | undefined; height: number | undefined }
+  | { kind: 'window'; sub: 'preset'; name: string | undefined }
   | { kind: 'pomoLabel'; text: string | undefined; tag: string | undefined }
   | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined }
   | { kind: 'mediaTitle'; id: string | undefined; title: string | undefined }
@@ -350,6 +351,8 @@ export class SysParser {
       if (sub === 'list' || sub === undefined) return { kind: 'window', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'show' || sub === 'hide') return { kind: 'window', sub, name: rest[0] };
       if (sub === 'swap') return { kind: 'window', sub: 'swap', a: rest[0], b: rest[1] };
+      // Decision 73 — a ready-made layout.
+      if (sub === 'preset') return { kind: 'window', sub: 'preset', name: rest.join(' ') || undefined };
       // Decision 70 — beside another window, or along the screen's edge.
       if (sub === 'move') return { kind: 'window', sub: 'move', name: rest[0], side: rest[1]?.toLowerCase(), target: rest[2]?.toLowerCase() };
       if (sub === 'size') {

@@ -532,13 +532,14 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'window',
-    summary: 'Show, hide and arrange the main windows in My layout (side by side, stacked, nested)',
+    summary: 'Show, hide and arrange the main windows in My layout (one or two rows; windows side by side or stacked)',
     subcommands: [
       { name: 'list', usage: 'window list [--json]', summary: 'The layout as a tree (row 31/69 [ column … ]) and each window, shown or hidden' },
       { name: 'show', usage: 'window show <todo|timer|habits|calendar|clock|terminal|analytics|canvas>', summary: 'Show a window where it was before it was hidden' },
       { name: 'hide', usage: 'window hide <name>', summary: 'Hide a window' },
       { name: 'swap', usage: 'window swap <a> <b>', summary: 'Swap the places and sizes of two windows' },
       { name: 'move', usage: 'window move <window> <left|right|top|bottom> <other|screen>', summary: 'Put a window beside another (taking half its place), or along the edge of the screen (full height or width)' },
+      { name: 'preset', usage: 'window preset <laptop|calendar-first>', summary: 'Use a ready-made layout: Laptop (Timer, Clock, Todos on top; the Calendar across the bottom) or Calendar first (Clock, Timer, Todos stacked left; the Calendar top to bottom)' },
       { name: 'size', usage: 'window size <name> [size]', summary: 'Show a window\'s size on the Free canvas, or resize the calendar (it keeps its shape, 540 to 1400 px; this device only)' },
     ],
   },
