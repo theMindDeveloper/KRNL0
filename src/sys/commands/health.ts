@@ -18,7 +18,7 @@ import { BASELINE_DAYS, prepare, type DaySummary } from '../../shared/health/eng
 import { fmtH } from '../../shared/health/readiness';
 import { BIN_MIN } from '../../shared/health/session';
 import { rangeOf as sharedRangeOf, resolveDay, pagingOf, type RangeChoice } from '../../shared/insight/args';
-import { BRIEF_MAX_CHARS, BRIEF_MAX_LINES, envelope, localTz, pageRows, type ReadRange, type Truncated } from '../../shared/insight/envelope';
+import { BRIEF_JSON_MAX_CHARS, BRIEF_MAX_CHARS, BRIEF_MAX_LINES, envelope, localTz, pageRows, type ReadRange, type Truncated } from '../../shared/insight/envelope';
 import { explain } from './analyticsReads';
 import { workSpansOf } from '../../shared/health/spans';
 import { meaningOf } from '../../shared/health/meaning';
@@ -310,7 +310,29 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
           topSessions: report.sessions.filter((s) => s.status === 'scored').sort((x, y) => y.load! - x.load!).slice(0, 3).map(sessionRow),
           suggestions: coachSlot(ctx.boardPath, { now: ctx.now?.() ?? Date.now(), ...(ctx.byAssistant ? { byAssistant: true } : {}) }).suggestions,
         };
-        return envOut(ctx, 'brief', args, range, data, report.demo, [DISCLAIMER], ['krnl health days', 'krnl health sessions', 'krnl health insights', 'krnl health explain load', 'krnl analytics series --by span --sources focus,health']);
+        const more = ['krnl health days', 'krnl health sessions', 'krnl health insights', 'krnl health explain load', 'krnl analytics series --by span --sources focus,health'];
+        // F20: the findings grow with the data (some days have more, with longer evidence); past the
+        // budget they shed detail, then count, and the envelope says where the rest is. Room is kept
+        // for the data-age line a fresh read adds (F58).
+        const budget = BRIEF_JSON_MAX_CHARS - 240;
+        const all = report.findings;
+        type F = (typeof all)[number];
+        const steps: Array<{ findings: Array<Partial<F>>; top: number }> = [
+          { findings: all, top: 3 },
+          { findings: all.map(({ data: _d, ...f }) => f), top: 3 },
+          { findings: all.map(({ data: _d, evidence: _e, ...f }) => f), top: 3 },
+          { findings: all.slice(0, 3).map(({ data: _d, evidence: _e, ...f }) => f), top: 2 },
+          { findings: all.slice(0, 2).map(({ data: _d, evidence: _e, ...f }) => f), top: 1 },
+        ];
+        let out = envOut(ctx, 'brief', args, range, data, report.demo, [DISCLAIMER], more);
+        for (let i = 1; i < steps.length && (out.message ?? '').length > budget; i++) {
+          const st2 = steps[i]!;
+          const shown = st2.findings.length;
+          out = envOut(ctx, 'brief', args, range, { ...data, findings: st2.findings, topSessions: data.topSessions.slice(0, st2.top) }, report.demo,
+            [DISCLAIMER, 'Findings shortened to keep the brief small: krnl health insights --json has each one in full.'], more,
+            { shown, total: all.length, next: 'krnl health insights --json' });
+        }
+        return out;
       }
       const slot = coachSlot(ctx.boardPath, { now: ctx.now?.() ?? Date.now(), ...(ctx.byAssistant ? { byAssistant: true } : {}) });
       return { ok: true, message: fitBrief(`${briefText(report, store.readState(), store.listDays().length).trimEnd()}\n\n## What to try (coach)\n${slotLines(slot).map((l) => `  ${l}`).join('\n')}`), data: { findings: report.findings.length } };
