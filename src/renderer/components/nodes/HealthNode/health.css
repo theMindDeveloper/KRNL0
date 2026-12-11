@@ -223,8 +223,8 @@
 .hw-act small { display: block; font-size: 12px; color: var(--hw-on2); }
 .hw-act button { border: 0; border-radius: 9px; background: var(--hw-onbright); color: var(--c, var(--hw-c-coral)); font: inherit; font-weight: 600; font-size: 12.5px; height: 30px; padding: 0 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .hw-rows3 { display: grid; gap: 6px; }
-.hw-r3 { display: grid; grid-template-columns: 110px minmax(0, 1fr) 72px; align-items: center; gap: 10px; font-size: 12.5px; }
-.hw-r3 > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-r3 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(36px, 1fr) max-content; align-items: center; gap: 10px; font-size: 12.5px; }
+.hw-r3 > span:first-child { white-space: normal; line-height: 1.25; text-wrap: pretty; min-width: 0; }
 .hw-r3w { grid-template-columns: 40px minmax(0, 1fr) 72px; }
 .hw-tk { height: 10px; border-radius: 5px; background: var(--hw-on3); position: relative; }
 .hw-tk i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--hw-onbright); }
@@ -321,7 +321,7 @@
   .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hw-card4 { min-height: 70px; }
   .hw-lightword { display: none; }
-  .hw-r3 { grid-template-columns: 88px minmax(0, 1fr) 64px; }
+  .hw-r3 { grid-template-columns: minmax(0, 1.25fr) minmax(32px, 1fr) max-content; gap: 8px; }
   .hw-srow { grid-template-columns: 8px minmax(0, 1fr) 56px 78px; }
 }
 @container hw (max-height: 560px) {
@@ -537,3 +537,16 @@
   .hw-card4 { min-height: 0; padding: 6px 9px; gap: 0; } .hw-card4 .hw-v { font-size: 15px; } .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
   .hw-p-sec .hw-ph > b { display: none; } .hw-p-sec .hw-ph { justify-content: flex-end; }
 }
+/* rows in an open card fit it: denser steps (CardDetail Rows), then the secondary parts step aside */
+.hw-rows3.hw-d1 { gap: 3px; } .hw-d1 .hw-r3 { font-size: 12px; }
+.hw-rows3.hw-d2 { gap: 1px; } .hw-d2 .hw-r3 { font-size: 11px; line-height: 1.15; } .hw-d2 .hw-tk { height: 7px; }
+.hw-rows3.hw-d3 { gap: 1px; } .hw-d3 .hw-r3 { font-size: 10.5px; line-height: 1.15; gap: 6px; grid-template-columns: minmax(0, 1fr) 40px max-content; } .hw-d3 .hw-tk { height: 6px; }
+.hw-rows3.hw-d4 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 1px; }
+.hw-d4 .hw-r3 { font-size: 10px; line-height: 1.15; gap: 5px; grid-template-columns: minmax(0, 1fr) 24px max-content; } .hw-d4 .hw-tk { height: 6px; }
+.hw-xb.hw-tight > .hw-p2, .hw-xb.hw-tight > .hw-p3, .hw-xb.hw-tight > .hw-say { display: none; }
+.hw-xb.hw-tight .hw-blk h3 { display: none; }
+/* Today's session list (wide windows): a name takes two lines; when the list is narrow the sparkline steps aside first */
+.hw-p-list { container: hwlist / inline-size; }
+.hw-srow { height: auto; min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+.hw-nm b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; text-wrap: pretty; }
+@container hwlist (max-width: 360px) { .hw-srow { grid-template-columns: 8px minmax(0, 1fr) 86px; } .hw-srow .hw-spark { display: none; } }

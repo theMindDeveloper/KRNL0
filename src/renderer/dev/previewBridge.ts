@@ -254,6 +254,13 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
   const from = addDaysYMD(today, -(Math.max(14, rangeDays) - 1));
   const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
   const daily = { v: 1 as const, days: demo.daily };
+  // `?busy=1`: a full day today, eight sessions with long names (render checks of lists and cards)
+  if (new URLSearchParams(location.search).get('busy') === '1') {
+    const names = ['Organic chemistry reaction mechanisms review', 'Linear algebra problem set, chapter 7 proofs', 'Thesis draft: methods section rewrite', 'Statistics lecture notes and exercises', 'Literature review for the seminar paper', 'Exam practice: past papers from 2023', 'Fix parser bug in the course project', 'Reading: chapter 4 of the history book'];
+    const day0 = new Date(now); day0.setHours(6, 30, 0, 0);
+    demo.spans = demo.spans.filter((s) => localYMD(new Date(s.start)) !== today);
+    names.forEach((label, i) => { const start = day0.getTime() + i * 55 * 60_000; if (start + 40 * 60_000 < now) demo.spans.push({ id: `busy-${i}`, taskId: null, label, tag: ['study', 'writing', 'code', 'reading'][i % 4]!, kind: 'work', start, end: start + 40 * 60_000 }); });
+  }
   const liveSpan = live ? [{ id: LIVE_ID, taskId: live.taskId, label: live.label, tag: live.tag ?? 'study', kind: 'work' as const, start: live.start, end: now }] : [];
   const report = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, ...liveSpan], from, to: today, now });
   const stages: Record<string, { deep: number | null; rem: number | null; light: number | null }> = {};

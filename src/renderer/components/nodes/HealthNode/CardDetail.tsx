@@ -2,7 +2,7 @@
 // window in its own colour and shows the question it answers in detail, drawn
 // in ink on that colour. Secondary blocks step aside in short windows.
 
-import type { ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { effortOf, hhmm, hoursText, type HealthMeaning } from '../../../../shared/health/meaning';
 import { HIcon, type HealthIconName } from './icons';
 import { InkColumns, InkLine, cap } from './V4Charts';
@@ -28,9 +28,32 @@ function Seg({ parts, unit = 'time' }: { parts: Array<[string, number, string]>;
     </>
   );
 }
+/**
+ * Rows of name, bar and value that always fit their card (owner: nothing clips,
+ * nothing scrolls): names wrap; while the card body overflows the rows step
+ * denser (smaller type, then two columns), and last the card's secondary parts
+ * step aside. Measured again when the card changes size.
+ */
+const DENSEST = 5;
 function Rows({ rows, scale, mark }: { rows: Array<[string, number, string]>; scale: number; mark?: number | null }): JSX.Element {
+  const ref = useRef<HTMLDivElement>(null);
+  const [d, setD] = useState(0);
+  useLayoutEffect(() => {
+    const xb = ref.current?.closest('.hw-xb') as HTMLElement | null;
+    if (!xb) return;
+    xb.classList.toggle('hw-tight', d >= DENSEST);
+    if (xb.scrollHeight > xb.clientHeight + 1 && d < DENSEST) setD(d + 1);
+  }, [d, rows.length]);
+  useEffect(() => {
+    const xb = ref.current?.closest('.hw-xb') as HTMLElement | null;
+    if (!xb) return undefined;
+    let w = xb.clientWidth, h = xb.clientHeight;
+    const ro = new ResizeObserver(() => { if (xb.clientWidth !== w || xb.clientHeight !== h) { w = xb.clientWidth; h = xb.clientHeight; setD(0); } });
+    ro.observe(xb);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="hw-rows3">
+    <div ref={ref} className={`hw-rows3 hw-d${Math.min(d, 4)}`}>
       {rows.map(([n, v, w], i) => (
         <div key={`${n}${i}`} className="hw-r3">
           <span>{n}</span>
@@ -40,6 +63,17 @@ function Rows({ rows, scale, mark }: { rows: Array<[string, number, string]>; sc
       ))}
     </div>
   );
+}
+/** Today's sessions, one row per name (effort weighted by minutes), so any number of sessions fits the card. */
+function byName(rows: HealthMeaning['rows']): Array<{ name: string; load: number | null }> {
+  const acc = new Map<string, { w: number; sum: number; any: boolean }>();
+  for (const r of rows) {
+    const a = acc.get(r.name) ?? { w: 0, sum: 0, any: false };
+    const mins = Math.max(1, r.to - r.from);
+    if (r.load !== null) { a.w += mins; a.sum += r.load * mins; a.any = true; }
+    acc.set(r.name, a);
+  }
+  return [...acc].map(([name, a]) => ({ name, load: a.any ? a.sum / a.w : null }));
 }
 function Act({ icon, title, sub, p3, children }: { icon: HealthIconName; title: string; sub: string; p3?: boolean; children?: ReactNode }): JSX.Element {
   return <div className={`hw-act${p3 ? ' hw-p3' : ''}`}><span className="hw-ai"><HIcon name={icon} size={15} /></span><span><b>{title}</b><small>{sub}</small></span>{children}</div>;
@@ -111,8 +145,8 @@ export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; 
       icon: 'flame', title: 'Effort today', sub: 'How hard the work was on you',
       body: <>
         <Blk icon="activity" title="All of today" p3><Seg parts={[['calm', m.effortMinutes[0], SHADES[0]!], ['steady', m.effortMinutes[1], SHADES[1]!], ['high', m.effortMinutes[2], SHADES[2]!], ['very high', m.effortMinutes[3], SHADES[3]!]]} /></Blk>
-        {m.rows.length > 0 && <Blk icon="layers" title="Each session"><Rows rows={m.rows.map((r) => [r.name, r.load ?? 0, r.load === null ? 'no reading' : effortOf(r.load)])} scale={100} /></Blk>}
-        {m.rows.length > 0 && <p className="hw-say">{(() => { const hot = m.rows.filter((r) => r.load !== null).sort((a, b) => b.load! - a.load!)[0]; return hot ? <><b>{hot.name} ran hottest:</b> {hot.story}.</> : null; })()}</p>}
+        {m.rows.length > 0 && <Blk icon="layers" title={byName(m.rows).length < m.rows.length ? 'Each kind of work' : 'Each session'}><Rows rows={byName(m.rows).map((r) => [r.name, r.load ?? 0, r.load === null ? 'no reading' : effortOf(r.load)])} scale={100} /></Blk>}
+        {m.rows.length > 0 && <p className="hw-say hw-p2">{(() => { const hot = m.rows.filter((r) => r.load !== null).sort((a, b) => b.load! - a.load!)[0]; return hot ? <><b>{hot.name} ran hottest:</b> {hot.story}.</> : null; })()}</p>}
       </>,
     };
     case 'best': return {
