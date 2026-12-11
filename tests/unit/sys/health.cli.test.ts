@@ -69,6 +69,22 @@ describe('krnl health', () => {
     if (env.data) { expect(env.data.bpm).toBeGreaterThan(30); expect(env.data.lastHour).toHaveLength(60); }
   });
 
+  it('F54: krnl health hr reads a stretch of a day: lowest, average, highest, per 10 minutes', async () => {
+    const { sys } = board();
+    await sys.run(['health', 'demo', '--days', '21']);
+    const bad = await sys.run(['health', 'hr', 'yesterday', '--from', '20:00', '--to', '19:00']);
+    expect(bad.ok).toBe(false);
+    const j = await sys.run(['health', 'hr', 'yesterday', '--from', '18:00', '--to', '20:00', '--json']);
+    const env = JSON.parse(j.message) as { command: string; data: { min: number; avg: number; max: number; from: string; to: string; tenMinutes: unknown[] } | null };
+    expect(env.command).toMatch(/^krnl health hr/);
+    expect(env.data).not.toBeNull();
+    expect(env.data!.from).toBe('18:00'); expect(env.data!.to).toBe('20:00');
+    expect(env.data!.tenMinutes).toHaveLength(12);
+    expect(env.data!.min).toBeLessThanOrEqual(env.data!.avg); expect(env.data!.avg).toBeLessThanOrEqual(env.data!.max);
+    const t = await sys.run(['health', 'hr', 'yesterday', '--from', '18:00', '--to', '20:00']);
+    expect(t.message).toMatch(/18:00-20:00: \d+-\d+ bpm, average \d+/);
+  });
+
   it('F21: the window data (main process) from stored demo data', async () => {
     const { sys, boardPath } = board();
     await sys.run(['health', 'demo', '--days', '21']);

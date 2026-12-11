@@ -250,6 +250,7 @@ const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBo
 
 // Demo health data through the real engine (shared/health), for render checks.
 /** The guided setup's preview state (when the key appears, when Connect finished). */
+const syncMock: { state: { running: boolean; since: number; ok?: boolean; message?: string } | null; subs: Set<(s: unknown) => void> } = { state: null, subs: new Set() };
 const setupMock = { keyAt: 0, connectedAt: 0 };
 
 function previewHealth(date: string, rangeDays: number, off: boolean, live?: LiveSpanInput | null): unknown {
@@ -378,7 +379,19 @@ export function installPreviewBridge(): void {
       setupMock.connectedAt = Date.now();
       return { ok: true, message: 'Preview: connected.' };
     },
-    healthSync: async () => ({ ok: true, message: 'Preview: synced.' }),
+    // F53: a sync that takes a moment, told to the window like the real one (`?syncfail=1` fails it)
+    healthSync: async () => {
+      const since = Date.now();
+      syncMock.state = { running: true, since };
+      syncMock.subs.forEach((f) => f(syncMock.state));
+      await new Promise((r) => setTimeout(r, 2200));
+      const fail = new URLSearchParams(location.search).get('syncfail') === '1';
+      syncMock.state = fail ? { running: false, since, ok: false, message: 'Google Health: the service is not answering right now.' } : { running: false, since, ok: true, message: 'Synced 2 days (31 h of heart rate) and 1 night.' };
+      syncMock.subs.forEach((f) => f(syncMock.state));
+      return { ok: !fail, message: syncMock.state.message ?? '' };
+    },
+    healthSyncState: async () => syncMock.state,
+    onHealthSyncState: (cb: (s: unknown) => void) => { syncMock.subs.add(cb); return () => { syncMock.subs.delete(cb); }; },
     healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
     healthClients: async () => ({ shared: new URLSearchParams(location.search).get('shared') === '1', own: null }),
     healthFindClient: async (since?: number) => {

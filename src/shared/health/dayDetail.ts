@@ -27,6 +27,8 @@ export function buildDayDetail(input: { days: readonly MinuteDay[]; daily: Daily
     for (let i = b * 5; i < b * 5 + 5 && i < s.length; i++) if (Number.isFinite(s.hr[i]!) && !moving[i]) v.push(s.hr[i]!);
     curve.push(v.length >= 2 ? Math.round(median(v) * 10) / 10 : null);
   }
+  const minutes: Array<number | null> = [];
+  for (let i = 0; i < 1440; i++) { const v = i < s.length ? s.hr[i]! : NaN; minutes.push(Number.isFinite(v) ? Math.round(v) : null); }
   const walks: Array<[number, number]> = [];
   let steps = 0;
   for (let i = 0; i < s.length; i++) {
@@ -52,7 +54,7 @@ export function buildDayDetail(input: { days: readonly MinuteDay[]; daily: Daily
   }
   const sessions = report.sessions.filter((x) => localYMD(new Date(x.start)) === date).sort((x, y) => x.start.localeCompare(y.start));
   return {
-    date, curve, walks, steps: Math.round(steps), sessions,
+    date, curve, minutes, walks, steps: Math.round(steps), sessions,
     wakeMin: wake !== null && wake >= 0 && wake < 1440 ? wake : null,
     bedMin: bed !== null && bed >= 0 && bed < 1440 ? bed : null,
     calm: report.baseline.centerHr,

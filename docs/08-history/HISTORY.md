@@ -4167,3 +4167,16 @@ Typecheck clean; all tests pass (354 files).
 - Sleep temperature parsed nothing (0 of 14): the parser now reads Google's real fields (`nightlyTemperatureCelsius`, `baselineTemperatureCelsius`) and keeps the difference.
 - The strip's "not synced yet" after a sync was a stale main process; on the owner's data the window reads the sync time correctly.
 - Walked at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, normal and monospace font: nothing cut off or outside the window. The device card still scrolls in a 430x300 window.
+
+## [2026-12-11] — Health: the sync button tells every sync, heart rate through the day with zoom, Start resumes (health-biometrics F53-F55)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/shared/health/{window,dayDetail}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (useSyncState (new), V4Charts, CoachParts, index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/main/health.google.test.ts`, `tests/unit/shared/health.window.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every sync shows on the sync button: lime with turning arrows while it runs (the watch lights too), a check and "Synced HH:MM" when done, coral with a plain reason when it fails. The "synced" pop-up is gone. The main process sends `health:syncState` at each start and end, the 15-minute sync included.
+- Today's main chart switches to Heart rate: the day minute by minute, calm line, sleep and sessions under it; drag to zoom into any stretch, double-click or Whole day to go back. `krnl health hr [DAY] --from HH:MM --to HH:MM` reads the same stretch. Day details now carry per-minute heart rate.
+- Now's Start a session did nothing when the timer was paused or on a break; it now resumes it.
+- The Coach view's cards are its only switch (a ring marks the shown list); the duplicate Learned / Trying / History tabs are gone.
+- Checked in the preview at 900x620, 540x700, 430x474, 430x300 and 340x392, dark and light: the heart chart and its header fit; the sync states checked by their values.

@@ -69,6 +69,13 @@ describe('F21 the day it draws', () => {
     expect(day.calm).toBe(report.baseline.centerHr);
   });
 
+  it('F54: heart rate per minute of the local day, for the zoomable chart', () => {
+    expect(day.minutes).toHaveLength(1440);
+    const known = day.minutes!.filter((v): v is number => v !== null);
+    expect(known.length).toBeGreaterThan(600);
+    expect(known.every((v) => Number.isInteger(v) && v > 30 && v < 220)).toBe(true);
+  });
+
   it('walking is left out of the curve', () => {
     const [s] = day.walks[0] ?? [0];
     expect(day.walks.length).toBeGreaterThan(0);

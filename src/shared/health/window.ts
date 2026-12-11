@@ -21,6 +21,8 @@ export interface HealthDayDetail {
   date: string;
   /** Heart rate per 5 minutes of the local day (288 values, walking left out). */
   curve: Array<number | null>;
+  /** Heart rate per minute of the local day (1440 values, walking kept), for the zoomable chart (F54). */
+  minutes?: Array<number | null>;
   /** Walks: [start minute, end minute] of the local day. */
   walks: Array<[number, number]>;
   /** Minute of the day the night ended / the next night began (null when unknown). */

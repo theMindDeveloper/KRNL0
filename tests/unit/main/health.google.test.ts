@@ -136,7 +136,7 @@ function fakeGoogle(opts: { notLinked?: boolean } = {}) {
   return { fetchFn, calls };
 }
 
-function service(scopes: HealthScopeKey[], g = fakeGoogle(), clock = { now: Date.parse('2026-12-10T12:00:00Z') }) {
+function service(scopes: HealthScopeKey[], g = fakeGoogle(), clock = { now: Date.parse('2026-12-10T12:00:00Z') }, onSyncState?: (s: unknown) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'krnl0-health-'));
   const boardPath = join(dir, 'board.json');
   writeFileSync(boardPath, '{"nodes":[],"edges":[]}');
@@ -147,12 +147,36 @@ function service(scopes: HealthScopeKey[], g = fakeGoogle(), clock = { now: Date
     secrets: { available: () => true, seal: (t) => Buffer.from(t).toString('base64'), open: (s) => Buffer.from(s, 'base64').toString() },
     openBrowser: async () => {}, fetchFn: g.fetchFn, sleep: async () => {},
     now: () => clock.now,
+    ...(onSyncState ? { onSyncState } : {}),
     signInFn: async () => ({ refreshToken: 'r1', email: 'me@example.com', scopes, accessToken: 'a1', expiresAt: Date.now() + 3600_000 }),
   });
   return { svc, dir, userData, store: new HealthStore(join(dir, 'health')), g };
 }
 
 describe('service', () => {
+  it('F53: every sync tells the window when it begins and how it ended; one at a time', async () => {
+    const seen: Array<{ running: boolean; ok?: boolean }> = [];
+    const { svc } = service(['metrics'], fakeGoogle(), undefined, (s) => seen.push(s as { running: boolean; ok?: boolean }));
+    await svc.connect('shared', { days: 1, wait: true });
+    seen.length = 0;
+    const a = svc.sync(), b = svc.sync();
+    expect(a).toBe(b);
+    expect(svc.lastSyncState()).toMatchObject({ running: true });
+    await a;
+    expect(seen.map((s) => s.running)).toEqual([true, false]);
+    expect(seen[1]).toMatchObject({ running: false, ok: true });
+    expect(svc.lastSyncState()).toMatchObject({ running: false, ok: true });
+  });
+
+  it('F53: a failed sync says so', async () => {
+    const seen: Array<{ running: boolean; ok?: boolean; message?: string }> = [];
+    const { svc } = service(['metrics'], fakeGoogle(), undefined, (s) => seen.push(s as { running: boolean; ok?: boolean; message?: string }));
+    const r = await svc.sync();
+    expect(r.ok).toBe(false);
+    expect(seen[seen.length - 1]).toMatchObject({ running: false, ok: false });
+    expect(seen[seen.length - 1]!.message).toMatch(/connect/);
+  });
+
   it('F1/F4/F6: connect signs in, syncs, stores minutes, nights and the device; tokens are sealed, never in health/', async () => {
     const { svc, store, userData, dir } = service(['metrics', 'settings']);
     const r = await svc.connect('shared', { days: 2, wait: true });

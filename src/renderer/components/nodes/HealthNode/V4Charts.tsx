@@ -376,3 +376,99 @@ export function InkColumns({ vals, height, line = null, lineLabel = '', labels =
     </div>
   );
 }
+
+/** A minute span of the day, [from, to). */
+export type MinRange = [number, number];
+const TICK_STEPS = [5, 10, 15, 30, 60, 120, 180, 360];
+
+/** TODAY (F54): heart rate through the day, minute by minute. Drag across it to zoom
+ *  into a stretch (a game, a lecture), double-click for the whole day again. Your
+ *  sessions and sleep sit under the line, so a rise can be placed. */
+export function HeartChart({ minutes, calm, rows, sleep, nowMin, color, range, onRange, onRead }: {
+  minutes: ReadonlyArray<number | null>; calm: number | null; rows: SessionRow[]; sleep: Array<[number, number]>; nowMin: number | null;
+  color: (tag: string | null) => string; range: MinRange; onRange: (r: MinRange) => void; onRead?: Read;
+}): JSX.Element {
+  const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
+  const [spot, setSpot] = useSpot(onRead);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
+  const [a, b] = range, span = Math.max(1, b - a);
+  // a short cell (a small Station slot) keeps the line and the times, and drops the bpm labels and session strip
+  const tiny = H < 90;
+  const L = tiny ? 8 : 34, R = tiny ? 8 : 10, T = tiny ? 4 : 10, B = tiny ? 18 : 30, band = tiny ? 0 : 6;
+  const x = (m: number): number => L + ((m - a) / span) * (W - L - R);
+  const minAt = (px: number): number => clamp(a + ((px - L) / Math.max(1, W - L - R)) * span, a, b);
+  // the points drawn: every minute when zoomed in, else the mean of each bucket (about one per 2 px)
+  const per = Math.max(1, Math.ceil(span / Math.max(40, (W - L - R) / 2)));
+  const pts: Array<[number, number | null]> = [];
+  for (let m = a; m < b; m += per) {
+    let sum = 0, n = 0;
+    for (let i = m; i < Math.min(b, m + per); i++) { const v = minutes[i]; if (v !== null && v !== undefined) { sum += v; n++; } }
+    pts.push([m + (per - 1) / 2, n ? sum / n : null]);
+  }
+  const vals = pts.map((p) => p[1]).filter((v): v is number => v !== null);
+  const lo = vals.length ? Math.floor((Math.min(...vals, calm ?? Infinity) - 5) / 10) * 10 : 50;
+  const hi = vals.length ? Math.ceil((Math.max(...vals, calm ?? -Infinity) + 5) / 10) * 10 : 100;
+  const yb = H - B - (tiny ? 0 : band + 6);
+  const y = (v: number): number => T + (1 - (v - lo) / Math.max(1, hi - lo)) * (yb - T);
+  // the line breaks where the watch has no minutes (more than 3 in a row)
+  let d = '', prev: number | null = null;
+  for (const [m, v] of pts) {
+    if (v === null) continue;
+    d += `${prev !== null && m - prev <= Math.max(3, per * 1.5) ? 'L' : 'M'}${x(m).toFixed(1)} ${y(v).toFixed(1)}`;
+    prev = m;
+  }
+  const grid: number[] = []; const gStep = hi - lo > 60 ? 20 : 10; for (let v = lo + gStep; v < hi; v += gStep) grid.push(v);
+  const tStep = TICK_STEPS.find((s) => (span / s) * 64 <= W - L - R) ?? 360;
+  const ticks: number[] = []; for (let t = Math.ceil(a / tStep) * tStep; t <= b; t += tStep) ticks.push(t);
+  const clock = (m: number): string => hhmm(Math.min(1439, Math.round(m)));
+  const pxOf = (e: React.PointerEvent): number => across(e) * W;
+  const point = (e: React.PointerEvent): void => {
+    if (W <= L + R) return;
+    const px = pxOf(e), t = Math.round(minAt(px));
+    if (drag) { setDrag([drag[0], t]); }
+    // the nearest minute that has a reading, within a few minutes
+    let at = -1;
+    for (let k = 0; k <= Math.max(3, per); k++) { if (minutes[t - k] != null) { at = t - k; break; } if (minutes[t + k] != null) { at = t + k; break; } }
+    const r = rows.find((s) => t >= s.from && t <= s.to);
+    const z = !r ? sleep.find(([p, q]) => t >= p && t <= q) : undefined;
+    const where = r ? <span className="hw-rn">{r.name}</span> : z ? <span className="hw-rn">asleep</span> : null;
+    setSpot(at < 0
+      ? { key: `n${t}`, x: x(t), y: null, say: <><b>{clock(t)}</b><span>no reading</span>{where}</> }
+      : { key: `h${at}`, x: x(at), y: y(minutes[at]!), say: <><b>{clock(at)}</b><span className="hw-rv">{minutes[at]} bpm</span>{where}</> });
+  };
+  const down = (e: React.PointerEvent): void => {
+    if (e.button !== 0) return;
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const t = Math.round(minAt(pxOf(e))); setDrag([t, t]);
+  };
+  const up = (): void => {
+    if (!drag) return;
+    const p = Math.min(drag[0], drag[1]), q = Math.max(drag[0], drag[1]);
+    setDrag(null);
+    if (q - p >= 10) onRange([p, q]);
+  };
+  if (!minutes.some((v) => v !== null)) return <p className="hw-empty">No heart rate for this day yet. It shows after your phone has sent the watch's data and KRNL0 has synced.</p>;
+  return (
+    <div className="hw-plot hw-heart" ref={ref}>
+      {W > 0 && H > 36 && (
+        <svg width={W} height={H} role="img" aria-label={`Heart rate from ${clock(a)} to ${clock(b)}`}>
+          {!tiny && grid.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="hw-gl" /><text x={L - 6} y={y(v) + 3.5} textAnchor="end" className="hw-ax">{v}</text></g>)}
+          {sleep.map(([p, q]) => q > a && p < b && <rect key={`z${p}`} x={x(Math.max(a, p))} y={T} width={Math.max(1, x(Math.min(b, q)) - x(Math.max(a, p)))} height={yb - T} className="hw-heart-sleep" />)}
+          {calm !== null && calm > lo && calm < hi && <>
+            <line x1={L} x2={W - R} y1={y(calm)} y2={y(calm)} className="hw-heart-calm" />
+            <text x={W - R} y={y(calm) - 4} textAnchor="end" className="hw-labq hw-txthalo">your calm {Math.round(calm)}</text>
+          </>}
+          <path d={d} className="hw-heart-line" />
+          {!tiny && rows.map((r) => r.to > a && r.from < b && <rect key={r.id} x={x(Math.max(a, r.from))} y={yb + 6} width={Math.max(2, x(Math.min(b, r.to)) - x(Math.max(a, r.from)))} height={band} rx={2} fill={color(r.tag)} />)}
+          {nowMin !== null && nowMin > a && nowMin < b && <line x1={x(nowMin)} x2={x(nowMin)} y1={T} y2={yb + 6 + band} className="hw-nowline" />}
+          {ticks.map((t) => <text key={t} x={x(t)} y={H - (tiny ? 3 : 8)} textAnchor={x(t) < L + 16 ? 'start' : x(t) > W - R - 16 ? 'end' : 'middle'} className="hw-ax">{clock(t === 1440 ? 1439 : t)}</text>)}
+          {drag && Math.abs(drag[1] - drag[0]) > 0 && <rect x={x(Math.min(...drag))} y={T} width={Math.abs(x(drag[1]) - x(drag[0]))} height={yb - T} className="hw-heart-sel" />}
+          <SpotMarks s={drag ? null : spot} top={T} bottom={yb} />
+          <rect x={0} y={0} width={W} height={H} fill="transparent" className="hw-heart-hit"
+            onPointerMove={point} onPointerDown={down} onPointerUp={up} onPointerCancel={() => setDrag(null)}
+            onPointerLeave={() => { if (!drag) setSpot(null); }} onDoubleClick={() => onRange([0, 1440])} />
+        </svg>
+      )}
+    </div>
+  );
+}

@@ -51,7 +51,12 @@ export interface HealthServiceDeps {
   askConsent?: () => void;
   /** New data was stored (the Health window reloads). */
   onChanged?: () => void;
+  /** A sync began or ended, the 15-minute one included (the window's sync button shows it). */
+  onSyncState?: (s: SyncState) => void;
 }
+
+/** What the window's sync button shows (health-biometrics F53). */
+export interface SyncState { running: boolean; since: number; ok?: boolean; message?: string }
 
 export class HealthService implements HealthPort {
   private readonly file: string;
@@ -211,8 +216,23 @@ export class HealthService implements HealthPort {
 
   sync(opts: { days?: number; force?: boolean } = {}): Promise<HealthResult> {
     if (this.busy) return this.busy;
-    this.busy = this.runSync(opts).finally(() => { this.busy = null; });
+    const since = this.now();
+    this.syncState = { running: true, since };
+    this.deps.onSyncState?.(this.syncState);
+    this.busy = this.runSync(opts)
+      .catch((err: unknown): HealthResult => ({ ok: false, reason: 'failed', message: (err as Error).message }))
+      .then((r) => {
+        this.syncState = { running: false, since, ok: r.ok, message: r.message };
+        this.deps.onSyncState?.(this.syncState);
+        return r;
+      })
+      .finally(() => { this.busy = null; });
     return this.busy;
+  }
+
+  /** The current or last sync (the window asks when it opens). */
+  private syncState: SyncState | null = null;
+  lastSyncState(): SyncState | null { return this.syncState;
   }
 
   private async runSync(opts: { days?: number; force?: boolean }): Promise<HealthResult> {

@@ -7,7 +7,7 @@
 
 .hw-root {
   --hw-e0: #f0dcac; --hw-e1: #e0b257; --hw-e2: #c4831d; --hw-e3: #8e560a;
-  --hw-trace: #b0700f; --hw-wash: rgba(176, 112, 15, 0.12);
+  --hw-heart: #cf6440; --hw-trace: #b0700f; --hw-wash: rgba(176, 112, 15, 0.12);
   --hw-usual-fill: rgba(60, 45, 10, 0.1); --hw-usual-line: rgba(60, 45, 10, 0.35);
   --hw-t-study: #5a7d12; --hw-t-writing: #b8476a; --hw-t-code: #2f7fb0; --hw-t-reading: #9a6a18;
   --hw-c-coral: #f3a07f; --hw-c-lime: #c9f158; --hw-c-teal: #7fd6d0; --hw-c-yellow: #e6d3a3; --hw-c-sand: #e6d3a3; --hw-c-peri: #b9c3f5;
@@ -21,7 +21,7 @@
 }
 [data-theme='dark'] .hw-root {
   --hw-e0: #4f3e1e; --hw-e1: #86612a; --hw-e2: #c4872f; --hw-e3: #f2b64e;
-  --hw-trace: #e8a23e; --hw-wash: rgba(232, 162, 62, 0.13);
+  --hw-heart: #f3a07f; --hw-trace: #e8a23e; --hw-wash: rgba(232, 162, 62, 0.13);
   --hw-usual-fill: rgba(244, 239, 226, 0.08); --hw-usual-line: rgba(244, 239, 226, 0.32);
   --hw-t-study: #7fa81c; --hw-t-writing: #d4607e; --hw-t-code: #3b98d4; --hw-t-reading: #c8862a;
 }
@@ -535,7 +535,7 @@
   .hw-strip-ring .hw-who > span { display: none; }
   .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .hw-card4 { min-height: 0; padding: 6px 9px; gap: 0; } .hw-card4 .hw-v { font-size: 15px; } .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
-  .hw-p-sec .hw-ph > b { display: none; } .hw-p-sec .hw-ph { justify-content: flex-end; }
+  
 }
 /* rows in an open card fit it: denser steps (CardDetail Rows), then the secondary parts step aside */
 .hw-rows3.hw-d1 { gap: 3px; } .hw-d1 .hw-r3 { font-size: 12px; }
@@ -703,3 +703,35 @@
 }
 /* a card never wider than the window itself (the scrim can be wider than a narrow cell) */
 .hw-card { max-width: min(calc(100% - 24px), calc(100cqw - 24px)); }
+
+/* health-biometrics F53: the sync button tells every sync. Lime and turning while it
+   runs, a check when it ended well, coral when it failed (hover says why). */
+.hw-root .hw-syncbtn[data-sync], .hw-root .hw-go[data-sync] { color: var(--hw-onbright); transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.hw-root .hw-syncbtn[data-sync="run"], .hw-root .hw-syncbtn[data-sync="ok"],
+.hw-root .hw-go[data-sync="run"], .hw-root .hw-go[data-sync="ok"] { background: var(--hw-c-lime); }
+.hw-root .hw-syncbtn[data-sync="fail"] { background: var(--hw-c-coral); }
+.hw-root [data-sync="run"] .hw-i { animation: hw-spin 1s linear infinite; }
+@keyframes hw-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hw-root [data-sync="run"] .hw-i { animation-duration: 3s; } }
+.hw-synctext { font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hw-synctext:empty { display: none; }
+@container hw (max-width: 779px) { .hw-synctext { display: none; } }
+
+/* health-biometrics F54: heart rate through the day, drag to zoom */
+.hw-heart-line { fill: none; stroke: var(--hw-heart); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.hw-heart-calm { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.hw-heart-sleep { fill: var(--hw-sleep); opacity: 0.16; }
+.hw-heart-sel { fill: var(--hw-heart); opacity: 0.16; }
+.hw-heart-hit { cursor: crosshair; touch-action: none; }
+.hw-heart .hw-hdot { fill: var(--hw-heart); }
+.hw-zoom { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hw-zoom .hw-hint { color: var(--ink-3); }
+.hw-zoom button { border: 0; border-radius: 999px; height: 24px; padding: 0 10px; background: var(--paper-3); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.hw-zoom button:hover { filter: brightness(1.08); }
+.hw-psw { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--paper-3); }
+.hw-psw button { border: 0; border-radius: 999px; height: 22px; padding: 0 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.hw-psw button[aria-pressed="true"] { background: var(--paper-2); color: var(--ink); }
+@container (max-width: 420px) { .hw-zoom .hw-hint, .hw-zoom .hw-zr { display: none; } }
+
+/* the Coach's cards switch the list under them: the one shown wears a ring */
+.hw-ctab[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--node-bg), 0 0 0 4px var(--ink); }

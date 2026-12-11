@@ -40,7 +40,7 @@ export interface HealthCtx {
 }
 
 /** Commands that read the user's health data (F17). */
-const READS = new Set(['brief', 'now', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
+const READS = new Set(['brief', 'now', 'hr', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
 
 /** F17 — the assistant may read health data only after the user said yes, once. */
 function assistantGate(ctx: HealthCtx, sub: string | undefined): SysResult | null {
@@ -361,6 +361,42 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
       return { ok: true, message: `heart rate ${p.bpm} bpm · ${localTime(p.at)} (${ago})${p.effort ? ` · ${p.effort}` : ''}`, data };
     }
 
+    case 'hr': {
+      // F54: heart rate over a stretch of one day (a game, a lecture): what the Today chart zooms into
+      const d = resolveDay(positional(args)[0] ?? flag(args, 'date') ?? today(ctx), today(ctx));
+      const hm = (v: string | undefined, dflt: number): number | null => {
+        if (v === undefined) return dflt;
+        const mm = /^(\d{1,2}):(\d{2})$/.exec(v);
+        return mm && Number(mm[1]) < 24 && Number(mm[2]) < 60 ? Number(mm[1]) * 60 + Number(mm[2]) : null;
+      };
+      const from = hm(flag(args, 'from'), 0), to = hm(flag(args, 'to'), 1440);
+      if (!d || from === null || to === null || to <= from) return { ok: false, message: 'health hr [YYYY-MM-DD|today|yesterday] [--from HH:MM] [--to HH:MM] [--json]' };
+      const { report, store, spans } = load(ctx, d, d);
+      const a = localStart(d);
+      const p = prepare({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(a + 2 * DAY_MS)), daily: store.readDaily(), spans }, a, a + DAY_MS);
+      const calm = report.baseline.centerHr;
+      const clock = (m: number): string => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      let n = 0, sum = 0, lo = Infinity, hi = -Infinity, hiAt = -1, above = 0;
+      const tens: Array<{ at: string; hr: number | null }> = [];
+      for (let t = from; t < to; t += 10) {
+        let ts = 0, tn = 0;
+        for (let i = t; i < Math.min(to, t + 10) && i < p.series.length; i++) {
+          const v = p.series.hr[i]!;
+          if (!Number.isFinite(v)) continue;
+          n++; sum += v; tn++; ts += v;
+          if (v < lo) lo = v;
+          if (v > hi) { hi = v; hiAt = i; }
+          if (calm !== null && v > calm + 15) above++;
+        }
+        tens.push({ at: clock(t), hr: tn ? Math.round(ts / tn) : null });
+      }
+      const data = n ? { from: clock(from), to: clock(to % 1440), minutes: n, min: Math.round(lo), avg: Math.round(sum / n), max: Math.round(hi), maxAt: clock(hiAt), calm: calm === null ? null : Math.round(calm), minutesAboveCalm: calm === null ? null : above, tenMinutes: tens } : null;
+      if (json) return envOut(ctx, 'hr', args, rangeOne(ctx, d), data, report.demo, ['tenMinutes.hr is the mean of each 10 minutes (bpm); minutesAboveCalm counts minutes more than 15 bpm over your calm heart rate'], ['krnl health day', 'krnl health sync']);
+      if (!data) return { ok: true, message: `No heart rate on ${d} between ${clock(from)} and ${clock(to % 1440)}. If it is today, the phone may not have sent it yet: krnl health sync.`, data: null };
+      const bars = tens.filter((x) => x.hr !== null).map((x) => `  ${x.at}  ${String(x.hr).padStart(3)} bpm`).join('\n');
+      return { ok: true, message: `${d} ${data.from}-${data.to}: ${data.min}-${data.max} bpm, average ${data.avg}, highest at ${data.maxAt}${data.calm !== null ? ` · your calm ${data.calm}, ${data.minutesAboveCalm} min well above it` : ''} (${n} minutes with a reading)\n${bars}`, data };
+    }
+
     case 'nights': {
       const rc = rangeFor(ctx, args, 14);
       if (typeof rc === 'string') return bad(rc);
@@ -441,7 +477,7 @@ export const HELP = [
   '  status [--json]                      connection, device, last sync, data stored',
   '  setup [--client <file> | --find]     use your own Google project (no user limit); without a file: the steps',
   '  connect [shared|own] [--days N]      sign in (browser); the last N days (default 14, up to 90) are read in the background',
-  '  sync [--days N]                      read new data now (it also runs every 15 minutes)',
+  '  sync [--days N]                      read new data now (it also runs every 15 minutes, every 5 in a session)',
   '  disconnect                           sign out (stored data stays)',
   '  brief [range] [--json]               everything in one page: start here (assistants too); range = --range N | --from D --to D (default 30 days)',
   '  days [range] [--json]                one row per day: readiness, sleep, resting HR, HRV, focus, load',
@@ -449,6 +485,7 @@ export const HELP = [
   '  session <id> [--json]                one session, every 5 minutes',
   '  day [YYYY-MM-DD] [--json]            a day: readiness, sleep, sessions, heart rate per hour',
   '  now [--json]                         the newest heart rate, when it was, and its effort word',
+  '  hr [DAY] [--from HH:MM] [--to HH:MM] [--json]   heart rate over a stretch of a day: lowest, average, highest, per 10 minutes',
   '  nights [--range N] [--json]          readiness per night (HRV, resting heart rate, sleep)',
   '  tags | insights [range]              load per tag · patterns with their evidence (default 30 days)',
   '  explain [metric|topic] [--json]      what load, baseline, drift, readiness … mean and how they are made',

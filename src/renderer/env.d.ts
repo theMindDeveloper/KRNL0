@@ -84,6 +84,9 @@ interface KrnlBridge {
   healthGcloudSetup?: () => Promise<{ ok: boolean; message: string; project?: string }>
   healthOpenConsole?: (url: string) => Promise<void>
   onHealthChanged?: (cb: () => void) => () => void
+  /** health-biometrics F53: whether a sync runs now, and how the last one ended. */
+  healthSyncState?: () => Promise<unknown>
+  onHealthSyncState?: (cb: (s: unknown) => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>
   calAddAccount?: (accountId: string, show: string[], send: boolean) => Promise<{ ok: boolean; message: string }>
   calAccountHelp?: (which: 'apple') => Promise<void>

@@ -236,7 +236,7 @@ export function CoachView(p: CoachViewProps): JSX.Element {
   const sec = p.wide && p.section === 'trying' ? 'learned' : p.section;
   const sum = o?.summary ?? { learned: 0, trying: 0, helped: 0, checked: 0, nextResultDays: null };
   const card = (c: string, icon: HealthIconName, k: string, v: JSX.Element, to: 'learned' | 'trying' | 'history', fillShare: number) => (
-    <button type="button" className="hw-card4 nodrag" style={{ ['--c' as string]: c }} aria-label={`${k}. Show it below`} onClick={(e) => { stop(e); p.setSection(to); }} onMouseDown={stop}>
+    <button type="button" className="hw-card4 hw-ctab nodrag" style={{ ['--c' as string]: c }} aria-label={`${k}. Show it below`} aria-pressed={sec === to && !(p.wide && to === 'trying')} onClick={(e) => { stop(e); p.setSection(to); }} onMouseDown={stop}>
       <span className="hw-k"><HIcon name={icon} size={14} />{k}</span><span className="hw-v">{v}</span>
       <span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, fillShare)) * 100)}%` }} /></span>
     </button>
@@ -297,13 +297,8 @@ export function CoachView(p: CoachViewProps): JSX.Element {
         )}
       </section>
       <div className="hw-pan hw-cpan hw-p-sec">
-        <div className="hw-ph"><b>{sec === 'learned' ? 'What it learned about you' : sec === 'trying' ? 'What it is trying' : 'What came of each idea'}</b>
-          <span className="hw-sw nodrag" role="group" aria-label="Show">
-            {([['learned', 'Learned'], ['trying', 'Trying'], ['history', 'History']] as const).filter(([v]) => !(p.wide && v === 'trying')).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={sec === v} onClick={(e) => { stop(e); p.setSection(v); }} onMouseDown={stop}>{l}</button>
-            ))}
-          </span>
-        </div>
+        {/* the cards above are its switch (one control, not two) */}
+        <div className="hw-ph"><b>{sec === 'learned' ? 'What it learned about you' : sec === 'trying' ? 'What it is trying' : 'What came of each idea'}</b></div>
         <div className="hw-clist">{list}</div>
       </div>
       {p.wide && (

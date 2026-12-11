@@ -23,11 +23,12 @@ import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { AirStill } from './AirStill';
 import { AirHead, lightOf } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
-import { ChartPane, DayRibbon, LiveChart, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
+import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
 import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
+import { useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing } from './CoachParts';
 import { PulseInline, PulseReadout } from './Pulse';
@@ -62,6 +63,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const [sessId, setSessId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
+  // F54: Today's main chart shows your work or your heart rate; the heart rate zooms
+  const [dayChart, setDayChart] = useState<'work' | 'heart'>('work');
+  const [zoom, setZoom] = useState<MinRange>([0, 1440]);
+  useEffect(() => { setZoom([0, 1440]); }, [date]);
   const [coachSec, setCoachSec] = useState<'learned' | 'trying' | 'history'>('learned');
   // health-biometrics F45-F50: the guided own-project setup, and whether this build has the shared key
   const [setup, setSetup] = useState<SetupState | null>(null);
@@ -97,9 +102,17 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const r = await p.catch((e: unknown) => ({ ok: false, message: String(e) }));
     setNote(r.message); reload();
   }, [reload]);
+  // F53: every sync (yours, the 15-minute one, the 5-minute one in a session) shows on the button;
+  // a failure says why, a success needs no message (the button and the times say it)
+  const [sync, startSync] = useSyncState((s) => { reload(); if (s.ok === false && s.message) setNote(s.message); });
+  // "Start a session" starts the timer, or resumes it when it is paused or on a break
   const startTimer = useCallback(() => {
     const pomo = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother);
-    if (!pomo || blockedByOtherBoard()) return;
+    if (!pomo) { setNote('There is no timer on this board to start.'); return; }
+    const status = (pomo.state as { status?: string } | undefined)?.status;
+    if (status === 'paused' || status === 'break') { void makeCommandHandler(pomo.id)('pomo.resume'); return; }
+    if (status === 'running') return;
+    if (blockedByOtherBoard()) return;
     void makeCommandHandler(pomo.id)('pomo.start');
   }, []);
 
@@ -184,6 +197,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const syncedAgo = agoMin(data?.state.lastSyncAt);
   const fresh = (connected && syncedAgo !== null && syncedAgo < 30) || data?.state.demo === true;
   const m: HealthMeaning | undefined = data?.meaning;
+  const clock = (ms: number): string => { const d = new Date(ms); return hhmm(d.getHours() * 60 + d.getMinutes()); };
+  const syncLook: 'run' | 'ok' | 'fail' | undefined = sync?.running ? 'run' : sync?.fresh ? (sync.ok ? 'ok' : 'fail') : sync?.ok === false ? 'fail' : undefined;
+  const syncWords = sync?.running ? `Syncing since ${clock(sync.since)}` : syncLook === 'ok' ? `Synced ${clock(Date.now())}` : syncLook === 'fail' && sync?.fresh ? 'Sync failed' : '';
+  const syncTitle = sync?.running ? `Syncing since ${clock(sync.since)}…`
+    : `${syncLook === 'fail' && sync?.message ? `The last sync failed: ${sync.message} ` : ''}${data?.state.lastSyncAt ? `Synced at ${clock(Date.parse(data.state.lastSyncAt))}` : 'Not synced yet'}${data?.pulse ? `; newest heart rate from ${clock(Date.parse(data.pulse.at))}` : ''}. KRNL0 syncs by itself every 15 minutes, every 5 while a session runs. Sync now`;
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
   // the setup shows until the first sync has stored something (then the views take over)
   // (also when signed out with stored days or demo data: the device card's Own project opens it)
@@ -209,7 +227,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
             title={`${device?.model ?? 'Fitbit Air'}: ${agoText(syncedAgo)}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
-            <AirHead light={fresh ? 'steady' : 'off'} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
+            <AirHead light={sync?.running || fresh ? 'steady' : 'off'} breathe={!!sync?.running} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
           </button>}
       <WindowName testId="health-title">Health</WindowName>
       {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : 'Not connected'}</span> : null}
@@ -224,9 +242,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </span>
       )}
       {connected && (
-        <button type="button" className="kw-btn nodrag hw-syncbtn" title="Sync now" aria-label="Sync now" onClick={(e) => { stop(e); void run(api?.healthSync?.()); }} onMouseDown={stop}>
-          <HIcon name="sync" size={15} />
-        </button>
+        <>
+          <span className="hw-synctext" aria-live="polite">{syncWords}</span>
+          <button type="button" className="kw-btn nodrag hw-syncbtn" data-sync={syncLook} title={syncTitle} aria-label={sync?.running ? 'Syncing' : 'Sync now'} aria-busy={!!sync?.running} onClick={(e) => { stop(e); startSync(); }} onMouseDown={stop}>
+            <HIcon name={syncLook === 'ok' ? 'check' : syncLook === 'fail' ? 'info' : 'sync'} size={15} />
+          </button>
+        </>
       )}
       {inSetup
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
@@ -291,7 +312,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const pulse = data.pulse ?? null;
     const strip = (light: ReturnType<typeof lightOf>, title: JSX.Element, sub: string, word: string | null, ring: JSX.Element | null = null) => (
       <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
-        <AirHead light={light} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
+        <AirHead light={sync?.running && light === 'off' ? 'steady' : light} breathe={!!sync?.running} className="hw-strip-air" label={`The Fitbit Air; its light shows your effort now${word ? `: ${word}` : ''}`} />
         {ring}
         <span className="hw-who"><b>{title}</b><span>{sub}</span>{pulse && <PulseInline pulse={pulse} />}</span>
         {pulse && <PulseReadout pulse={pulse} />}
@@ -357,6 +378,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <button type="button" className="kw-btn nodrag" aria-label="Later day" disabled={date >= today} onClick={(e) => { stop(e); setDate(addDaysYMD(date, 1)); }}><HIcon name="right" size={14} /></button>
       </div>
     );
+    const zoomed = zoom[0] > 0 || zoom[1] < 1440;
     const allLoads = m.rows.filter((r) => r.load !== null).map((r) => r.load!);
     const avg = allLoads.length ? allLoads.reduce((a, b) => a + b, 0) / allLoads.length : null;
     // how rested the body looks, never what work it is ready for (research A4)
@@ -369,8 +391,16 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'In calm hours', value: m.soFar.inBestMin === null ? '–' : hoursText(m.soFar.inBestMin), pic: fill(m.best && m.soFar.inBestMin !== null ? m.soFar.inBestMin / (m.best.to - m.best.from) : 0) },
           { id: 'blocks', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Breaks', value: String(m.soFar.breaks), pic: fill(m.rows.length > 1 ? m.soFar.breaks / (m.rows.length - 1) : 0) },
         ])}
-        <ChartPane className="hw-p-work" title={<b>Your work, back to back</b>} aside={<span>{hoursText(m.soFar.workedMin)}</span>}>
-          {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
+        <ChartPane className="hw-p-work"
+          title={<span className="hw-psw nodrag" role="group" aria-label="Chart" data-testid="health-daychart">
+            {([['work', 'Your work'], ['heart', 'Heart rate']] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={dayChart === v} onClick={(e) => { stop(e); setDayChart(v); }} onMouseDown={stop}>{l}</button>)}
+          </span>}
+          aside={dayChart === 'work' ? <span>{hoursText(m.soFar.workedMin)}</span>
+            : zoomed ? <span className="hw-zoom"><span className="hw-zr">{hhmm(zoom[0])}–{hhmm(Math.min(1439, zoom[1]))}</span><button type="button" className="nodrag" onClick={(e) => { stop(e); setZoom([0, 1440]); }} onMouseDown={stop}>Whole day</button></span>
+            : <span className="hw-zoom"><span className="hw-hint">Drag across to zoom</span></span>}>
+          {(read) => dayChart === 'work'
+            ? <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />
+            : <HeartChart minutes={data.day.minutes ?? []} calm={data.day.calm} rows={m.rows} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} range={zoom} onRange={setZoom} onRead={read} />}
         </ChartPane>
         <ChartPane className="hw-p-ribbon" title={<b>Your day</b>} aside={<span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />calmest hours</span></span>}>
           {(read) => <DayRibbon rows={m.rows} best={m.best} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} onRead={read} />}
@@ -475,7 +505,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <div className="hw-line"><HIcon name="layers" /><span>Stage</span><span className="hw-seg">{(['lime', 'dark'] as const).map((s) => <button key={s} type="button" aria-pressed={state.stage === s} onClick={(e) => { stop(e); set({ stage: s }); }}>{cap(s)}</button>)}</span></div>
         </div>
         {connected
-          ? <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void run(api?.healthSync?.()); }}><HIcon name="sync" size={15} />Sync now</button><button type="button" className="hw-quiet hw-danger nodrag" onClick={(e) => { stop(e); void run(api?.healthDisconnect?.()); setOverlay(null); }}>Disconnect</button></div>
+          ? <div className="hw-pair"><button type="button" className="hw-go nodrag" data-sync={syncLook} aria-busy={!!sync?.running} onClick={(e) => { stop(e); startSync(); }}><HIcon name={syncLook === 'ok' ? 'check' : 'sync'} size={15} />{sync?.running ? 'Syncing…' : syncLook === 'ok' ? 'Synced' : 'Sync now'}</button><button type="button" className="hw-quiet hw-danger nodrag" onClick={(e) => { stop(e); void run(api?.healthDisconnect?.()); setOverlay(null); }}>Disconnect</button></div>
           : <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); setOverlay(null); void connectShared(); }}><HIcon name="cloud" size={15} />Connect</button><button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay(null); setSetup({ step: 0, project: null }); }}>Own project</button></div>}
       </section>
     );

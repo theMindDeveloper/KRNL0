@@ -61,6 +61,10 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:changed');
     },
+    onSyncState: (st) => {
+      const w = getMainWindow();
+      if (w && !w.isDestroyed()) w.webContents.send('health:syncState', st);
+    },
   });
   const svc = service;
   ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
@@ -86,6 +90,7 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   ipcMain.handle('health:gcloudSetup', () => gcloudSetup());
   ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
   ipcMain.handle('health:sync', () => svc.sync());
+  ipcMain.handle('health:syncState', () => svc.lastSyncState());
   ipcMain.handle('health:disconnect', () => svc.disconnect());
   ipcMain.handle('health:clients', () => svc.clients());
   // The guided setup watches Downloads for a key newer than the step (sinceMs); without it, the newest key.

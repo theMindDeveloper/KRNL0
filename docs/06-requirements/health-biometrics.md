@@ -82,6 +82,9 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F50 | **CLI parity.** `krnl health setup` prints the same six steps with their pages and what to type; `krnl health setup --gcloud` does steps 1 and 2; `--find` and `--client` take the key; `krnl health connect own` connects. |
 | F51 | **Live heart rate** (owner, 2026-12-11). The newest heart rate Google has, in bpm, shows beside the watch in Now (with a session and without), with the last hour as a sparkline and its age ("4 min ago"); the device card has it as a line. It is never shown as live: Google has the minutes only after the watch syncs through the phone, so the age is always written, and nothing pulses. Older than 12 hours, it is not shown. It carries the same effort word as everything else (over your calm heart rate for that time of day). Narrow windows show it as one line under the session name. `krnl health now [--json]` gives the reading, its time, its age, the effort word and the last hour in the read envelope. |
 | F52 | **Labels fit any app font.** Card labels, pane titles and the strip's name take a second line instead of being cut; the day's date is short in narrow windows; checked with the monospace app font at every size. |
+| F53 | **The sync button tells every sync** (owner, 2026-12-11). Any sync (Sync now, the 15-minute one, the 5-minute one while a session runs) turns the button lime with its arrows turning, says "Syncing since HH:MM" beside it in wide windows, and lights the watch; when it ends the button shows a check and "Synced HH:MM" for a few seconds, with no pop-up. A failed sync turns the button coral until the next one and says why in one plain sentence; hovering the button gives the last sync time, the newest reading's time and how often KRNL0 syncs. The main process sends `health:syncState` at each start and end. |
+| F54 | **Heart rate through the day, zoomable** (owner, 2026-12-11). Today's main chart switches between Your work and Heart rate. Heart rate draws the day minute by minute with your calm heart rate as a dashed line, sleep shaded and the sessions as a strip under it; drag across a stretch (a game, a lecture) to zoom to it, double-click or Whole day to go back; pointing reads the time, the bpm and the session. A short Station cell keeps the line and the times. `krnl health hr [DAY] [--from HH:MM] [--to HH:MM] [--json]` gives the lowest, average and highest heart rate of a stretch, when it peaked, the minutes well above calm and 10-minute averages. |
+| F55 | **Start a session always starts or resumes; one switch in Coach** (owner, 2026-12-11). Now's Start a session starts the timer when it is idle and resumes it when it is paused or on a break; with no timer on the board it says so. The Coach view's four cards are its only switch: pressing one shows its list below (the shown one wears a ring), with no second row of tabs. |
 
 ## Non-Functional Requirements
 
@@ -267,6 +270,26 @@ Feature: The Health window
   Scenario: F52 Labels fit any app font
     Given the app font is monospace
     Then no card label, pane title or session name in the Health window is cut off at any window size
+
+  Scenario: F53 The sync button tells every sync
+    When a sync starts, by my click or by itself
+    Then the sync button turns lime and its arrows turn, and the watch lights
+    When it ends well
+    Then the button shows a check and "Synced HH:MM" for a few seconds, with no pop-up
+    When it fails
+    Then the button turns coral and one plain sentence says why
+
+  Scenario: F54 Zoom into the heart rate of an evening
+    Given I played a stressful game from 20:00 to 21:30
+    When I open Today, choose Heart rate and drag across 20:00 to 21:30
+    Then the chart shows those minutes with the time axis in minutes
+    And pointing at a minute reads its time and bpm
+    And "krnl health hr --from 20:00 --to 21:30" prints the lowest, average and highest heart rate of that stretch
+
+  Scenario: F55 Start a session resumes a paused timer
+    Given the timer is paused
+    When I press Start a session in Now
+    Then the timer runs again and Now follows the session
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

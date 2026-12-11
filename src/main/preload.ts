@@ -99,6 +99,12 @@ contextBridge.exposeInMainWorld('krnl', {
   healthGcloud: (): Promise<{ installed: boolean; account: string | null }> => ipcRenderer.invoke('health:gcloud'),
   healthGcloudSetup: (): Promise<{ ok: boolean; message: string; project?: string }> => ipcRenderer.invoke('health:gcloudSetup'),
   healthOpenConsole: (url: string): Promise<void> => ipcRenderer.invoke('health:openConsole', url),
+  healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
+  onHealthSyncState: (cb: (s: unknown) => void): (() => void) => {
+    const h = (_e: unknown, s: unknown) => cb(s);
+    ipcRenderer.on('health:syncState', h);
+    return () => { ipcRenderer.removeListener('health:syncState', h); };
+  },
   onHealthChanged: (cb: () => void): (() => void) => {
     const h = () => cb();
     ipcRenderer.on('health:changed', h);
