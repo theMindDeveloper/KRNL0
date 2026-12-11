@@ -4155,3 +4155,15 @@ Typecheck clean; all tests pass (354 files).
 - `krnl health setup` prints the same steps from the same list; `--gcloud` does steps 1 and 2. The Health tour's watch step rings the setup button before connecting.
 - Signed out with stored days: the device card's Connect and Own project lead into the same setup.
 - Walked in the preview at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, and in Free at 148 %: no clipping, no scrolling, nothing cut off. The console drawings are not yet compared with the live Google pages; gcloud and the Downloads watch ran against preview mocks and unit tests only.
+## [2026-12-11] — Health: live heart rate, labels that fit any font, sleep temperature read (health-biometrics F51-F52)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/pulse.ts` (new), `src/shared/health/{window,types}.ts`, `src/main/health/{report,googleHealth}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (Pulse (new), index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 73 amendment), tests `tests/unit/shared/health.pulse.test.ts`, `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Live heart rate, at the owner's request (the one exception to "words, not readings"): the newest bpm beside the watch in Now, with or without a session, with the last hour as a line and its age ("4 min ago"), since Google has it only after the phone syncs. Also in the device card, and as `krnl health now` in the read envelope, with the same effort word.
+- Labels fit under any app font (the owner uses a monospace one): card labels, pane titles and the session name wrap to a second line, the day's date is short in narrow windows, the view tabs tighten in a 340 cell, and the device card stays inside the window.
+- Sleep temperature parsed nothing (0 of 14): the parser now reads Google's real fields (`nightlyTemperatureCelsius`, `baselineTemperatureCelsius`) and keeps the difference.
+- The strip's "not synced yet" after a sync was a stale main process; on the owner's data the window reads the sync time correctly.
+- Walked at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, normal and monospace font: nothing cut off or outside the window. The device card still scrolls in a 430x300 window.

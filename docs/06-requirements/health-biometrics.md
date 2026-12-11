@@ -51,7 +51,7 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F19 | **The frame standard.** Header: status dot, **Health**, the view switch **Today / Patterns** (owner, 2026-12-11: what the data means for work, not technical numbers), Sync, Device. A time row under it (the day with ‹ › and Today; on Patterns the range 14 / 30 / 90 days). No footer unless not connected. |
 | F20 | **Every view fits its window.** Rows add up to the window: no clipping and no empty bands from a 300 px Station cell to a wide window. Wide windows (760 px and up) put the chart on the left and the device and sessions on the right. Short windows fold the device strip and put the stats in one row; long lists scroll inside their own panel; at 400 px and under the Day chart takes the height (every session stays a clickable label on it). Cards always fit whole. |
 | F21 | **Today.** A verdict on the stage with the Fitbit Air ("A good day for deep work" / "A usual day" / "Go easy today", from last night's recovery and sleep) and why; one row per work session on the day's time axis, its strip going from light to strong as effort rises, with a sentence of what happened ("steady, then high after 50 min"); your best hours shaded and now marked; one advice line (take a break now, your best hours start at …, or what the day came to). Wide windows add **So far today** (worked, in your best hours, breaks, longest without a break). A session opens its card. |
-| F22 | **Words, not readings.** HRV, resting heart rate, "strained" and bpm are not shown in the window; they feed the verdict and the effort. Effort is one hue in four steps: calm, steady, high, very high. |
+| F22 | **Words, not readings.** HRV, resting heart rate, "strained" and bpm are not shown in the window; they feed the verdict and the effort. Effort is one hue in four steps: calm, steady, high, very high. One exception, at the owner's request: the newest heart rate (F51). |
 | F23 | **Patterns.** Four answers as solid cards (Best hours, Break after, Drains you most, Sleep you need), each backed by a chart: effort by hour of the day (best window bracketed), effort through a session ("break here"), effort by kind of work, and effort the day after by hours slept. |
 | F24 | **Not connected.** Superseded by F45 and F46 (2026-12-11): one calm intro, then the guided setup. |
 | F25 | **Device card.** The Fitbit Air, battery, last sync, account, the assistant's access (**May read** / **Off**), the stage colour (Lime / Dark), **Sync now**, **Disconnect**. The session card says the session in words: time, effort, how it went, and whether you came back down quickly after. |
@@ -80,6 +80,8 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F48 | **gcloud does steps 1 and 2.** When the gcloud tool is installed, the overview offers **Do steps 1 and 2 for me**: it makes a project `krnl0-health-xxxxxx`, turns on `health.googleapis.com`, and continues at step 3 with the console pages opened in that project. Not installed, signed out or a project limit each read as one plain sentence. |
 | F49 | **Connect and the first sync.** The last screen explains Google's "not verified" page (Advanced, then Go to KRNL0, allow every box) and has **Connect**. After it the window says it is reading the last 14 days with a moving bar, and the views take over as soon as the first day is stored. Every failure is a plain sentence (not set up, sign-in not finished, no Fitbit data on this account yet, a box not ticked, Google not answering), never the technical message. |
 | F50 | **CLI parity.** `krnl health setup` prints the same six steps with their pages and what to type; `krnl health setup --gcloud` does steps 1 and 2; `--find` and `--client` take the key; `krnl health connect own` connects. |
+| F51 | **Live heart rate** (owner, 2026-12-11). The newest heart rate Google has, in bpm, shows beside the watch in Now (with a session and without), with the last hour as a sparkline and its age ("4 min ago"); the device card has it as a line. It is never shown as live: Google has the minutes only after the watch syncs through the phone, so the age is always written, and nothing pulses. Older than 12 hours, it is not shown. It carries the same effort word as everything else (over your calm heart rate for that time of day). Narrow windows show it as one line under the session name. `krnl health now [--json]` gives the reading, its time, its age, the effort word and the last hour in the read envelope. |
+| F52 | **Labels fit any app font.** Card labels, pane titles and the strip's name take a second line instead of being cut; the day's date is short in narrow windows; checked with the monospace app font at every size. |
 
 ## Non-Functional Requirements
 
@@ -254,6 +256,17 @@ Feature: The Health window
     Then the window says it is reading my last 14 days
     And the views appear when the first day is stored
     And a failed sign-in reads as a plain sentence, never a technical message
+
+  Scenario: F51 Live heart rate, honest about its age
+    Given my watch synced through the phone 4 minutes ago
+    Then Now shows my heart rate in bpm beside the watch with "4 min ago" and the last hour as a line
+    And it shows with no session running, and in the device card
+    And "krnl health now" prints the reading, its time and its effort word
+    And a reading older than 12 hours is not shown
+
+  Scenario: F52 Labels fit any app font
+    Given the app font is monospace
+    Then no card label, pane title or session name in the Health window is cut off at any window size
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

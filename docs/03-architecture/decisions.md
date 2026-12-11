@@ -3191,6 +3191,8 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 Sleep stages and the fixed "8 minutes" recovery line are gone, and the engine's band word "engaged" became "steady". These are the same rules the study coach (Decision 75, proposed) builds on. Requirements: health-biometrics F43.
 
+**Amendment — live heart rate (2026-12-11, owner: "i want to see live heart rate too").** One number is now shown as a reading: the newest heart rate in bpm, in Now beside the watch (with or without a session), in the device card, and in `krnl health now`. It always carries its age ("4 min ago"), because Google has the minutes only after the watch syncs through the phone; nothing on screen pulses as if it were live. Everything else stays in effort words (F22), and the reading carries the same effort word. Requirement: health-biometrics F51.
+
 ---
 
 ## Decision 74 — One read standard for Analytics, Health and the coach (2026-12-11)
