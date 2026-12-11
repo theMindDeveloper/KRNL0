@@ -34,6 +34,8 @@ export function installKeyboardLift(win: Window = window): () => void {
     const kb = Math.max(0, win.innerHeight - vv.height - vv.offsetTop);
     const up = kb >= MIN_KEYBOARD;
     root.style.setProperty('--kb-inset', up ? `${Math.round(kb)}px` : '0px');
+    // The phone's view island steps away while the keyboard is up (mobile.css).
+    root.toggleAttribute('data-kb-up', up);
     const active = win.document.activeElement;
     const field = up && active instanceof HTMLElement && active.matches(FIELD) ? active : null;
     const card = field ? floatingCardOf(field) : null;
@@ -76,5 +78,6 @@ export function installKeyboardLift(win: Window = window): () => void {
     win.clearTimeout(t);
     drop();
     root.style.removeProperty('--kb-inset');
+    root.removeAttribute('data-kb-up');
   };
 }

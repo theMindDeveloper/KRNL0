@@ -7,7 +7,7 @@ import { textSetLook } from '../../../src/renderer/components/nodes/TextNode/com
 import { classifyFile, classifyUrl } from '../../../src/renderer/components/Canvas/dropMedia';
 import { imageRejectReason } from '../../../src/renderer/components/Canvas/dropImage';
 import { anchorFor } from '../../../src/renderer/components/Dock';
-import { cardsOfPage, pageOfCard, pageSelector, roleOfCard, PAGES } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
+import { CHAPTERS, CHAPTER_CARDS, VIEW_CHAPTER, chapterOfCard, isChapterCard } from '../../../src/renderer/components/nodes/AnalyticsNode/guide';
 import { strokesHit, strokePath } from '../../../src/renderer/components/Canvas/DrawLayer';
 import { SysParser } from '../../../src/sys/parser';
 import type { TextState } from '../../../src/renderer/components/nodes/TextNode/types';
@@ -75,16 +75,16 @@ describe('dock snapping', () => {
   });
 });
 
-describe('analytics pages', () => {
-  it('every page has a jump target and cards stay on their own page rows', () => {
-    for (const p of PAGES) expect(pageSelector(p.id)).not.toBe('');
-    expect(pageOfCard('calendar.heatmap')).toBe('year');
-    // Decision 72 — reading order on a page: the figure, the big chart, then the tiles.
-    expect(cardsOfPage('estimates')).toEqual(['estimates.kpis', 'estimates.perTask', 'estimates.daily', 'estimates.mix']);
-    expect(pageSelector('hours')).toBe('[data-page-id="hours"]');
-    expect(roleOfCard('overview.dowHour')).toBe('main');
-    expect(roleOfCard('overview.dow')).toBe('tile');
-    expect(roleOfCard('overview.kpis')).toBeNull();
+describe('analytics chapters (Decision 73)', () => {
+  it('every chapter has charts, every chart one chapter, and old view names land on a chapter', () => {
+    for (const c of CHAPTERS) expect(CHAPTER_CARDS[c.id].length).toBeGreaterThan(0);
+    expect(chapterOfCard('calendar.heatmap')).toBe('rhythm');
+    expect(chapterOfCard('overview.dowHour')).toBe('rhythm');
+    expect(CHAPTER_CARDS.plans).toEqual(['estimates.perTask', 'estimates.mix', 'estimates.daily']);
+    expect(isChapterCard('overview.kpis')).toBe(false);
+    expect(VIEW_CHAPTER.calendar).toBe('rhythm');
+    expect(VIEW_CHAPTER.estimates).toBe('plans');
+    expect(VIEW_CHAPTER.sources).toBe('habits');
   });
 });
 

@@ -34,8 +34,19 @@ export interface TagDay {
   minutes: Record<string, number>;
 }
 
+/** Decision 74 — one task's (or one session label's) time, under its tag: the Time chapter's river. */
+export interface TagItem {
+  /** The task id, `label:<text>` for a session with only a label, or `none`. */
+  key: string;
+  label: string;
+  tagId: string;
+  minutes: number;
+}
+
 export interface TagBreakdown {
   tags: TagSlice[];
+  /** Minutes per task within each tag, most first. */
+  items: TagItem[];
   days: TagDay[];
   totalMin: number;
   totalCount: number;
@@ -66,6 +77,7 @@ export function computeTagBreakdown(board: Board, range: RangeArg, nowMs: number
     : tagDisplay(library, raw));
   let totalMin = 0;
   let totalCount = 0;
+  const items = new Map<string, TagItem>();
 
   // #207 / time-log F6 — time spent = recorded work only, booked on the days
   // it was worked (split at midnight). Open tasks count; a session tracked as
@@ -86,6 +98,10 @@ export function computeTagBreakdown(board: Board, range: RangeArg, nowMs: number
       slices.set(disp.id, slice);
       day[disp.id] = (day[disp.id] ?? 0) + m;
       totalMin += m;
+      const key = seg.taskId ?? (seg.label ? `label:${seg.label}` : 'none');
+      const item = items.get(key) ?? { key, label: (seg.taskId ? taskText.get(seg.taskId) : '') || seg.label || 'No task', tagId: disp.id, minutes: 0 };
+      item.minutes += m;
+      items.set(key, item);
     }
   }
 
@@ -106,6 +122,7 @@ export function computeTagBreakdown(board: Board, range: RangeArg, nowMs: number
     .sort((x, y) => y.minutes - x.minutes || y.count - x.count);
   return {
     tags,
+    items: [...items.values()].map((it) => ({ ...it, minutes: round(it.minutes) })).filter((it) => it.minutes > 0).sort((x, y) => y.minutes - x.minutes),
     days: [...days.entries()].map(([date, minutes]) => ({ date, minutes: Object.fromEntries(Object.entries(minutes).map(([k, v]) => [k, round(v)])) })),
     totalMin: round(totalMin),
     totalCount,

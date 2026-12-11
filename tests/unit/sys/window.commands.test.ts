@@ -64,6 +64,20 @@ describe('labels and settings', () => {
     expect((await f.run(['analytics', 'set', '--range', '12'])).ok).toBe(false);
   });
 
+  it('Decision 73 — analytics set picks a chapter, its chart, Compare, the period and the measure brought forward', async () => {
+    expect((await f.run(['analytics', 'set', '--chapter', 'rhythm', '--chart', 'year', '--compare', 'on', '--offset', '2', '--emphasis', 'tasks'])).ok).toBe(true);
+    const a = nodes().find((n) => n.kind === 'analytics')!;
+    expect(a.state).toMatchObject({ chapter: 'rhythm', rhythmView: 'year', compare: true, offset: 2, emphasis: 'tasks' });
+    // An old view name opens its chapter.
+    expect((await f.run(['analytics', 'set', '--view', 'estimates'])).ok).toBe(true);
+    expect(nodes().find((n) => n.kind === 'analytics')!.state).toMatchObject({ chapter: 'plans' });
+    expect((await f.run(['analytics', 'set', '--chapter', 'nope'])).ok).toBe(false);
+    expect((await f.run(['analytics', 'set', '--chart', 'year'])).ok).toBe(false);
+    expect((await f.run(['analytics', 'set', '--chapter', 'time', '--chart', 'year'])).ok).toBe(false);
+    expect((await f.run(['analytics', 'set', '--compare', 'maybe'])).ok).toBe(false);
+    expect((await f.run(['analytics', 'set', '--offset', '-1'])).ok).toBe(false);
+  });
+
   it('media title and image alt', async () => {
     expect((await f.run(['media', 'title', 'media-12', 'Lecture 3'])).ok).toBe(true);
     expect(nodes().find((n) => n.id === 'media-1234abcd')!.state['title']).toBe('Lecture 3');

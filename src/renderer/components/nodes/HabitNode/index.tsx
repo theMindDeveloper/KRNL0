@@ -65,6 +65,8 @@ import { Z } from '../../ui/layers';
 import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
 import { floatingSurface, popRadiusSm } from '../../ui/surface';
+import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 function getISOWeek(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -118,6 +120,15 @@ export function HabitNode({
 }: NodeProps<HabitState, HabitConfig>) {
   const { state, config } = node;
   const [newName, setNewName] = useState('');
+  // phone-web F3b — on a phone the add row waits behind a green + (open: the row
+  // shows as a sheet above the island) and closes after each add.
+  const phoneAdd = usePhoneAdd();
+  // phone-web F3c — on a phone the name row is the page's title row (with
+  // today's count), the Week / Month / Year switch is row 2, and the gear
+  // opens these settings or the app's.
+  const phoneTop = usePhoneTop();
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const addShown = !phoneAdd || phoneOpen;
   // Enter asks first (HabitAddAsk): habit or routine, then when. Nothing is
   // added with settings the user did not choose. null = the card is closed.
   const [ask, setAsk] = useState<{ left: number; right: number; top: number } | null>(null);
@@ -196,6 +207,7 @@ export function HabitNode({
     if (e.key === 'Escape') {
       // Same as the Todo add field: Escape abandons what was typed.
       setNewName('');
+      setPhoneOpen(false);
       return;
     }
     if (e.key === 'Enter') {
@@ -214,6 +226,7 @@ export function HabitNode({
     }
     setNewName('');
     setAsk(null);
+    setPhoneOpen(false);
   };
 
   const onToggleCell = useCallback(
@@ -307,8 +320,8 @@ export function HabitNode({
         <div className="krnl-node-header kw-head">
           <span className="kw-dot" style={{ background: 'var(--rust)' }} />
           {/* window-frame.md — the name, then one fact. */}
-          <WindowName>Habits</WindowName>
-          <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>
+          <WindowName phoneSub={`${habitsOnly.filter((x) => x.log.includes(today)).length} of ${habitsOnly.length} done today`}>Habits</WindowName>
+          {!phoneTop && <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>}
           {/* Week · Month · Year right here, not inside Settings. */}
           <span role="tablist" aria-label="Habit view" data-testid="habit-view-switch" className="nodrag kw-views">
             {HABIT_VIEWS.map((v) => (
@@ -319,7 +332,7 @@ export function HabitNode({
               </button>
             ))}
           </span>
-          <button
+          {!phoneTop && <button
             type="button"
             aria-label="habit panel settings"
             aria-expanded={settingsOpen}
@@ -328,7 +341,8 @@ export function HabitNode({
             className="kw-btn"
           >
             <SettingsIcon name="settings" size={12} />
-          </button>
+          </button>}
+          <PhoneTopEnd options={{ label: 'Habits options', open: () => setSettingsOpen(true) }} />
         </div>
 
         {/* Body */}
@@ -412,9 +426,12 @@ export function HabitNode({
             Todo's "add task" row (UI rule: the add row of a list is always its
             last row, dashed top rule, mono text, ↵ hint). */}
         {/* window-frame.md — the standard footer row. */}
-        <div className="habit-add kw-foot">
-            <div ref={addRowRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+        <div className={`habit-add kw-foot${phoneAdd ? (phoneOpen ? ' kw-foot--sheet' : ' kw-foot--away') : ''}`}>
+            {!addShown && <AddFab label="Add a habit" testId="phone-add-habit" onOpen={() => setPhoneOpen(true)} />}
+            {addShown && <div ref={addRowRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
             <input
+              autoFocus={phoneAdd}
+              onBlur={() => { if (phoneAdd && !newName.trim() && !ask) setPhoneOpen(false); }}
               type="text"
               placeholder="add a habit"
               aria-label="Add a habit"
@@ -459,11 +476,11 @@ export function HabitNode({
               }}
             />
             <span aria-hidden className="kw-kbd">↵</span>
-            </div>
+            </div>}
             {ask && newName.trim() && (
-              <HabitAddAsk simple={easy} name={newName.trim()} anchor={ask} onAdd={addAnswered} onCancel={() => { setAsk(null); setNewName(''); }} taken={takenNames}
+              <HabitAddAsk simple={easy} name={newName.trim()} anchor={ask} onAdd={addAnswered} onCancel={() => { setAsk(null); setNewName(''); setPhoneOpen(false); }} taken={takenNames}
                 archivedMatch={(() => { const h = state.habits.find((x) => x.archived && x.name.trim().toLowerCase() === newName.trim().toLowerCase()); return h ? { id: h.id, name: h.name } : null; })()}
-                onRestore={(id) => { onCommand('habit.unarchive', { id }); setNewName(''); setAsk(null); }}
+                onRestore={(id) => { onCommand('habit.unarchive', { id }); setNewName(''); setAsk(null); setPhoneOpen(false); }}
                 onCalendar={() => {
                   setAsk(null);
                   const cal = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'calendar' && n.isMother);

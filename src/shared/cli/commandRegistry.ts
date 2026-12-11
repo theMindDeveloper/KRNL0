@@ -162,7 +162,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     summary: 'Analytics reads from board state (headless-capable)',
     subcommands: [
       { name: 'show', usage: 'analytics show [--view overview|calendar|patterns|sources|estimates|tags] [--range 7|30|90|365] [--metric taskCount|habitCount|focusMin|sessions] [--json]', summary: 'Show analytics summary for a range' },
-      { name: 'set', usage: 'analytics set [--view overview|calendar|patterns|insights|estimates|time|sources] [--range 7|30|90|365] [--metric taskCount|habitCount|focusMin|sessions] [--year YYYY]', summary: 'Set the page, range and metric of the Analytics window' },
+      { name: 'set', usage: 'analytics set [--chapter overview|rhythm|time|plans|habits] [--chart week|year|spread|river|log|tasks|days] [--range 7|30|90|365] [--offset N] [--compare on|off] [--emphasis focus|tasks|none] [--view overview|calendar|patterns|insights|estimates|time|sources] [--metric taskCount|habitCount|focusMin|sessions] [--year YYYY]', summary: 'Set the chapter, chart, range, period and Compare of the Analytics window' },
       { name: 'totals', usage: 'analytics totals [--range N] [--json]', summary: 'Show task/habit/focus totals over N days (default 30)' },
       { name: 'streaks', usage: 'analytics streaks [--json]', summary: 'Show habit streak data' },
       { name: 'summary', usage: 'analytics summary [--range N] [--json]', summary: 'Plain-language summary (the text on top of the Overview tab)' },

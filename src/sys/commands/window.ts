@@ -13,7 +13,8 @@ import type { Board } from '../../shared/types';
 import { pomoSetLiveLabel } from '../../renderer/components/nodes/PomoNode/commands';
 import { defaultPomoState, type PomoState } from '../../renderer/components/nodes/PomoNode/types';
 import { spanTagFor } from '../../renderer/store/spanTags';
-import { ANALYTICS_VIEWS } from '../../renderer/components/nodes/AnalyticsNode/types';
+import { ANALYTICS_VIEWS, CHAPTER_IDS, CHAPTER_VIEWS } from '../../renderer/components/nodes/AnalyticsNode/types';
+import { VIEW_CHAPTER } from '../../renderer/components/nodes/AnalyticsNode/guide';
 
 export interface WindowCtx {
   boardPath: string;
@@ -197,14 +198,25 @@ export function pomoLabel(ctx: WindowCtx, text: string | undefined, tag: string 
 }
 
 /** `krnl analytics set [--view v] [--range 7|30|90|365] [--metric m] [--year YYYY]` — the Analytics window's page and range. */
-export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: number; metric?: string; year?: number }): SysResult {
+export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: number; metric?: string; year?: number; chapter?: string; chart?: string; compare?: string; offset?: number; emphasis?: string }): SysResult {
+  // Decision 73 — the chapter, its chart view, Compare, the period and the measure brought forward.
+  if (opts.chapter !== undefined && !(CHAPTER_IDS as readonly string[]).includes(opts.chapter)) return { ok: false, message: `--chapter must be one of ${CHAPTER_IDS.join(', ')}` };
+  const chartChapter = opts.chapter ?? undefined;
+  if (opts.chart !== undefined) {
+    const views = chartChapter === 'rhythm' || chartChapter === 'time' || chartChapter === 'plans' ? (CHAPTER_VIEWS[chartChapter] as readonly string[]) : null;
+    if (!views) return { ok: false, message: '--chart needs --chapter rhythm, time or plans' };
+    if (!views.includes(opts.chart)) return { ok: false, message: `--chart for ${chartChapter} must be one of ${views.join(', ')}` };
+  }
+  if (opts.compare !== undefined && opts.compare !== 'on' && opts.compare !== 'off') return { ok: false, message: '--compare must be on or off' };
+  if (opts.offset !== undefined && !(Number.isInteger(opts.offset) && opts.offset >= 0)) return { ok: false, message: '--offset must be 0 or more whole periods back' };
+  if (opts.emphasis !== undefined && !['focus', 'tasks', 'none'].includes(opts.emphasis)) return { ok: false, message: '--emphasis must be focus, tasks or none' };
   const METRICS = ['taskCount', 'habitCount', 'focusMin', 'sessions'];
   if (opts.view !== undefined && !(ANALYTICS_VIEWS as readonly string[]).includes(opts.view)) return { ok: false, message: `--view must be one of ${ANALYTICS_VIEWS.join(', ')}` };
   if (opts.range !== undefined && ![7, 30, 90, 365].includes(opts.range)) return { ok: false, message: '--range must be 7, 30, 90 or 365' };
   if (opts.metric !== undefined && !METRICS.includes(opts.metric)) return { ok: false, message: `--metric must be one of ${METRICS.join(', ')}` };
   if (opts.year !== undefined && !(Number.isInteger(opts.year) && opts.year >= 2000 && opts.year <= 2100)) return { ok: false, message: '--year must be a year like 2026' };
-  if (opts.view === undefined && opts.range === undefined && opts.metric === undefined && opts.year === undefined) {
-    return { ok: false, message: 'analytics set needs --view, --range, --metric or --year' };
+  if ([opts.view, opts.range, opts.metric, opts.year, opts.chapter, opts.chart, opts.compare, opts.offset, opts.emphasis].every((v) => v === undefined)) {
+    return { ok: false, message: 'analytics set needs --chapter, --chart, --range, --compare, --offset, --emphasis, --view, --metric or --year' };
   }
   const board = load(ctx);
   if (!board) return { ok: false, message: 'No board found' };
@@ -216,10 +228,21 @@ export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: numb
     ...(opts.range !== undefined ? { rangeDays: opts.range } : {}),
     ...(opts.metric !== undefined ? { metric: opts.metric } : {}),
     ...(opts.year !== undefined ? { year: opts.year } : {}),
+    ...(opts.view !== undefined ? { chapter: VIEW_CHAPTER[opts.view as keyof typeof VIEW_CHAPTER] } : {}),
+    ...(opts.range !== undefined ? { offset: 0 } : {}),
+    ...(opts.chapter !== undefined ? { chapter: opts.chapter } : {}),
+    ...(opts.chart !== undefined && chartChapter === 'rhythm' ? { rhythmView: opts.chart } : {}),
+    ...(opts.chart !== undefined && chartChapter === 'time' ? { timeView: opts.chart } : {}),
+    ...(opts.chart !== undefined && chartChapter === 'plans' ? { plansView: opts.chart } : {}),
+    ...(opts.compare !== undefined ? { compare: opts.compare === 'on' } : {}),
+    ...(opts.offset !== undefined ? { offset: opts.offset } : {}),
+    ...(opts.emphasis !== undefined ? { emphasis: opts.emphasis === 'none' ? null : opts.emphasis } : {}),
   };
   save(ctx, board);
   const s = node.state;
-  return { ok: true, message: `Analytics: ${String(s['view'] ?? 'overview')} · ${String(s['rangeDays'] ?? 30)} days · ${String(s['metric'] ?? 'taskCount')}` };
+  const chapter = String(s['chapter'] ?? VIEW_CHAPTER[(s['view'] as keyof typeof VIEW_CHAPTER) ?? 'overview'] ?? 'overview');
+  const off = Number(s['offset'] ?? 0);
+  return { ok: true, message: `Analytics: ${chapter}, ${String(s['rangeDays'] ?? 30)} days${off > 0 ? `, ${off} ${off === 1 ? 'period' : 'periods'} back` : ''}${s['compare'] ? ', comparing' : ''}` };
 }
 
 function findByRef(board: RawBoard, kind: string, ref: string | undefined): AnyNode | string {

@@ -41,7 +41,9 @@ const fact = (b: KrnlBoardRow): string => {
  * arrives from the server, or one made on the website, must always be
  * reachable. The list follows changes by itself (sync, another window).
  */
-export function BoardSwitcher() {
+/** `compact` (the phone's top, phone-web F3c): the board is one round button
+ *  with its colour dot; its list opens under it, kept on the screen. */
+export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
   const [list, setList] = useState<KrnlBoardsList | null>(null);
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -146,15 +148,35 @@ export function BoardSwitcher() {
           aria-expanded={open}
           title="Your boards: each has its own todos, habits, calendar, timer history, analytics and notes"
           onClick={() => setOpen((o) => !o)}
-          style={{ height: 28, padding: '0 8px 0 10px', border: 'none', borderRadius: 8, background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: READ, fontSize: 13, fontWeight: 600, maxWidth: 200 }}
+          {...(compact ? { 'aria-label': `Board: ${active.name}`, className: 'm-round' } : {})}
+          style={compact
+            ? { width: 36, height: 36, padding: 0, border: 'none', borderRadius: 18, background: 'var(--paper-2)', cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0 }
+            : { height: 28, padding: '0 8px 0 10px', border: 'none', borderRadius: 8, background: 'var(--paper-2)', color: 'var(--ink)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: READ, fontSize: 13, fontWeight: 600, maxWidth: 200 }}
         >
-          <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: dotOf(active.id), flexShrink: 0 }} />
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{active.name}</span>
-          <span aria-hidden style={{ color: 'var(--ink-3)', display: 'inline-flex' }}><LineGlyph name="caretDown" size={11} /></span>
+          {compact
+            ? <span aria-hidden style={{ width: 12, height: 12, borderRadius: 999, background: dotOf(active.id), boxShadow: `0 0 0 3px color-mix(in srgb, ${dotOf(active.id)} 24%, transparent)` }} />
+            : <>
+              <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: dotOf(active.id), flexShrink: 0 }} />
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{active.name}</span>
+              <span aria-hidden style={{ color: 'var(--ink-3)', display: 'inline-flex' }}><LineGlyph name="caretDown" size={11} /></span>
+            </>}
         </button>
       )}
 
-      {recording && (
+      {recording && compact && (
+        <button
+          type="button"
+          data-testid="board-recording-chip"
+          className="m-round"
+          aria-label={blocked ? `Stop the timer in ${recName} first` : `Recording in ${recName}. Open that board`}
+          title={`The Timer is running in "${recName}". Press to open that board.`}
+          onClick={() => void go(recording.boardId)}
+          style={{ width: 36, height: 36, padding: 0, border: 'none', borderRadius: 18, cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0, background: blocked ? 'color-mix(in srgb, var(--rust) 26%, var(--paper-2))' : 'color-mix(in srgb, var(--acid) 14%, var(--paper-2))' }}
+        >
+          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 999, background: blocked ? 'var(--rust)' : 'var(--acid)' }} />
+        </button>
+      )}
+      {recording && !compact && (
         <button
           type="button"
           data-testid="board-recording-chip"
@@ -173,7 +195,7 @@ export function BoardSwitcher() {
           role="menu"
           data-testid="board-menu"
           className="kw-card"
-          style={{ ...cardBox, width: 320, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: Z.popover }}
+          style={{ ...cardBox, width: compact ? 'min(320px, calc(100vw - 24px))' : 320, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', ...(compact ? { right: 0 } : { left: 0 }), zIndex: Z.popover }}
         >
           {list.boards.map((b) => (
             renaming === b.id ? (
