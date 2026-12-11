@@ -20,7 +20,7 @@ ASSETS = os.path.join(HERE, 'assets')
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument('--band', default='obsidian')
-ap.add_argument('--view', default='hero')        # hero: the whole band; macro: the pebble close up
+ap.add_argument('--view', default='hero')        # hero: the whole band; macro: the pebble close up; head: the pebble whole, its status light towards you
 ap.add_argument('--frames', type=int, default=1)
 ap.add_argument('--res', default='800x600')
 ap.add_argument('--samples', type=int, default=96)
@@ -253,6 +253,17 @@ for k, (dx, dy) in enumerate(((-0.0036, -0.0011), (-0.0012, -0.0004), (0.0012, 0
 # status light on the left side, through the carrier's cutout
 bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.00045, location=(-PL * 0.26, PW / 2 + WALL + 0.00005, zc + 0.0006))
 o = bpy.context.active_object; o.scale = (2.0, 0.4, 0.7); o.data.materials.append(status_m); o.parent = root
+# AIR_LIGHT="r,g,b,strength": the status light lit in a colour (the Health window shows state with it).
+# In the head view the light is a slim bar so it reads at window size.
+LIGHT = [float(v) for v in os.environ.get('AIR_LIGHT', '').split(',')] if os.environ.get('AIR_LIGHT') else None
+if args.view == 'head': o.scale = (9.0, 0.55, 0.9)
+if LIGHT is not None:
+    bs = status_m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Emission Color'].default_value = (LIGHT[0], LIGHT[1], LIGHT[2], 1); bs.inputs['Emission Strength'].default_value = LIGHT[3]
+    bs.inputs['Base Color'].default_value = (LIGHT[0], LIGHT[1], LIGHT[2], 1)
+    if LIGHT[3] > 0:
+        pl = bpy.data.lights.new('Glow', 'POINT'); pl.color = LIGHT[:3]; pl.energy = 0.0012 * LIGHT[3]; pl.shadow_soft_size = 0.002
+        g = link(bpy.data.objects.new('Glow', pl)); g.location = (-PL * 0.26, PW / 2 + WALL + 0.0022, zc + 0.0008); g.parent = root
 
 # ── the carrier ──────────────────────────────────────────────────────────────
 mid = offset_outline(stadium(PL + 0.0003, PW + 0.0003, 40), WALL / 2)
@@ -353,6 +364,8 @@ cam = link(bpy.data.objects.new('Cam', cd)); sc.camera = cam
 aim = link(bpy.data.objects.new('Aim', None))
 if args.view == 'macro':
     aim.location = (0, 0, zc); el, dist = math.radians(34), 0.125
+elif args.view == 'head':
+    aim.location = (0, 0, zc); el, dist = math.radians(36), 0.2
 else:
     aim.location = (0, 0, 0.004); el, dist = math.radians(26), 0.31
 cam.location = (0, -dist * math.cos(el), aim.location.z + dist * math.sin(el))
@@ -387,7 +400,7 @@ except Exception:
     im.file_format = 'PNG'; im.color_mode = 'RGBA'; ext = 'png'
 if args.blend: bpy.ops.wm.save_as_mainfile(filepath=args.blend)
 os.makedirs(args.out, exist_ok=True)
-tag = args.band if args.view == 'hero' else f'{args.band}-macro'
+tag = args.band if args.view == 'hero' else f'{args.band}-{args.view}'
 for f in range(args.frames):
     root.rotation_euler = (0, 0, math.radians(args.start + args.sweep * f / max(1, args.frames)))
     sc.render.filepath = os.path.join(args.out, f'{tag}-{f:02d}.{ext}')
