@@ -256,14 +256,36 @@ o = bpy.context.active_object; o.scale = (2.0, 0.4, 0.7); o.data.materials.appen
 # AIR_LIGHT="r,g,b,strength": the status light lit in a colour (the Health window shows state with it).
 # In the head view the light is a slim bar so it reads at window size.
 LIGHT = [float(v) for v in os.environ.get('AIR_LIGHT', '').split(',')] if os.environ.get('AIR_LIGHT') else None
-if args.view == 'head': o.scale = (9.0, 0.55, 0.9)
+if args.view == 'head': o.scale = (float(os.environ.get('AIR_LED_SX', '2.4')), 0.45, 0.8)
 if LIGHT is not None:
     bs = status_m.node_tree.nodes['Principled BSDF']
     bs.inputs['Emission Color'].default_value = (LIGHT[0], LIGHT[1], LIGHT[2], 1); bs.inputs['Emission Strength'].default_value = LIGHT[3]
     bs.inputs['Base Color'].default_value = (LIGHT[0], LIGHT[1], LIGHT[2], 1)
-    if LIGHT[3] > 0:
+    if LIGHT[3] > 0 and not os.environ.get('AIR_LED'):
         pl = bpy.data.lights.new('Glow', 'POINT'); pl.color = LIGHT[:3]; pl.energy = 0.0012 * LIGHT[3]; pl.shadow_soft_size = 0.002
         g = link(bpy.data.objects.new('Glow', pl)); g.location = (-PL * 0.26, PW / 2 + WALL + 0.0022, zc + 0.0008); g.parent = root
+# AIR_LED="r,g,b,strength" (linear RGB): the status light as the real part is built, an LED behind
+# the slot's frosted window. The window keeps its look; inside it a short emitter, brightest in the
+# middle and fading to nothing well before the slot's ends, so the light reads as a small diffused
+# LED, not a lit bar, and no lamp washes the case (health-biometrics F56).
+LED = [float(v) for v in os.environ.get('AIR_LED', '').split(',')] if os.environ.get('AIR_LED') else None
+if LED is not None and LED[3] > 0:
+    nt = status_m.node_tree; nn, nl_ = nt.nodes, nt.links; bs = nn['Principled BSDF']
+    tc = nn.new('ShaderNodeTexCoord'); sx = nn.new('ShaderNodeSeparateXYZ'); nl_.new(tc.outputs['Generated'], sx.inputs['Vector'])
+    def falloff(src, half, soft):
+        # 1 at the centre (0.5), 0 beyond 0.5 +- half, smooth in between
+        d = nn.new('ShaderNodeMath'); d.operation = 'SUBTRACT'; d.inputs[1].default_value = 0.5; nl_.new(src, d.inputs[0])
+        a = nn.new('ShaderNodeMath'); a.operation = 'ABSOLUTE'; nl_.new(d.outputs[0], a.inputs[0])
+        m = nn.new('ShaderNodeMapRange'); m.interpolation_type = 'SMOOTHERSTEP'
+        m.inputs['From Min'].default_value = half - soft; m.inputs['From Max'].default_value = half
+        m.inputs['To Min'].default_value = 1.0; m.inputs['To Max'].default_value = 0.0
+        nl_.new(a.outputs[0], m.inputs['Value']); return m.outputs['Result']
+    along = falloff(sx.outputs['X'], float(os.environ.get('AIR_LED_LEN', '0.5')), float(os.environ.get('AIR_LED_SOFT', '0.35')))
+    up = falloff(sx.outputs['Z'], 0.5, 0.30)
+    mul = nn.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; nl_.new(along, mul.inputs[0]); nl_.new(up, mul.inputs[1])
+    st = nn.new('ShaderNodeMath'); st.operation = 'MULTIPLY'; st.inputs[1].default_value = LED[3]; nl_.new(mul.outputs[0], st.inputs[0])
+    bs.inputs['Emission Color'].default_value = (LED[0], LED[1], LED[2], 1)
+    nl_.new(st.outputs[0], bs.inputs['Emission Strength'])
 
 # ── the carrier ──────────────────────────────────────────────────────────────
 mid = offset_outline(stadium(PL + 0.0003, PW + 0.0003, 40), WALL / 2)

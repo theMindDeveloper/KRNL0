@@ -36,23 +36,15 @@
 .hw-livedot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--hw-trace); margin-right: 6px; }
 .hw-head .kw-views button { display: inline-flex; align-items: center; }
 
-/* ── the watch (a Blender render in five light states; only opacity changes) ── */
+/* ── the watch (an unlit Blender render and one lit layer per light colour; only opacity changes) ── */
 .hw-head-air { position: relative; display: block; flex: none; }
 .hw-head-air img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; pointer-events: none; transition: opacity 0.45s cubic-bezier(0.23, 1, 0.32, 1); }
-.hw-head-air { --hw-lc: transparent; --hw-lglow: 0; }
-/* health-biometrics F56: the status light is a small LED in the render's own slot
-   (64 % across, 52 % down): a short narrow pill, crisp, with a tight edge glow and no halo */
-.hw-led { position: absolute; left: 64.3%; top: 51.9%; width: 12.4%; height: max(1.5px, 1.9%); transform: translate(-50%, -50%) rotate(4.5deg); border-radius: 999px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--hw-lc) 18%, var(--hw-lc) 82%, transparent); opacity: 0; transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-  box-shadow: 0 0 max(1.5px, 0.9%) 0 color-mix(in srgb, var(--hw-lc) 60%, transparent); }
-.hw-head-air:not([data-light='off']):not([data-light='dim']) .hw-led { opacity: 1; }
-.hw-head-air[data-light='calm'] { --hw-lc: #3fe0d4; } .hw-head-air[data-light='steady'] { --hw-lc: #9be83c; }
-.hw-head-air[data-light='high'] { --hw-lc: #ffb02e; } .hw-head-air[data-light='vhigh'] { --hw-lc: #ff6a4d; }
-.hw-head-air[data-light='error'] { --hw-lc: #ff3b30; }
-.hw-head-air[data-light='saved'] { --hw-lc: #4cf07a; }
-.hw-head-air[data-light='sync'] { --hw-lc: #dff6ff; }
-.hw-head-air[data-light='sync'] .hw-led { animation: hw-led-blink 2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes hw-led-blink { 0%, 100% { opacity: 0.12; } 45%, 55% { opacity: 1; } }
+/* health-biometrics F56: the light is the watch's real status dot, rendered in Blender per colour;
+   the lit render of the current state fades in over the unlit one */
+.hw-head-air .hw-lit { opacity: 0; transition: opacity 0.3s cubic-bezier(0.23, 1, 0.32, 1); }
+.hw-head-air .hw-lit[data-on] { opacity: 1; }
+.hw-head-air[data-light='sync'] .hw-lit[data-on] { animation: hw-led-blink 2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes hw-led-blink { 0%, 100% { opacity: 0.08; } 45%, 55% { opacity: 1; } }
 .hw-hwatch { width: 54px; height: 30px; margin-left: -8px; border: 0; padding: 0; background: none; border-radius: 8px; cursor: pointer; flex: none; }
 .hw-hwatch:hover { background: var(--paper-2); }
 /* in Now the watch is in the strip: the header keeps its slot, so the name never moves */
@@ -254,7 +246,7 @@
 /* the breather: the watch light swells as you breathe in (4 s) and fades as you breathe out (6 s) */
 .hw-breathbody { justify-items: center; text-align: center; align-content: center; gap: 10px; }
 .hw-breath-air { width: min(360px, 84%); aspect-ratio: 537 / 296; }
-.hw-head-air[data-breathe] .hw-led { animation: hw-breath-led 10s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.hw-head-air[data-breathe] .hw-lit[data-on] { animation: hw-breath-led 10s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes hw-breath-led { 0% { opacity: 0.15; } 40% { opacity: 1; } 100% { opacity: 0.15; } }
 .hw-phase { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; min-height: 36px; }
 .hw-dots { display: flex; gap: 6px; }
@@ -378,10 +370,10 @@
   .hw-v-pat > .hw-p-sleep2 { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hw-air img, .hw-head-air[data-breathe] .hw-led { animation: none; }
-  .hw-head-air[data-breathe] .hw-led { opacity: 1; }
+  .hw-air img, .hw-head-air[data-breathe] .hw-lit[data-on] { animation: none; }
+  .hw-head-air[data-breathe] .hw-lit[data-on] { opacity: 1; }
   /* syncing: a steady dim light instead of the blink */
-  .hw-head-air[data-light='sync'] .hw-led { animation: none; opacity: 0.5; }
+  .hw-head-air[data-light='sync'] .hw-lit[data-on] { animation: none; opacity: 0.5; }
   .hw-xo, .hw-xb > * { transition: none; }
   .hw-go, .hw-quiet, .hw-card4, .hw-bbtn { transition: none; }
 }
