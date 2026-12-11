@@ -3219,7 +3219,9 @@ Sleep stages and the fixed "8 minutes" recovery line are gone, and the engine's 
 - *Ship per-minute health rows to the assistant:* thousands of numbers that the briefs and spans already summarize, sent to the AI provider.
 
 **Consequences.** One span store means Analytics' engine moves from the timer history in `board.json` to the folded time log (owner question Q2), which Decision 35 anticipated; a parity test guards the switch. Time report and Health adopt Analytics' tag rule (Q3). Every future source (the coach, a journal) adds glossary entries and columns, not new formats.
-## Decision 75 — A study coach that learns from your own history with counts, not a model (2026-12-11)
+
+---
+
 ## Decision 75 — A study coach: research rules on your own data, one offer a day, every offer checked (2026-12-11)
 
 **Status:** Proposed (design only; waits for the owner's OK). Requirements: [study-coach.md](../06-requirements/study-coach.md). Science: [study-coach-science.md](../research/study-coach-science.md) (branch `research-study-coach`). Number 74 is drafted on two other branches (analytics redesign, analytics CLI standard); this one may be renumbered at merge.
