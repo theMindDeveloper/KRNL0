@@ -51,7 +51,7 @@ describe('krnl health', () => {
     expect(b.message).toMatch(/not a measure of how you feel/);
     expect(b.message.split('\n').length).toBeLessThan(80);
     const j = await sys.run(['health', 'brief', '--json']);
-    const data = JSON.parse(j.message) as { findings: unknown[]; topSessions: Array<Record<string, unknown>> };
+    const data = (JSON.parse(j.message) as { data: { findings: unknown[]; topSessions: Array<Record<string, unknown>> } }).data;
     expect(data.findings.length).toBeLessThanOrEqual(6);
     expect(data.topSessions[0]).not.toHaveProperty('bins');
   });
@@ -82,7 +82,7 @@ describe('krnl health', () => {
   it('F13: sessions, one session by id prefix, day, tags, nights, insights', async () => {
     const { sys } = board();
     await sys.run(['health', 'demo']);
-    const list = JSON.parse((await sys.run(['health', 'sessions', '--range', '14', '--json'])).message) as Array<{ id: string }>;
+    const list = (JSON.parse((await sys.run(['health', 'sessions', '--range', '14', '--json'])).message) as { data: { rows: Array<{ id: string }> } }).data.rows;
     expect(list.length).toBeGreaterThan(5);
     const one = await sys.run(['health', 'session', `#${list[0]!.id}`]);
     expect(one.ok).toBe(true);

@@ -12,7 +12,12 @@ import { findClientFile, loadHealthReport, localStart, type LoadedReport } from 
 import { queryTimeLog } from '../../main/persistence/timelog';
 import { foldTimeLog } from '../../shared/timelog';
 import { addDaysYMD, isValidYMD, localYMD } from '../../shared/ymd';
-import { BASELINE_DAYS, buildHealthReport, prepare, type HealthReport } from '../../shared/health/engine';
+import { BASELINE_DAYS, prepare, type DaySummary } from '../../shared/health/engine';
+import { fmtH } from '../../shared/health/readiness';
+import { BIN_MIN } from '../../shared/health/session';
+import { rangeOf as sharedRangeOf, resolveDay, pagingOf, type RangeChoice } from '../../shared/insight/args';
+import { BRIEF_MAX_CHARS, BRIEF_MAX_LINES, envelope, localTz, pageRows, type ReadRange, type Truncated } from '../../shared/insight/envelope';
+import { explain } from './analyticsReads';
 import { workSpansOf } from '../../shared/health/spans';
 import { meaningOf } from '../../shared/health/meaning';
 import { briefText, dayText, DISCLAIMER, localTime, readinessLine, sessionDetailText, sessionLine, statusLines } from '../../shared/health/digest';
@@ -30,7 +35,7 @@ export interface HealthCtx {
 }
 
 /** Commands that read the user's health data (F17). */
-const READS = new Set(['brief', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
+const READS = new Set(['brief', 'days', 'sessions', 'session', 'day', 'nights', 'tags', 'insights', 'export', 'probe']);
 
 /** F17 — the assistant may read health data only after the user said yes, once. */
 function assistantGate(ctx: HealthCtx, sub: string | undefined): SysResult | null {
@@ -72,13 +77,6 @@ const positional = (args: readonly string[]): string[] => {
   }
   return out;
 };
-function rangeOf(args: readonly string[], dflt: number): number | string {
-  const raw = flag(args, 'range') ?? flag(args, 'days');
-  if (raw === undefined) return dflt;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 && n <= 365 ? n : '--range must be a whole number of days, 1–365';
-}
-
 // ── loading ──────────────────────────────────────────────────────────────────
 
 function load(ctx: HealthCtx, from: string, to: string): LoadedReport {
@@ -87,9 +85,60 @@ function load(ctx: HealthCtx, from: string, to: string): LoadedReport {
 
 const today = (ctx: HealthCtx): string => localYMD(new Date(ctx.now?.() ?? Date.now()));
 
-function compactSession(s: SessionScore): Omit<SessionScore, 'bins'> {
+/** Decision 74 Q4: summaries and patterns share one default range. */
+export const HEALTH_DEFAULT_DAYS = 30;
+
+const bad = (message: string): SysResult => ({ ok: false, message, data: { exitCode: 1 } });
+
+function rangeFor(ctx: HealthCtx, args: readonly string[], dflt: number): RangeChoice | string {
+  return sharedRangeOf(args, today(ctx), dflt);
+}
+
+function rangeOne(ctx: HealthCtx, d: string): ReadRange {
+  const r = sharedRangeOf(['--date', d], today(ctx), 1);
+  return typeof r === 'string' ? { from: d, to: d, days: 1, tz: localTz() } : r.range;
+}
+
+const cmdOf = (sub: string, args: readonly string[]): string => ['krnl health', sub, ...args.filter((a) => a !== '--json')].join(' ');
+
+/** The krnl.read/1 envelope for a health read (Decision 74 F18). */
+function envOut<T>(ctx: HealthCtx, sub: string, args: readonly string[], range: ReadRange | null, data: T, demo: boolean, notes: string[], more: string[], truncated: Truncated | null = null): SysResult {
+  const env = envelope({ command: cmdOf(sub, args), range, now: ctx.now?.() ?? Date.now(), data, demo, notes: demo ? ['DEMO DATA: made-up numbers, not the user\'s', ...notes] : notes, more, truncated, sources: { spans: 'timelog', health: ctx.byAssistant ? 'allowed' : 'user' } });
+  return { ok: true, message: JSON.stringify(env), data: env };
+}
+
+/**
+ * Decision 74 F20: a brief stays within 60 lines and 4 KB at any range. The
+ * drill-down sections go first, each replaced by the command that gives it.
+ */
+export function fitBrief(text: string): string {
+  const fits = (t: string): boolean => t.length <= BRIEF_MAX_CHARS && t.split('\n').length <= BRIEF_MAX_LINES;
+  if (fits(text)) return text;
+  let out = text;
+  for (const [title, cmd] of [['## Most loaded sessions', 'krnl health sessions'], ['## Load by tag', 'krnl health tags'], ['## Baseline', 'krnl health explain baseline']] as const) {
+    const a = out.indexOf(title);
+    if (a < 0) continue;
+    const b = out.indexOf('\n## ', a + 1);
+    out = `${out.slice(0, a)}${title.replace(/^## /, '## ')} (left out to keep this short: ${cmd})${b < 0 ? '' : out.slice(b)}`;
+    if (fits(out)) return out;
+  }
+  return out;
+}
+
+/** An exact id wins over ids that start with it (w1 against w10, w11 …). */
+export function sessionsMatching<T extends { id: string }>(sessions: readonly T[], ref: string): T[] {
+  const exact = sessions.filter((s) => s.id === ref);
+  return exact.length ? exact : sessions.filter((s) => s.id.startsWith(ref));
+}
+
+/** One session without its 5-minute bins (those come with `health session <id>`). */
+function sessionRow(s: SessionScore): Omit<SessionScore, 'bins'> {
   const { bins: _bins, ...rest } = s;
   return rest;
+}
+
+function dayRow(d: DaySummary): { date: string; readiness: string; readinessScore: number | null; sleepMin: number | null; restingHr: number | null; hrv: number | null; focusMin: number; sessions: number; scored: number; meanLoad: number | null } {
+  return { date: d.date, readiness: d.readiness.state, readinessScore: d.readiness.score, sleepMin: d.sleepMin, restingHr: d.restingHr, hrv: d.hrv, focusMin: d.focusMin, sessions: d.sessions, scored: d.scored, meanLoad: d.meanLoad };
 }
 
 // ── setup guide (F2) ─────────────────────────────────────────────────────────
@@ -202,51 +251,70 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
     }
 
     case 'brief': {
-      const range = rangeOf(args, 14);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const { store, report } = load(ctx, addDaysYMD(to, -(range - 1)), to);
+      const rc = rangeFor(ctx, args, HEALTH_DEFAULT_DAYS);
+      if (typeof rc === 'string') return bad(rc);
+      const { range } = rc;
+      const { store, report } = load(ctx, range.from, range.to);
       if (json) {
+        const m = meaningOf(report, report.to);
+        const meaning = { verdict: m.verdict, advice: m.advice, soFar: m.soFar, best: m.best, breakAfter: m.breakAfter, stretchMin: m.stretchMin, tags: m.tags, sleepNeedH: m.sleepNeedH, climbAt: m.climbAt, lastNight: m.lastNight };
+        const st = store.readState();
         const data = {
-          note: DISCLAIMER, from: report.from, to: report.to, demo: report.demo, status: store.readState(), baseline: report.baseline, quality: report.quality,
+          baseline: report.baseline, quality: report.quality,
+          status: { connected: st.connected, demo: st.demo ?? false, lastSyncAt: st.lastSyncAt ?? null, devices: st.devices ?? [] },
           lastNight: [...report.days].reverse().find((d) => d.readiness.state !== 'unknown')?.readiness ?? null,
-          meaning: (({ rows: _rows, hours: _hours, through: _through, ...rest }) => rest)(meaningOf(report, report.to)),
+          meaning,
           findings: report.findings, tags: report.tags,
-          topSessions: report.sessions.filter((s) => s.status === 'scored').sort((a, b) => b.load! - a.load!).slice(0, 8).map(compactSession),
-          days: report.days.map((d) => ({ date: d.date, focusMin: d.focusMin, sessions: d.sessions, meanLoad: d.meanLoad, sleepMin: d.sleepMin, restingHr: d.restingHr, hrv: d.hrv, readiness: d.readiness.state, readinessScore: d.readiness.score })),
+          topSessions: report.sessions.filter((s) => s.status === 'scored').sort((x, y) => y.load! - x.load!).slice(0, 3).map(sessionRow),
+          suggestions: [] as unknown[],
         };
-        return { ok: true, message: JSON.stringify(data), data };
+        return envOut(ctx, 'brief', args, range, data, report.demo, [DISCLAIMER], ['krnl health days', 'krnl health sessions', 'krnl health insights', 'krnl health explain load', 'krnl analytics series --by span --sources focus,health']);
       }
-      return { ok: true, message: briefText(report, store.readState(), store.listDays().length), data: { findings: report.findings.length } };
+      return { ok: true, message: fitBrief(briefText(report, store.readState(), store.listDays().length)), data: { findings: report.findings.length } };
+    }
+
+    case 'days': {
+      const rc = rangeFor(ctx, args, HEALTH_DEFAULT_DAYS);
+      if (typeof rc === 'string') return bad(rc);
+      const { report } = load(ctx, rc.range.from, rc.range.to);
+      const rows = report.days.map(dayRow);
+      if (json) return envOut(ctx, 'days', args, rc.range, { rows }, report.demo, [], ['krnl health day <date>', 'krnl health explain readiness']);
+      return { ok: true, message: [`days · ${rc.range.from} → ${rc.range.to}${report.demo ? ' · DEMO DATA' : ''}`, ...rows.map((r) => `${r.date}  ${r.readiness.padEnd(9)} ${r.readinessScore ?? '–'}  slept ${r.sleepMin === null ? '–' : fmtH(r.sleepMin)}  rest HR ${r.restingHr ?? '–'}  HRV ${r.hrv ?? '–'}  focus ${r.focusMin}m  load ${r.meanLoad ?? '–'} (${r.scored}/${r.sessions} scored)`)].join('\n'), data: rows.length };
     }
 
     case 'sessions': {
-      const range = rangeOf(args, 7);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const { report } = load(ctx, addDaysYMD(to, -(range - 1)), to);
+      const rc = rangeFor(ctx, args, 7);
+      if (typeof rc === 'string') return bad(rc);
+      const { report } = load(ctx, rc.range.from, rc.range.to);
       const tag = flag(args, 'tag')?.toLowerCase();
       const list = report.sessions.filter((s) => !tag || (s.tag ?? 'untagged').toLowerCase() === tag);
-      if (json) { const data = list.map(compactSession); return { ok: true, message: JSON.stringify(data), data }; }
-      if (!list.length) return { ok: true, message: `No study sessions in the last ${range} days${tag ? ` tagged ${tag}` : ''}.`, data: [] };
-      return { ok: true, message: [`sessions · last ${range} days${report.demo ? ' · DEMO DATA' : ''}`, ...list.map(sessionLine)].join('\n'), data: list.length };
+      if (json) {
+        const pg = pagingOf(args);
+        if (typeof pg === 'string') return bad(pg);
+        const page = pageRows(list.map(sessionRow), pg.limit, pg.offset, cmdOf('sessions', args));
+        return envOut(ctx, 'sessions', args, rc.range, { rows: page.rows }, report.demo, [], ['krnl health session <id>', 'krnl health explain load'], page.truncated);
+      }
+      if (!list.length) return { ok: true, message: `No study sessions from ${rc.range.from} to ${rc.range.to}${tag ? ` tagged ${tag}` : ''}.`, data: [] };
+      return { ok: true, message: [`sessions · ${rc.range.from} → ${rc.range.to}${report.demo ? ' · DEMO DATA' : ''}`, ...list.map(sessionLine)].join('\n'), data: list.length };
     }
 
     case 'session': {
       const ref = positional(args)[0]?.replace(/^#/, '');
       if (!ref) return { ok: false, message: 'health session <id> (the #id at the end of a `health sessions` line)' };
       const to = today(ctx);
-      const { report } = load(ctx, addDaysYMD(to, -89), to);
-      const hits = report.sessions.filter((s) => s.id === ref || s.id.startsWith(ref));
+      const from = addDaysYMD(to, -89);
+      const { report } = load(ctx, from, to);
+      const hits = sessionsMatching(report.sessions, ref);
       if (hits.length !== 1) return { ok: false, message: hits.length ? `"${ref}" matches ${hits.length} sessions; give more of the id` : `No session "${ref}" in the last 90 days` };
       const s = hits[0]!;
-      return json ? { ok: true, message: JSON.stringify(s), data: s } : { ok: true, message: sessionDetailText(s), data: s };
+      if (json) return envOut(ctx, 'session', args, null, { session: s }, report.demo, [`bins are ${BIN_MIN}-minute steps`], ['krnl health explain drift', 'krnl health explain recovery']);
+      return { ok: true, message: sessionDetailText(s), data: s };
     }
 
     case 'day': {
-      const date = positional(args)[0] ?? today(ctx);
-      const d = date === 'today' ? today(ctx) : date === 'yesterday' ? addDaysYMD(today(ctx), -1) : date;
-      if (!isValidYMD(d)) return { ok: false, message: 'health day [YYYY-MM-DD|today|yesterday]' };
+      const date = positional(args)[0] ?? flag(args, 'date') ?? today(ctx);
+      const d = resolveDay(date, today(ctx));
+      if (!d) return { ok: false, message: 'health day [YYYY-MM-DD|today|yesterday|mon..sun]' };
       const { report, store, spans } = load(ctx, d, d);
       const day = report.days[0]!;
       const a = localStart(d);
@@ -263,51 +331,52 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
         vals.sort((x, y) => x - y);
         hourly.push({ hour: h, hr: vals.length ? vals[Math.floor(vals.length / 2)]! : null, steps: Math.round(steps) });
       }
-      if (json) { const data = { ...day, sessions: report.sessions.map(compactSession), hourly }; return { ok: true, message: JSON.stringify(data), data }; }
+      if (json) return envOut(ctx, 'day', args, rangeOne(ctx, d), { day: dayRow(day), readiness: day.readiness, sessions: report.sessions.map(sessionRow), hourly }, report.demo, ['hourly.hr is the median heart rate of the hour (bpm)'], ['krnl health session <id>']);
       return { ok: true, message: dayText(day, report.sessions, hourly), data: { date: d } };
     }
 
     case 'tags': {
-      const range = rangeOf(args, 30);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const { report } = load(ctx, addDaysYMD(to, -(range - 1)), to);
-      if (json) return { ok: true, message: JSON.stringify(report.tags), data: report.tags };
+      const rc = rangeFor(ctx, args, HEALTH_DEFAULT_DAYS);
+      if (typeof rc === 'string') return bad(rc);
+      const { report } = load(ctx, rc.range.from, rc.range.to);
+      if (json) return envOut(ctx, 'tags', args, rc.range, { tags: report.tags }, report.demo, [], ['krnl health sessions --tag <tag>', 'krnl health explain load']);
       if (!report.tags.length) return { ok: true, message: 'No study sessions in range.', data: [] };
       return {
         ok: true,
-        message: [`load by tag · last ${range} days`, ...report.tags.map((t) => `${t.tag.padEnd(12)} ${String(t.sessions).padStart(3)} sessions (${t.scored} scored) ${String(t.minutes).padStart(5)} min  load ${t.meanLoad ?? '–'}  ${t.meanElevation === null ? '–' : `${t.meanElevation > 0 ? '+' : ''}${t.meanElevation}`} bpm  drift ${t.meanDrift ?? '–'}/10m`)].join('\n'),
+        message: [`load by tag · ${rc.range.from} → ${rc.range.to}`, ...report.tags.map((t) => `${t.tag.padEnd(12)} ${String(t.sessions).padStart(3)} sessions (${t.scored} scored) ${String(t.minutes).padStart(5)} min  load ${t.meanLoad ?? '–'}  ${t.meanElevation === null ? '–' : `${t.meanElevation > 0 ? '+' : ''}${t.meanElevation}`} bpm  drift ${t.meanDrift ?? '–'}/10m`)].join('\n'),
         data: report.tags,
       };
     }
 
     case 'insights': {
-      const range = rangeOf(args, 30);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const { report } = load(ctx, addDaysYMD(to, -(range - 1)), to);
-      if (json) return { ok: true, message: JSON.stringify(report.findings), data: report.findings };
+      const rc = rangeFor(ctx, args, HEALTH_DEFAULT_DAYS);
+      if (typeof rc === 'string') return bad(rc);
+      const { report } = load(ctx, rc.range.from, rc.range.to);
+      if (json) return envOut(ctx, 'insights', args, rc.range, { findings: report.findings }, report.demo, [DISCLAIMER], ['krnl health explain findings']);
       if (!report.findings.length) return { ok: true, message: 'No patterns yet: they need about two weeks of study sessions with the watch on.', data: [] };
       return { ok: true, message: report.findings.map((f, i) => `${i + 1}. [${f.confidence}, n=${f.n}] ${f.title}\n   ${f.evidence}\n   try: ${f.suggestion}`).join('\n'), data: report.findings };
     }
 
     case 'nights': {
-      const range = rangeOf(args, 14);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const { report } = load(ctx, addDaysYMD(to, -(range - 1)), to);
+      const rc = rangeFor(ctx, args, 14);
+      if (typeof rc === 'string') return bad(rc);
+      const { report } = load(ctx, rc.range.from, rc.range.to);
       const rows = report.days.map((d) => d.readiness);
-      if (json) return { ok: true, message: JSON.stringify(rows), data: rows };
+      if (json) return envOut(ctx, 'nights', args, rc.range, { rows }, report.demo, ['a night belongs to the day it ends on'], ['krnl health explain readiness']);
       return { ok: true, message: rows.map(readinessLine).join('\n'), data: rows.length };
     }
 
+    case 'explain':
+      return explain(positional(args)[0], json, ctx.now?.() ?? Date.now(), 'health');
+
     case 'export': {
+      // Decision 74 F17: per-minute data is for the user, never for an assistant.
+      if (ctx.byAssistant) return { ok: false, message: 'health export writes every stored minute to a file: it is for the user to run, not an assistant. Use health days, sessions or session <id> instead.', data: { exitCode: 1 } };
       const out = flag(args, 'out');
-      if (!out) return { ok: false, message: 'health export --out <file.csv> [--range N]' };
-      const range = rangeOf(args, 30);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const from = addDaysYMD(to, -(range - 1));
+      if (!out) return { ok: false, message: 'health export --out <file.csv> [--range N | --from D --to D]' };
+      const rc = rangeFor(ctx, args, 30);
+      if (typeof rc === 'string') return bad(rc);
+      const { from, to } = rc.range;
       const { store, spans } = load(ctx, from, to);
       const a = localStart(from); const b = localStart(addDaysYMD(to, 1));
       const p = prepare({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(b + DAY_MS)), daily: store.readDaily(), spans }, a, b);
@@ -341,10 +410,9 @@ export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: r
       if (st.connected) return { ok: false, message: 'Connected to Google Health: demo data would mix with yours. Disconnect first, or use another worktree.' };
       const realDays = store.listDays().filter((d) => !store.readDay(d)?.demo).length;
       if (realDays && !has(args, 'yes')) return { ok: false, message: `This folder holds ${realDays} days of your real health data. Demo data replaces it: run \`krnl health export --out backup.csv\` first if you want it, then \`krnl health demo --yes\`.` };
-      const range = rangeOf(args, 21);
-      if (typeof range === 'string') return { ok: false, message: range };
-      const to = today(ctx);
-      const from = addDaysYMD(to, -(range - 1));
+      const rc = rangeFor(ctx, args, 21);
+      if (typeof rc === 'string') return bad(rc);
+      const { from, to } = rc.range;
       const now = ctx.now?.() ?? Date.now();
       let real: WorkSpan[] = [];
       try { real = workSpansOf(foldTimeLog(queryTimeLog(dirname(ctx.boardPath), addDaysYMD(from, -BASELINE_DAYS - 1), to), { fromYMD: addDaysYMD(from, -BASELINE_DAYS - 1), toYMD: to }).spans); } catch { /* none */ }
@@ -370,13 +438,15 @@ export const HELP = [
   '  connect [shared|own] [--days N]      sign in (browser); the last N days (default 14, up to 90) are read in the background',
   '  sync [--days N]                      read new data now (it also runs every 15 minutes)',
   '  disconnect                           sign out (stored data stays)',
-  '  brief [--range N] [--json]           everything in one page: start here (assistants too)',
-  '  sessions [--range N] [--tag t]       each study session: load, bpm over calm, drift',
+  '  brief [range] [--json]               everything in one page: start here (assistants too); range = --range N | --from D --to D (default 30 days)',
+  '  days [range] [--json]                one row per day: readiness, sleep, resting HR, HRV, focus, load',
+  '  sessions [range] [--tag t]           each study session: load, bpm over calm, drift (default 7 days)',
   '  session <id> [--json]                one session, every 5 minutes',
   '  day [YYYY-MM-DD] [--json]            a day: readiness, sleep, sessions, heart rate per hour',
   '  nights [--range N] [--json]          readiness per night (HRV, resting heart rate, sleep)',
-  '  tags | insights [--range N]          load per tag · patterns with their evidence',
-  '  export --out <file.csv> [--range N]  every stored minute with its session',
+  '  tags | insights [range]              load per tag · patterns with their evidence (default 30 days)',
+  '  explain [metric|topic] [--json]      what load, baseline, drift, readiness … mean and how they are made',
+  '  export --out <file.csv> [range]      every stored minute with its session (for you; refused for assistants)',
   '  forget --yes                         delete stored health data',
   '  demo [--days N] [--yes]              synthetic data to try it without a watch (--yes replaces real stored data)',
   '  window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]   the Health window: Now, Today or Patterns',

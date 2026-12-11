@@ -3,14 +3,15 @@
 // envelope, one text form made from it, one set of join rules (sys/insight/data).
 
 import type { SysResult } from '../SysFacade';
-import { envelope, fmtMin, pageRows, pickFields, renderText, toCsv, type ReadEnvelope, type ReadRange } from '../../shared/insight/envelope';
+import { envelope, fmtMin, isoLocal, pageRows, pickFields, renderText, toCsv, type ReadEnvelope, type ReadRange } from '../../shared/insight/envelope';
 import { flagOf, hasFlag, listFlag, pagingOf, positionals, rangeOf } from '../../shared/insight/args';
 import { GLOSSARY, TOPICS, entryLines, entryOf, topicsOf } from '../../shared/insight/glossary';
 import {
-  dayRows, habitRows, hourRows, loadInsight, median, minutesByHour, round2, tagRows, taskRows, timelineRows,
+  datesOf, dayRows, habitRows, hourRows, loadInsight, median, minutesByHour, round2, tagRows, taskRows, timelineRows,
   type DayRow, type InsightCtx, type Loaded, type SpanRow,
 } from '../insight/data';
 import { localYMD } from '../../shared/ymd';
+import { accessNote, canRead, healthAccess, loadHealthJoin } from '../insight/health';
 
 export const ANALYTICS_READS = ['brief', 'days', 'sessions', 'tasks', 'habits', 'tags', 'patterns', 'series', 'timeline', 'explain'] as const;
 export type AnalyticsRead = typeof ANALYTICS_READS[number];
@@ -189,12 +190,12 @@ function days(ctx: InsightCtx, range: ReadRange, args: readonly string[], json: 
   ['krnl analytics series --by day --fields date,focusMin,habitsMissed', 'krnl analytics explain join']);
 }
 
-function listOut<R extends object>(L: Loaded, rowsAll: readonly R[], args: readonly string[], json: boolean, now: number, command: string, pg: { limit: number; offset: number }, title: string, line: (r: R) => string, more: string[], extra: { notes?: string[]; sources?: Record<string, string> } = {}): SysResult {
+function listOut<R extends object>(L: Loaded, rowsAll: readonly R[], args: readonly string[], json: boolean, now: number, command: string, pg: { limit: number; offset: number }, title: string, line: (r: R) => string, more: string[], extra: { notes?: string[]; sources?: Record<string, string>; demo?: boolean } = {}): SysResult {
   const fields = listFlag(args, 'fields');
   const picked = pickFields(rowsAll as unknown as Array<Record<string, unknown>>, fields);
   const page = pageRows(picked, pg.limit, pg.offset, command);
   if (hasFlag(args, 'csv')) return { ok: true, message: toCsv(page.rows), data: { rows: page.rows.length, truncated: page.truncated } };
-  const env = envelope({ command, range: L.range, now, data: { rows: page.rows }, sources: extra.sources ?? sourcesOf(L, false), notes: [...qualityNotes(L), ...(extra.notes ?? [])], more, truncated: page.truncated });
+  const env = envelope({ command, range: L.range, now, data: { rows: page.rows }, sources: extra.sources ?? sourcesOf(L, false), demo: extra.demo ?? false, notes: [...qualityNotes(L), ...(extra.notes ?? [])], more, truncated: page.truncated });
   const shown = (rowsAll as readonly R[]).slice(pg.offset, pg.offset + page.rows.length);
   return out(env, json, () => renderText(env, title, [{ title: `${rowsAll.length} rows`, lines: fields ? page.rows.map((r) => Object.values(r).map((v) => (Array.isArray(v) ? v.join(';') : String(v))).join(' · ')) : shown.map(line) }]));
 }
@@ -371,22 +372,37 @@ function series(ctx: InsightCtx, range: ReadRange, args: readonly string[], json
   const linked = src.includes('linked');
   const L = loadInsight(ctx, range, { linked });
   const notes: string[] = [];
-  if (src.includes('health')) notes.push('health columns are not part of this build yet: they come with the health step of the read standard');
+  const wantsHealth = src.includes('health');
+  const access = wantsHealth ? healthAccess(ctx) : null;
+  const hj = access && canRead(access) ? loadHealthJoin(ctx, range, by === 'hour') : null;
+  const an = access ? accessNote(access) : null;
+  if (an) notes.push(an);
   const keep = (cols: Record<Source, string[]>, base: string[]): Set<string> => new Set([...base, ...src.flatMap((s) => cols[s])]);
   let rows: Array<Record<string, unknown>>;
   if (by === 'day') {
     const k = keep(DAY_COLS, ['date', 'dow']);
-    rows = dayRows(L).map((r) => Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))));
+    rows = dayRows(L).map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))), ...(hj ? (hj.day.get(r.date) ?? {}) : {}) }));
   } else if (by === 'hour') {
     const k = keep(HOUR_COLS, ['date', 'hour']);
-    rows = hourRows(L).map((r) => Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))));
+    const base = hourRows(L);
+    if (hj) {
+      // Hours with only body data (no work, events or plan) still count when health is asked for.
+      const have = new Set(base.map((r) => `${r.date}|${r.hour}`));
+      for (const d of datesOf(range)) for (let h = 0; h < 24; h++) {
+        const c = hj.hour(d, h);
+        if (!have.has(`${d}|${h}`) && (c.medianHrBpm !== null || c.steps > 0)) base.push({ date: d, hour: h, focusMin: 0, breakMin: 0, tasksDone: 0, eventsMin: 0, inPlan: false });
+      }
+      base.sort((x, y) => x.date.localeCompare(y.date) || x.hour - y.hour);
+    }
+    rows = base.map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))), ...(hj ? hj.hour(r.date, r.hour) : {}) }));
   } else {
     const kinds = new Set<string>([...(src.includes('focus') ? ['work'] : []), ...(src.includes('breaks') ? ['break'] : [])]);
     const k = keep(SPAN_COLS, ['id', 'kind', 'date', 'dow', 'hour', 'startAt', 'endAt', 'minutes', 'taskId', 'task', 'tag', 'session', 'indexInDay', 'minSinceLastBreak', 'focusMinBefore']);
-    rows = L.spans.filter((s: SpanRow) => kinds.has(s.kind)).map((r) => Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))));
+    if (wantsHealth && kinds.size === 0) kinds.add('work');
+    rows = L.spans.filter((s: SpanRow) => kinds.has(s.kind)).map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))), ...(hj && r.kind === 'work' ? (hj.span.get(r.id) ?? {}) : {}) }));
   }
   return listOut(L, rows, args, json, now, command, pg, `Series by ${by}`, (r) => Object.values(r).map((v) => (Array.isArray(v) ? v.join(';') : String(v))).join(' · '),
-    ['krnl analytics explain join', 'krnl analytics explain hypotheses'], { notes, sources: { ...sourcesOf(L, linked), health: src.includes('health') ? 'not in this build' : 'not asked' } });
+    ['krnl analytics explain join', 'krnl analytics explain hypotheses'], { notes, sources: { ...sourcesOf(L, linked), health: access ?? 'not asked' }, demo: hj?.demo ?? false });
 }
 
 // ── timeline (F14) ──────────────────────────────────────────────────────────
@@ -399,6 +415,15 @@ function timeline(ctx: InsightCtx, range: ReadRange, args: readonly string[], js
   const fields = listFlag(args, 'fields') ?? [];
   const titles = fields.includes('title');
   const rows = timelineRows(L, titles);
+  const access = src.includes('health') ? healthAccess(ctx) : null;
+  const tnotes: string[] = [];
+  let tdemo = false;
+  if (access && canRead(access)) {
+    const hj = loadHealthJoin(ctx, range, false);
+    tdemo = hj.demo;
+    for (const n of hj.nights) rows.push({ at: isoLocal(n.startMs), date: n.date, type: 'night', text: `slept until ${isoLocal(n.endMs).slice(11, 16)}`, minutes: n.minutes });
+    rows.sort((a, b) => (a.at ?? `${a.date}T00`).localeCompare(b.at ?? `${b.date}T00`));
+  } else if (access) tnotes.push(accessNote(access)!);
   // `--fields title` only asks for linked event titles; other names pick columns.
   const rest = fields.filter((f) => f !== 'title');
   const listArgs = args.filter((a, i) => !(a === '--fields' || a.startsWith('--fields=') || (i > 0 && args[i - 1] === '--fields')));
@@ -406,6 +431,6 @@ function timeline(ctx: InsightCtx, range: ReadRange, args: readonly string[], js
   return listOut(L, rows as unknown as Array<Record<string, unknown>>, listArgs, json, now, command, { limit: Math.max(pg.limit, 200), offset: pg.offset }, 'Timeline', (r) => {
     const x = r as unknown as { at: string | null; date: string; type: string; text: string; minutes?: number };
     return `${x.at ? x.at.slice(0, 16).replace('T', ' ') : `${x.date} (any time)`}  ${x.type.padEnd(11)} ${x.text}${x.minutes !== undefined ? ` · ${x.minutes}m` : ''}`;
-  }, ['krnl analytics sessions', 'krnl analytics days'], { sources: sourcesOf(L, linked) });
+  }, ['krnl analytics sessions', 'krnl analytics days'], { sources: { ...sourcesOf(L, linked), health: access ?? 'not asked' }, notes: tnotes, demo: tdemo });
 }
 

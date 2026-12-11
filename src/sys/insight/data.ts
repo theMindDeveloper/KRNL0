@@ -29,6 +29,8 @@ export interface InsightCtx {
   now?: () => number;
   /** An AI assistant runs this (health consent, F16). */
   byAssistant?: boolean;
+  /** Shows the user the health-sharing question in the window (health-biometrics F17). */
+  requestHealthConsent?: () => void;
 }
 
 export interface Completion { taskId: string; text: string; plannedMin: number; completedAt: string; tag?: string }

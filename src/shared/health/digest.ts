@@ -116,7 +116,7 @@ export function briefText(r: HealthReport, st: HealthState, storedDays: number):
   });
   L.push('');
   L.push('## Most loaded sessions');
-  const top = [...scored].sort((a, b) => b.load! - a.load!).slice(0, 5);
+  const top = [...scored].sort((a, b) => b.load! - a.load!).slice(0, 3);
   if (!top.length) L.push('  none scored');
   for (const s of top) L.push(`  ${sessionLine(s)}`);
   L.push('');
@@ -125,7 +125,7 @@ export function briefText(r: HealthReport, st: HealthState, storedDays: number):
   for (const t of r.tags.slice(0, 8)) L.push(`  ${t.tag.padEnd(12)} ${String(t.sessions).padStart(3)} sessions ${fmtH(t.minutes).padStart(6)}  load ${t.meanLoad === null ? '–' : Math.round(t.meanLoad)}  ${sign(t.meanElevation)} bpm  drift ${sign(t.meanDrift)}/10m`);
   L.push('');
   L.push('## Dig deeper');
-  L.push('  krnl health sessions [--range N] [--tag t] · health session <#id> · health day [YYYY-MM-DD] · health tags · health insights · add --json for data');
+  L.push('  krnl health days · sessions [--tag t] · session <#id> · day [date] · insights · explain <metric> · analytics series --sources focus,health · --json for data');
   return L.join('\n');
 }
 

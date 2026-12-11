@@ -692,7 +692,7 @@ export class SysFacade {
       switch (command.sub) {
         case 'read':
           if (!isAnalyticsRead(command.read)) return { ok: false, message: `unknown: analytics ${command.read}` };
-          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.read, command.args);
+          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), ...(this.deps.health ? { requestHealthConsent: () => this.deps.health?.requestAssistantConsent() } : {}) }, command.read, command.args);
         case 'show': {
           const showOpts: Parameters<typeof analyticsShow>[1] = {};
           if (command.view !== undefined) showOpts.view = command.view;
