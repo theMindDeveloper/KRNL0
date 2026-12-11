@@ -4141,3 +4141,17 @@ Typecheck clean; all tests pass (354 files).
 - A local study coach: research rules (SC-03, 12, 14, 50, 41, 40, 23, 20, 21, 10, 02) on your own baselines, at most one idea a day, quiet rules, never-said words, and every idea checked on your own days (alternating weeks, days by lot, held-back nudges, before / after; seeded bootstrap or exact permutation). Pure and deterministic; a year of history in well under 50 ms.
 - `krnl coach …` (now, list, why, baselines, history, explain, brief, try, dismiss, unmute, rate, experiment, nudges, dayoff, crunch, on/off, reset) on the `krnl.read/1` envelope; both briefs carry the coach's suggestions; health-based ones are held back from an assistant without the OK. `span.closed` keeps the timer's length (`targetMin`).
 - The Health window: a Coach view (learned, trying, history, today's idea), the time-on-task ring beside the watch, and a fixed-height coach box in Now with five states and a one-tap block rating. Walked at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, Free canvas at 150 %: nothing clips, the box keeps its height. The Health tour gains two steps (voice pending).
+
+
+## [2026-12-11] — Health: a calm not-connected screen and a guided Google setup (health-biometrics F45-F50)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/setupSteps.ts` (new), `src/main/health/gcloud.ts` (new), `src/main/health/{index,report}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (HealthSetup, ConsoleArt (new), index, health.css), `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.setup.test.ts`
+
+**Summary:**
+- Not connected is one calm intro: a smaller watch, one sentence, no view switch, cards or device button, and the header reads "Health  Not connected" whole at every size. Footers use the frame standard's buttons. Without a shared key in the build there is one **Set up Google Health** button and never a raw error.
+- The link list is replaced by a guided setup: an overview of the six steps, then one step at a time with a progress bar, a drawing of the Google console panel with the button to click ringed, copy buttons, Open this page, and Back / Next. The key step watches Downloads and moves on by itself; then Connect, then the first sync. gcloud, when installed, does steps 1 and 2. Errors are plain sentences.
+- `krnl health setup` prints the same steps from the same list; `--gcloud` does steps 1 and 2. The Health tour's watch step rings the setup button before connecting.
+- Signed out with stored days: the device card's Connect and Own project lead into the same setup.
+- Walked in the preview at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, and in Free at 148 %: no clipping, no scrolling, nothing cut off. The console drawings are not yet compared with the live Google pages; gcloud and the Downloads watch ran against preview mocks and unit tests only.
