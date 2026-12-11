@@ -406,7 +406,7 @@ body.krnl-phone .dm-morning { bottom: calc(62px + max(10px, env(safe-area-inset-
 .m-shell--phone .m-canvas .react-flow__controls { margin-bottom: var(--m-island); }
 /* While the on-screen keyboard is up (src/web/keyboard.ts) the island steps
    away: the page ends at the keyboard and needs all of its height. */
-html[data-kb-up] .m-tabbar { display: none; }
+html[data-kb-up] .m-tabbar, html[data-kb-up] .m-add-fab { display: none; }
 html[data-kb-up] .m-shell--phone { --m-island: 0px; }
 
 /* phone-web F3b — the add row of Todo, Calendar and Habits waits behind a green

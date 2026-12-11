@@ -115,7 +115,7 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
     <div className="an-fill" style={{ width: W, height: H }}>
       <svg ref={svgRef} className={`an-svg${fold ? '' : ' an-hit'}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-day-columns"
         aria-label={`Each ${fold ? 'week' : 'day'} as a column, ${hh(h0)} at the top to ${hh(h1)} at the bottom, focus drawn where it happened. ${hm(total)} of focus in all.`}
-        onPointerMove={onMove} onPointerLeave={() => setHov(null)}
+        onPointerMove={onMove} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setHov(null); }}
         onClick={(e) => { stop(e); if (fold || !svgRef.current) return; const [x] = localPoint(e, svgRef.current, W, H); const col = Math.floor((x - aL) / pitch); if (col >= 0 && col < n) onOpen(col === openCol ? null : col); }}>
         {grid}{band ? <><line x1={aL} x2={W} y1={band - 2} y2={band - 2} stroke="var(--an-line-2)" /><text x={aL - 7} y={band - 4} textAnchor="end" fontSize={10.5} fill="var(--an-ink-3)">{fold ? 'avg' : 'total'}</text></> : null}
         {todayBand}
@@ -204,7 +204,7 @@ export function LightBoard({ lines, best, compact, width: W, height: H, onRead }
       <svg ref={svgRef} className="an-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-light-board"
         aria-label={`Each weekday as a row of lights, one an hour; a bigger, brighter light is more focus.${best ? ` Best day ${WDL[best.dow]}, best hour ${hh(best.hour)}, ringed.` : ''}`}
         onPointerMove={(e) => { if (!svgRef.current) return; const [x, y] = localPoint(e, svgRef.current, W, H); const c = Math.floor((x - aL) / cwid), d = Math.floor((y - aT) / rh); const nx = c >= 0 && c < cols && d >= 0 && d < 7 ? { c, d } : null; if (nx?.c !== hov?.c || nx?.d !== hov?.d) setHov(nx); }}
-        onPointerLeave={() => setHov(null)}>
+        onPointerLeave={(e) => { if (e.pointerType !== 'touch') setHov(null); }}>
         {g}{hl}
       </svg>
     </div>

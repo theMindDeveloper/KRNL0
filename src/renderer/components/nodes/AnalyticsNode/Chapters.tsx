@@ -98,7 +98,9 @@ function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx
     if (text) { fromMark.current = true; setReading(readOf(text)); }
     else if (fromMark.current) { fromMark.current = false; setReading(null); }
   };
-  const onOut = (): void => { if (fromMark.current) { fromMark.current = false; setReading(null); } };
+  // A finger lifting fires a leave at once: on a touch screen the readout stays
+  // until the next tap on the picture (or the view changes), as a selection.
+  const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; setReading(null); } };
   return (
     <>
     <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
