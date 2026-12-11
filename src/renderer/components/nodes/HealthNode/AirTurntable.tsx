@@ -13,6 +13,9 @@ const FRAMES = { hero: sorted(HERO), macro: sorted(MACRO) };
 // One shared clock. The watch turns once when the window opens (owner,
 // 2026-12-11: a short turn, then it stops), and after that only by hand.
 let spin = 0;
+/** The zoom the opening ends on: the watch comes a little closer as it settles. */
+let zoom = 1;
+const ZOOM_END = 1.14;
 let dragging: number | null = null;
 let introAt: number | null = null;
 let introDone = false;
@@ -27,19 +30,23 @@ function tick(now: number): void {
   if (introAt === null) introAt = now;
   const t = Math.min(1, (now - introAt) / INTRO_MS);
   if (dragging === null) spin = (360 * easeOut(t)) % 360;
+  const z = Math.max(0, (t - 0.55) / 0.45);
+  zoom = 1 + (ZOOM_END - 1) * (z * z * (3 - 2 * z));
   draw();
   if (t < 1 && subs.size) raf = requestAnimationFrame(tick);
   else introDone = true;
 }
 function subscribe(f: () => void): () => void {
   subs.add(f);
-  if (!introDone && !raf && !reduce()) raf = requestAnimationFrame(tick);
+  if (reduce()) { zoom = ZOOM_END; introDone = true; }
+  if (!introDone && !raf) raf = requestAnimationFrame(tick);
   else f();
   return () => { subs.delete(f); };
 }
 /** Let the next opening of the window turn the watch once again. */
 export function replayAirIntro(): void {
-  introDone = false; introAt = null; spin = 0;
+  introDone = false; introAt = null; spin = 0; zoom = reduce() ? ZOOM_END : 1;
+  if (reduce()) { introDone = true; draw(); return; }
   if (!raf && subs.size && !reduce()) raf = requestAnimationFrame(tick);
 }
 // preload once
@@ -59,7 +66,9 @@ export function AirTurntable({ kind, className }: { kind: 'hero' | 'macro'; clas
     let shown = -1;
     return subscribe(() => {
       const i = ((Math.round((spin / 360) * frames.length) % frames.length) + frames.length) % frames.length;
-      if (i !== shown && img.current) { img.current.src = frames[i]!; shown = i; }
+      if (!img.current) return;
+      if (i !== shown) { img.current.src = frames[i]!; shown = i; }
+      img.current.style.transform = `scale(${zoom.toFixed(4)})`;
     });
   }, [kind]);
   return (
