@@ -475,17 +475,19 @@ Feature: Speed
 
 ## Open questions for the owner
 
-**First, a conflict with the Health window you approved on 2026-12-11.** The research audit (R §3, A1 to A4) and F30 change three things in it: the climb-based "break here" and Break after (a rise is not tiredness: keep the chart, say "your effort usually rises after about X min", and let breaks come from time on task, SC-03); "Best hours" as the calmest hours (calm is not good: call them "calmest hours", or base best hours on finished blocks, SC-10); and the verdict "A good day for deep work" (night HRV does not predict thinking: "Your body looks well rested"). **O1: change the window's words too, or only the coach's?** (research Q6)
+**First, a conflict with the Health window you approved on 2026-12-11.** The research audit (R §3, A1 to A4) and F30 change three things in it: the climb-based "break here" and Break after (a rise is not tiredness: keep the chart, say "your effort usually rises after about X min", and let breaks come from time on task, SC-03); "Best hours" as the calmest hours (calm is not good: call them "calmest hours", or base best hours on finished blocks, SC-10); and the verdict "A good day for deep work" (night HRV does not predict thinking: "Your body looks well rested"). **O1: change the window's words too, or only the coach's?** (research Q6) **Decided (owner, 2026-12-11): yes, the window follows the research** (done on `TMD/health-biometrics-study-b0004d`: break advice from time on task, "calmest hours", no "good day for deep work", one effort word set: calm, steady, high, very high).
+
+O2 to O7 take the research's recommended answer (owner, 2026-12-11: "go").
 
 **Blocks phase A:**
-- **O2** A crunch flag and a day-off mark (research Q2): new and small, needed by SC-41/40 and F21.
-- **O3** Held-back lots (research Q3): hold back 1 in 3 break nudges, and SC-20 on half its eligible days, at random to check they help, said in settings?
-- **O4** People without a watch see the coach on the timer and inline on tasks (F35, F36). Anywhere else, such as the Analytics Summary?
-- **O5** Coach on by default (quiet, one a day), or off until turned on?
-- **O6** Build phase A (six no-watch kinds) first, then phase B?
+- **O2** A crunch flag and a day-off mark (research Q2): new and small, needed by SC-41/40 and F21. **Decided (default): yes.** Both live in the coach log (`dayOff`, `crunch` events), not on the board: `krnl coach dayoff [date]`, `krnl coach crunch on --until <date>|off`.
+- **O3** Held-back lots (research Q3): hold back 1 in 3 break nudges, and SC-20 on half its eligible days, at random to check they help, said in settings? **Decided (default): yes** (R §7.2.3), with the line in settings.
+- **O4** People without a watch see the coach on the timer and inline on tasks (F35, F36). Anywhere else, such as the Analytics Summary? **Decided (default): no**; the timer, the task's length, and the Health window (Now, Today, Patterns), plus `krnl coach` and both briefs.
+- **O5** Coach on by default (quiet, one a day), or off until turned on? **Decided (default): on**, under the quiet rules (R §4.1).
+- **O6** Build phase A (six no-watch kinds) first, then phase B? **Decided (default): phase A first** (R §4.10). The engine carries all ten kinds; phase B kinds stay silent without their data (sleep, 20 blocks at one length).
 
 **Can wait:**
-- **O7** May the timer write the block's set length (`targetMin`) into the time log? An extra field older apps ignore; it makes block-length checks exact from day one (needed by SC-02, phase B).
+- **O7** May the timer write the block's set length (`targetMin`) into the time log? An extra field older apps ignore; it makes block-length checks exact from day one (needed by SC-02, phase B). **Decided (default): yes** (R §1: block outcomes need the length set at the time). `targetMin` is optional on `span.closed` and on the Pomo history record.
 - **O8** May **Try it** change a setting in one click (SC-02's weeks, SC-20 for today) and put it back by itself?
 - **O9** The one-tap "How did that block go?" (research Q1, R §7.5): the research calls it the single biggest improvement. Add it?
 - **O10** Should the coach's memory follow you to your other devices? Proposed: no (it may hold health-derived words; R §5.5). The timer setting itself syncs, so an experiment changes the timer on every device.
