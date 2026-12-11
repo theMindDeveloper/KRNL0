@@ -4249,3 +4249,15 @@ Typecheck clean; all tests pass.
 **Summary:** The time was sized from the window's width only (17 % up to 136 px). It now takes the smaller of a larger share of the width and the height left after the other rows, measured from those rows only. Checked in the browser preview (Tonal): 376 × 545 59 → 87 px, 540 × 540 → 128 px, 760 × 320 → 139 px with START 18 px clear, 300 × 420, Station 1440 × 900 in Sessions and Stopwatch, audit clean.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Good minimum sizes for every window in My layout
+
+**Type:** Design fix (owner: small windows make the product "feel cheap")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,SplitStationLayout}.ts(x)`, `styles/window-frame.css`, `tests/unit/renderer/stationMinSize.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** One 240 px floor for every window is replaced by a per-window good minimum (Calendar 560 × 440, Timer 360 × 380, Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260), each checked in the preview at that size. Nested parts sum their windows' minimums; on a screen too small for a whole row, all shrink evenly. Window names are no longer cut with an ellipsis. Found while checking: Analytics crowds its overview below ~480 px tall (rows cut, a moment of overlap); not fixed here.
+
+Typecheck clean; all tests pass.

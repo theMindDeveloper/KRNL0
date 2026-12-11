@@ -31,7 +31,7 @@ import { StationCell } from './StationCell';
 import { EmbeddedCanvasCell } from './EmbeddedCanvasCell';
 import { StationToolbar } from './StationToolbar';
 import { CellWrapper, EmptyShellHint } from './StationShell';
-import { MIN_WINDOW, minSizeOf } from './minSize';
+import { minExtentOf, partMins } from './minSize';
 import { sashHandlers } from './sashIntent';
 import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
@@ -114,7 +114,8 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
   // Sizes are read when this arrangement first draws, never from a save (#199).
   const sizes = useSnapshot(`${split.dir}|${ids.join('|')}`, () => split.parts.map((p) => p.share * 100));
   const extent = horizontal ? box.width : box.height;
-  const min = minSizeOf(horizontal ? MIN_WINDOW.width : MIN_WINDOW.height, extent, split.parts.length);
+  // Each part keeps its windows' good minimum (minSize.ts): a Calendar never gets cheap-small.
+  const mins = partMins(split.parts.map((p) => minExtentOf(p.item, horizontal ? 'width' : 'height')), extent);
 
   const onLayoutChanged = useCallback((dropped: Layout) => {
     let layout: Layout = dropped;
@@ -147,7 +148,7 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
   split.parts.forEach((p, i) => {
     if (i > 0) children.push(<Separator key={`sep-${ids[i]}`} className="station-splitter" data-split-dir={split.dir} style={horizontal ? vHandle : hHandle} {...sashHandlers(split.dir)} />);
     children.push(
-      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={min}>
+      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={mins[i]}>
         <ItemView item={p.item} path={[...path, i]} />
       </Panel>,
     );

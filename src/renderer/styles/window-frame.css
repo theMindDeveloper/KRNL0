@@ -30,7 +30,7 @@
 }
 .kw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); flex-shrink: 0; display: inline-block; }
 /* In a narrow window the name gives way first; the views and buttons stay whole. */
-.kw-title { color: var(--ink-2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 36px; flex-shrink: 1; }
+.kw-title { color: var(--ink-2); font-weight: 500; white-space: nowrap; overflow: visible; min-width: 36px; flex-shrink: 0; } /* never shortened (owner, 2026-12-11: "Cale…"); the header gives the name up instead */
 .kw-ctx { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .kw-sp { flex: 1; min-width: 0; }
 
