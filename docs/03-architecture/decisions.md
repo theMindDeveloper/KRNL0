@@ -3190,3 +3190,32 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 - The sleep need is never under 7 hours and needs 5 days in each of 3 groups.
 
 Sleep stages and the fixed "8 minutes" recovery line are gone, and the engine's band word "engaged" became "steady". These are the same rules the study coach (Decision 75, proposed) builds on. Requirements: health-biometrics F43.
+
+---
+
+## Decision 74 — One read standard for Analytics, Health and the coach (2026-12-11)
+
+**Status:** Proposed (2026-12-11), waiting for the owner's OK. Number to confirm at merge (parallel branches may take 74). Requirements: [analytics-cli.md](../06-requirements/analytics-cli.md). Amends Decision 29 §6 (analytics reads) and Decision 73 §7 (what the assistant reads); builds on Decision 35 (time log) and the JSON-or-human rule of [ai-full-visibility-cli.md](../06-requirements/ai-full-visibility-cli.md) §3.
+
+**Context.** The owner wants the in-app assistant to do the pattern work the deterministic code cannot: across habits, timer sessions, plans, calendar events, finished tasks, sleep and heart-rate load. An audit (analytics-cli.md §1) found the Analytics CLI narrower than its own window and partly broken (`--view patterns|calendar` and `--metric` are ignored), no way to get rows from several sources joined on time, no definitions of any number, two span stores (Analytics reads the timer history in `board.json`, Health and `time report` read the time log), three answers for the tag of the same span, four different JSON shapes and default ranges, and JSON briefs three times the size of their text that grow with the range.
+
+**Decision.**
+1. **One command shape** for every analytics-style read: `krnl <analytics|health|coach> <read> [--range N | --from D --to D | --date D] [--compare] [--json | --csv] [--fields] [--limit] [--offset]`. Each area has `brief` (start here), `days`, `sessions`, `patterns`, `explain`; Analytics adds `tasks`, `habits`, `tags`, `series`, `timeline`.
+2. **One JSON envelope**, `krnl.read/1`: `schema, command, range{from,to,days,tz}, generatedAt, sources, demo, data, units, notes, more, truncated`. Fields are only added within a version (as the Views API, Decision 69). Errors stay on stderr with exit codes 1 / 2 / 3.
+3. **One text renderer** makes the human/AI text from the same object, so text and JSON never disagree. A brief is at most 60 lines and 4 KB (JSON 8 KB) at any range; lists default to 50 rows and are cut at 16 KB with a `next` command.
+4. **One glossary** (`src/shared/insight/glossary.ts`, pure) defines every metric: unit, meaning, computation in words, thresholds imported from the algorithms' constants, store, caveats. `explain`, the envelope's `units` and the prompt's table are made from it, and a test fails when an output field has no entry or a threshold drifts from its constant.
+5. **Joined rows on fixed rules.** `analytics series --by day|hour|span` and `timeline` join sources by: local days; one span source, the folded time log, with the span id as the join key (the same in the time log, the pomo history and Health); a span split at midnight by minutes and counted as a session on its end day; health minutes turned into local time first; a night belongs to the day it ends on; habit ticks have a date and no time; one tag resolver for every reader.
+6. **Consent covers every health-derived number**, not only `krnl health …`. Health columns appear only when asked for; without the user's OK they are left out with a note and exit 0, a "no" is never asked again, and coach suggestions that use health are held back the same way.
+7. **Finest grain for the assistant:** a span (with 5-minute bins) or an hour of a day; never per-minute samples. This replaces Decision 73 §7's "a brief, not samples" with "a brief first, then spans and hours when the question needs them, never minutes" (owner question Q1).
+8. **A slot for the coach.** Both briefs carry `data.suggestions` (`id, kind, text, why, evidence[{metric, value, unit, n, range, command}], confidence, usesHealth, status, actions`); every piece of evidence names a command that prints it again. `krnl coach …` uses the same envelope.
+9. **The assistant's patterns are hypotheses.** Its prompt says to give n, say when a pattern could be chance, never claim a cause, and offer a small test instead of a rule.
+10. **Compatibility.** `analytics show|totals|streaks|summary` keep their JSON keys; `show --view` gets the data its name promises as added keys. Health is unreleased, so its reads move to the envelope directly.
+11. **Order.** Analytics first (foundation, then reads, then joined rows), then Health on the standard, then the coach slot, then the prompt (analytics-cli.md, Plan).
+
+**Not chosen.**
+- *Let the assistant read `board.json`, the time log and `health/` files itself:* every join rule (midnight, UTC minutes, nights, tags, edits) would be re-derived differently each time, and consent could not be enforced.
+- *One giant `krnl export --all --json`:* too big for a model's context and no definitions; summaries first, rows on request.
+- *Rename existing fields to the unit-suffix rule now:* breaks tests and prompts for no gain; `units` says the unit instead.
+- *Ship per-minute health rows to the assistant:* thousands of numbers that the briefs and spans already summarize, sent to the AI provider.
+
+**Consequences.** One span store means Analytics' engine moves from the timer history in `board.json` to the folded time log (owner question Q2), which Decision 35 anticipated; a parity test guards the switch. Time report and Health adopt Analytics' tag rule (Q3). Every future source (the coach, a journal) adds glossary entries and columns, not new formats.
