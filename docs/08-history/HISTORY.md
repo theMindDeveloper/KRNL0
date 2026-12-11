@@ -4290,3 +4290,20 @@ Typecheck clean; all tests pass.
 - Checked in the browser preview: Tonal 1440 × 900 (drop from list, drop into row, swap from list, hide by dragging to the list, apply), Pro light 1180 × 820 with a touch drag that is refused for room.
 
 Typecheck clean; all tests pass. Owed: the guided tour for the maker.
+
+---
+
+## [2026-12-11] — Arrange in place (replaces the pop-up maker)
+
+**Type:** Redesign (owner: "not a whole pop-up … press a button, the whole canvas gets empty, then drag and drop them from the top"; the landing animation stretched the window; Calendar first must always be pickable)
+**PRs/Commits:** `feat/clock-plan-views` (issue #343)
+**Files changed:** `store/{arrangeState,splitLayout}.ts`, `Station/arrange/{ArrangeLayer,carry,boardGeometry}.ts(x)` (the pop-up `LayoutMaker/` removed), `Station/{SplitStationLayout,StationToolbar}.tsx`, `ui/LayoutMenu.tsx`, `shared/layoutFit.ts`, `styles/arrange.css` (replaces `layout-maker.css`), tests (`renderer/arrangeMode`, `shared/layoutFit`, updated `layoutMakerBoard`, `station-grid-preset`), docs (`layout-maker.md`, Decision 73)
+
+**Summary:**
+- My layout → Arrange empties the Station into a draft (nothing saved; every change, drags inside the Station included, goes to the draft); the bar's window buttons become clear chips you carry down; a bar holds Laptop, Calendar first, Clear, Cancel, Done. Done saves once; Cancel / Escape restores.
+- While a chip hovers a place, plain boxes show and glide to where every window will be; the windows behind step back. The chip only moves (checked frozen mid-flight: 95 × 28 throughout); a drop fades it while the window appears; a miss slides it home. No View Transitions (they were global).
+- Every drop is re-sized (`layoutFit.ts`): each window at least its minimum, the Calendar the room left (a Calendar beside the Timer: 830 of 1440 px, not half).
+- Presets are always pickable; Calendar first at 1440 × 900 gives the stack about 260–290 px a window (compact forms).
+- Checked in the browser preview: Tonal 1440 × 900 (empty, carry, frozen glide, drop, preset, Done, Calendar first, Cancel, miss), Pro 1280 × 800.
+
+Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.

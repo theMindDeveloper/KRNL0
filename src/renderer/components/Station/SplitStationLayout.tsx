@@ -37,6 +37,8 @@ import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
 import { changeSplit, drawnTree, useSplit } from '../../store/splitLayout';
 import { isLeaf, setShares, windowsIn, type Item, type Split } from '../../../shared/splitLayout';
+import { useArrange } from '../../store/arrangeState';
+import { ArrangeLayer } from './arrange/ArrangeLayer';
 
 // No cursor here: it shows only once the pointer rests on the gap (sashIntent.ts).
 const vHandle: React.CSSProperties = { width: 9, margin: '0 -4px', flexShrink: 0, position: 'relative', zIndex: 3 };
@@ -59,6 +61,10 @@ export function SplitStationLayout() {
   const tree = drawnTree(layout);
   // A reset bumps `rev`: everything lays out afresh from the saved sizes.
   const rev = useBoardStore((s) => s.board?.layoutGeometry?.station?.rev ?? 0);
+  // Arranging (Decision 73): the draft is drawn, laid out afresh on every change.
+  const arranging = useArrange((s) => s.active);
+  const version = useArrange((s) => s.version);
+  const previewing = useArrange((s) => !!s.carry?.over);
 
   return (
     <div
@@ -86,8 +92,9 @@ export function SplitStationLayout() {
         {/* ADR 0009 F9 — styles that slot the toggles elsewhere drop this row. */}
         {panelSlot === 'row' && <StationToolbar />}
         {/* The area motherDrag measures for drops on the Station's own edges (F4). */}
-        <div data-split-area="true" style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-          {tree ? <ItemView key={rev} item={tree} path={[]} /> : <EmptyShellHint />}
+        <div data-split-area="true" className={`${arranging ? 'is-arranging' : ''}${previewing ? ' is-previewing' : ''}`} style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
+          {tree ? <ItemView key={arranging ? `a${version}` : rev} item={tree} path={[]} /> : arranging ? null : <EmptyShellHint />}
+          <ArrangeLayer />
         </div>
       </div>
     </div>
@@ -96,11 +103,9 @@ export function SplitStationLayout() {
 
 function ItemView({ item, path }: { item: Item; path: number[] }) {
   if (isLeaf(item)) {
-    // Each window keeps one name across a layout change, so "Use this layout" morphs it (LayoutMaker).
-    const vt = { viewTransitionName: `krnl-win-${item.window}` } as React.CSSProperties;
-    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%', ...vt }}><EmbeddedCanvasCell movable /></div>;
+    if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell movable /></div>;
     return (
-      <div data-split-window={item.window} style={{ width: '100%', height: '100%', ...vt }}>
+      <div data-split-window={item.window} style={{ width: '100%', height: '100%' }}>
         <CellWrapper><StationCell kind={item.window} /></CellWrapper>
       </div>
     );

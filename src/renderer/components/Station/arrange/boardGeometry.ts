@@ -8,9 +8,9 @@
 // gate allows are listed (two rows at most, room on this screen). Measured once
 // when a drag starts: nothing is read from the page while the pointer moves.
 
-import { contains, hideWindow, isLeaf, moveBeside, removeWindow, swapWindows, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../shared/splitLayout';
-import { layoutGate, placeInRow, placesOf, rowsOf } from '../../../shared/layoutShape';
-import type { Size } from '../../../shared/windowSizes';
+import { contains, hideWindow, isLeaf, moveBeside, removeWindow, swapWindows, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
+import { layoutGate, placeInRow, placesOf, rowsOf } from '../../../../shared/layoutShape';
+import type { Size } from '../../../../shared/windowSizes';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -100,7 +100,8 @@ export function targetsOf({ draft, carried, board, gap, area }: TargetsInput): T
     places.forEach((place, pi) => {
       const ws = windowsIn(place);
       const pr = ws.map((w) => rects.get(w)!).reduce(union);
-      const side = Math.min(pr.w * 0.3, 90);
+      // A third of the place on each side adds beside it; only the centre swaps.
+      const side = pr.w * 0.34;
       // Left / right of a place: a new place in the row there.
       add({ key: `slot-${ri}-${pi}`, kind: 'slot', hit: { x: pr.x, y: pr.y, w: side, h: pr.h }, label: `In the row, before the ${ws[0]}` }, placeInRow(base, carried, ri, pi));
       add({ key: `slot-${ri}-${pi + 1}`, kind: 'slot', hit: { x: pr.x + pr.w - side, y: pr.y, w: side, h: pr.h }, label: `In the row, after the ${ws[ws.length - 1]}` }, placeInRow(base, carried, ri, pi + 1));
@@ -108,7 +109,7 @@ export function targetsOf({ draft, carried, board, gap, area }: TargetsInput): T
       for (const w of ws) {
         const r = rects.get(w)!;
         const inner = { x: r.x + side, w: Math.max(0, r.w - 2 * side) };
-        const edge = Math.min(r.h * 0.3, 70);
+        const edge = r.h * 0.3;
         add({ key: `stack-${w}-top`, kind: 'stack', hit: { x: inner.x, y: r.y, w: inner.w, h: edge }, label: `Above the ${w}` }, moveBeside(base, carried, w, 'top'));
         add({ key: `stack-${w}-bottom`, kind: 'stack', hit: { x: inner.x, y: r.y + r.h - edge, w: inner.w, h: edge }, label: `Below the ${w}` }, moveBeside(base, carried, w, 'bottom'));
         add({ key: `swap-${w}`, kind: 'swap', hit: { x: inner.x, y: r.y + edge, w: inner.w, h: Math.max(0, r.h - 2 * edge) }, label: fromBoard ? `Swap with the ${w}` : `In place of the ${w}` }, replaceWindow(draft, carried, w));

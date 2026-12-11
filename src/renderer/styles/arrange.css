@@ -1,0 +1,112 @@
+/* Arranging My layout in place (Decision 73). Theme tokens only. Motion:
+   the preview boxes glide (plain boxes, their names never scale); the carried
+   button only moves. Reduced motion: no glide. */
+
+.ar-layer {
+  --ar-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  font-family: var(--font-read, system-ui);
+}
+
+/* The Station's windows step back while a place is previewed. */
+[data-split-area].is-previewing [data-split-window] { opacity: 0.18; transition: opacity 180ms var(--ar-ease); }
+[data-split-area] [data-split-window] { transition: opacity 220ms var(--ar-ease); }
+/* A window that just arrived fades in where its preview box was. */
+[data-split-area].is-arranging [data-split-window] { animation: ar-arrive 260ms var(--ar-ease) both; }
+@keyframes ar-arrive { from { opacity: 0; } }
+
+/* Empty: what to do. */
+.ar-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  border-radius: var(--k-mother-radius, 12px); margin: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink-3); text-align: center;
+  animation: ar-in 260ms var(--ar-ease) both;
+}
+.ar-empty__arrow { color: var(--acid-ink, var(--acid)); animation: ar-nudge 1.6s var(--ar-ease) 2; }
+.ar-empty__title { font-size: 20px; font-weight: 650; color: var(--ink); letter-spacing: -0.01em; }
+.ar-empty__hint { font-size: 13.5px; max-width: 360px; line-height: 1.45; }
+@keyframes ar-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ar-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* Where everything would be. */
+.ar-preview { position: absolute; inset: 0; animation: ar-fade 140ms ease-out both; }
+@keyframes ar-fade { from { opacity: 0; } }
+.ar-box {
+  position: absolute; left: 0; top: 0; box-sizing: border-box;
+  display: grid; place-items: center;
+  border-radius: var(--k-mother-radius, 12px);
+  background: color-mix(in srgb, var(--node-bg, var(--paper-2)) 92%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+  transition: transform 300ms var(--ar-ease), width 300ms var(--ar-ease), height 300ms var(--ar-ease), background 200ms, box-shadow 200ms;
+}
+.ar-box__name { font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.ar-box.is-carried {
+  background: color-mix(in srgb, var(--acid-ink, var(--acid)) 14%, var(--node-bg, var(--paper-2)));
+  box-shadow: inset 0 0 0 2px var(--acid-ink, var(--acid));
+}
+.ar-box.is-carried .ar-box__name { color: var(--ink); font-size: 16px; }
+
+/* The bar: presets, Cancel, Done. */
+.ar-bar {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px; pointer-events: auto;
+  border-radius: 999px; background: var(--k-pop-bg, var(--node-bg, var(--paper)));
+  box-shadow: var(--k-pop-shadow, 0 14px 40px rgba(0, 0, 0, 0.45)), inset 0 0 0 1px var(--k-pop-line, var(--paper-3));
+  animation: ar-bar-in 280ms var(--ar-ease) both;
+}
+@keyframes ar-bar-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+.ar-bar__title { padding: 0 8px 0 12px; font-size: 13px; font-weight: 650; color: var(--ink); }
+.ar-bar__sep { width: 1px; height: 20px; background: var(--paper-3); margin: 0 2px; }
+.ar-bar__preset, .ar-bar__btn {
+  height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ink-2); font: 600 13px var(--font-read, system-ui); cursor: pointer;
+  transition: background 120ms, color 120ms, transform 120ms var(--ar-ease);
+}
+.ar-bar__preset { padding: 0 12px 0 8px; }
+.ar-bar__preset:hover, .ar-bar__btn:hover { background: var(--paper-2); color: var(--ink); }
+.ar-bar__preset:active, .ar-bar__btn:active { transform: scale(0.97); }
+.ar-bar__btn { background: var(--paper-2); color: var(--ink); }
+.ar-bar__btn:hover { background: var(--paper-3); }
+.ar-bar__btn--primary { background: var(--btn-primary-bg, var(--acid)); color: var(--btn-primary-fg, var(--ink-on-bright, #10130a)); }
+.ar-bar__btn--primary:hover { background: var(--btn-primary-bg-hover, var(--acid)); color: var(--btn-primary-fg, var(--ink-on-bright, #10130a)); }
+.ar-bar__btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+/* The bar's window buttons while arranging: picked up and carried down. */
+.krnl-panel-toggle.is-arrangeable { cursor: grab; touch-action: none; }
+
+.krnl-panel-toggle.is-carried { opacity: 0.35; }
+.ar-ghost {
+  cursor: grabbing; opacity: 1 !important; color: var(--ink) !important;
+  background: var(--k-pop-bg, var(--node-bg, var(--paper))) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px var(--paper-3) !important;
+  transition: box-shadow 160ms;
+}
+.ar-ghost.is-over { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px var(--acid-ink, var(--acid)) !important; }
+body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-box, [data-split-area] [data-split-window] { transition: none; }
+  .ar-empty, .ar-empty__arrow, .ar-bar, .ar-preview, [data-split-area].is-arranging [data-split-window] { animation: none; }
+}
+
+/* While arranging, the bar's window buttons are clear chips with their names
+   (the top bar folds them to dim icons otherwise): a window not placed yet is
+   a lit chip to pick up; a placed one steps back. */
+.krnl-topbar .krnl-panel-toggle.is-arrangeable .krnl-panel-toggle__label,
+.krnl-panel-toggle.is-arrangeable .krnl-panel-toggle__label { display: inline !important; }
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable,
+.krnl-panel-toggle.is-arrangeable {
+  height: 28px !important; padding: 0 11px 0 9px !important; border-radius: 999px !important;
+  font-family: var(--font-read, system-ui) !important; font-size: 12.5px !important; font-weight: 600 !important;
+  letter-spacing: 0 !important; text-transform: none !important; gap: 6px !important;
+  transition: background 140ms, color 140ms, opacity 160ms, transform 140ms var(--ar-ease, ease) !important;
+}
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false'],
+.krnl-panel-toggle.is-arrangeable[aria-pressed='false'] {
+  background: var(--paper-3) !important; color: var(--ink) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acid-ink, var(--acid)) 55%, transparent) !important;
+}
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false'] svg { color: var(--acid-ink, var(--acid)); opacity: 1 !important; }
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false']:hover { transform: translateY(1px); }
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='true'] { background: transparent !important; color: var(--ink-4) !important; }

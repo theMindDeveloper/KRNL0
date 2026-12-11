@@ -20,6 +20,9 @@ import { IS_WEB } from '../../platform';
 import type { NodeKind, Node } from '../../../shared/types/node';
 import { useEasyMode } from '../../store/uiMode';
 import { changeSplit, showWindowFitting, useSplit } from '../../store/splitLayout';
+import { useArrange } from '../../store/arrangeState';
+import { startArrangeCarry } from './arrange/ArrangeLayer';
+import type { LayoutWindow } from '../../../shared/splitLayout';
 import { contains, hideWindow, isWindow } from '../../../shared/splitLayout';
 
 interface MotherEntry {
@@ -125,19 +128,27 @@ function ToolbarBtn({
   label,
   onClick,
   children,
+  window: win,
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
   children: React.ReactNode;
+  /** Arranging (Decision 73): this button can be carried down into the Station. */
+  window?: LayoutWindow;
 }) {
+  const arranging = useArrange((s) => s.active);
+  const carryable = arranging && !!win;
   return (
     <button
       type="button"
-      className="krnl-panel-toggle"
-      title={`${active ? 'Hide' : 'Show'} ${label}`}
+      className={`krnl-panel-toggle${carryable ? ' is-arrangeable' : ''}`}
+      title={carryable ? (active ? `${label}: drag it to move, click to take it out` : `Drag ${label} down into the Station`) : `${active ? 'Hide' : 'Show'} ${label}`}
       aria-pressed={active}
-      onClick={onClick}
+      data-window={win}
+      // Arranging: a press that moves 4 px carries the window; a click still shows / hides it.
+      onPointerDown={carryable ? (e) => startArrangeCarry(e, win!, onClick) : undefined}
+      onClick={carryable ? undefined : onClick}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -228,6 +239,7 @@ export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline'
             active={active}
             label={m.label}
             onClick={() => toggle(m.kind)}
+            {...(node && isWindow(m.kind) ? { window: m.kind } : {})}
           >
             <Glyph kind={m.kind} active={active} />
           </ToolbarBtn>
@@ -238,6 +250,7 @@ export function StationToolbar({ variant = 'row' }: { variant?: 'row' | 'inline'
         active={canvasShown}
         label="Canvas"
         onClick={() => toggle('canvas')}
+        window="canvas"
       >
         <Glyph kind="canvas" active={canvasShown} />
       </ToolbarBtn>}

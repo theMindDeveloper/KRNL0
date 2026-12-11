@@ -16,9 +16,8 @@ import { Z } from './layers';
 import { cardBox } from './addCard';
 import { CLASSIC_HIDDEN, CLASSIC_SLOTS, RESET_CALENDAR_ZOOM, LAYOUT_OPTIONS, freshLayout, layoutChoiceOf, presetOf, resetClassicGeometry, type LayoutChoice, type LayoutOption } from '../../../shared/stationLayouts';
 import { presetOf as layoutPresetOf, DEFAULT_PRESET } from '../../../shared/layoutPresets';
-import { changeSplit } from '../../store/splitLayout';
+import { changeSplit, enterArrange } from '../../store/splitLayout';
 import { splitAreaSize } from '../Station/minSize';
-import { openLayoutMaker } from '../LayoutMaker/LayoutMaker';
 import type { MotherNodeConfig } from '../../../shared/types';
 
 const READ = 'var(--font-read)';
@@ -179,8 +178,8 @@ export function LayoutMenu() {
                   <button
                     type="button"
                     data-testid="layout-arrange"
-                    title="Arrange My layout: presets, and drag windows where you want them"
-                    onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); openLayoutMaker(); }}
+                    title="Arrange: the Station empties, and you drag your windows down from the bar"
+                    onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
                     style={{
                       position: 'absolute', right: 8, bottom: 14, height: 26, padding: '0 10px', border: 'none', borderRadius: 8,
                       background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))', fontFamily: READ, fontSize: 12, fontWeight: 600, cursor: 'pointer',

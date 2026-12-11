@@ -6,7 +6,8 @@
  *     Todos across the top, the Calendar the full width below
  *   - a board saved on a retired preset (Grid, Planner) opens as My layout
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { useArrange } from '../../../src/renderer/store/arrangeState';
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
@@ -71,14 +72,13 @@ describe('The layout menu (Decision 60, F11)', () => {
     expect(station().bottomFractions).toEqual({ 'station-bottom-canvas': 0.55 });
   });
 
-  it('My layout has Arrange: it opens the layout maker (Decision 73)', () => {
-    const opened = vi.fn();
-    window.addEventListener('krnl:open-layout-maker', opened);
+  it('My layout has Arrange: the Station empties for arranging in place (Decision 73)', () => {
     render(<LayoutMenu />);
     fireEvent.click(screen.getByTestId('layout-menu'));
     fireEvent.click(screen.getByTestId('layout-arrange'));
-    expect(opened).toHaveBeenCalledTimes(1);
-    window.removeEventListener('krnl:open-layout-maker', opened);
+    expect(useArrange.getState().active).toBe(true);
+    expect(useArrange.getState().draft?.tree).toBeNull();
+    useArrange.setState({ active: false, draft: null, before: null, carry: null });
   });
 
   it('Reset: Timer, Clock and Todos on top, the Calendar the full width below, the rest hidden (F9)', () => {

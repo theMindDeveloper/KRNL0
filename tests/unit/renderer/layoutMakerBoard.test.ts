@@ -1,7 +1,7 @@
 // layout-maker F5–F6: the maker's board as numbers — boxes from a layout, and
 // only the places the gate allows (two rows at most, room on this screen).
 import { describe, it, expect } from 'vitest';
-import { rectsOf, targetsOf, targetAt, replaceWindow } from '../../../src/renderer/components/LayoutMaker/boardGeometry';
+import { rectsOf, targetsOf, targetAt, replaceWindow } from '../../../src/renderer/components/Station/arrange/boardGeometry';
 import { presetOf } from '../../../src/shared/layoutPresets';
 import { isAllowedShape, rowsOf } from '../../../src/shared/layoutShape';
 import { fitsArea } from '../../../src/shared/windowSizes';
