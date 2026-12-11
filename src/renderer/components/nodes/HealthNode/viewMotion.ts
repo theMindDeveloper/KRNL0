@@ -1,0 +1,104 @@
+// The Health window's view switch (owner, 2026-12-11: the first motion "is not
+// smooth"; the second, which slid and folded every part, had "too much
+// movement ... minimize the movement"). One rule: only the watch moves.
+//
+//   - the watch flies between the Now strip (big) and the header (small), the
+//     one thing that travels, so the eye follows a single object;
+//   - everything else stays where it is drawn and dissolves: the old top row
+//     (the Now strip or the time row) is kept as a picture that is gone in
+//     0.1 s, then the new top row and the new content fade in on the spot (a
+//     fade-through, so old and new words never sit on top of each other);
+//   - the header's name never moves (the header keeps the watch's slot in
+//     every view, see `.hw-hslot`).
+//
+// FLIP for the watch: measured before the switch (snapOf), played from there
+// after it (playSwitch). Only transform and opacity animate. On the Free canvas
+// the window is drawn at the canvas zoom, so screen distances are divided by it (k).
+
+export type FlipSnap = {
+  root: DOMRect;
+  watch: DOMRect | null;
+  row: HTMLElement | null;
+  rowRect: DOMRect | null;
+};
+
+const ROW = ':scope > .hw-strip:not(.hw-ghost), :scope > .hw-range:not(.hw-ghost)';
+const WATCH = '.hw-strip-air, .hw-hwatch .hw-head-air';
+/** Movement on screen: eases in and out, so it neither jumps off nor snaps in. */
+const MOVE = 'cubic-bezier(0.45, 0, 0.2, 1)';
+const FLY = 380;
+
+/** The window's own background (the frame paints it, not the Health root). */
+function surfaceOf(el: HTMLElement): string {
+  for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+    const c = getComputedStyle(a).backgroundColor;
+    if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c;
+  }
+  return 'var(--node-bg)';
+}
+
+export function snapOf(root: HTMLElement): FlipSnap {
+  const row = root.querySelector<HTMLElement>(ROW);
+  return {
+    root: root.getBoundingClientRect(),
+    watch: root.querySelector<HTMLElement>(WATCH)?.getBoundingClientRect() ?? null,
+    row: row ? (row.cloneNode(true) as HTMLElement) : null,
+    rowRect: row?.getBoundingClientRect() ?? null,
+  };
+}
+
+/** Plays the switch; returns the cleanup (stops it and removes the picture of the old row). */
+export function playSwitch(root: HTMLElement, body: HTMLElement | null, from: FlipSnap): () => void {
+  const rr = root.getBoundingClientRect();
+  const k = root.offsetWidth > 0 ? rr.width / root.offsetWidth : 1;
+  const anims: Animation[] = [];
+  const play = (el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions): void => {
+    if (el) anims.push(el.animate(frames, { fill: 'backwards', ...opts }));
+  };
+  const watch = root.querySelector<HTMLElement>(WATCH);
+  const flies = !!watch && !!from.watch && from.watch.width > 0;
+
+  // The old top row fades out where it was (a picture of it; its watch is the one flying).
+  let ghost: HTMLElement | null = null;
+  if (from.row && from.rowRect) {
+    ghost = from.row;
+    ghost.classList.add('hw-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.setAttribute('inert', '');
+    ghost.querySelectorAll('[data-testid]').forEach((n) => n.removeAttribute('data-testid'));
+    if (flies) ghost.querySelector('.hw-strip-air')?.remove();
+    Object.assign(ghost.style, {
+      background: surfaceOf(root),
+      left: `${(from.rowRect.left - from.root.left) / k}px`,
+      top: `${(from.rowRect.top - from.root.top) / k}px`,
+      width: `${from.rowRect.width / k}px`,
+      height: `${from.rowRect.height / k}px`,
+    });
+    root.appendChild(ghost);
+    play(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear', fill: 'forwards' });
+  }
+
+  // The new top row and the content fade in on the spot (the strip's watch is left to its flight).
+  const row = root.querySelector<HTMLElement>(ROW);
+  if (row) {
+    const parts = row.classList.contains('hw-strip') ? Array.from(row.querySelectorAll(':scope > :not(.hw-strip-air)')) : [row];
+    for (const p of parts) play(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 90, easing: 'ease-out' });
+  }
+  play(body, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 90, easing: 'ease-out' });
+
+  // The watch: the one thing that travels.
+  if (watch && flies && from.watch) {
+    const to = watch.getBoundingClientRect();
+    if (to.width > 0 && (Math.abs(to.left - from.watch.left) > 1 || Math.abs(to.top - from.watch.top) > 1)) {
+      watch.style.zIndex = '8';
+      play(watch, [
+        { transformOrigin: '0 0', transform: `translate(${(from.watch.left - to.left) / k}px, ${(from.watch.top - to.top) / k}px) scale(${from.watch.width / to.width})` },
+        { transformOrigin: '0 0', transform: 'none' },
+      ], { duration: FLY, easing: MOVE });
+    }
+  }
+
+  const done = (): void => { ghost?.remove(); if (watch) watch.style.zIndex = ''; };
+  const t = window.setTimeout(done, FLY + 60);
+  return () => { window.clearTimeout(t); anims.forEach((a) => a.cancel()); done(); };
+}

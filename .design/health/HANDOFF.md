@@ -61,15 +61,20 @@ Shared and main:
 - `npm run typecheck` (0 errors), `npx vitest run` (359 files green at the last full run), `npm run build`.
 - Health tests: `tests/unit/shared/health.meaning.test.ts`, `health.window.test.ts`, `health.analytics.test.ts`, `tests/unit/sys/health.cli.test.ts`, `window.commands.test.ts`, `tests/unit/main/health.google.test.ts`.
 
-## Open bugs and requests from the owner (in order of their last messages; do these next)
+## Open bugs and requests from the owner
 
-1. **Opened card in the wrong place on a zoomed Free canvas** (it started half-way down and ran past the right edge, so × was hidden). Fixed in the last commit by dividing screen rectangles by the zoom `k = rootRect.width / root.offsetWidth` in `geometry()`. **Verify** in Free canvas at 150% zoom.
-2. **A click outside did not close the open card.** Fixed with a capture `pointerdown` listener (`overRef`). **Verify.**
-3. **Today: the date row's rule hit the cards** (no gap). Fixed with `.hw-range + .hw-body { padding-top: 12px }`. **Verify** in Today and Patterns.
-4. **Overhaul the chart hover** (owner: "the pop-up is following me all around ... clipping on the edge ... too big ... I don't like it"). Wanted instead: pointing at a chart puts **a point on the line or bar under the cursor** (snapped to the nearest data point), and a **small value that changes in place** (for example in the chart's header row, or a tiny label beside the point that never leaves the plot). No big floating box following the mouse. It applies to every chart (`useTip` in `V4Charts.tsx`): LiveChart, WorkChart, DayRibbon, WeekMap, UsualChart, SleepBars. It must never clip at the window's edge.
-5. **The 14 / 30 / 90 days row looks bad.** Redesign it. Probably one segmented control in the app's own style (like the header's `kw-views`), placed with the sessions count, not three loose pills.
-6. **The Now ↔ Today transition is still not smooth.** The last commit flies the watch from the Now strip into the header (FLIP in `switchView` + a `useLayoutEffect` on `view`) and fades the body in, but the strip (84 px) vanishes at once and everything below jumps. The owner wants one smooth motion: the strip should collapse while the watch shrinks into the header, and the content should move up with it (animate the height or use a shared transform). The previous attempt was never seen running, because the preview tab could not run animations. Check it in the **front** tab or in Electron (`npm run dev`).
-7. The owner said recent updates introduced many bugs. **After every change, walk every view at all four sizes, open every card, and click away.**
+Done on 2026-12-11 (second session), checked in a background preview tab:
+1. Opened card on a zoomed Free canvas (155%): sits inside the body, × visible. Verified.
+2. A click outside closes the open card (in the window and on the canvas); a click inside keeps it; its own card toggles it. Verified.
+3. Gap under the time row: 12 px in Today and Patterns. Verified.
+4. Chart hover overhauled (`ChartPane` + `useSpot` in `V4Charts.tsx`): no floating box. Pointing snaps a point onto the mark (dot on the line, ring on a map cell, a box round a ribbon block, the other sleep bars dimmed) and the panel's header shows the value in place of its key. Hidden in panels under 290 px wide (the sleep switch panel), where the bars carry their words anyway.
+5. Range row: "Last 30 days · N sessions with your watch" on the left, the app's segmented switch (`kw-views`, 14d / 30d / 90d, as in Analytics) on the right.
+6. View switch rebuilt twice. The owner found the sliding/folding version "too much movement". Now only the watch travels (strip <-> header); the header keeps the watch's slot in Now (`.hw-hslot`), so the name never moves; the old top row is a picture gone in 0.1 s, the new row and content fade in on the spot (`viewMotion.ts`). Frames checked by pausing the animations; **not yet seen running in the front tab or Electron**.
+7. Walked: all three views at 540x700, 430x474, 900x620 and 430x300, every card opened and closed by a click outside; nothing overflows or scrolls. Fixed on the way: the Best hours card scrolled 19 px at 430x300; the week map's rows were squeezed at 430x300 (now 7 readable rows, best-hours line left to its card).
+
+Testing tip: background tabs throttle timers and never advance animations: finish them (`document.getAnimations().forEach(a => a.finish())`) before measuring.
+
+Side sessions started for the owner's study-coach idea (see memory `project-study-coach-engine`): health-research, coach-engine, analytics-cli. Each stops for the owner's OK.
 
 ## Still owed before merge (Workflow A in AGENTS.md)
 

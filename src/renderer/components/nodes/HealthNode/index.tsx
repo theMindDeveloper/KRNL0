@@ -23,9 +23,10 @@ import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { AirStill } from './AirStill';
 import { AirHead, lightOf } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
-import { DayRibbon, LiveChart, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
+import { ChartPane, DayRibbon, LiveChart, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
 import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
+import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
 import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
@@ -137,26 +138,16 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // the view changing closes what is open
   useEffect(() => { setOpen(null); }, [view]);
 
-  // Switching between Now and the other views, the watch flies between the Now
-  // strip (big) and the header (small): it is measured before the switch and
-  // played from there to its new place (transform only; still under reduced motion).
-  const watchFrom = useRef<DOMRect | null>(null);
-  const findWatch = (): HTMLElement | null => rootRef.current?.querySelector<HTMLElement>('.hw-strip-air, .hw-hwatch .hw-head-air') ?? null;
-  const switchView = useCallback((v: HealthView) => { watchFrom.current = findWatch()?.getBoundingClientRect() ?? null; set({ view: v }); }, [set]);
+  // Switching views: only the watch travels (between the Now strip and the
+  // header); everything else fades in place (viewMotion.ts). Nothing moves
+  // under reduced motion.
+  const flipFrom = useRef<FlipSnap | null>(null);
+  const switchView = useCallback((v: HealthView) => { flipFrom.current = rootRef.current ? snapOf(rootRef.current) : null; set({ view: v }); }, [set]);
   useLayoutEffect(() => {
-    const from = watchFrom.current; watchFrom.current = null;
-    const el = findWatch(), root = rootRef.current;
-    if (!from || !el || !root || !from.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const to = el.getBoundingClientRect();
-    if (!to.width || (Math.abs(to.left - from.left) < 1 && Math.abs(to.top - from.top) < 1)) return undefined;
-    const k = root.offsetWidth ? root.getBoundingClientRect().width / root.offsetWidth : 1;
-    el.style.transition = 'none'; el.style.transformOrigin = '0 0'; el.style.zIndex = '8';
-    el.style.transform = `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width})`;
-    void el.offsetWidth;
-    el.style.transition = 'transform 0.55s cubic-bezier(0.23, 1, 0.32, 1)';
-    el.style.transform = '';
-    const t = window.setTimeout(() => { el.style.transition = ''; el.style.transformOrigin = ''; el.style.zIndex = ''; }, 620);
-    return () => window.clearTimeout(t);
+    const from = flipFrom.current; flipFrom.current = null;
+    const root = rootRef.current;
+    if (!from || !root || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    return playSwitch(root, bodyRef.current, from);
   }, [view]);
   // Esc, or a click anywhere outside the open card, closes it
   const overRef = useRef<HTMLElement>(null);
@@ -189,7 +180,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const header = (
     <div className="krnl-node-header kw-head hw-head">
       {view === 'now' && !offline
-        ? <span className={`kw-dot${fresh ? ' hw-live' : ''}`} aria-hidden />
+        ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay(offline ? 'own' : 'device'); }} onMouseDown={stop}
             title={`${device?.model ?? 'Fitbit Air'}: ${agoText(syncedAgo)}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
             <AirHead light={fresh ? 'steady' : 'off'} label={`${device?.model ?? 'Fitbit Air'}, ${fresh ? 'data is fresh' : 'not synced recently'}. Open the device card`} />
@@ -279,8 +270,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
             { id: 'climb', color: 'var(--hw-c-teal)', icon: 'up', label: lv.climbIn === null ? 'Your climb' : lv.climbIn > 0 ? 'Your climb in' : 'Past your climb', value: lv.climbIn === null ? 'None yet' : lv.climbIn > 0 ? `${lv.climbIn} min` : 'Break now', pic: fill(climb ? Math.min(1, lv.elapsed / climb) : 0) },
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
           ])}
-          <div className="hw-pan hw-chartpan hw-p-live"><div className="hw-ph"><b>This session</b><span className="hw-keys"><span className="hw-key"><i />now</span><span className="hw-key"><i className="band" />your usual</span></span></div><LiveChart live={lv} usual={m.usual} climbAt={m.climbAt} /></div>
-          <div className="hw-pan hw-chartpan hw-p-day"><div className="hw-ph"><b>Today so far</b></div><WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} /></div>
+          <ChartPane className="hw-p-live" title={<b>This session</b>} aside={<span className="hw-keys"><span className="hw-key"><i />now</span><span className="hw-key"><i className="band" />your usual</span></span>}>
+            {(read) => <LiveChart live={lv} usual={m.usual} climbAt={m.climbAt} onRead={read} />}
+          </ChartPane>
+          <ChartPane className="hw-p-day" title={<b>Today so far</b>}>
+            {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
+          </ChartPane>
           <div className="hw-coach" data-testid="health-advice">
             <span className="hw-aic"><HIcon name={cur !== null && cur >= 50 ? 'wind' : 'coffee'} size={15} /></span>
             <p><b>{cur === null ? 'Waiting for your watch.' : `${cap(effortOf(cur))}${compare ? `, ${compare}` : ''}.`}</b> {cur !== null && cur >= 50 ? 'A minute of slow breathing usually brings it down.' : lv.climbIn ? `Your effort usually starts climbing at ${climb} min: plan a break in about ${lv.climbIn} minutes.` : climb !== null ? 'You are past your usual climb: a short break now keeps the next block easier.' : 'Your watch syncs every few minutes while you work.'}</p>
@@ -335,8 +330,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'In best hours', value: m.soFar.inBestMin === null ? '–' : hoursText(m.soFar.inBestMin), pic: fill(m.best && m.soFar.inBestMin !== null ? m.soFar.inBestMin / (m.best.to - m.best.from) : 0) },
           { id: 'blocks', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Breaks', value: String(m.soFar.breaks), pic: fill(m.rows.length > 1 ? m.soFar.breaks / (m.rows.length - 1) : 0) },
         ])}
-        <div className="hw-pan hw-chartpan hw-p-work"><div className="hw-ph"><b>Your work, back to back</b><span>{hoursText(m.soFar.workedMin)}</span></div><WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} /></div>
-        <div className="hw-pan hw-chartpan hw-p-ribbon"><div className="hw-ph"><b>Your day</b><span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />best hours</span></span></div><DayRibbon rows={m.rows} best={m.best} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} /></div>
+        <ChartPane className="hw-p-work" title={<b>Your work, back to back</b>} aside={<span>{hoursText(m.soFar.workedMin)}</span>}>
+          {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
+        </ChartPane>
+        <ChartPane className="hw-p-ribbon" title={<b>Your day</b>} aside={<span className="hw-keys"><span className="hw-key"><i className="sleep" />sleep</span><span className="hw-key"><i className="band" />best hours</span></span>}>
+          {(read) => <DayRibbon rows={m.rows} best={m.best} sleep={m.sleepSpans} nowMin={isToday ? nowMin : null} color={color} onRead={read} />}
+        </ChartPane>
         <div className="hw-pan hw-p-list">
           <div className="hw-ph"><b>Sessions</b><span>{m.rows.length} {m.rows.length === 1 ? 'session' : 'sessions'}</span></div>
           <div className="hw-slist">
@@ -357,9 +356,15 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   } else {
     rangeRow = (
       <div className="kw-range hw-range">
-        {[14, 30, 90].map((r) => <button key={r} type="button" className="kw-btn nodrag" aria-pressed={state.rangeDays === r} onClick={(e) => { stop(e); set({ rangeDays: r as HealthNodeState['rangeDays'] }); }}>{r} days</button>)}
+        <span className="kw-range__label">Last {state.rangeDays} days</span>
+        <span className="hw-muted hw-count">{data.report.quality.sessions} {data.report.quality.sessions === 1 ? 'session' : 'sessions'} with your watch</span>
         <span className="kw-sp" />
-        <span className="hw-muted">{data.report.quality.sessions} sessions with the watch on</span>
+        {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
+        <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="health-range">
+          {([14, 30, 90] as const).map((r) => (
+            <button key={r} type="button" aria-pressed={state.rangeDays === r} title={`The last ${r} days`} onClick={(e) => { stop(e); if (state.rangeDays !== r) set({ rangeDays: r }); }} onMouseDown={stop}>{r}d</button>
+          ))}
+        </span>
       </div>
     );
     const top = m.tags[0];
@@ -372,13 +377,18 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           { id: 'tags', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Hardest work', value: top ? cap(top.tag) : '–', pic: meter(top?.load ?? null) },
           { id: 'sleep', color: 'var(--hw-c-peri)', icon: 'moon', label: 'Sleep need', value: m.sleepNeedH !== null ? `${m.sleepNeedH} h+` : '–', pic: fill(m.sleepNeedH ? m.sleepNeedH / 9 : 0) },
         ])}
-        <div className="hw-pan hw-chartpan hw-p-map"><div className="hw-ph"><b>When work is easiest</b><span className="hw-ramp">calm{[0, 1, 2, 3].map((s) => <i key={s} style={{ background: `var(--hw-e${s})` }} />)}very high</span></div><WeekMap grid={m.grid} best={m.best} /></div>
-        <div className="hw-pan hw-chartpan hw-p-small"><div className="hw-ph"><b>Through a session</b></div><UsualChart usual={m.usual} climbAt={m.climbAt} /></div>
-        <div className="hw-pan hw-chartpan hw-p-small hw-p-sw" data-sw={sw}>
-          <div className="hw-ph"><span className="hw-sw nodrag" role="group" aria-label="Show">{([['tags', 'Kind of work'], ['sleep', 'Sleep']] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={sw === v} onClick={(e) => { stop(e); setSw(v); }} onMouseDown={stop}>{l}</button>)}</span></div>
-          {sw === 'tags' ? <TagRows tags={m.tags} color={color} /> : <SleepBars buckets={m.sleep} />}
-        </div>
-        <div className="hw-pan hw-chartpan hw-p-small hw-p-sleep2"><div className="hw-ph"><b>The day after a night of</b></div><SleepBars buckets={m.sleep} /></div>
+        <ChartPane className="hw-p-map" title={<b>When work is easiest</b>} aside={<span className="hw-ramp">calm{[0, 1, 2, 3].map((s) => <i key={s} style={{ background: `var(--hw-e${s})` }} />)}very high</span>}>
+          {(read) => <WeekMap grid={m.grid} best={m.best} onRead={read} />}
+        </ChartPane>
+        <ChartPane className="hw-p-small" title={<b>Through a session</b>}>
+          {(read) => <UsualChart usual={m.usual} climbAt={m.climbAt} onRead={read} />}
+        </ChartPane>
+        <ChartPane className="hw-p-small hw-p-sw" title={<span className="hw-sw nodrag" role="group" aria-label="Show">{([['tags', 'Kind of work'], ['sleep', 'Sleep']] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={sw === v} onClick={(e) => { stop(e); setSw(v); }} onMouseDown={stop}>{l}</button>)}</span>}>
+          {(read) => (sw === 'tags' ? <TagRows tags={m.tags} color={color} /> : <SleepBars buckets={m.sleep} onRead={read} />)}
+        </ChartPane>
+        <ChartPane className="hw-p-small hw-p-sleep2" title={<b>The day after a night of</b>}>
+          {(read) => <SleepBars buckets={m.sleep} onRead={read} />}
+        </ChartPane>
       </div>
     );
   }
