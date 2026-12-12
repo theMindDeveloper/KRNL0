@@ -21,7 +21,11 @@ import { CoachStore } from '../../src/main/coach/store';
 
 const SERVER_DIR = process.env.KRNL0_SERVER_DIR ?? resolve(__dirname, '..', '..', '..', 'krnl0-server');
 const SERVER_BIN = join(SERVER_DIR, 'bin', 'krnl0.js');
-const available = existsSync(join(SERVER_DIR, 'dist', 'cli', 'main.js')) && existsSync(join(SERVER_DIR, 'dist', 'store', 'backup.js'));
+// A server that knows data documents (S16): the one whose backups can purge a document.
+const dataServer = (): boolean => {
+  try { return readdirSync(join(SERVER_DIR, 'dist', 'store')).includes('backup.js') && spawnSync(process.execPath, ['-e', `import('file:///${join(SERVER_DIR, 'dist', 'store', 'backup.js').replace(/\\/g, '/')}').then(m=>process.exit(m.purgeDocFromBackups?0:1))`]).status === 0; } catch { return false; }
+};
+const available = existsSync(join(SERVER_DIR, 'dist', 'cli', 'main.js')) && dataServer();
 const PASSWORD = 'correct horse battery staple';
 const secrets: SecretBox = { available: () => true, seal: (s) => `sealed:${s}`, open: (s) => s.replace(/^sealed:/, '') };
 
