@@ -14,6 +14,9 @@ import { HIcon, type HealthIconName } from './icons';
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 /** Whole minutes, never NaN or negative (a missing value is 0). */
 const whole = (m: number): number => (Number.isFinite(m) && m > 0 ? Math.round(m) : 0);
+/** For the screen reader: "1 hour 6 minutes". */
+const spoken = (m: number): string => { const t = whole(m), h = Math.floor(t / 60), r = t % 60; return [h ? `${h} hour${h === 1 ? '' : 's'}` : '', r || !h ? `${r} minute${r === 1 ? '' : 's'}` : ''].filter(Boolean).join(' '); };
+
 /** Minutes in words, never a clock ("1:04" read as a timer): "45 min", "1 h 5 m", "2 h". */
 export const hm = (m: number): string => { const t = whole(m); if (t < 60) return `${t} min`; const h = Math.floor(t / 60), r = t % 60; return r ? `${h} h ${r} m` : `${h} h`; };
 
@@ -54,13 +57,14 @@ export function TotRing({ minutes: rawMin, due: rawDue }: { minutes: number; due
   const r = 26, C = 2 * Math.PI * r;
   const p = Math.min(1, minutes / due), over = Math.max(0, Math.min(1, (minutes - due) / due));
   return (
-    <span className="hw-tot" role="img" aria-label={`${hm(minutes)} on task; a real break is due after ${due} minutes`} data-testid="health-tot">
+    <span className="hw-tot" role="img" aria-label={`${spoken(minutes)} on task; a real break is due after ${due} minutes`} data-testid="health-tot">
       <svg viewBox="0 0 62 62" aria-hidden>
         <circle className="hw-tot-tr" cx="31" cy="31" r={r} />
         <circle className="hw-tot-pr" cx="31" cy="31" r={r} strokeDasharray={`${(p * C).toFixed(1)} ${C.toFixed(1)}`} />
         {over > 0 && <circle className="hw-tot-ov" cx="31" cy="31" r={r} strokeDasharray={`${Math.max(2, over * C).toFixed(1)} ${C.toFixed(1)}`} />}
       </svg>
-      <span className="hw-tot-lb"><b>{hm(minutes)}</b><span>{minutes >= due ? 'break due' : 'on task'}</span></span>
+      {/* one figure: whole minutes, sized from the ring (health.css), the small words under it */}
+      <span className="hw-tot-lb"><b>{minutes}</b><span>{minutes >= due ? <>break<br />due</> : <>min<br />on task</>}</span></span>
     </span>
   );
 }

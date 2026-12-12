@@ -14,18 +14,27 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const MIN = 60_000;
 
-describe('time on task in words', () => {
-  it('"45 min" under an hour, "1 h 5 m" over, "2 h" on the hour, never a colon', () => {
+describe('time on task: one figure', () => {
+  it('the ring shows whole minutes and "min on task" under them, never hours and minutes or a colon', () => {
+    for (const [m, fig] of [[5, '5'], [66, '66'], [145, '145']] as const) {
+      const { container } = render(<TotRing minutes={m} due={180} />);
+      expect(container.querySelector('.hw-tot-lb b')!.textContent).toBe(fig);
+      expect(container.querySelector('.hw-tot-lb span')!.textContent).toBe('minon task');
+      expect(container.textContent).not.toMatch(/:|\d\s*h\b|\bh\s*\d/);
+      cleanup();
+    }
+  });
+
+  it('says "break due" when due, and speaks hours and minutes to a screen reader', () => {
+    const { container } = render(<TotRing minutes={66} due={60} />);
+    expect(container.querySelector('.hw-tot-lb span')!.textContent).toBe('breakdue');
+    expect(container.querySelector('[data-testid=health-tot]')!.getAttribute('aria-label')).toMatch(/^1 hour 6 minutes on task/);
+  });
+
+  it('elsewhere minutes read in words: "45 min", "1 h 5 m", "2 h"', () => {
     expect(hm(45)).toBe('45 min');
     expect(hm(65)).toBe('1 h 5 m');
     expect(hm(120)).toBe('2 h');
-    for (const m of [0, 9, 64, 65, 125]) {
-      const { container } = render(<TotRing minutes={m} due={90} />);
-      expect(container.textContent).not.toContain(':');
-      cleanup();
-    }
-    const { container } = render(<TotRing minutes={65} due={90} />);
-    expect(container.textContent).toMatch(/1 h 5 m\s*on task/);
   });
 });
 

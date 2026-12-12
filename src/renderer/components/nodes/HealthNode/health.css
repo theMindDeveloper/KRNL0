@@ -403,9 +403,14 @@
 .hw-tot-tr { stroke: var(--paper-3); }
 .hw-tot-pr { stroke: var(--hw-lime-ink); stroke-linecap: round; }
 .hw-tot-ov { stroke: var(--hw-c-coral); stroke-linecap: round; }
-.hw-tot-lb { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
-.hw-tot-lb b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
-.hw-tot-lb span { font-size: 9.5px; color: var(--ink-3); }
+/* One figure (owner, 2026-12-12): whole minutes in tabular figures, sized from the ring itself (cqw = 1% of
+   the ring's width) so three digits keep clear of the stroke at every ring size; the small words go under it
+   on two short lines, and only rings of 56 px and more show them (the label is in the aria text). */
+.hw-tot { container: hwtot / size; }
+.hw-tot-lb { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1.5cqw; }
+.hw-tot-lb b { font-size: 25cqw; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
+.hw-tot-lb span { font-size: 10.5cqw; line-height: 1.08; color: var(--ink-3); }
+@container hwtot (max-width: 56px) { .hw-tot-lb span { display: none; } .hw-tot-lb b { font-size: 28cqw; } }
 /* the coach box in Now: one fixed height in every state; its words step down until they fit (CoachParts FitWords) */
 .hw-cb { --hw-cbh: 72px; height: var(--hw-cbh); flex: none; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 0 12px 0 14px; background: var(--paper-2); border-radius: 14px; min-width: 0; overflow: hidden; }
 .hw-cb-tile { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--c); color: var(--hw-onbright); }
@@ -518,7 +523,7 @@
   .hw-cb { --hw-cbh: 60px; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; } .hw-cb-tile { width: 34px; height: 34px; border-radius: 10px; }
   .hw-cb-lead { font-size: 13.5px; } .hw-cb-sub { font-size: 12px; }
   .hw-rate button { height: 36px; padding: 0 10px; }
-  .hw-tot { width: 50px; height: 50px; } .hw-tot-lb span { display: none; } .hw-tot-lb b { font-size: 13px; }
+  .hw-tot { width: 50px; height: 50px; }
   .hw-idea { padding: 10px 12px; row-gap: 2px; } .hw-idea h2 { font-size: 17px; } .hw-idea p, .hw-idea-ev { display: none; } .hw-idea-acts { margin-top: 6px; }
   .hw-idea .hw-b1, .hw-idea .hw-b2 { height: 30px; }
   .hw-rule-bars { display: none; } .hw-rule { padding: 8px; } .hw-wcol { height: 30px; }
@@ -527,7 +532,7 @@
   .hw-v-now, .hw-v-idle { grid-template-rows: auto minmax(0, 1fr) auto; }
   .hw-cb { --hw-cbh: 44px; grid-template-columns: minmax(0, 1fr) auto; padding: 0 6px 0 12px; } .hw-cb-tile, .hw-cb-sub { display: none; }
   .hw-b1, .hw-b2 { height: 32px; padding: 0 10px; } .hw-io { width: 32px; padding: 0; } .hw-rate button { height: 32px; padding: 0 9px; } .hw-rate button span { display: none; }
-  .hw-tot { width: 38px; height: 38px; } .hw-tot-lb b { font-size: 10px; }
+  .hw-tot { width: 38px; height: 38px; }
   .hw-idea { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 6px 6px 6px 12px; } .hw-idea-eb { display: none; } .hw-idea h2 { font-size: 14px; grid-row: 1; }
   .hw-idea-acts { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; } .hw-idea-acts .hw-b2 { display: none; }
   .hw-cpan { grid-template-rows: 30px minmax(0, 1fr); }
