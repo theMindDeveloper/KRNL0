@@ -587,27 +587,24 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 @media (prefers-reduced-motion: reduce) { .kw-sec > :not(.kw-stats), .kw-sec .kw-stat > :not(.kw-stat__ic) { animation: none; } }
 
 /* ── The stat card: Analytics and Health draw their cards with these rules only ──
-   (owner, 2026-12-12: "embed the icon into the card"; "the space left for things that are not always
-   showing reads as huge gaps"; the faint set-in glyph was "ugly"). The icon sits in a solid disc of
-   the card's ink in the top right corner, drawn in the card's own colour: bold and quick to read. The label
-   reads at the top; the value sits large at the bottom; a note shows only when there is one. In a
-   row where some card has a note, the others keep its room, so every value sits on one line. The
-   corner is 16px (concentric with the window), 14px above and below, 16px at the sides; the value
-   scales with the card (24px at most), so it is never cut. Four across; two by two below 470px
-   wide; a narrow card keeps room for a two-line label so every section's row is as tall. */
+   KRNL0's own card (owner, 2026-12-12: "create your own"): the number is the picture. It is set in
+   the app's own variable face, Roboto Flex, narrow and heavy like a timer readout, its units small
+   beside the digits (StatValue.tsx). The label reads at the top with its icon at the label's size,
+   in full ink; a note sits beside the number at the bottom right, so no card keeps an empty line.
+   The corner is 16px (concentric with the window), 14px above and below, 16px at the sides; the
+   number scales with the card, so it is never cut. Four across; two by two below 470px wide. */
 .kw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
 .kw-stats[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.kw-stat { container: kwstat / inline-size; position: relative; isolation: isolate; min-width: 0; min-height: 0; margin: 0; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: flex; flex-direction: column; overflow: hidden; text-align: left; font: inherit; }
-.kw-stat > * { flex-shrink: 0; }
-.kw-stat__l { display: block; min-width: 0; min-height: 16px; font-size: 12.5px; font-weight: 550; line-height: 16px; letter-spacing: -.005em; opacity: .8; text-wrap: balance; }
-.kw-stat__ic { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--on, var(--ink-on-bright)); color: var(--c); pointer-events: none; }
-.kw-stat__ic svg { display: block; width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; }
-.kw-stat__l { padding-right: 36px; }
-.kw-stat__v { margin-top: auto; padding-top: 12px; font-size: min(24px, 20cqi); font-weight: 680; letter-spacing: -.025em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.kw-stat__v small { font-size: .56em; font-weight: 550; letter-spacing: 0; opacity: .75; }
-.kw-stat__c { display: flex; align-items: center; gap: 3px; height: 16px; margin-top: 4px; font-size: 11.5px; font-weight: 500; line-height: 16px; opacity: .74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kw-stat { container: kwstat / inline-size; position: relative; min-width: 0; min-height: 0; margin: 0; padding: 13px 16px 12px; border: 0; border-radius: 16px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(10px, 1fr) auto; column-gap: 7px; overflow: hidden; text-align: left; font: inherit; }
+.kw-stat__ic { grid-area: 1 / 1; align-self: center; width: 15px; height: 15px; display: grid; place-items: center; }
+.kw-stat__ic svg { display: block; width: 15px; height: 15px; stroke: currentColor; stroke-width: 2.3; }
+.kw-stat__l { grid-area: 1 / 2 / 2 / 4; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 16px; text-wrap: balance; }
+.kw-stat__v { grid-area: 3 / 1 / 4 / 3; min-width: 0; align-self: end; font-family: 'Roboto Flex Variable', 'Roboto Flex', var(--font-sans); font-size: min(34px, 25cqi); font-weight: 760; font-stretch: 30%; font-variation-settings: 'wdth' 30, 'opsz' 36; letter-spacing: -.005em; line-height: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kw-stat__v small { font-size: .46em; font-weight: 650; font-stretch: 100%; font-variation-settings: 'wdth' 100; letter-spacing: 0; margin: 0 .14em 0 .06em; opacity: .78; }
+.kw-stat__v small:last-child { margin-right: 0; }
+.kw-stat__c { grid-area: 3 / 3; align-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; max-width: 46cqi; height: 16px; padding-bottom: 2px; font-size: 11.5px; font-weight: 550; line-height: 16px; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kw-stat__c svg { flex: none; }
-.kw-stats:has(.kw-stat__c) > .kw-stat:not(:has(.kw-stat__c)) { padding-bottom: 34px; }
+@container kwstat (width < 150px) { .kw-stat__c { display: none; } .kw-stat__v { grid-column: 1 / 4; } }
 @container kwstat (width < 100px) { .kw-stat__l { min-height: 32px; } }
 button.kw-stat { cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
 button.kw-stat:hover { --m-lit: 1.05; }

@@ -900,11 +900,11 @@
    The cards are window-frame.css's stat cards (.kw-stats, .kw-stat), Analytics' rules, with Analytics'
    breakpoints: two by two below 470px wide, the third line away below 470px wide or 380px tall. Every
    view starts with its card row at the same place; Now's strip sits under it. */
-@container hw (width < 470px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hw-root .hw-card4 > .kw-stat__c { display: none; } .hw-root .kw-stats > .kw-stat { padding-bottom: 14px; } }
-@container hw (height < 380px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } .hw-root .kw-stats > .kw-stat { padding-bottom: 14px; } }
+@container hw (width < 470px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hw-root .hw-card4 > .kw-stat__c { display: none; } }
+@container hw (height < 380px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } }
 .hw-card4 > .kw-stat__c { opacity: 1; }
-.hw-card4 > .kw-stat__c > :is(.hw-pic, .hw-fill) { flex: 1; min-width: 0; }
-.hw-card4 .kw-stat__ic .hw-i { width: 16px; height: 16px; color: inherit; stroke: currentColor; }
+.hw-card4 > .kw-stat__c > :is(.hw-pic, .hw-fill) { flex: none; width: 40px; }
+.hw-card4 .kw-stat__ic .hw-i { width: 15px; height: 15px; color: inherit; stroke: currentColor; }
 .hw-root :is(.hw-v-now, .hw-v-idle) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'cards' 'strip' 'main' 'foot'; }
 .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-cards { grid-area: cards; }
 .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-strip { grid-area: strip; padding-left: 0; padding-right: 4px; }

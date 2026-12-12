@@ -9,6 +9,7 @@
  * one-minute breather. Heart rate, HRV and sleep only feed these answers.
  */
 
+import { StatValue } from '../StatValue';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
@@ -387,7 +388,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <button key={c.id} type="button" className="hw-card4 kw-stat nodrag" data-card={c.id} style={{ ['--c' as string]: fills[i] }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
             onClick={(e) => { stop(e); if (open?.kind === 'card' && open.id === c.id) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
             <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
-            <span className="kw-stat__v">{c.value}</span>
+            <span className="kw-stat__v"><StatValue>{c.value}</StatValue></span>
             {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
           </button>
         ))}

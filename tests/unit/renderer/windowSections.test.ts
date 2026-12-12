@@ -51,12 +51,12 @@ describe('the card palette: no colour twice in a row', () => {
 describe('one card standard', () => {
   it('both windows draw their cards with window-frame.css .kw-stat only', () => {
     // owner, 2026-12-12: corners concentric with the window (30px - 14px inset = 16px), even padding
-    expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative; isolation: isolate;[^}]*padding: 14px 16px;[^}]*border-radius: 16px;/);
-    // the icon: a solid disc of the card's ink in the top right corner, the glyph in the card's colour
-    expect(frame).toMatch(/\.kw-stat__ic \{ position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%;[^}]*color: var\(--c\);/);
-    expect(frame).toContain('font-size: min(24px, 20cqi)');
-    // a note shows only when there is one; the others in its row keep its room
-    expect(frame).toContain('.kw-stats:has(.kw-stat__c) > .kw-stat:not(:has(.kw-stat__c)) { padding-bottom: 34px; }');
+    // KRNL0's own card: the number set narrow and heavy in Roboto Flex, its units small beside it
+    expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative;[^}]*border-radius: 16px;[^}]*display: grid;/);
+    expect(frame).toMatch(/\.kw-stat__v \{[^}]*font-stretch: 30%;[^}]*font-variation-settings: 'wdth' 30/);
+    expect(read('components/nodes/StatValue.tsx')).toContain("import '@fontsource-variable/roboto-flex/wdth.css';");
+    // the note sits beside the number, so no card keeps an empty line
+    expect(frame).toMatch(/\.kw-stat__c \{ grid-area: 3 \/ 3;/);
     expect(anKit).toContain('{!compact && (c.change || c.note) && <span className="kw-stat__c">');
     expect(hwTsx).toContain('{c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}');
     expect(anKit).toContain('className="an-cards kw-stats"');
