@@ -43,7 +43,7 @@
 .hw-head .kw-dot.hw-live { background: var(--acid-ink, var(--acid)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acid-ink, var(--acid)) 22%, transparent); }
 .hw-range .kw-btn[aria-pressed='true'] { background: var(--paper-3); color: var(--ink); font-weight: 600; }
 /* Patterns' range row: what it covers on the left, the range switch on the right (the Analytics window's switch) */
-.hw-range .hw-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hw-range .hw-count { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* block, not flex: the space before "with your watch" stays */
 @container (max-width: 520px) { .hw-range .hw-demo { display: none; } }
 .hw-muted { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
 .hw-empty { margin: 0; padding: 10px 12px; color: var(--ink-3); font-size: 13px; }
