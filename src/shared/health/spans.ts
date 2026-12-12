@@ -40,9 +40,17 @@ export function joinBlocks(spans: readonly WorkSpan[], gapMin = BLOCK_GAP_MIN, l
   return [...out, ...spans.filter((s) => s.kind !== 'work')].sort((a, b) => a.start - b.start);
 }
 
-/** Minutes of the work spans inside [from, to) (a span over midnight counts only its part in the day). */
+/**
+ * Minutes of work inside [from, to): the union of the work spans, so time
+ * logged twice (a timer and the same hour logged by hand, or a duplicate)
+ * counts once (F74), and a span over midnight counts only its part in the day.
+ */
 export function workMinutesIn(spans: readonly WorkSpan[], from: number, to: number): number {
-  let ms = 0;
-  for (const s of spans) if (s.kind === 'work') ms += Math.max(0, Math.min(s.end, to) - Math.max(s.start, from));
+  const parts = spans.filter((s) => s.kind === 'work').map((s) => [Math.max(s.start, from), Math.min(s.end, to)] as const).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  let ms = 0, a = -Infinity, b = -Infinity;
+  for (const [s, e] of parts) {
+    if (s > b) { if (b > a) ms += b - a; a = s; b = e; } else b = Math.max(b, e);
+  }
+  if (b > a) ms += b - a;
   return ms / 60_000;
 }

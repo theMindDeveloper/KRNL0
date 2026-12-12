@@ -32,3 +32,13 @@ export function pausedOf(state: unknown): { label: string; minutes: number } | n
   const ms = (Number(p.sessionWorkSec) || 0) * 1000 + (Number(p.pausedElapsedMs) || 0);
   return { label: p.label || 'Work', minutes: Math.max(0, Math.round(ms / 60_000)) };
 }
+
+/** F76: the timer on a pomodoro break, as Now shows it (minutes left, never below 0), or null. */
+export function breakOf(state: unknown, now: number): { leftMin: number } | null {
+  const p = state as { status?: string; startedAt?: string | null; breakMin?: number } | null | undefined;
+  if (!p || p.status !== 'break' || !p.startedAt) return null;
+  const start = Date.parse(p.startedAt);
+  const len = Number(p.breakMin) || 0;
+  if (!Number.isFinite(start)) return { leftMin: 0 };
+  return { leftMin: Math.max(0, Math.ceil(len - (now - start) / 60_000)) };
+}

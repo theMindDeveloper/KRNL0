@@ -27,7 +27,7 @@ import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, 
 import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
-import { pausedOf, useLiveSession } from './useLiveSession';
+import { breakOf, pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing, useStretchMinutes } from './CoachParts';
@@ -88,6 +88,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // F70: a paused timer is not "no session": Now says so, with the block's minutes (its work is in the time log)
   const pausedLabel = useBoardStore((s) => pausedOf(s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state)?.label ?? null);
   const pausedMin = useBoardStore((s) => pausedOf(s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state)?.minutes ?? 0);
+  // F76: on a pomodoro break Now says so, with minutes left (a tick each 20 s while the break runs)
+  const breakStarted = useBoardStore((s) => { const p = s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state as { status?: string; startedAt?: string | null } | undefined; return p?.status === 'break' ? p.startedAt ?? '' : null; });
+  const [breakTick, setBreakTick] = useState(0);
+  useEffect(() => { if (breakStarted === null) return undefined; const t = window.setInterval(() => setBreakTick((x) => x + 1), 20_000); return () => window.clearInterval(t); }, [breakStarted]);
+  const breakLeft = useMemo(() => (breakStarted === null ? null : breakOf(useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state, Date.now())?.leftMin ?? 0), [breakStarted, breakTick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Decision 75: the study coach (its answers go through `krnl coach …`)
   const coach = useCoach(liveIn, view === 'coach');
   const { data, unavailable, reload } = useHealthData(view === 'now' ? today : date, state.rangeDays, liveIn);
@@ -130,6 +135,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   useEffect(() => { if (sync?.running) setErrSeen(false); }, [sync?.running]);
   useEffect(() => { if (overlay === 'device') setErrSeen(true); }, [overlay]);
   // "Start a session" starts the timer, or resumes it when it is paused or on a break
+  // F75: "Still working?" Stop ends the running block as the timer's own Stop does
+  const stopTimer = useCallback(() => {
+    const pomo = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother);
+    if (pomo) void makeCommandHandler(pomo.id)('pomo.stop');
+  }, []);
   const startTimer = useCallback(() => {
     const pomo = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'pomo' && n.isMother);
     if (!pomo) { setNote('There is no timer on this board to start.'); return; }
@@ -379,16 +389,19 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <ChartPane className="hw-p-day" title={<b>Today so far</b>}>
             {(read) => <WorkChart rows={m.rows} color={color} liveId={LIVE_ID} onOpen={(id) => { setSessId(id); setOverlay('session'); }} onRead={read} />}
           </ChartPane>
-          <CoachBox out={coach.out} stretch={lv.stretch} breakAfter={m.breakAfter} act={coach.act} onNote={setNote} onOpenCoach={() => switchView('coach')} onBreathe={(el) => openOver({ kind: 'breathe' }, el)} />
+          {lv.forgotten && liveIn && !keptRunning.has(liveIn.start) ? <ForgottenBox minutes={lv.elapsed} onStop={stopTimer} onKeep={() => { keptRunning.add(liveIn.start); setNote('Keep going: the timer runs on.'); }} /> : <CoachBox out={coach.out} stretch={lv.stretch} breakAfter={m.breakAfter} act={coach.act} onNote={setNote} onOpenCoach={() => switchView('coach')} onBreathe={(el) => openOver({ kind: 'breathe' }, el)} />}
         </div>
       );
     } else {
       const last = m.rows[m.rows.length - 1];
       const since = last ? Math.max(0, nowMin - last.to) : null;
       // the battery lives in the device card and the header's tooltip; the strip keeps room for the heart rate
+      const lastBlock = m.rows[m.rows.length - 1];
       rangeRow = pausedLabel !== null
         ? strip(fresh ? 'dim' : 'off', <>Paused · {pausedLabel}</>, `${pausedMin} min in this block · saved`, null)
-        : strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
+        : breakLeft !== null
+          ? strip(fresh ? 'dim' : 'off', <>On a break · {breakLeft} min left</>, lastBlock ? `after ${lastBlock.name}, ${Math.max(0, lastBlock.to - lastBlock.from)} min` : 'Breathe, stretch, look away', null)
+          : strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
       body = (
         <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>
           {cardRow([
@@ -400,7 +413,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <div className="hw-pan hw-next">
             <div className="hw-ph"><b>Your next block</b></div>
             <div className="hw-idle">
-              {pausedLabel !== null
+              {breakLeft !== null
+                ? <><h2>On a break</h2>
+                  <p>{breakLeft > 0 ? `${breakLeft} minutes left. ` : 'The break is over. '}Away from the screen is the break that helps most.</p>
+                  <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Back to work</button></>
+                : pausedLabel !== null
                 ? <><h2>Paused</h2>
                   <p>Your {pausedMin} minutes on {pausedLabel} are saved. Resume when you are back: a pause under 5 minutes is not a real break.</p>
                   <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Resume</button></>
@@ -627,6 +644,24 @@ export function MidEllipsis({ text }: { text: string }): JSX.Element {
   const at = text.lastIndexOf('@');
   const cut = at > 0 ? at : Math.max(0, text.length - 8);
   return <span className="hw-mid"><span className="hw-mid-a">{text.slice(0, cut)}</span><span className="hw-mid-b">{text.slice(cut)}</span></span>;
+}
+
+/** F75: sessions whose "Still working?" was answered Keep (this app run). */
+const keptRunning = new Set<number>();
+
+/** F75: a timer past 4 h without a break: one quiet question in the coach box's place, never a vanished session. */
+function ForgottenBox({ minutes, onStop, onKeep }: { minutes: number; onStop: () => void; onKeep: () => void }): JSX.Element {
+  const h = Math.floor(minutes / 60);
+  return (
+    <div className="hw-cb" data-state="forgotten" data-testid="health-forgotten">
+      <span className="hw-cb-tile" style={{ ['--c' as string]: 'var(--hw-c-sand)' }}><HIcon name="clock" size={18} /></span>
+      <span className="hw-cbx"><span className="hw-cb-lead">Still working?</span><span className="hw-cb-sub">The timer has run {h} h without a break.</span></span>
+      <span className="hw-cb-acts">
+        <button type="button" className="hw-b2 nodrag" onClick={(e) => { e.stopPropagation(); onKeep(); }} onMouseDown={(e) => e.stopPropagation()}>Keep</button>
+        <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-sand)' }} onClick={(e) => { e.stopPropagation(); onStop(); }} onMouseDown={(e) => e.stopPropagation()}>Stop</button>
+      </span>
+    </div>
+  );
 }
 
 /** F66: the device card's word for live heart rate. */

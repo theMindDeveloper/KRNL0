@@ -73,7 +73,8 @@ export function healthDayDetail(_boardPath: string, date: string, loaded: Loaded
  * logged work span that ended inside it.
  */
 export function liveSpanOf(live: LiveSpanInput | null, logged: readonly WorkSpan[], now: number): WorkSpan | null {
-  if (!live || !(live.start < now) || now - live.start >= 12 * 3_600_000) return null;
+  // F75: a timer left running stays a running session (Now asks "Still working?"), up to a week
+  if (!live || !(live.start < now) || now - live.start >= 7 * 86_400_000) return null;
   let start = live.start;
   for (const s of logged) if (s.kind === 'work' && s.end > start && s.end <= now) start = s.end;
   if (!(start < now)) return null;

@@ -54,6 +54,8 @@ export interface SessionScore {
   coverage: number;
   stillMinutes: number;
   status: 'scored' | 'insufficient' | 'no-baseline';
+  /** F75: longer than FORGOTTEN_MIN: a timer left running, not scored. */
+  forgotten?: true;
   /** 0–100 from bpm over your calm baseline (loadOf). */
   load: number | null;
   /** Share (0–100) of your calm minutes below this session's median still heart rate. */
@@ -84,6 +86,14 @@ function stillVals(s: MinuteSeries, still: Uint8Array, a: number, b: number, ski
   for (let i = Math.max(0, a); i < Math.min(s.length, b); i++) if (still[i] && !skip?.[i]) out.push(s.hr[i]!);
   return out;
 }
+
+/**
+ * F75: a work span longer than this without a break is a timer left running:
+ * it counts in Focused (as Analytics counts it) but is left out of effort
+ * scoring, the usual stretch, break nudges and the coach. One rule for all
+ * (the coach's forgottenTimerMin is this number).
+ */
+export const FORGOTTEN_MIN = 240;
 
 /** The running timer's span (the Health window's Now) carries this id. */
 export const LIVE_SPAN_ID = 'live';
@@ -125,6 +135,8 @@ export function scoreSession(
     baselineHr: bl ? round(bl.center, 1) : null,
   };
   const empty = { load: null, abovePct: null, z: null, band: null, medianHr: null, elevation: null, peak: null, drift: null, warmup: null, recovery: null };
+  // F75: a timer left running is not scored (hours of sitting would read as one long session)
+  if (minutes > FORGOTTEN_MIN) return { ...base, ...empty, status: 'insufficient', forgotten: true, bins: [] };
 
   // 5-minute bins (also for unscored sessions: the window can still draw them).
   const bins: SessionBin[] = [];

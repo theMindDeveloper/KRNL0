@@ -351,6 +351,15 @@ export function installPreviewBridge(): void {
     const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
     if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'running', startedAt: new Date(Date.now() - 42 * 60_000).toISOString(), label: 'Exam practice', sessionWorkSec: 0 };
   }
+  // `?pomo=long`: a timer left running for 5 h (F75); `?pomo=break`: on a 5-minute break for 2 minutes (F76)
+  if (new URLSearchParams(location.search).get('pomo') === 'long') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'running', startedAt: new Date(Date.now() - 300 * 60_000).toISOString(), label: 'Exam practice', sessionWorkSec: 0 };
+  }
+  if (new URLSearchParams(location.search).get('pomo') === 'break') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'break', startedAt: new Date(Date.now() - 2 * 60_000).toISOString(), breakMin: 5, label: 'Exam practice' };
+  }
   // `?mode=easy` — show the board in Easy mode (render checks).
   if (new URLSearchParams(location.search).get('mode') === 'easy') (board as Json)['uiMode'] = 'easy';
   const noop = async () => {};

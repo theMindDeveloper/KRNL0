@@ -56,6 +56,8 @@ function sc03(c: Ctx): KindResult {
   // the running stretch: back over gaps under 5 minutes (the Health window's rule, short blocks and midnight included)
   const start = runningStretchStart(c.work, run.start);
   const minutes = (c.now - start) / MIN;
+  // F75: a block past the forgotten-timer limit is a timer left running: Now asks about it, no break nudge
+  if ((c.now - run.start) / MIN > P('forgottenTimerMin')) return silent(k, 'not-applicable', 'the timer looks left running');
   const usual = c.usual.stretchMin;
   const threshold = c.usual.breakAfter;
   if (minutes < threshold) return silent(k, 'threshold', `stretch ${Math.round(minutes)} of ${threshold} min`);

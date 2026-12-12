@@ -4303,3 +4303,16 @@ Typecheck clean; all tests pass (354 files).
 - The header keeps four readable views (icons with names in tooltip and label at 460 px and under), sync and settings at every width down to the 240 px minimum; the name gives way first.
 - The device card and the other cards over the window stay inside it at every size: bounded track, values wrap under their labels, the email is cut in the middle, the buttons stack when narrow, the card scrolls only when it cannot fit (last row reachable).
 - The narrowest windows (under 280 px, down to 240): the day row's "Today" gives way while today is shown, a range row with its own switch drops its label, row labels may take two lines, chart keys wrap under their titles, the coach box keeps this week's block length, the Now strip's watch is smaller; short plots draw a compact chart instead of an empty pane. Walked every view at 240x392 to 900x620: nothing cut or past the edge.
+
+## [2026-12-12] — Health: files that survive a bad write, time counted once, a timer left running, breaks (health-biometrics F73-F77)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{store,service,report}.ts`, `src/shared/health/{types,spans,session,meaning}.ts`, `src/shared/coach/{params,kinds}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts}`, `src/renderer/dev/previewBridge.ts`, tests (`health.edgeCases`, `health.google`)
+
+**Summary:**
+- An unreadable health file is moved aside, never written over; state.json and daily.json come back from a last-good `.bak`; with no copy, the state is rebuilt and confirmed from the sealed sign-in, nights and unreadable minute days are read again from Google on the next sync (a half-written daily.json used to turn 71 nights into 1).
+- Focused is the union of work time (no double count for overlaps or duplicates); sub-minute and future spans make no rows.
+- One 4-hour "timer left running" rule for Health and the coach: counted in Focused, not scored, no stretch, no nudge; Now asks "Still working?" (Keep / Stop) and no longer drops the session after 12 h.
+- Now shows "On a break · N min left" during a pomodoro break. Stopwatch mode tested like pomodoro mode.
+

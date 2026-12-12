@@ -102,6 +102,11 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F70 | **What you worked is what Health counts** (QA 2026-12-12). **Blocks:** work spans of the same task less than 3 minutes apart (a pause) are one block (`joinBlocks`, the coach's `blockGapMin`) for scoring, the day's rows and the session list. **Focused** is the time log's work minutes in the day, short blocks and the part of a block over midnight included (a block from 23:50 counts its minutes after 00:00 today); only effort scoring needs 10 minutes, and a shorter block shows as a row "too short to score". **The running timer** is sent from its current segment, and the live span never starts before logged work it would overlap, so nothing is counted twice; Now follows it from its first minute (`anyLength`). **A pause records the work at once** (the timer's `pauseRecordId`; resume, stop, break and cancel use that record, discard removes it), so the Clock, Calendar, Analytics and Health see it during the pause, and Now shows "Paused · task" with the block's minutes and Resume instead of the idle view. **Time on task** is one rule (`runningStretchStart`: the time log's work spans of any length, gaps under 5 minutes, across midnight) for Now's ring, cards, break countdown and the coach's SC-03; the ring counts on by itself between reloads; no number in Now can show NaN. |
 | F71 | **Syncs whatever window is open.** While the timer runs, AutoSync syncs every 5 minutes whether or not the Health window is open (the window reports the timer app-wide); the 15-minute timed sync skips a tick when a sync started less than 2 minutes before. |
 | F72 | **The device card fits a short window.** At 360 px high and below (430 × 300) the card drops Stage (the watch picture it colours is hidden there), the sync time (it is in the sync button's hover) and the account, so it never scrolls. The Coach view's lists may scroll inside their panel as they grow; the last item is always fully reachable. |
+| F73 | **Health files are never lost to a bad write** (QA 2026-12-12). A file that is there but unreadable is told apart from a missing one: it is moved aside (`daily.corrupt-<ts>.json`), never written over. `state.json` and `daily.json` keep a last-good `.bak`, written with every save, and come back from it. With no good copy, `state.json` is rebuilt from the files (minutes through the newest minute file) and the app confirms the connection from the sealed sign-in; `daily.json` asks the next sync to read 90 days of nights again. An unreadable minute file is moved aside and its day (within 90 days) is read whole again on the next sync. |
+| F74 | **Time is counted once.** Focused is the union of the work spans, so an hour logged by the timer and by hand, or a duplicated span, counts once. A block under a minute (a Start then Stop) makes no row (its seconds still count); a span ending in the future ends now, and one starting after now makes no row. |
+| F75 | **A timer left running.** One rule (`FORGOTTEN_MIN`, 4 h, the coach's `forgottenTimerMin`): a block longer than that is "timer left running?": it counts in Focused (as Analytics counts it) but is not scored for effort, is no usual stretch, does not carry a stretch, and gets no break nudge. While it runs, Now keeps the session (it no longer vanishes after 12 h) and the coach box asks "Still working? The timer has run N h without a break." with Keep and Stop. |
+| F76 | **A pomodoro break is not "no session".** Now says "On a break · N min left" with the block before it, and Back to work. |
+| F77 | **Stopwatch (observe) mode** starts and ends sessions like pomodoro mode (the session syncs and live heart rate follow the timer's status), and switching task mid-run keeps the stretch going (each task keeps its own row). |
 
 ## Non-Functional Requirements
 
@@ -412,6 +417,24 @@ Feature: The Health window
   Scenario: F72 The device card fits at 430 by 300
     When I open the device card in a 430 by 300 window
     Then it shows battery, heart rate, live heart rate and the assistant without scrolling
+
+  Scenario: F73 A half-written daily.json
+    Given daily.json was cut off while being written
+    Then KRNL0 moves it aside and reads the last good copy, and no night is lost
+    And with no good copy the next sync reads 90 days of nights again
+
+  Scenario: F74 The same hour logged twice
+    Given a timer session 10:00 to 11:00 and the same half hour logged by hand
+    Then Focused says 90 minutes, not 120
+
+  Scenario: F75 A timer left running
+    Given the timer has run 5 hours without a break
+    Then Now asks "Still working?" with Keep and Stop, and the block is not scored for effort
+    And it still counts in Focused
+
+  Scenario: F76 On a break
+    When I take a pomodoro break
+    Then Now says "On a break" with the minutes left
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

@@ -10,13 +10,15 @@ export interface Param {
   what: string;
 }
 
+import { FORGOTTEN_MIN } from '../health/session';
+
 const p = (value: number, unit: string, source: string, what: string): Param => ({ value, unit, source, what });
 
 export const COACH_PARAMS = {
   // Clean history and blocks (F2, F3, F5)
   blockGapMin: p(3, 'min', 'product default', 'A pause shorter than this does not split a block'),
   stretchGapMin: p(5, 'min', 'R SC-03', 'A gap shorter than this does not end a stretch (no real break)'),
-  forgottenTimerMin: p(240, 'min', 'product default', 'A work span longer than this is a timer left running and is left out'),
+  forgottenTimerMin: p(FORGOTTEN_MIN, 'min', 'product default', 'A work span longer than this is a timer left running and is left out'),
   workingDayMin: p(30, 'min', 'product default', 'A working day has at least this much work'),
   stoppedEarlyShare: p(0.8, 'share', 'R SC-02', 'A block ending before this share of its length stopped early'),
   skippedBreakMin: p(2, 'min', 'R SC-02', 'A break shorter than this after a finished block was skipped'),

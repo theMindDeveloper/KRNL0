@@ -6,7 +6,7 @@
 import type { HealthReport } from './engine';
 import type { Readiness } from './readiness';
 import type { SessionScore } from './session';
-import { LIVE_SPAN_ID, loadOf } from './session';
+import { FORGOTTEN_MIN, LIVE_SPAN_ID, loadOf } from './session';
 import { mean, median, quantile } from './stats';
 import type { DailyFile, WorkSpan } from './types';
 import { joinBlocks, workMinutesIn } from './spans';
@@ -125,6 +125,8 @@ export interface LiveSession {
   stretch: number;
   /** When that stretch began (ms), so the ring can count on between reloads. */
   stretchFrom: number;
+  /** F75: the block has run past the forgotten-timer limit (4 h): Now asks "Still working?". */
+  forgotten?: boolean;
   /** Minutes until a real break is due (0 = now). */
   breakIn: number;
   /** Minutes since the newest heart-rate minute. */
@@ -288,6 +290,7 @@ export function stretchesOf(sessions: readonly StretchSpan[]): { stretches: numb
     if (s.id === LIVE_ID) continue;
     const a = Date.parse(s.start), b = Date.parse(s.end);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+    if ((b - a) / 60_000 > FORGOTTEN_MIN) continue; // F75: a timer left running is not a stretch
     const k = localYmdOf(s.start);
     byDay.set(k, [...(byDay.get(k) ?? []), [a, b]]);
   }
@@ -311,7 +314,8 @@ export function stretchesOf(sessions: readonly StretchSpan[]): { stretches: numb
  * One rule for Now's ring and cards and the coach's break nudge (SC-03).
  */
 export function runningStretchStart(work: ReadonlyArray<{ start: number; end: number }>, runningStart: number, gapMin = BREAK_GAP): number {
-  const spans = work.filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start && s.start < runningStart).slice().sort((a, b) => b.end - a.end);
+  // F75: a span past the forgotten-timer limit is a timer left running, not work that runs into this stretch
+  const spans = work.filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start && s.start < runningStart && (s.end - s.start) / 60_000 <= FORGOTTEN_MIN).slice().sort((a, b) => b.end - a.end);
   let start = runningStart;
   for (const s of spans) {
     if (s.end > start) { start = Math.min(start, s.start); continue; } // overlaps the stretch
@@ -377,7 +381,9 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   // F70: with the time log's spans, the day's rows are its blocks (paused pieces joined, short ones too,
   // the part of a block over midnight that falls in the day), each with its score when it has one
   const rows: SessionRow[] = spans
-    ? joinBlocks(spans).filter((b) => b.kind === 'work' && b.end > dayStart && b.start < dayEnd).map((b) => {
+    // F74: a block under a minute (a Start then Stop) is no row (Focused still counts its seconds);
+    // a span ending in the future (a clock change) ends now, one starting after now is no row
+    ? joinBlocks(spans).filter((b) => b.kind === 'work' && b.end > dayStart && b.start < dayEnd && b.start < now && Math.min(b.end, now) - b.start >= 60_000).map((b) => {
       const sc = report.sessions.find((s) => s.id === b.id);
       const from = Math.max(0, Math.round((b.start - dayStart) / 60_000)), to = Math.min(1440, Math.round((Math.min(b.end, now) - dayStart) / 60_000));
       if (sc) return { ...rowOf(sc), from, to };
@@ -460,6 +466,7 @@ export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfte
     now: last >= 0 ? trace[last]! : null,
     before: last >= 2 ? trace[last - 2] ?? null : null,
     ...stretchOf(stretchStart ?? Date.parse(s.start) - before * 60_000, now, breakAfter),
+    ...(elapsed > FORGOTTEN_MIN ? { forgotten: true } : {}),
     dataAgeMin: ageMin,
   };
 }
