@@ -13,13 +13,22 @@ interface PomoLite { status?: string; startedAt?: string | null; sessionWorkSec?
 export function useLiveSession(): LiveSpanInput | null {
   const pomo = useBoardStore((s) => s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state as PomoLite | undefined);
   const board = useBoardStore((s) => s.board);
-  const status = pomo?.status, startedAt = pomo?.startedAt ?? null, worked = pomo?.sessionWorkSec ?? 0, label = pomo?.label ?? '', tag = pomo?.tag ?? null, taskId = pomo?.activeTaskId ?? null;
+  const status = pomo?.status, startedAt = pomo?.startedAt ?? null, label = pomo?.label ?? '', tag = pomo?.tag ?? null, taskId = pomo?.activeTaskId ?? null;
   return useMemo(() => {
     if (status !== 'running' || !startedAt) return null;
     const t = Date.parse(startedAt);
     if (!Number.isFinite(t)) return null;
-    // the session began before its current segment by the work already counted
-    return { start: t - worked * 1000, label, tag: spanTagFor(board, label, tag), taskId };
+    // F70: the current segment only; the work before a pause is in the time log already
+    // (the Health engine joins the pieces into one block), so starting earlier counted it twice
+    return { start: t, label, tag: spanTagFor(board, label, tag), taskId };
     // the board itself only feeds the tag guess: a new label is what matters
-  }, [status, startedAt, worked, label, tag, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status, startedAt, label, tag, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** F70: the paused timer as Now shows it (the block's name and its minutes so far), or null when it is not paused. */
+export function pausedOf(state: unknown): { label: string; minutes: number } | null {
+  const p = state as { status?: string; label?: string; sessionWorkSec?: number; pausedElapsedMs?: number } | null | undefined;
+  if (!p || p.status !== 'paused') return null;
+  const ms = (Number(p.sessionWorkSec) || 0) * 1000 + (Number(p.pausedElapsedMs) || 0);
+  return { label: p.label || 'Work', minutes: Math.max(0, Math.round(ms / 60_000)) };
 }

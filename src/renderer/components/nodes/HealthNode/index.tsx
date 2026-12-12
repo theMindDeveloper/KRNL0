@@ -27,7 +27,7 @@ import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, 
 import { cardDetail, type CardId } from './CardDetail';
 import { useHealthData } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
-import { useLiveSession } from './useLiveSession';
+import { pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, LiveRing } from './CoachParts';
@@ -83,6 +83,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const liveDevice = useLiveHr((s) => s.view.device?.name ?? null);
   const liveSwitch = useLiveHr((s) => s.view.on);
   const liveIn = useLiveSession();
+  // F70: a paused timer is not "no session": Now says so, with the block's minutes (its work is in the time log)
+  const pausedLabel = useBoardStore((s) => pausedOf(s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state)?.label ?? null);
+  const pausedMin = useBoardStore((s) => pausedOf(s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state)?.minutes ?? 0);
   // Decision 75: the study coach (its answers go through `krnl coach …`)
   const coach = useCoach(liveIn, view === 'coach');
   const { data, unavailable, reload } = useHealthData(view === 'now' ? today : date, state.rangeDays, liveIn);
@@ -376,7 +379,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const last = m.rows[m.rows.length - 1];
       const since = last ? Math.max(0, nowMin - last.to) : null;
       // the battery lives in the device card and the header's tooltip; the strip keeps room for the heart rate
-      rangeRow = strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
+      rangeRow = pausedLabel !== null
+        ? strip(fresh ? 'dim' : 'off', <>Paused · {pausedLabel}</>, `${pausedMin} min in this block · saved`, null)
+        : strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
       body = (
         <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>
           {cardRow([
@@ -388,9 +393,13 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <div className="hw-pan hw-next">
             <div className="hw-ph"><b>Your next block</b></div>
             <div className="hw-idle">
-              <h2>Ready when you are</h2>
-              <p>Start the timer and this window follows the session, with your watch's light showing your effort. A real break about every {m.breakAfter} minutes helps.</p>
-              <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Start a session</button>
+              {pausedLabel !== null
+                ? <><h2>Paused</h2>
+                  <p>Your {pausedMin} minutes on {pausedLabel} are saved. Resume when you are back: a pause under 5 minutes is not a real break.</p>
+                  <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Resume</button></>
+                : <><h2>Ready when you are</h2>
+                  <p>Start the timer and this window follows the session, with your watch's light showing your effort. A real break about every {m.breakAfter} minutes helps.</p>
+                  <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); startTimer(); }} onMouseDown={stop}><HIcon name="play" size={14} />Start a session</button></>}
             </div>
           </div>
           <CoachBox out={coach.out} stretch={null} breakAfter={m.breakAfter} act={coach.act} onNote={setNote} onOpenCoach={() => switchView('coach')} onBreathe={(el) => openOver({ kind: 'breathe' }, el)} />
@@ -535,10 +544,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
               ? <span className="hw-seg">{([[true, 'On'], [false, 'Off']] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={liveSwitch === v} onClick={(e) => { stop(e); void api?.healthLive?.(v ? 'on' : 'off'); }}>{label}</button>)}</span>
               : <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-setup-open" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Set up</button>}
           </div>
-          <div className="hw-line"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
-          {data.state.account && <div className="hw-line"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
+          <div className="hw-line hw-line-synced"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
+          {data.state.account && <div className="hw-line hw-line-account"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
           <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>
-          <div className="hw-line"><HIcon name="layers" /><span>Stage</span><span className="hw-seg">{(['lime', 'dark'] as const).map((s) => <button key={s} type="button" aria-pressed={state.stage === s} onClick={(e) => { stop(e); set({ stage: s }); }}>{cap(s)}</button>)}</span></div>
+          <div className="hw-line hw-line-stage"><HIcon name="layers" /><span>Stage</span><span className="hw-seg">{(['lime', 'dark'] as const).map((s) => <button key={s} type="button" aria-pressed={state.stage === s} onClick={(e) => { stop(e); set({ stage: s }); }}>{cap(s)}</button>)}</span></div>
         </div>
         {connected
           ? <div className="hw-pair"><button type="button" className="hw-go nodrag" data-sync={syncLook} aria-busy={!!sync?.running} onClick={(e) => { stop(e); startSync(); }}><HIcon name={syncLook === 'ok' ? 'check' : 'sync'} size={15} />{sync?.running ? 'Syncing…' : syncLook === 'ok' ? 'Synced' : 'Sync now'}</button><button type="button" className="hw-quiet hw-danger nodrag" onClick={(e) => { stop(e); void run(api?.healthDisconnect?.()); setOverlay(null); }}>Disconnect</button></div>

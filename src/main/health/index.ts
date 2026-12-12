@@ -81,8 +81,7 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
     const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localYMD(new Date());
     const r = [14, 30, 90].includes(Number(rangeDays)) ? Number(rangeDays) : 30;
     const live = liveOf(liveIn);
-    // While a session runs, the window wants fresher data: sync every 5 minutes instead of 15.
-    if (live) { const st = new HealthStore(healthDirOf(deps.boardPath())).readState(); const last = st.lastSyncAt ? Date.parse(st.lastSyncAt) : 0; if (st.connected && Date.now() - last > 5 * 60_000) void svc.sync().catch(() => undefined); }
+    // (F71: the 5-minute sync while a session runs lives in AutoSync now, window open or not)
     const key = `${deps.boardPath()}|${d}|${r}|${stampOf(deps.boardPath())}|${live ? `${live.start}|${Math.floor(Date.now() / 60_000)}` : ''}`;
     const hit = windowCache.get(key);
     if (hit && Date.now() - hit.at < 5 * 60_000) return hit.data;
@@ -124,7 +123,7 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
     return typeof reason === 'string' && (ok as string[]).includes(reason) ? auto.trigger(reason as AutoSyncReason) : 'ignored';
   });
   app.on('browser-window-focus', () => { auto.trigger('focus'); });
-  initLiveHr(svc, deps.boardPath);
+  initLiveHr(svc, deps.boardPath, (running) => auto.setRunning(running));
   setHealth(service);
   service.start();
   return service;
@@ -143,7 +142,7 @@ function deviceOf(v: unknown): LiveDevice | null {
   return typeof o['id'] === 'string' && o['id'] && typeof o['name'] === 'string' ? { id: o['id'].slice(0, 80), name: o['name'].slice(0, 80) } : null;
 }
 
-function initLiveHr(svc: HealthService, boardPath: () => string): void {
+function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (running: boolean) => void): void {
   // Development only: KRNL0_FAKE_HR=1 (or =drop) reads a made-up heart rate instead of Bluetooth.
   const fakeFlag = !app.isPackaged ? process.env['KRNL0_FAKE_HR'] : undefined;
   const live = new LiveHr({
@@ -161,7 +160,8 @@ function initLiveHr(svc: HealthService, boardPath: () => string): void {
   live.onReading((smp) => send('health:liveSample', smp));
 
   ipcMain.on('health:liveReport', (_e, msg: unknown) => { const r = reportOf(msg); if (r && !fakeFlag) ble.report(r); });
-  ipcMain.on('health:liveSession', (_e, running: unknown) => live.setSession(running === true));
+  // the window reports whether the timer runs: live heart rate and the 5-minute session sync (F71) follow it
+  ipcMain.on('health:liveSession', (_e, running: unknown) => { live.setSession(running === true); onSession(running === true); });
   ipcMain.handle('health:live', (_e, op: unknown, arg: unknown) => {
     switch (op) {
       case 'samples': return live.sessionSamples();

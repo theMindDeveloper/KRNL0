@@ -12,7 +12,10 @@ export const FOLLOW_UP_MS = 10 * 60_000;
 /** Focus and opening the Health window sync only when the last sync is older than this. */
 export const STALE_ON_RETURN_MS = 5 * 60_000;
 
-export type AutoSyncReason = 'start' | 'end' | 'focus' | 'open' | 'followUp';
+/** F71: while a session runs, a sync this often, whether or not the Health window is open. */
+export const SESSION_SYNC_MS = 5 * 60_000;
+
+export type AutoSyncReason = 'start' | 'end' | 'focus' | 'open' | 'followUp' | 'session';
 export type AutoSyncOutcome = 'ran' | 'notConnected' | 'tooSoon' | 'fresh' | 'alreadySynced';
 
 export interface AutoSyncDeps {
@@ -40,9 +43,9 @@ export class AutoSync {
     if (reason === 'start') this.cancelFollowUp();
     if (!deps.canSync()) { if (reason === 'end') this.cancelFollowUp(); return 'notConnected'; }
     const now = deps.now();
-    if (reason === 'focus' || reason === 'open') {
+    if (reason === 'focus' || reason === 'open' || reason === 'session') {
       const newest = Math.max(deps.lastStart() ?? 0, deps.lastDone() ?? 0);
-      if (now - newest <= STALE_ON_RETURN_MS) return 'fresh';
+      if (now - newest <= (reason === 'session' ? SESSION_SYNC_MS - 5_000 : STALE_ON_RETURN_MS)) return 'fresh';
     }
     if (reason === 'followUp') {
       this.followUp = null;
@@ -59,6 +62,30 @@ export class AutoSync {
       this.followUp = deps.setTimer(() => { this.trigger('followUp'); }, FOLLOW_UP_MS);
     }
     return outcome;
+  }
+
+  private sessionTimer: unknown = null;
+  private running = false;
+
+  /**
+   * F71: the timer runs (true) or not. While it runs, a sync every 5 minutes
+   * (skipped when one ran in that time), wherever the person is in the app.
+   */
+  setRunning(running: boolean): void {
+    if (running === this.running) return;
+    this.running = running;
+    if (this.sessionTimer !== null) this.deps.clearTimer(this.sessionTimer);
+    this.sessionTimer = null;
+    if (running) this.armSession();
+  }
+
+  private armSession(): void {
+    this.sessionTimer = this.deps.setTimer(() => {
+      this.sessionTimer = null;
+      if (!this.running) return;
+      this.trigger('session');
+      this.armSession();
+    }, SESSION_SYNC_MS);
   }
 
   /** A follow-up is waiting (tests and the status line). */

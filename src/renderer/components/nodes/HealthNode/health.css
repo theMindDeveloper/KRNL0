@@ -777,3 +777,11 @@
 @media (prefers-reduced-motion: reduce) { .hw-lhr-dev { transition: none; } }
 @container hw (max-height: 520px) { .hw-lhr-pick .hw-setup-pic { display: none; } .hw-lhr-pick { grid-template-rows: auto auto auto; align-content: start; } }
 @container hw (max-height: 360px) { .hw-lhr-sub { display: none; } .hw-lhr-done .hw-setup-ok { display: none; } .hw-lhr-big .hw-pnum b { font-size: 22px; } .hw-v-setup .hw-setup-note { display: none; } }
+
+/* F72: the device card fits whole in a short window (430 x 300). The watch picture is hidden there, so
+   Stage (it only colours the picture) goes too; the sync time stays in the sync button's hover; the
+   account is not needed day to day. */
+@container hw (max-height: 360px) {
+  .hw-card .hw-line-stage, .hw-card .hw-line-synced, .hw-card .hw-line-account { display: none; }
+  .hw-card .hw-line { min-height: 32px; }
+}

@@ -60,7 +60,8 @@ export function selectPomoReality(board: Board | null, nowMs: number): RealitySe
   // While paused, the work done since the last (re)start is not in history
   // yet — it is recorded on resume/stop. Show it as a closed span so the
   // calendar/clock don't drop it during the pause.
-  if (s.status === 'paused' && s.startedAt !== null && s.pausedAt !== null) {
+  // (Since F70 a pause records its span at once: then it is in history already.)
+  if (s.status === 'paused' && s.startedAt !== null && s.pausedAt !== null && !(s.pauseRecordId && s.history.some((r) => r.id === s.pauseRecordId))) {
     const startMs = Date.parse(s.startedAt);
     const endMs = Date.parse(s.pausedAt);
     if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {

@@ -286,8 +286,8 @@ describe('Story 1 — Per-task START / STOP shortcut (Decision 22.2 Fix 1)', () 
     const ps = getPomoState();
     expect(ps.status).toBe('paused');
     expect(ps.activeTaskId).toBe('task-a');
-    // PAUSE writes no history record — that's only on cancel/complete.
-    expect(ps.history).toHaveLength(0);
+    // health-biometrics F70 (amends Decision 22.1): PAUSE records the work so far once.
+    expect(ps.history).toHaveLength(1);
     // pausedElapsedMs reflects the ~30s elapsed at pause time.
     expect(ps.pausedElapsedMs).toBeGreaterThanOrEqual(28_000);
     expect(ps.pausedElapsedMs).toBeLessThanOrEqual(32_000);

@@ -66,14 +66,29 @@ export function healthDayDetail(_boardPath: string, date: string, loaded: Loaded
   return buildDayDetail({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(a + 2 * DAY_MS)), daily: store.readDaily(), spans, report, date, now });
 }
 
+/**
+ * The running timer as a span up to now. F70: it never covers work the time
+ * log already has (an older window sent the whole block's start after a
+ * pause, so the logged piece was counted twice): it starts after the newest
+ * logged work span that ended inside it.
+ */
+export function liveSpanOf(live: LiveSpanInput | null, logged: readonly WorkSpan[], now: number): WorkSpan | null {
+  if (!live || !(live.start < now) || now - live.start >= 12 * 3_600_000) return null;
+  let start = live.start;
+  for (const s of logged) if (s.kind === 'work' && s.end > start && s.end <= now) start = s.end;
+  if (!(start < now)) return null;
+  return { id: LIVE_ID, taskId: live.taskId, label: live.label, tag: live.tag, kind: 'work', start, end: now };
+}
+
 /** Everything the Health window needs in one call. */
 export function healthWindowData(boardPath: string, opts: { date: string; rangeDays: number; live?: LiveSpanInput | null }, now = Date.now()): HealthWindowData {
   const today = localYMD(new Date(now));
   const to = opts.date > today ? today : opts.date;
   const from = addDaysYMD(today, -(Math.max(14, opts.rangeDays) - 1));
   // the running timer is scored like any session, up to now (LIVE_ID marks it)
-  const live = opts.live && opts.live.start < now && now - opts.live.start < 12 * 3_600_000 ? [{ id: LIVE_ID, taskId: opts.live.taskId, label: opts.live.label, tag: opts.live.tag, kind: 'work' as const, start: opts.live.start, end: now }] : [];
-  const loaded = loadHealthReport(boardPath, from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13), today, now, live);
+  const loadFrom = from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13);
+  const live = liveSpanOf(opts.live ?? null, spansFor(boardPath, new HealthStore(healthDirOf(boardPath)), addDaysYMD(today, -1), today), now);
+  const loaded = loadHealthReport(boardPath, loadFrom, today, now, live ? [live] : []);
   const daily = loaded.store.readDaily().days;
   const stages: HealthWindowData['stages'] = {};
   for (const d of loaded.report.days) {

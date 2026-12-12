@@ -99,6 +99,9 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F67 | **No new store.** The per-second readings stay in memory for the session (at most 4 hours). Each finished minute with at least 10 readings is merged into `health/minutes/` as one value (mean, min, max, count), marked `ble`, only where Google has no minute; Google's minute replaces it when the phone syncs. The routine sync's "last stored minute" (F59) ignores `ble` minutes; a sync re-reads the day just before writing; nothing is written into demo data. A Bluetooth minute has no steps, so until Google's steps for it arrive the session's score counts it as still (a walk during the session counts as effort until the phone syncs). |
 | F68 | **CLI parity.** `krnl health live [status\|on\|off] [--json]` through the running app: the state, the watch, the newest bpm and its age; with the app closed, the setting and "nothing is read now". `krnl health live pick [NAME]` scans for a watch sharing heart rate whose name holds NAME (default fitbit), tests it and turns live heart rate on. `status` gives a heart rate, so an assistant needs the user's OK (F17); on, off and pick do not read. |
 | F69 | **A fake source for development.** A development build started with `KRNL0_FAKE_HR=1` reads a made-up, repeatable study heart rate instead of Bluetooth (`=drop` also drops the link 45 s after each connect, to watch the reconnect); the browser preview has the same through the real controller (`?live=on`, `?live=drop`). Never in a packaged build. |
+| F70 | **What you worked is what Health counts** (QA 2026-12-12). **Blocks:** work spans of the same task less than 3 minutes apart (a pause) are one block (`joinBlocks`, the coach's `blockGapMin`) for scoring, the day's rows and the session list. **Focused** is the time log's work minutes in the day, short blocks and the part of a block over midnight included (a block from 23:50 counts its minutes after 00:00 today); only effort scoring needs 10 minutes, and a shorter block shows as a row "too short to score". **The running timer** is sent from its current segment, and the live span never starts before logged work it would overlap, so nothing is counted twice; Now follows it from its first minute (`anyLength`). **A pause records the work at once** (the timer's `pauseRecordId`; resume, stop, break and cancel use that record, discard removes it), so the Clock, Calendar, Analytics and Health see it during the pause, and Now shows "Paused · task" with the block's minutes and Resume instead of the idle view. **Time on task** is one rule (`runningStretchStart`: the time log's work spans of any length, gaps under 5 minutes, across midnight) for Now's ring, cards, break countdown and the coach's SC-03; the ring counts on by itself between reloads; no number in Now can show NaN. |
+| F71 | **Syncs whatever window is open.** While the timer runs, AutoSync syncs every 5 minutes whether or not the Health window is open (the window reports the timer app-wide); the 15-minute timed sync skips a tick when a sync started less than 2 minutes before. |
+| F72 | **The device card fits a short window.** At 360 px high and below (430 × 300) the card drops Stage (the watch picture it colours is hidden there), the sync time (it is in the sync button's hover) and the account, so it never scrolls. The Coach view's lists may scroll inside their panel as they grow; the last item is always fully reachable. |
 
 ## Non-Functional Requirements
 
@@ -392,6 +395,23 @@ Feature: The Health window
   Scenario: F69 Try it without a watch
     Given a development build started with KRNL0_FAKE_HR=1
     Then the setup finds "Google Fitbit Air" and Now shows a made-up live heart rate
+
+  Scenario: F70 A paused block is one block, and Focused is what I worked
+    Given I worked 14:00 to 14:20, paused 2 minutes and worked on until 15:00
+    Then Focused says 58 minutes and Today shows one block 14:00 to 15:00
+    And an 8-minute session counts in Focused as a block too short to score
+    And a session from 23:50 yesterday counts its 20 minutes after midnight today
+    When I pause the timer
+    Then the work so far is saved at once and Now says "Paused" with the block's minutes
+
+  Scenario: F71 Syncs while I work in another window
+    Given a session runs and the Health window is closed
+    Then KRNL0 still syncs every 5 minutes
+    And the 15-minute sync never runs within 2 minutes of another sync
+
+  Scenario: F72 The device card fits at 430 by 300
+    When I open the device card in a 430 by 300 window
+    Then it shows battery, heart rate, live heart rate and the assistant without scrolling
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

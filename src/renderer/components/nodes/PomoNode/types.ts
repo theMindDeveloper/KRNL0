@@ -61,6 +61,10 @@ export interface PomoState {
   /** @deprecated Legacy decision-22 per-task checkpoint resume. Retained while
    *  the old load-task-into-pomo flow is migrated off (Issue #166 slice 2+). */
   pausedElapsedMs: number;
+  /** health-biometrics F70: the work before a pause is recorded when the pause starts (so the Clock,
+   *  Calendar, Analytics and Health see it during the pause); this is that record's id. Resume, stop,
+   *  break and cancel then update it instead of recording it again. Absent on older boards. */
+  pauseRecordId?: string | null;
 }
 
 /** Every Timer face. 'vu' and 'outline' added with the theme engine (ADR 0009). */

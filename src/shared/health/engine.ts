@@ -9,6 +9,7 @@ import { seriesFromDays, type MinuteSeries } from './minutes';
 import { readinessFor, type Readiness } from './readiness';
 import { LIVE_SPAN_ID, scoreSession, type SessionScore } from './session';
 import { mean, round } from './stats';
+import { joinBlocks } from './spans';
 import { BASELINE_NIGHTS } from './readiness';
 import { DAY_MS, MINUTE_MS, type DailyFile, type MinuteDay, type WorkSpan } from './types';
 
@@ -135,7 +136,8 @@ export function buildHealthReport(input: HealthInput): HealthReport {
   const rangeEnd = dayStart(addDaysYMD(input.to, 1));
   const p = prepare(input, Math.min(rangeStart, rangeEnd - BASELINE_DAYS * DAY_MS), rangeEnd + DAY_MS);
 
-  const inRange = input.spans.filter((s) => s.kind === 'work' && s.end > rangeStart && s.start < rangeEnd);
+  // F70: pieces of one paused block are scored as one session
+  const inRange = joinBlocks(input.spans).filter((s) => s.kind === 'work' && s.end > rangeStart && s.start < rangeEnd);
   const sessions: SessionScore[] = [];
   for (const span of inRange) {
     // the running timer is kept from its first minute (Now follows it); stored sessions need 10 minutes

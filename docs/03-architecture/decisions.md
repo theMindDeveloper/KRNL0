@@ -1293,6 +1293,8 @@ The TextNode and ImageNode shipped as read-only placeholders. To make them hones
 
 ---
 
+**Amendment (2026-12-12, health-biometrics F70).** A pause now records the work so far at once (the timer keeps its id in `pauseRecordId`); resume, stop, break and cancel use that record instead of recording it again, and discard removes it. Before, the pre-pause work reached the history only on resume, so while paused the Clock, Calendar, Analytics and Health showed it as missing (or drew it from a stand-in). The worked-time accounting (`sessionWorkSec`, `pausedElapsedMs`) is unchanged.
+
 ## Decision 22.2 — Todo-family theming, animated edges, per-task start/stop, subtask backfill (2026-05-13)
 
 **Status:** Accepted — 2026-05-13
@@ -3206,6 +3208,8 @@ Sleep stages and the fixed "8 minutes" recovery line are gone, and the engine's 
 - **Untested on the real watch** (2026-12-12): a full session over Bluetooth, whether the Air asks to pair on Windows, whether the phone and the laptop can both hold it, the battery cost. The fake source and the browser preview tested the rest.
 
 Requirements: health-biometrics F63-F69.
+
+**Amendment — counting what was worked (2026-12-12, QA pass).** Health reads the time log, not only scored sessions: pieces of one paused block are joined (same task, gaps under 3 minutes) for scoring and rows; Focused is the time log's minutes in the day (short blocks and the part after midnight count; only scoring needs 10 minutes); the running timer is sent from its current segment and never overlaps logged work; a pause records its work at once (`pauseRecordId` on the timer), so every window sees it while paused; one stretch rule (`runningStretchStart`) serves Now and the coach. The 5-minute session sync moved from the window's data call into AutoSync. Requirements: health-biometrics F70-F72.
 
 ---
 

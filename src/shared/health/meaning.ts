@@ -9,6 +9,9 @@ import type { SessionScore } from './session';
 import { LIVE_SPAN_ID, loadOf } from './session';
 import { mean, median, quantile } from './stats';
 import type { DailyFile, WorkSpan } from './types';
+import { joinBlocks, workMinutesIn } from './spans';
+import { MIN_SESSION_MIN } from './session';
+import { addDaysYMD } from '../ymd';
 
 export type Effort = 'calm' | 'steady' | 'high' | 'very high';
 /** The window's word for a load 0-100 (the same four words as the engine's bands). */
@@ -351,7 +354,7 @@ export function sleepEffectOf(report: HealthReport): { buckets: SleepBucket[]; n
 }
 
 /** Everything the window says, for one local day, from the report. */
-export function meaningOf(report: HealthReport, date: string, now = Date.now(), daily?: DailyFile, spans?: ReadonlyArray<Pick<WorkSpan, 'id' | 'kind' | 'start' | 'end'>>): HealthMeaning {
+export function meaningOf(report: HealthReport, date: string, now = Date.now(), daily?: DailyFile, spans?: readonly WorkSpan[]): HealthMeaning {
   const dayStart = localDayStart(date);
   const isToday = now >= dayStart && now < dayStart + 86_400_000;
   const nowMin = isToday ? Math.floor((now - dayStart) / 60_000) : null;
@@ -366,10 +369,22 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const verdict = verdictOf(day?.readiness, best, isToday);
 
   const daySessions = report.sessions.filter((s) => localYmdOf(s.start) === date).sort((a, b) => a.start.localeCompare(b.start));
-  const rows: SessionRow[] = daySessions.map((s) => {
+  const dayEnd = localDayStart(addDaysYMD(date, 1));
+  const rowOf = (s: SessionScore): SessionRow => {
     const efforts = effortsOf(s);
     return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), efforts, load: s.load, story: storyOf(efforts), trace: traceOf(s) };
-  });
+  };
+  // F70: with the time log's spans, the day's rows are its blocks (paused pieces joined, short ones too,
+  // the part of a block over midnight that falls in the day), each with its score when it has one
+  const rows: SessionRow[] = spans
+    ? joinBlocks(spans).filter((b) => b.kind === 'work' && b.end > dayStart && b.start < dayEnd).map((b) => {
+      const sc = report.sessions.find((s) => s.id === b.id);
+      const from = Math.max(0, Math.round((b.start - dayStart) / 60_000)), to = Math.min(1440, Math.round((Math.min(b.end, now) - dayStart) / 60_000));
+      if (sc) return { ...rowOf(sc), from, to };
+      const short = (b.end - b.start) / 60_000 < MIN_SESSION_MIN;
+      return { id: b.id, name: b.label || 'Work', tag: b.tag, from, to, efforts: [], load: null, story: short ? 'too short to score' : 'not enough heart rate', trace: [] };
+    })
+    : daySessions.map(rowOf);
 
   // So far: time worked, in the calmest hours, breaks between blocks, the longest block
   let worked = 0, inBest = 0, breaks = 0, longest = 0, blockFrom = -1, blockTo = -1;
@@ -381,6 +396,8 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
     blockTo = Math.max(blockTo, r.to);
   }
   if (blockFrom >= 0) longest = Math.max(longest, blockTo - blockFrom);
+  // F70: Focused is the time log's work in the day (short blocks and the day's part of a block over midnight count)
+  if (spans) worked = Math.round(workMinutesIn(spans.map((s) => ({ ...s, end: Math.min(s.end, now) })), dayStart, dayEnd));
   const soFar: SoFar = { workedMin: worked, inBestMin: best ? inBest : null, breaks, longestMin: longest };
 
   const advice = adviceOf(rows, best, breakAfter, nowMin, soFar);

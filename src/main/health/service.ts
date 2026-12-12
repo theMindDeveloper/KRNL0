@@ -22,6 +22,10 @@ import { HEALTH_FAILED_PAGE, HEALTH_SIGNED_IN_PAGE } from './pages';
 
 /** F4 */
 export const SYNC_EVERY_MS = 15 * 60_000;
+/** F71: the timed sync skips a tick when a sync started less than this long ago (autoSync's MIN_GAP_MS). */
+export const TICK_MIN_GAP_MS = 2 * 60_000;
+/** F71: the timed sync runs unless a sync started less than TICK_MIN_GAP_MS ago. */
+export const tickDue = (lastStart: number | null, now: number): boolean => lastStart === null || now - lastStart >= TICK_MIN_GAP_MS;
 export const FIRST_SYNC_DAYS = 14;
 export const MAX_SYNC_DAYS = 90;
 /** A watch that was offline syncs days late: re-read back to the last day that had heart rate, this far at most. */
@@ -91,6 +95,8 @@ export class HealthService implements HealthPort {
 
   private async tick(): Promise<void> {
     if (!this.readAuth()) return;
+    // F71: no timed sync within 2 minutes of the last one's start (a session, focus or Sync now one)
+    if (!tickDue(this.syncState?.since ?? null, this.now())) return;
     const r = await this.sync();
     if (!r.ok) this.log(r.message);
   }

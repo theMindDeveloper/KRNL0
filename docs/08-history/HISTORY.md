@@ -4276,3 +4276,17 @@ Typecheck clean; all tests pass (354 files).
 - `SysFacade.run` now leaves Google data out of every command's reply outside the window: a Google calendar reads "Google calendar" with no events, a record or line about a Google event is left out (with a one-line note), and names a Google sign-in lists are hidden. Events made in KRNL0, iCloud and address links are unchanged. The window's own `sys:run` still shows everything.
 - The assistant beside the board starts Claude Code with only Bash limited to `krnl`, `dontAsk`, KRNL0's own settings only, no MCP servers and no file reads (a live check showed the owner's "auto" mode and connectors otherwise let it `cat board.json`). The shipped Claude instructions say never to read board files, and `claude/.claude/settings.json` denies reading the board folder.
 - Requirement F23 / NF10 / UC-C7 with Gherkin scenarios; Decision 73. Website privacy page updated in krnl0-website PR #25 (merge after the release).
+
+## [2026-12-12] — Health: counts what you worked (blocks, Focused, pauses, midnight), syncs in any window, fixes from the QA pass (health-biometrics F70-F72)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; merges of `TMD/study-coach-engine-7a8825` (c6a70a02) and `origin/main` (calendar privacy, Decision 73 number clash noted in decisions.md); not merged yet
+**Files changed:** `src/shared/health/{spans,engine,meaning}.ts`, `src/main/health/{report,autoSync,service,index}.ts`, `src/renderer/components/nodes/PomoNode/{commands,types,spanEdit}.ts`, `src/renderer/store/pomoReality.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts,health.css}`, `src/main/ipc/handlers.ts`, `src/sys/SysFacade.ts`, tests (`health.qaScenarios`, `pomoPauseLogs`), docs
+
+**Summary:**
+- A block paused and resumed is one block (same task, gaps under 3 minutes) for scoring, rows and sessions; Focused is the time log's minutes in the day (short blocks and the part after midnight count). QA scenarios: A 58, C 8, D 30, G 57, E 20 (kept as `tests/unit/main/health.qaScenarios.test.ts`).
+- The running timer is sent from its current segment, and the live span never overlaps logged work (no double count after a pause).
+- A pause records its work at once; resume, stop, break and cancel use that record; Now shows "Paused · task" with Resume.
+- The 5-minute session sync runs from AutoSync whatever window is open; the 15-minute tick skips within 2 minutes of another sync.
+- The device card fits at 430 × 300 (drops Stage, sync time and account there); the Coach list scrolls by design with its last item reachable.
+
