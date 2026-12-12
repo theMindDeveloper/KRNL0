@@ -8,7 +8,7 @@
 // The folder sits beside board.json, outside the parked-board folders, so every
 // board of this folder shares it; server sync and board backups never read it.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'fs';
 import { dirname, join } from 'path';
 import { writeFileAtomic } from '../persistence/board';
 import { MINUTES_PER_DAY, type DailyFile, type DailyHealth, type HealthState, type MinuteDay, type WorkSpan } from '../../shared/health/types';
@@ -19,6 +19,17 @@ const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.json$/;
 
 export const healthDirOf = (boardPath: string): string => join(dirname(boardPath), HEALTH_DIRNAME);
 
+/** F73: a file is missing, read well, or there but unreadable (half written, bad bytes): never the same thing. */
+export type FileRead<T> = { kind: 'missing' } | { kind: 'ok'; value: T } | { kind: 'bad' };
+
+function readFile<T>(path: string, valid: (v: unknown) => v is T): FileRead<T> {
+  if (!existsSync(path)) return { kind: 'missing' };
+  try {
+    const v: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    return valid(v) ? { kind: 'ok', value: v } : { kind: 'bad' };
+  } catch { return { kind: 'bad' }; }
+}
+
 function readJson<T>(path: string): T | null {
   try { return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as T) : null; } catch { return null; }
 }
@@ -27,18 +38,54 @@ function writeJson(path: string, value: unknown): void {
   writeFileAtomic(path, JSON.stringify(value));
 }
 
+/** F73: an unreadable file is moved aside (`daily.corrupt-<ts>.json`), never written over. Returns where it went. */
+export function quarantine(path: string, now = Date.now()): string | null {
+  const to = path.replace(/\.json$/, `.corrupt-${now}.json`);
+  try { renameSync(path, to); return to; } catch { return null; }
+}
+
+/** F73: the last good copy of a small file, written with every save. */
+const bakOf = (path: string): string => `${path}.bak`;
+
+const isState = (v: unknown): v is HealthState => !!v && typeof v === 'object' && (v as HealthState).v === 1 && typeof (v as HealthState).connected === 'boolean';
+const isDaily = (v: unknown): v is DailyFile => !!v && typeof v === 'object' && (v as DailyFile).v === 1 && !!(v as DailyFile).days && typeof (v as DailyFile).days === 'object';
+/** A minute day: 1440 values in every series it has, numbers or null. */
+const isDay = (date: string) => (v: unknown): v is MinuteDay => {
+  const d = v as MinuteDay;
+  if (!d || typeof d !== 'object' || d.v !== 1 || d.date !== date) return false;
+  for (const k of ['hr', 'hrMin', 'hrMax', 'hrN', 'steps', 'hrv'] as const) {
+    const a = d[k];
+    if (!Array.isArray(a) || a.length !== MINUTES_PER_DAY || !a.every((x) => x === null || (typeof x === 'number' && Number.isFinite(x)))) return false;
+  }
+  return true;
+};
+
 export class HealthStore {
   constructor(readonly dir: string) {}
 
   private minutesDir(): string { return join(this.dir, 'minutes'); }
 
   readState(): HealthState {
-    const s = readJson<HealthState>(join(this.dir, 'state.json'));
-    return s && s.v === 1 ? s : { v: 1, connected: false };
+    const path = join(this.dir, 'state.json');
+    const r = readFile(path, isState);
+    if (r.kind === 'ok') return r.value;
+    if (r.kind === 'missing') return { v: 1, connected: false };
+    // F73: unreadable: moved aside; the last good copy comes back, or the state is rebuilt from the files
+    // (the app confirms the connection from the sealed sign-in, HealthService.repairState)
+    quarantine(path);
+    const bak = readFile(bakOf(path), isState);
+    const days = this.listDays();
+    const next: HealthState = bak.kind === 'ok'
+      ? bak.value
+      : { v: 1, connected: false, rebuiltAt: new Date().toISOString(), ...(days.length ? { minutesThrough: days[days.length - 1]! } : {}) };
+    this.writeState(next);
+    return next;
   }
 
   writeState(next: HealthState): void {
-    writeJson(join(this.dir, 'state.json'), next);
+    const path = join(this.dir, 'state.json');
+    writeJson(path, next);
+    try { copyFileSync(path, bakOf(path)); } catch { /* the copy is a safety net */ }
   }
 
   /** Merge fields in; a field given as `undefined` is removed. */
@@ -51,8 +98,17 @@ export class HealthStore {
   }
 
   readDaily(): DailyFile {
-    const d = readJson<DailyFile>(join(this.dir, 'daily.json'));
-    return d && d.v === 1 && d.days && typeof d.days === 'object' ? d : { v: 1, days: {} };
+    const path = join(this.dir, 'daily.json');
+    const r = readFile(path, isDaily);
+    if (r.kind === 'ok') return r.value;
+    if (r.kind === 'missing') return { v: 1, days: {} };
+    // F73: a half-written daily.json is never read as empty (the next merge would write back one night):
+    // moved aside; the last good copy comes back, else the next sync reads 90 days of nights again
+    quarantine(path);
+    const bak = readFile(bakOf(path), isDaily);
+    if (bak.kind === 'ok') { writeJson(path, bak.value); return bak.value; }
+    this.patchState({ backfillDaily: true });
+    return { v: 1, days: {} };
   }
 
   /** Merge nights in: a value given replaces the stored one; values not given stay. */
@@ -64,13 +120,24 @@ export class HealthStore {
       cur.days[date] = { ...base, ...v };
       if (!v.demo) delete cur.days[date]!.demo;
     }
-    writeJson(join(this.dir, 'daily.json'), cur);
+    const path = join(this.dir, 'daily.json');
+    writeJson(path, cur);
+    try { copyFileSync(path, bakOf(path)); } catch { /* the copy is a safety net */ }
   }
 
   readDay(date: string): MinuteDay | null {
-    const d = readJson<MinuteDay>(join(this.minutesDir(), `${date}.json`));
-    if (!d || d.v !== 1 || d.date !== date || !Array.isArray(d.hr) || d.hr.length !== MINUTES_PER_DAY) return null;
-    return d;
+    const path = join(this.minutesDir(), `${date}.json`);
+    const r = readFile(path, isDay(date));
+    if (r.kind === 'ok') return r.value;
+    if (r.kind === 'bad') {
+      // F73: an unreadable minute file is moved aside, and the next sync reads that day whole again
+      quarantine(path);
+      const st = this.readState();
+      const days = new Set(st.refetchDays ?? []);
+      days.add(date);
+      this.patchState({ refetchDays: [...days].sort().slice(-90) });
+    }
+    return null;
   }
 
   writeDay(day: MinuteDay): void {
@@ -102,6 +169,7 @@ export class HealthStore {
   forget(): void {
     rmSync(this.minutesDir(), { recursive: true, force: true });
     rmSync(join(this.dir, 'daily.json'), { force: true });
+    rmSync(bakOf(join(this.dir, 'daily.json')), { force: true });
     rmSync(join(this.dir, 'demo-spans.json'), { force: true });
     const st = this.readState();
     this.writeState({ v: 1, connected: st.connected, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });

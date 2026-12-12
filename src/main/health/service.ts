@@ -86,7 +86,22 @@ export class HealthService implements HealthPort {
     return ((...a: Parameters<typeof fetch>) => { this.requests++; return f(...a); }) as typeof fetch;
   }
 
+  /**
+   * F73: a state.json rebuilt from the files (it was unreadable and had no good
+   * copy) says "not connected"; the sealed sign-in decides: still signed in
+   * means connected, with the account and permissions from the sign-in.
+   */
+  repairState(): void {
+    const st = this.store().readState();
+    if (!st.rebuiltAt) return;
+    const auth = this.readAuth();
+    this.store().patchState(auth
+      ? { connected: true, mode: auth.mode, scopes: auth.scopes, ...(auth.email ? { account: auth.email } : {}), rebuiltAt: undefined }
+      : { rebuiltAt: undefined });
+  }
+
   start(): void {
+    try { this.repairState(); } catch { /* the next sync tries again */ }
     if (this.timer) return;
     setTimeout(() => { void this.tick(); }, 20_000);
     this.timer = setInterval(() => { void this.tick(); }, SYNC_EVERY_MS);
@@ -256,6 +271,7 @@ export class HealthService implements HealthPort {
   private async runSync(opts: { days?: number; force?: boolean }): Promise<HealthResult> {
     const auth = this.readAuth();
     if (!auth) return { ok: false, reason: 'signIn', message: 'Not connected: run `krnl health connect`.' };
+    this.repairState();
     const store = this.store();
     const state = store.readState();
     const api = this.api();
@@ -285,7 +301,10 @@ export class HealthService implements HealthPort {
     const summary: SyncSummary = { minuteDays: 0, heartRateMinutes: 0, nights: 0, devices: 0, errors, parse };
 
     try {
-      for (const date of utcDates(from, today)) {
+      // F73: days whose minute file was unreadable are read whole again (within 90 days)
+      const floor90 = utcDateOf(now - (MAX_SYNC_DAYS - 1) * DAY_MS);
+      const refetch = (state.refetchDays ?? []).filter((d) => d >= floor90 && d < from);
+      for (const date of [...refetch, ...utcDates(from, today)]) {
         const prev = store.readDay(date);
         // F59: a routine sync reads the current day from the last stored minute minus an hour, not the whole day
         const partial = asked === undefined && date === today && state.minutesThrough === today && !!prev && !prev.demo;
@@ -321,7 +340,9 @@ export class HealthService implements HealthPort {
       const lastNight = stored[stored.length - 1];
       const dFloor = addDaysYMD(localToday, -(LATE_SYNC_DAYS + 3));
       const dSince = [addDaysYMD(state.dailyThrough ?? localToday, -3), lastNight ?? dFloor].sort()[0]!;
-      const dFrom = asked !== undefined || !state.dailyThrough ? addDaysYMD(localToday, -days) : (dSince < dFloor ? dFloor : dSince);
+      // F73: after an unreadable daily.json with no good copy, 90 days of nights are read again
+      const dFrom = store.readState().backfillDaily ? addDaysYMD(localToday, -MAX_SYNC_DAYS)
+        : asked !== undefined || !state.dailyThrough ? addDaysYMD(localToday, -days) : (dSince < dFloor ? dFloor : dSince);
       const dTo = addDaysYMD(localToday, 1);
       const nights: Record<string, DailyHealth> = {};
       const put = (date: string, v: DailyHealth) => { nights[date] = { ...nights[date], ...v }; };
@@ -370,6 +391,7 @@ export class HealthService implements HealthPort {
       }
       store.patchState({
         connected: true, lastSyncAt: new Date(now).toISOString(), minutesThrough: today, dailyThrough: localToday,
+        refetchDays: undefined, backfillDaily: undefined,
         lastSyncError: errors.length ? errors[0] : undefined, ...(devices ? { devices } : {}), lastSyncParse: parse,
       });
     } catch (err) {

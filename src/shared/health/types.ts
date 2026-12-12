@@ -110,6 +110,12 @@ export interface HealthState {
   assistantAt?: string;
   /** Data came from krnl health demo. */
   demo?: boolean;
+  /** F73: UTC days whose minute file was unreadable (moved aside): the next sync reads them whole again. */
+  refetchDays?: string[];
+  /** F73: daily.json was unreadable and had no good copy: the next sync reads 90 days of nights again. */
+  backfillDaily?: boolean;
+  /** F73: this state was rebuilt from the files after state.json was unreadable; the app confirms the sign-in. */
+  rebuiltAt?: string;
   /** F63: live heart rate over Bluetooth: turned on, and the watch picked in the guided setup. */
   live?: { on: boolean; device?: { id: string; name: string } };
 }

@@ -1,6 +1,6 @@
 /** Decision 76 — Google Health adapter, client files and the sync service (health-biometrics F1–F6, F14, NF1–NF3). */
 import { describe, it, expect, vi } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import {
@@ -152,6 +152,47 @@ function service(scopes: HealthScopeKey[], g = fakeGoogle(), clock = { now: Date
   });
   return { svc, dir, userData, store: new HealthStore(join(dir, 'health')), g };
 }
+
+describe('F73 unreadable health files are moved aside and filled again, never written over', () => {
+  it('a state.json with no good copy is rebuilt from the files, and the sealed sign-in says it is still connected', async () => {
+    const { svc, store, dir } = service(['metrics']);
+    await svc.connect('shared', { days: 2, wait: true });
+    writeFileSync(join(dir, 'health', 'state.json'), 'garbage');
+    rmSync(join(dir, 'health', 'state.json.bak'), { force: true });
+    const rebuilt = store.readState();
+    expect(rebuilt.connected).toBe(false);
+    expect(rebuilt.rebuiltAt).toBeDefined();
+    expect(rebuilt.minutesThrough).toBe('2026-12-10');
+    expect(readdirSync(join(dir, 'health')).some((f) => /^state\.corrupt-\d+\.json$/.test(f))).toBe(true);
+    svc.repairState();
+    expect(store.readState()).toMatchObject({ connected: true, mode: 'shared', account: 'me@example.com' });
+    expect(store.readState().rebuiltAt).toBeUndefined();
+  });
+
+  it('an unreadable minute file is moved aside and the next sync reads that day whole again', async () => {
+    const { svc, store, dir } = service(['metrics'], fakeGoogle(), { now: Date.parse('2026-12-10T12:00:00Z') });
+    await svc.connect('shared', { days: 3, wait: true });
+    writeFileSync(join(dir, 'health', 'minutes', '2026-12-08.json'), '{"v":1,"date":"2026-12-08","hr":[');
+    expect(store.readDay('2026-12-08')).toBeNull();
+    expect(store.readState().refetchDays).toEqual(['2026-12-08']);
+    await svc.sync();
+    expect(store.readDay('2026-12-08')!.hr[60]).toBe(61);
+    expect(store.readState().refetchDays).toBeUndefined();
+  });
+
+  it('a daily.json with no good copy asks the next sync for 90 days of nights', async () => {
+    const { svc, store, dir, g } = service(['metrics']);
+    await svc.connect('shared', { days: 2, wait: true });
+    writeFileSync(join(dir, 'health', 'daily.json'), '{"v":1,"days":{"2026-1');
+    rmSync(join(dir, 'health', 'daily.json.bak'), { force: true });
+    expect(store.readDaily().days).toEqual({});
+    expect(store.readState().backfillDaily).toBe(true);
+    g.calls.length = 0;
+    await svc.sync();
+    expect(store.readState().backfillDaily).toBeUndefined();
+    expect(store.readDaily().days['2026-12-09']!.restingHr).toBe(55);
+  });
+});
 
 describe('service', () => {
   it('F53: every sync tells the window when it begins and how it ended; one at a time', async () => {
