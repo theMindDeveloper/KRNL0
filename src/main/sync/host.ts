@@ -19,6 +19,7 @@ import { monthKeyOf, type TimeLogEntry } from '../../shared/timelog';
 import { docName } from '../../shared/sync/shape';
 import { DocUnreadableError, type Json, type SyncHost } from '../../shared/sync/types';
 import { quietly } from './observers';
+import { DesktopDataHost } from './dataHost';
 
 const ASSET_FILE = /^([A-Za-z0-9_-]{8,64})\.([a-z0-9]{1,10})$/;
 const isObject = (v: Json): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -30,6 +31,8 @@ export interface DesktopHostDeps {
   notifyBoardChanged: () => void;
   /** Open another board (files swap, window reloads). False when it could not. */
   switchToBoard: (id: string) => boolean;
+  /** Decision 77: health or coach data arrived from another device (the Health window re-reads). */
+  notifyHealthChanged?: () => void;
 }
 
 interface Index { activeId: string; boards: Array<{ id: string; name: string }>; [k: string]: Json }
@@ -38,10 +41,18 @@ export class DesktopHost implements SyncHost {
   readonly schemaVersion = 2;
   private readonly dir: string;
   private readonly assetsDir: string;
+  /** Decision 77: health and the coach's log. */
+  readonly data: DesktopDataHost;
 
   constructor(private readonly deps: DesktopHostDeps) {
     this.dir = deps.boardDir;
     this.assetsDir = join(deps.boardDir, 'assets');
+    this.data = new DesktopDataHost({
+      boardDir: deps.boardDir,
+      boardIds: () => this.index()?.boards.map((b) => b.id) ?? [],
+      boardDirOf: (id) => this.boardDirOf(id),
+      ...(deps.notifyHealthChanged ? { notifyChanged: deps.notifyHealthChanged } : {}),
+    });
   }
 
   // ── Board list and boards ───────────────────────────────────────────────

@@ -14,6 +14,7 @@ import {
   type DocListing,
   type DocRevision,
   type PutOptions,
+  type DeleteOptions,
   type Json,
   type Notice,
   type PutResult,
@@ -125,6 +126,7 @@ export class NodeTransport implements SyncTransport {
   async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult> {
     // Decision 71: an older server ignores the header; a newer one needs it to accept an empty board.
     const headers: Record<string, string> = opts?.intent ? { 'X-KRNL0-Intent': opts.intent } : {};
+    if (opts?.history === 'latest') headers['X-KRNL0-History'] = 'latest';
     const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body }, headers });
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
@@ -154,8 +156,8 @@ export class NodeTransport implements SyncTransport {
     throw new SyncError('server', err.message ?? `restore ${name}: ${r.status}`);
   }
 
-  async deleteDoc(name: string, baseRev: number): Promise<DeleteResult> {
-    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}`);
+  async deleteDoc(name: string, baseRev: number, opts?: DeleteOptions): Promise<DeleteResult> {
+    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}${opts?.purge ? '&purge=1' : ''}`);
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean };

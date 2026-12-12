@@ -15,6 +15,8 @@ import { MINUTES_PER_DAY, type DailyFile, type DailyHealth, type HealthState, ty
 import { utcDates } from '../../shared/health/minutes';
 
 export const HEALTH_DIRNAME = 'health';
+/** health-server-sync F9: the time of the owner's last forget, travels as `health:forgotten`. */
+export const FORGOTTEN_FILE = 'forgotten.json';
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.json$/;
 
 export const healthDirOf = (boardPath: string): string => join(dirname(boardPath), HEALTH_DIRNAME);
@@ -165,12 +167,28 @@ export class HealthStore {
     writeJson(join(this.dir, 'demo-spans.json'), spans);
   }
 
-  /** F15 — delete everything stored (not the sign-in). */
-  forget(): void {
+  /** health-server-sync F9: when the owner last forgot (ISO), or null. */
+  readForgotten(): string | null {
+    const j = readJson<{ v?: unknown; at?: unknown }>(join(this.dir, FORGOTTEN_FILE));
+    return j && j.v === 1 && typeof j.at === 'string' && Number.isFinite(Date.parse(j.at)) ? j.at : null;
+  }
+
+  writeForgotten(at: string): void {
+    writeJson(join(this.dir, FORGOTTEN_FILE), { v: 1, at });
+  }
+
+  /**
+   * F15 — delete everything stored (not the sign-in). `byOwner`: the owner
+   * asked (`krnl health forget`, the window): the forget marker is written so
+   * the owner's server and other devices forget too (health-server-sync F9).
+   * Demo data replaced, or another Google account, forget only here.
+   */
+  forget(opts: { byOwner?: boolean; at?: number } = {}): void {
     const st = this.readState();
     // F82: every file but the state goes: minutes, nights, demo spans, the coach's summaries
     // (F31), backups and files moved aside as unreadable (F73); the state is written anew
-    if (existsSync(this.dir)) for (const f of readdirSync(this.dir)) if (f !== 'state.json') rmSync(join(this.dir, f), { recursive: true, force: true });
+    if (existsSync(this.dir)) for (const f of readdirSync(this.dir)) if (f !== 'state.json' && f !== FORGOTTEN_FILE) rmSync(join(this.dir, f), { recursive: true, force: true });
+    if (opts.byOwner) this.writeForgotten(new Date(opts.at ?? Date.now()).toISOString());
     this.writeState({ v: 1, connected: st.connected, forgetGen: (st.forgetGen ?? 0) + 1, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });
   }
 }

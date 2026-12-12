@@ -82,14 +82,14 @@ describe('nights (F2)', () => {
 describe('status (F1, F2)', () => {
   it('leaves out the email, the Google id, errors and consent; the later sync wins', () => {
     const s = statusOf({ v: 1, connected: true, account: 'x@y', healthUserId: 'u1', lastSyncError: 'boom', assistant: 'allowed', lastSyncAt: '2026-12-12T10:00:00Z', devices: [{ id: 'd', model: 'Fitbit Air', battery: 80 }], minutesThrough: '2026-12-11' });
-    expect(Object.keys(s).sort()).toEqual(['devices', 'lastSyncAt', 'minutesThrough', 'v']);
-    const older = { v: 1 as const, lastSyncAt: '2026-12-12T09:00:00Z', devices: [{ id: 'd', model: 'Fitbit Air', battery: 90 }], dailyThrough: '2026-12-12' };
+    expect(Object.keys(s).sort()).toEqual(['devices', 'lastSyncAt', 'v']);
+    const older = { v: 1 as const, lastSyncAt: '2026-12-12T09:00:00Z', devices: [{ id: 'd', model: 'Fitbit Air', battery: 90 }] };
     const m = mergeStatus(older, s);
     same(m, mergeStatus(s, older));
-    const third = { v: 1 as const, lastSyncAt: '2026-12-12T09:30:00Z', devices: [{ id: 'd', model: 'Fitbit Air', battery: 85 }], minutesThrough: '2026-12-12' };
+    const third = { v: 1 as const, lastSyncAt: '2026-12-12T09:30:00Z', devices: [{ id: 'd', model: 'Fitbit Air', battery: 85 }] };
     same(mergeStatus(mergeStatus(older, s), third), mergeStatus(older, mergeStatus(s, third)));
     expect(m.devices?.[0]?.battery).toBe(80);
-    expect(m.dailyThrough).toBe('2026-12-12');
+    expect(m.lastSyncAt).toBe('2026-12-12T10:00:00Z');
   });
 });
 

@@ -5,6 +5,7 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { makeCoachEvent, parseCoachLog, serializeCoachEvent, type CoachLogEvent, type CoachLogPayload } from '../../shared/coach';
+import { fileWritten } from '../sync/observers';
 
 /** The file's last byte is not a newline (a write cut short). */
 function endsTorn(path: string): boolean {
@@ -38,6 +39,7 @@ export class CoachStore {
     const path = logPathOf(this.dir);
     const torn = endsTorn(path);
     appendFileSync(path, (torn ? '\n' : '') + out.map(serializeCoachEvent).join('\n') + '\n', 'utf8');
+    fileWritten(path); // Decision 77: the coach's log travels through the owner's server
     return out;
   }
 }
@@ -85,4 +87,5 @@ function blankHealthText(path: string): void {
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, out.join('\n'), 'utf8');
   renameSync(tmp, path);
+  fileWritten(path);
 }

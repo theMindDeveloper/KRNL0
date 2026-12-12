@@ -175,13 +175,15 @@ export function mergeDailyFiles(a: DailyFile, b: DailyFile): DailyFile {
 
 // ── The watch's status ────────────────────────────────────────────────────
 
-/** What of state.json travels (F1): no email, no Google user id, no error text, no consent, no sign-in. */
+/**
+ * What of state.json travels (F1): the watch and when Google was last read.
+ * No email, no Google user id, no error text, no consent, no sign-in, and
+ * not how far this device has read (each device keeps its own).
+ */
 export interface HealthStatusDoc {
   v: 1;
   devices?: PairedDevice[];
   lastSyncAt?: string;
-  minutesThrough?: string;
-  dailyThrough?: string;
 }
 
 export function statusOf(state: HealthState): HealthStatusDoc {
@@ -195,14 +197,12 @@ export function statusOf(state: HealthState): HealthStatusDoc {
     return o;
   });
   if (state.lastSyncAt) out.lastSyncAt = state.lastSyncAt;
-  if (state.minutesThrough) out.minutesThrough = state.minutesThrough;
-  if (state.dailyThrough) out.dailyThrough = state.dailyThrough;
   return out;
 }
 
 const maxStr = (a?: string, b?: string): string | undefined => (a === undefined ? b : b === undefined ? a : a >= b ? a : b);
 
-/** F2: the devices of the later sync; the furthest days read. Each part is a join. */
+/** F2: the devices of the later sync, and that sync's time. A join. */
 export function mergeStatus(a: HealthStatusDoc, b: HealthStatusDoc): HealthStatusDoc {
   const keyA = [a.lastSyncAt ?? '', canonical(a.devices ?? null)];
   const keyB = [b.lastSyncAt ?? '', canonical(b.devices ?? null)];
@@ -211,10 +211,6 @@ export function mergeStatus(a: HealthStatusDoc, b: HealthStatusDoc): HealthStatu
   if (newer.devices) out.devices = newer.devices;
   const last = maxStr(a.lastSyncAt, b.lastSyncAt);
   if (last) out.lastSyncAt = last;
-  const m = maxStr(a.minutesThrough, b.minutesThrough);
-  if (m) out.minutesThrough = m;
-  const d = maxStr(a.dailyThrough, b.dailyThrough);
-  if (d) out.dailyThrough = d;
   return out;
 }
 

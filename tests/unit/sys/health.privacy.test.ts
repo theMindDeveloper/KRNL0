@@ -119,7 +119,7 @@ describe('F82 an assistant asks; the user confirms in the window', () => {
 });
 
 describe('F82 forget leaves no health data behind', () => {
-  it('blanks health-based headlines in the coach log and deletes every file but the state', async () => {
+  it('blanks health-based headlines in the coach log and deletes every file but the state and the forget time', async () => {
     const { dir, boardPath } = await realBoard();
     const hdir = join(dir, 'health');
     writeFileSync(join(hdir, 'summaries.json'), '{"v":1}');
@@ -127,7 +127,9 @@ describe('F82 forget leaves no health data behind', () => {
     new CoachStore(join(dir, 'coach')).append([{ type: 'shown', suggestionId: 's1', kind: 'SC-20', subject: 'sleep', usesHealth: true, text: 'After 5.2 h of sleep your effort ran 14 bpm over calm', proactive: true }]);
     await sysOf(boardPath, fresh(), false).run(['health', 'forget', '--yes']);
     expect(readFileSync(join(dir, 'coach', 'log.jsonl'), 'utf8')).not.toContain('5.2 h of sleep');
-    expect(readdirSync(hdir).filter((f) => !f.startsWith('state.json'))).toEqual([]);
+    // health-server-sync F9: only the time of the forget stays, so the server and other devices forget too.
+    expect(readdirSync(hdir).filter((f) => !f.startsWith('state.json'))).toEqual(['forgotten.json']);
+    expect(Object.keys(JSON.parse(readFileSync(join(hdir, 'forgotten.json'), 'utf8')) as object).sort()).toEqual(['at', 'v']);
     expect(existsSync(join(hdir, 'minutes'))).toBe(false);
   });
 });

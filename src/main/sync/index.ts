@@ -3,6 +3,7 @@
 
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
 import { SyncService, type SecretBox } from './service';
+import { healthDataArrived } from '../health/index';
 import type { SyncPort } from '../../shared/sync/port';
 import { isViewName } from '../../shared/views/build';
 
@@ -38,6 +39,7 @@ export function initSync(deps: {
     secrets,
     notifyBoardChanged: deps.notifyBoardChanged,
     switchToBoard: deps.switchToBoard,
+    notifyHealthChanged: () => healthDataArrived(),
     onStatus: (info) => broadcast('sync:status', info),
     log: (m, f) => console.log(`[sync] ${m}`, f ? JSON.stringify(f) : ''),
   });

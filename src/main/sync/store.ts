@@ -4,12 +4,13 @@
 //   <board dir>/sync/flags.json
 //   <board dir>/sync/stamps/<doc>.json   when each value was last changed (Decision 53)
 //   <board dir>/sync/clock.json          the last measured offset to the server's clock
+//   <board dir>/sync/health.json         Decision 77: per health/coach document, the agreed revision and file version
 // Atomic writes (temp + rename), so a crash never leaves a torn base.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { writeFileAtomic } from '../persistence/board';
-import type { DocBase, Json, Stamps, SyncStore } from '../../shared/sync/types';
+import type { DataAgreed, DocBase, Json, Stamps, SyncStore } from '../../shared/sync/types';
 
 const fileOf = (name: string): string => encodeURIComponent(name);
 
@@ -33,6 +34,8 @@ export class FileSyncStore implements SyncStore {
   private readonly clockPath: string;
   private stamps = new Map<string, Stamps | null>();
   private clock: number | null | undefined = undefined;
+  private readonly dataPath: string;
+  private data: Record<string, DataAgreed> | null = null;
 
   constructor(readonly dir: string) {
     this.baseDir = join(dir, 'base');
@@ -40,6 +43,7 @@ export class FileSyncStore implements SyncStore {
     this.clockPath = join(dir, 'clock.json');
     this.pendingPath = join(dir, 'pending-timelog.json');
     this.flagsPath = join(dir, 'flags.json');
+    this.dataPath = join(dir, 'health.json');
     mkdirSync(this.baseDir, { recursive: true });
   }
 
@@ -119,6 +123,21 @@ export class FileSyncStore implements SyncStore {
     writeAtomic(this.clockPath, JSON.stringify({ offsetMs: ms }));
   }
 
+  dataAgreed(name: string): DataAgreed | null {
+    if (!this.data) this.data = readJson<Record<string, DataAgreed>>(this.dataPath, {});
+    const a = this.data[name];
+    return a && typeof a.rev === 'number' ? { rev: a.rev, ver: typeof a.ver === 'string' ? a.ver : null } : null;
+  }
+
+  setDataAgreed(name: string, agreed: DataAgreed | null): void {
+    this.dataAgreed(name);
+    const next = { ...this.data };
+    if (agreed) next[name] = { rev: agreed.rev, ver: agreed.ver };
+    else delete next[name];
+    this.data = next;
+    writeAtomic(this.dataPath, JSON.stringify(next));
+  }
+
   /** Forget everything (disconnect). Local boards are untouched. */
   clear(): void {
     for (const f of existsSync(this.baseDir) ? readdirSync(this.baseDir) : []) rmSync(join(this.baseDir, f), { force: true });
@@ -126,6 +145,8 @@ export class FileSyncStore implements SyncStore {
     rmSync(this.pendingPath, { force: true });
     rmSync(this.flagsPath, { force: true });
     rmSync(this.clockPath, { force: true });
+    rmSync(this.dataPath, { force: true });
+    this.data = null;
     this.bases.clear();
     this.stamps.clear();
     this.pending = null;

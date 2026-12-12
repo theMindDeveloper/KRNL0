@@ -60,8 +60,22 @@ export function liveEffortNow(now = Date.now()): { load: number; ageMin: number 
 const confirms = new Map<string, { argv: string[]; what: string; at: number }>();
 const CONFIRM_MS = 10 * 60_000;
 
+/** Decision 77: what to do when health or coach data arrives from another device (set by initHealth). */
+let onDataArrived: (() => void) | null = null;
+
+/** Decision 77 F7: data from another device landed in the files: the window and the coach's summaries follow. */
+export function healthDataArrived(): void {
+  onDataArrived?.();
+}
+
 export function initHealth(deps: { boardPath: () => string; runSys?: (argv: string[]) => Promise<{ ok: boolean; message: string }> }): HealthService {
   if (service) return service;
+  onDataArrived = () => {
+    windowCache.clear();
+    summariesSoon(deps.boardPath);
+    const w = getMainWindow();
+    if (w && !w.isDestroyed()) w.webContents.send('health:changed');
+  };
   service = new HealthService({
     boardPath: deps.boardPath,
     userDataDir: app.getPath('userData'),

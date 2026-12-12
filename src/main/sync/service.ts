@@ -33,6 +33,8 @@ export interface SyncServiceDeps {
   secrets: SecretBox;
   notifyBoardChanged: () => void;
   switchToBoard: (id: string) => boolean;
+  /** Decision 77: health or coach data arrived from another device. */
+  notifyHealthChanged?: () => void;
   onStatus: (info: SyncInfo) => void;
   log?: (msg: string, fields?: Record<string, unknown>) => void;
   /** The device's clock (tests give one that is off). */
@@ -58,6 +60,9 @@ export function normalizeAddress(address: string): string {
   return `https://${u.host}`;
 }
 
+/** Decision 77 F5: how often health files are compared with what was last sent (catches the krnl CLI's writes). */
+const DATA_SCAN_MS = 60_000;
+
 const json = (b: Buffer): Record<string, unknown> => { try { return JSON.parse(b.toString('utf8')) as Record<string, unknown>; } catch { return {}; } };
 
 export class SyncService implements SyncPort {
@@ -72,7 +77,7 @@ export class SyncService implements SyncPort {
   constructor(private readonly deps: SyncServiceDeps) {
     this.configPath = join(deps.userDataDir, 'sync.json');
     this.store = new FileSyncStore(join(deps.boardDir, 'sync'));
-    this.host = new DesktopHost({ boardDir: deps.boardDir, notifyBoardChanged: deps.notifyBoardChanged, switchToBoard: deps.switchToBoard });
+    this.host = new DesktopHost({ boardDir: deps.boardDir, notifyBoardChanged: deps.notifyBoardChanged, switchToBoard: deps.switchToBoard, ...(deps.notifyHealthChanged ? { notifyHealthChanged: deps.notifyHealthChanged } : {}) });
     this.config = this.readConfig();
   }
 
@@ -112,12 +117,24 @@ export class SyncService implements SyncPort {
     });
     this.engine = engine;
     this.unsubscribe = [
-      onFileWritten((path) => { const name = this.host.docForPath(path); if (name) engine.changed(name); }),
+      onFileWritten((path) => {
+        const name = this.host.docForPath(path);
+        if (name) { engine.changed(name); return; }
+        for (const n of this.host.data.docsForPath(path)) engine.changed(n); // Decision 77
+      }),
       onTimelogAppended((boardDir, entries) => { const id = this.host.boardIdForDir(boardDir); if (id) engine.timelogAppended(id, entries as unknown[]); }),
       onAssetStored((id) => engine.assetAdded(id)),
     ];
     engine.start();
+    // Decision 77 F5: health files written outside this process (the krnl CLI) are found within a minute.
+    const scan = setInterval(() => engine.scanData(), DATA_SCAN_MS);
+    this.unsubscribe.push(() => clearInterval(scan));
     this.emit();
+  }
+
+  /** Decision 77 F9: the owner forgot their health data here; the server's copies go too (now, or when it is back). */
+  healthForgotten(): void {
+    this.engine?.forgetHealth();
   }
 
   stop(): void {

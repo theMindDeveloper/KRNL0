@@ -593,11 +593,11 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       if (!has(args, 'yes')) return { ok: false, message: 'This deletes every stored heart-rate minute and night on this computer. Run `krnl health forget --yes` to go ahead.' };
       const fstore = new HealthStore(healthDirOf(ctx.boardPath));
       const stillConnected = fstore.readState().connected;
-      fstore.forget();
+      fstore.forget({ byOwner: true, at: ctx.now?.() ?? Date.now() });
       forgetHealthInCoach(ctx.boardPath, ctx.now?.() ?? Date.now());
       // F80: forget deletes the stored data and stops a sync that is running; it keeps the Google
       // connection, so the next sync reads the last 14 days again (disconnect first to stop that)
-      return { ok: true, message: `Stored health data deleted (and the coach's health-based notes).${stillConnected ? ' You are still connected to Google Health, so the next sync reads your last 14 days again; run `krnl health disconnect` first to stop that.' : ''}` };
+      return { ok: true, message: `Stored health data deleted (and the coach's health-based notes), also on your KRNL0 server and other devices if sync is on.${stillConnected ? ' You are still connected to Google Health, so the next sync reads your last 14 days again; run `krnl health disconnect` first to stop that.' : ''}` };
     }
 
     case 'demo': {
