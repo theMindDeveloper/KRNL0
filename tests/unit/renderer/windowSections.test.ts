@@ -51,9 +51,14 @@ describe('the card palette: no colour twice in a row', () => {
 describe('one card standard', () => {
   it('both windows draw their cards with window-frame.css .kw-stat only', () => {
     // owner, 2026-12-12: corners concentric with the window (30px - 14px inset = 16px), even padding
-    expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative;[^}]*padding: 12px 14px;[^}]*border-radius: 16px;/);
-    expect(frame).toContain('.kw-stat__ic { order: 2;');
-    expect(frame).toContain('font-size: min(22px, 19cqi)');
+    expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative; isolation: isolate;[^}]*padding: 14px 16px;[^}]*border-radius: 16px;/);
+    // the icon is set into the card: a large glyph in the bottom right corner, behind the words
+    expect(frame).toMatch(/\.kw-stat__ic \{ position: absolute; z-index: -1; right: -9px; bottom: -11px;[^}]*opacity: \.16;/);
+    expect(frame).toContain('font-size: min(24px, 20cqi)');
+    // a note shows only when there is one; the others in its row keep its room
+    expect(frame).toContain('.kw-stats:has(.kw-stat__c) > .kw-stat:not(:has(.kw-stat__c)) { padding-bottom: 34px; }');
+    expect(anKit).toContain('{!compact && (c.change || c.note) && <span className="kw-stat__c">');
+    expect(hwTsx).toContain('{c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}');
     expect(anKit).toContain('className="an-cards kw-stats"');
     expect(hwTsx).toContain('className="hw-cards kw-stats"');
     expect(hwCoach).toContain('className="hw-cards kw-stats"');
@@ -101,7 +106,7 @@ describe('settings', () => {
 describe('switching sections', () => {
   it('the cards stay; their words settle; the panels slide from the side moved to; the pill slides', () => {
     expect(frame).toContain('.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.24s cubic-bezier(0.23, 1, 0.32, 1); }');
-    expect(frame).toContain('.kw-sec .kw-stat > * { opacity: var(--m-in);');
+    expect(frame).toContain('.kw-sec .kw-stat > :not(.kw-stat__ic) { opacity: var(--m-in);');
     expect(frame).toMatch(/\.kw-tabs\[data-pill\]::before \{[^}]*transition: --m-px \.2s/);
     // the tabs keep one weight: picking one never moves the others
     expect(frame).not.toMatch(/\.kw-tabs button\[aria-selected='true'\] \{[^}]*font-weight/);

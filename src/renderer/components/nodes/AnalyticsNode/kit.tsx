@@ -122,9 +122,9 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
       {cards.map((c, i) => {
         const inner = (
           <>
-            <span className="kw-stat__l"><span className="kw-stat__ic"><Icon name={c.icon} /></span><span>{c.label}</span></span>
+            <span className="kw-stat__ic" aria-hidden="true"><Icon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
             <span className="kw-stat__v">{c.value}</span>
-            {!compact && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note ?? ' '}</span>}
+            {!compact && (c.change || c.note) && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note}</span>}
           </>
         );
         const style = { ['--c' as string]: fills[i] } as React.CSSProperties;
