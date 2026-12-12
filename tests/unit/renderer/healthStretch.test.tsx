@@ -6,6 +6,8 @@
  * runs; the ring, the cards and the coach box read the same number.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { act, cleanup, render } from '@testing-library/react';
 import { hm, TotRing, useStretchMinutes } from '../../../src/renderer/components/nodes/HealthNode/CoachParts';
 import { steadyStretch, stretchOf } from '../../../src/shared/health/meaning';
@@ -29,6 +31,15 @@ describe('time on task: one figure', () => {
     const { container } = render(<TotRing minutes={66} due={60} />);
     expect(container.querySelector('.hw-tot-lb span')!.textContent).toBe('breakdue');
     expect(container.querySelector('[data-testid=health-tot]')!.getAttribute('aria-label')).toMatch(/^1 hour 6 minutes on task/);
+  });
+
+  it('the figure never stands alone: "min" stays under it on 50 px rings and beside the 38 px ring', () => {
+    const css = readFileSync(join(__dirname, '../../../src/renderer/components/nodes/HealthNode/health.css'), 'utf8');
+    expect(css).toMatch(/@container hwtot \(max-width: 56px\) \{ \.hw-tot-lb \.hw-tot-ot \{ display: none; \}/);
+    expect(css).toMatch(/@container hw \(max-height: 360px\) \{ \.hw-tot-lb > span \{ display: none; \} \.hw-tot-out \{ display: inline; \}/);
+    const { container } = render(<TotRing minutes={42} due={90} />);
+    expect(container.querySelector('.hw-tot-out')!.textContent).toBe('min');
+    expect(container.querySelector('.hw-tot-lb > span')!.firstChild!.textContent).toBe('min');
   });
 
   it('elsewhere minutes read in words: "45 min", "1 h 5 m", "2 h"', () => {

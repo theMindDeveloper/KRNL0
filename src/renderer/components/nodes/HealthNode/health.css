@@ -410,7 +410,9 @@
 .hw-tot-lb { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1.5cqw; }
 .hw-tot-lb b { font-size: 25cqw; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
 .hw-tot-lb span { font-size: 10.5cqw; line-height: 1.08; color: var(--ink-3); }
-@container hwtot (max-width: 56px) { .hw-tot-lb span { display: none; } .hw-tot-lb b { font-size: 28cqw; } }
+@container hwtot (max-width: 56px) { .hw-tot-lb .hw-tot-ot { display: none; } .hw-tot-lb b { font-size: 25cqw; } .hw-tot-lb > span { font-size: 16cqw; } }
+.hw-totw { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.hw-tot-out { display: none; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 /* the coach box in Now: one fixed height in every state; its words step down until they fit (CoachParts FitWords) */
 .hw-cb { --hw-cbh: 72px; height: var(--hw-cbh); flex: none; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 0 12px 0 14px; background: var(--paper-2); border-radius: 14px; min-width: 0; overflow: hidden; }
 .hw-cb-tile { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--c); color: var(--hw-onbright); }
@@ -863,3 +865,6 @@
   .hw-root > .hw-range .kw-views > button { padding-left: 9px; padding-right: 9px; }
   .hw-root > .hw-range .hw-count-x { display: none; }
 }
+
+/* the smallest ring (38 px, short windows): the figure alone inside, its unit beside the ring */
+@container hw (max-height: 360px) { .hw-tot-lb > span { display: none; } .hw-tot-out { display: inline; } .hw-tot-lb b { font-size: 28cqw; } }

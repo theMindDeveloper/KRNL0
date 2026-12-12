@@ -57,14 +57,19 @@ export function TotRing({ minutes: rawMin, due: rawDue }: { minutes: number; due
   const r = 26, C = 2 * Math.PI * r;
   const p = Math.min(1, minutes / due), over = Math.max(0, Math.min(1, (minutes - due) / due));
   return (
+    <span className="hw-totw">
     <span className="hw-tot" role="img" aria-label={`${spoken(minutes)} on task; a real break is due after ${due} minutes`} data-testid="health-tot">
       <svg viewBox="0 0 62 62" aria-hidden>
         <circle className="hw-tot-tr" cx="31" cy="31" r={r} />
         <circle className="hw-tot-pr" cx="31" cy="31" r={r} strokeDasharray={`${(p * C).toFixed(1)} ${C.toFixed(1)}`} />
         {over > 0 && <circle className="hw-tot-ov" cx="31" cy="31" r={r} strokeDasharray={`${Math.max(2, over * C).toFixed(1)} ${C.toFixed(1)}`} />}
       </svg>
-      {/* one figure: whole minutes, sized from the ring (health.css), the small words under it */}
-      <span className="hw-tot-lb"><b>{minutes}</b><span>{minutes >= due ? <>break<br />due</> : <>min<br />on task</>}</span></span>
+      {/* one figure: whole minutes, sized from the ring (health.css), the small words under it
+          ("min" stays at every size; "on task" only where there is room) */}
+      <span className="hw-tot-lb"><b>{minutes}</b><span>{minutes >= due ? <>break<span className="hw-tot-ot"><br />due</span></> : <>min<span className="hw-tot-ot"><br />on task</span></>}</span></span>
+    </span>
+    {/* the smallest ring (38 px) has no room inside: its unit sits beside it */}
+    <span className="hw-tot-out" aria-hidden>{minutes >= due ? 'break' : 'min'}</span>
     </span>
   );
 }
