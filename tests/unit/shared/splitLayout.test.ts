@@ -22,7 +22,7 @@ describe('the default (F8)', () => {
     // Decision 73 — Laptop: Timer, Clock, Todos on top; the Calendar across the bottom.
     expect(printTree(defaultTree())).toBe('column 45/55 [ row 35/33/31 [ timer, clock, todos ], calendar ]');
     expect(isValidLayout(A())).toBe(true);
-    expect(Object.keys(A().hidden).sort()).toEqual(['analytics', 'canvas', 'habit', 'term']);
+    expect(Object.keys(A().hidden).sort()).toEqual(['analytics', 'canvas', 'habit', 'health', 'term']);
   });
 });
 

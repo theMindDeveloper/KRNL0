@@ -7,6 +7,7 @@ import { NODE_REGISTRY } from '../components/nodes/registry';
 import { MotherFrameStationContext, MOTHER_TOTAL } from '../components/nodes/MotherFrame';
 import { makeCommandHandler } from '../components/Canvas/commandDispatch';
 import type { Board } from '../../shared/types';
+import { installHealthLive } from '../store/healthLive';
 
 export function SoloPreview({ kind }: { kind: string }) {
   const setBoard = useBoardStore((s) => s.setBoard);
@@ -17,6 +18,8 @@ export function SoloPreview({ kind }: { kind: string }) {
   useEffect(() => {
     void window.krnl?.boardLoad().then((b) => setBoard(b as Board));
   }, [setBoard]);
+  // the Health window's live heart rate (fake source in the preview) runs app-wide, as in App
+  useEffect(() => (kind === 'health' ? installHealthLive() : undefined), [kind]);
 
   if (!node) return <div style={{ color: '#888', padding: 24 }}>no {kind} mother</div>;
   const Component = NODE_REGISTRY[node.kind];

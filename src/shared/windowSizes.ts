@@ -22,6 +22,8 @@ export const WINDOW_MINS: Readonly<Record<LayoutWindow, readonly Size[]>> = {
   habit: [{ width: 360, height: 320 }],
   clock: [{ width: 340, height: 360 }],
   analytics: [{ width: 400, height: 420 }],
+  // Health: its ring, the watch and the day's cards in one view, without scrolling.
+  health: [{ width: 420, height: 460 }],
   term: [{ width: 340, height: 260 }],
   canvas: [{ width: 360, height: 260 }],
 };

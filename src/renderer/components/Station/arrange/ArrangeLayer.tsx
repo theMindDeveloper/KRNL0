@@ -24,7 +24,7 @@ import { boardOf, makePicker, planDrop, rectsOf, type Box, type DropTarget } fro
 import { carryWindow } from './carry';
 
 export const WINDOW_TITLE: Readonly<Record<LayoutWindow, string>> = {
-  pomo: 'Timer', todo: 'Todos', habit: 'Habits', calendar: 'Calendar', clock: 'Clock', analytics: 'Analytics', term: 'Terminal', canvas: 'Canvas',
+  pomo: 'Timer', todo: 'Todos', habit: 'Habits', calendar: 'Calendar', clock: 'Clock', analytics: 'Analytics', health: 'Health', term: 'Terminal', canvas: 'Canvas',
 };
 
 const OUT = 'out';

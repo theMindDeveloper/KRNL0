@@ -207,6 +207,7 @@ const CLOCK = '[data-tour="mother-clock"]';
 const HABIT = '[data-tour="mother-habit"]';
 const ANALYTICS = '[data-tour="mother-analytics"]';
 const TERM = '[data-tour="mother-term"]';
+const HEALTH = '[data-tour="mother-health"]';
 const ORB = '[aria-label^="AI assistant"]';
 const GEAR = '[data-testid="topbar-settings"]';
 const BOARDS = '[data-testid="topbar-canvas-switcher"]';
@@ -584,6 +585,28 @@ export const TOURS: readonly Tour[] = [
       { say: "Press New key.", press: GEAR, target: SERVICE_NEW, badge: 'PRESS', text: 'Press **New key**.', waitFor: { click: SERVICE_NEW }, hint: 'Waiting for New key…' },
       { say: "Name it after the screen, and tick what it may read: today, the week, or only the timer. It never reads notes, links, files or other boards.", press: SERVICE_NEW, target: '[data-testid="services-new-form"]', badge: 'NAME · WHAT IT READS', text: 'Name it after the screen and tick what it may read: **Today**, **Week** or only the **Timer**. It never reads notes, links, files or other boards.' },
       { say: "Make the key shows it once, with the address. Paste both into Terminus or your own backend. When it reads for the first time, the box says it works. Hold to delete a key any time, and it stops at once.", press: SERVICE_NEW, target: '[data-testid="services-make"]', badge: 'SHOWN ONCE', text: '**Make the key** shows it **once**, with the address: paste both into Terminus or your own backend. When it reads for the first time, the box says **it works**. **Hold to delete** a key any time and it stops at once.' },
+    ],
+  },
+  {
+    // Decision 76 — the Health window. Works connected or not: a step whose
+    // part is missing (no views before connecting) rings the window instead;
+    // the watch step rings the setup button before connecting (F45-F46).
+    id: 'health',
+    desktopOnly: true,
+    voicePending: true,
+    title: 'Health — your body while you work',
+    summary: 'Your watch, your sessions, your nights',
+    steps: [
+      { say: "Health reads your Fitbit Air, or any watch on Google Health, and puts your heart rate next to your work sessions.", node: 'mother-health', target: HEALTH, badge: 'HEALTH', text: 'Health reads your **Fitbit Air** (or any watch on Google Health) and puts your **heart rate next to your work sessions**.' },
+      { say: "Before you connect, this button walks you through it: every step on one list first, then one at a time, with a picture of each Google page and what to click. About five minutes, once. Your health data stays with you: on this computer, and on your own kernel zero server if you have one. Once connected, your watch and its settings live here.", node: 'mother-health', target: '[data-testid="health-connect"], [data-testid="health-device"]', badge: 'YOUR WATCH', text: 'Before you connect, this button **walks you through it**: every step first, then **one at a time with a picture** of each Google page. About **five minutes, once**. Your data **stays with you**: this computer, and your own KRNL0 server if you have one. Once connected, your watch lives here.' },
+      { say: "Once connected, four views. Now follows the session you are in: the light on the watch shows your effort right now. Today shows how hard the day was on you. Patterns shows your calmest hours, your usual stretch without a break, and how sleep shows up in your work.", node: 'mother-health', target: '[data-testid="health-views"]', badge: 'FOUR VIEWS', text: 'Once connected, four views. **Now** follows the session you are in: the **light on the watch** shows your effort right now. **Today**: how hard the day was on you. **Patterns**: your calmest hours, your usual stretch without a break, how sleep shows up in your work.' },
+      { say: "Each card answers one question. Click one and it opens over the window with the details.", node: 'mother-health', target: '[data-testid="health-stats"]', badge: 'CLICK A CARD', text: '**Each card answers one question.** Click one and it opens over the window with the details.' },
+      { say: "The Coach view: what kernel zero has learned about your days, what it is trying now, and what came of each idea. It offers at most one idea a day, and checks on your own days whether it helped.", node: 'mother-health', target: '[data-testid="health-views"]', event: 'krnl:health-view-coach', badge: 'COACH', text: '**Coach**: what KRNL0 has **learned about your days**, what it is **trying**, and **what came of each idea**. At most **one idea a day**, checked on your own days.' },
+      { say: "In Now, the ring beside the watch counts the time since your last real break. The box below says one thing: a break is due, an idea to try, or how did that block go, in one tap.", node: 'mother-health', target: '[data-testid="health-coachbox"]', event: 'krnl:health-view-now', badge: 'ONE THING', text: 'In **Now**, the **ring** beside the watch counts the time since your **last real break**. The box says **one thing**: a break is due, an idea to try, or **how did that block go**, in one tap.' },
+      { say: "Live heart rate: in the same place, turn it on once, and while a session runs, kernel zero reads your watch every second over Bluetooth, straight from this computer. It lets go when you pause or stop.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'LIVE', text: '**Live heart rate**: set it up once here, and while a session runs KRNL0 reads your watch **every second over Bluetooth**, straight from this computer. It **lets go** when you pause or stop.' },
+      { say: "The assistant can read a short summary of this, but it asks you once first. Once you're connected, you can change your answer here.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'ASSISTANT', text: 'The assistant can read **a short summary** of this, but **asks you once** first. Once connected, change your answer here.' },
+      // health-server-sync F1-F27 (Decision 77): Health through the owner's own server.
+      { say: "With your own kernel zero server, Health follows you: your other computers and your phone's browser show the same days, and it all works offline too. When your server can, this card also offers to let it keep reading your watch while this computer is off.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'YOUR SERVER', text: 'With your own **KRNL0 server**, Health **follows you**: your other computers and your **phone** show the same days, and it all **works offline**. When your server can, this card also offers to let it keep reading your watch **while this computer is off**.' },
     ],
   },
   {

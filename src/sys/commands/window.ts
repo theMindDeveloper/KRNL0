@@ -46,8 +46,9 @@ const WINDOW_KINDS: Record<string, string> = {
   clock: 'clock',
   terminal: 'term', term: 'term',
   analytics: 'analytics',
+  health: 'health', watch: 'health', fitbit: 'health',
 };
-const WINDOW_NAMES = 'todo, timer, habits, calendar, clock, terminal, analytics';
+const WINDOW_NAMES = 'todo, timer, habits, calendar, clock, terminal, analytics, health';
 
 function motherOf(board: RawBoard, name: string | undefined): AnyNode | string {
   const kind = name ? WINDOW_KINDS[name.toLowerCase()] : undefined;
@@ -266,6 +267,33 @@ export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: numb
   const chapter = String(s['chapter'] ?? VIEW_CHAPTER[(s['view'] as keyof typeof VIEW_CHAPTER) ?? 'overview'] ?? 'overview');
   const off = Number(s['offset'] ?? 0);
   return { ok: true, message: `Analytics: ${chapter}, ${String(s['rangeDays'] ?? 30)} days${off > 0 ? `, ${off} ${off === 1 ? 'period' : 'periods'} back` : ''}${s['compare'] ? ', comparing' : ''}` };
+}
+
+/** `krnl health window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 76). */
+export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysResult {
+  const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
+  const rawView = flag('view');
+  const view = rawView === 'day' ? 'today' : rawView;
+  const rangeRaw = flag('range');
+  const range = rangeRaw !== undefined ? Number(rangeRaw) : undefined;
+  const stage = flag('stage');
+  if (view !== undefined && !['now', 'today', 'patterns', 'coach'].includes(view)) return { ok: false, message: '--view must be now, today, patterns or coach' };
+  if (range !== undefined && ![14, 30, 90].includes(range)) return { ok: false, message: '--range must be 14, 30 or 90' };
+  if (stage !== undefined && !['lime', 'dark'].includes(stage)) return { ok: false, message: '--stage must be lime or dark' };
+  if (view === undefined && range === undefined && stage === undefined) return { ok: false, message: 'health window needs --view, --range or --stage' };
+  const board = load(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  const node = board.nodes.find((n) => n.kind === 'health' && n.isMother === true);
+  if (!node) return { ok: false, message: 'No Health window on the board' };
+  node.state = {
+    ...(node.state ?? {}),
+    ...(view !== undefined ? { view } : {}),
+    ...(range !== undefined ? { rangeDays: range } : {}),
+    ...(stage !== undefined ? { stage } : {}),
+  };
+  save(ctx, board);
+  const s = node.state;
+  return { ok: true, message: `Health: ${String(s['view'] ?? 'today')}, ${String(s['rangeDays'] ?? 30)} days, ${String(s['stage'] ?? 'lime')} stage` };
 }
 
 function findByRef(board: RawBoard, kind: string, ref: string | undefined): AnyNode | string {

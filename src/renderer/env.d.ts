@@ -69,6 +69,36 @@ interface KrnlBridge {
   calSaveIcs?: () => Promise<string | null>
   /** Decision 64 P2/P4 — sign in to a calendar account (the result is a ConnectResult). */
   calConnect?: (kind: 'apple' | 'caldav' | 'google', a?: string, b?: string, c?: string) => Promise<unknown>
+  /** Decision 76 F17: answer the one-time question; and hear when the assistant asks. */
+  healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
+  /** health-server-sync F21: the KRNL0 server's Google Health sync. */
+  healthServer?: (op: 'status' | 'on' | 'off') => Promise<{ ok: boolean; message: string; data?: unknown }>
+  onHealthAssistantConsentRequested?: (cb: () => void) => () => void
+  healthConfirm?: (id: string, yes: boolean) => Promise<{ ok: boolean; message: string }>
+  onHealthConfirmRequested?: (cb: (req: { id: string; what: string }) => void) => () => void
+  healthData?: (date: string, rangeDays: number, live?: unknown) => Promise<unknown>
+  /** Decision 75: the study coach's answer (CoachOutput) for the Health window. */
+  coachGet?: (moment: string, live?: unknown) => Promise<unknown>
+  healthConnect?: (mode: 'shared' | 'own') => Promise<{ ok: boolean; message: string }>
+  healthSync?: () => Promise<{ ok: boolean; message: string }>
+  healthDisconnect?: () => Promise<{ ok: boolean; message: string }>
+  healthClients?: () => Promise<{ shared: boolean; own: string | null }>
+  healthFindClient?: (sinceMs?: number) => Promise<{ ok: boolean; message: string }>
+  healthGcloud?: () => Promise<{ installed: boolean; account: string | null }>
+  healthGcloudSetup?: () => Promise<{ ok: boolean; message: string; project?: string }>
+  healthOpenConsole?: (url: string) => Promise<void>
+  onHealthChanged?: (cb: () => void) => () => void
+  /** health-biometrics F53: whether a sync runs now, and how the last one ended. */
+  healthSyncState?: () => Promise<unknown>
+  healthTrigger?: (reason: 'start' | 'end' | 'open') => Promise<unknown>
+  /** health-biometrics F63-F69: live heart rate over Bluetooth. */
+  healthLive?: (op: string, arg?: unknown) => Promise<unknown>
+  healthLiveReport?: (msg: unknown) => void
+  healthLiveSession?: (running: boolean) => void
+  onHealthLive?: (cb: (v: unknown) => void) => () => void
+  onHealthLiveSample?: (cb: (s: unknown) => void) => () => void
+  onHealthLiveFound?: (cb: (l: unknown) => void) => () => void
+  onHealthSyncState?: (cb: (s: unknown) => void) => () => void
   calAccountCalendars?: (accountId: string) => Promise<unknown>
   calAddAccount?: (accountId: string, show: string[], send: boolean) => Promise<{ ok: boolean; message: string }>
   calAccountHelp?: (which: 'apple') => Promise<void>

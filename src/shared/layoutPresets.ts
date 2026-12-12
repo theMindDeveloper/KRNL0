@@ -33,7 +33,7 @@ function sharesBy(ws: LayoutWindow[], axis: 'width' | 'height'): number[] {
   return ws.map((w) => minOf(w)[axis] / t);
 }
 
-const HIDDEN_BESIDE_CALENDAR = { analytics: { near: 'calendar', side: 'right' }, term: { near: 'calendar', side: 'right' }, canvas: { near: 'calendar', side: 'right' } } as const;
+const HIDDEN_BESIDE_CALENDAR = { analytics: { near: 'calendar', side: 'right' }, health: { near: 'calendar', side: 'right' }, term: { near: 'calendar', side: 'right' }, canvas: { near: 'calendar', side: 'right' } } as const;
 
 function laptop(area: Size | null): SplitLayout {
   const top: LayoutWindow[] = ['pomo', 'clock', 'todo'];

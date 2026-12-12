@@ -4104,6 +4104,167 @@ Typecheck clean; all tests pass (354 files).
 
 ---
 
+## [2026-12-11] — Analytics read standard, phase A (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb` (not merged yet)
+**Files changed:** `src/shared/insight/` (envelope, args, glossary), `src/sys/insight/data.ts`, `src/sys/commands/analyticsReads.ts`, `src/sys/commands/recap.ts`, `src/sys/commands/analytics.ts`, `src/sys/commands/time.ts`, `src/shared/timelog/fold.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/analytics-and-log.md`, `claude/skills/patterns.md` (new), `claude/skills/pipelines.md`, `docs/06-requirements/analytics-cli.md`, `docs/03-architecture/decisions.md`, `tests/unit/sys/analytics.reads.test.ts`
+
+**Summary:**
+- One read standard for analytics-style reads (`krnl.read/1`): one JSON envelope (range with time zone, data, units, notes, next commands, truncation), one text form made from it, the same range flags everywhere (`--range`, `--from/--to` with today/yesterday/weekdays, `--date`, `--compare`), `--fields`, `--limit/--offset`, `--csv`.
+- New reads: `analytics brief | days | sessions | tasks | habits | tags | patterns | series --by day|hour|span | timeline | explain`. Spans come from the folded time log; sources are joined on local time by fixed rules (`explain join`); a glossary gives every number its unit, meaning and thresholds (taken from the algorithms' constants).
+- Fixes: `analytics show|totals|summary` reported 0 tasks done (the CLI dropped the completion ledger); `show --view patterns|calendar|insights|sources` and `--metric` now give their data (added keys only); `recap today|yesterday|week` work without the window; `time report --by tag` uses the same tag rule as Analytics (an untagged "Reading" span is `reading`, not `untagged`).
+- Assistant prompt and skills updated; new `skills/patterns.md` (cross-source patterns as hypotheses). Questions Q1–Q9 decided by default and written in the requirements doc. Health moves onto the standard in phase B.
+
+---
+
+## [2026-12-11] — Analytics read standard, phase B: Health on the standard (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb`, rebased onto `7001f538` (Health research corrections); not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/sys/insight/health.ts` (new), `src/sys/commands/analyticsReads.ts`, `src/sys/insight/data.ts`, `src/shared/insight/glossary.ts`, `src/shared/health/digest.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `claude/skills/analytics-and-log.md`, `tests/unit/sys/health.reads.test.ts` (new), `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every health read prints the `krnl.read/1` envelope with `--json` (no bare arrays) and takes the shared ranges (`--from/--to`, weekdays, `--date`). New: `health days` (one row per day: readiness, sleep, resting HR, HRV, focus, load) and `health explain` (from the same constants as the engine; load bands calm / steady / high / very high).
+- `analytics series` and `timeline` add health columns when `--sources health` is named: per day (sleep, readiness, resting HR, HRV, mean load), per span joined on the span id (load, band, bpm over calm, drift, recovery, sleep before), per hour (median heart rate, steps, still minutes), nights on the timeline. For an assistant they pass the one-time OK: `unasked` leaves them out with a note and shows the question, `denied` leaves them out and asks nothing.
+- Fixes: an exact session id wins over ids that start with it (`health session w1`); `brief` and `insights` share one default range (30 days), so the same finding no longer reads differently in each; `health export` (per-minute data) is refused for an assistant; the text brief stays within 60 lines and 4 KB (drill-down sections give way first) and the JSON brief within 8 KB (per-day rows moved to `health days`); both briefs carry an empty `suggestions` slot for the coach.
+
+---
+
+## [2026-12-11] — Study coach: engine, CLI, and coach v2 in the Health window (Decision 75)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825` (on `TMD/analytics-cli-standard-50a7cb`, on `TMD/health-biometrics-study-b0004d`); not merged yet
+**Files changed:** `src/shared/coach/` (engine, kinds, checks, learned, log, params, stats, words, brief, demo), `src/main/coach/` (load, store, slot, service, IPC), `src/sys/commands/coach.ts`, `src/sys/commands/{analyticsReads,health,window}.ts`, `src/shared/timelog/{entries,fold,diff}.ts`, `src/shared/insight/glossary.ts`, `src/main/ipc/handlers.ts` (`runSys`), `src/main/{index,preload}.ts`, `src/renderer/components/nodes/HealthNode/` (CoachParts, useCoach, index, types, icons, health.css), `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/study-coach.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md`, `docs/research/study-coach-science.md`, tests `tests/unit/shared/coach*.test.ts`, `tests/unit/sys/coach.slot.test.ts`
+
+**Summary:**
+- A local study coach: research rules (SC-03, 12, 14, 50, 41, 40, 23, 20, 21, 10, 02) on your own baselines, at most one idea a day, quiet rules, never-said words, and every idea checked on your own days (alternating weeks, days by lot, held-back nudges, before / after; seeded bootstrap or exact permutation). Pure and deterministic; a year of history in well under 50 ms.
+- `krnl coach …` (now, list, why, baselines, history, explain, brief, try, dismiss, unmute, rate, experiment, nudges, dayoff, crunch, on/off, reset) on the `krnl.read/1` envelope; both briefs carry the coach's suggestions; health-based ones are held back from an assistant without the OK. `span.closed` keeps the timer's length (`targetMin`).
+- The Health window: a Coach view (learned, trying, history, today's idea), the time-on-task ring beside the watch, and a fixed-height coach box in Now with five states and a one-tap block rating. Walked at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, Free canvas at 150 %: nothing clips, the box keeps its height. The Health tour gains two steps (voice pending).
+
+
+## [2026-12-11] — Health: a calm not-connected screen and a guided Google setup (health-biometrics F45-F50)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/setupSteps.ts` (new), `src/main/health/gcloud.ts` (new), `src/main/health/{index,report}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (HealthSetup, ConsoleArt (new), index, health.css), `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.setup.test.ts`
+
+**Summary:**
+- Not connected is one calm intro: a smaller watch, one sentence, no view switch, cards or device button, and the header reads "Health  Not connected" whole at every size. Footers use the frame standard's buttons. Without a shared key in the build there is one **Set up Google Health** button and never a raw error.
+- The link list is replaced by a guided setup: an overview of the six steps, then one step at a time with a progress bar, a drawing of the Google console panel with the button to click ringed, copy buttons, Open this page, and Back / Next. The key step watches Downloads and moves on by itself; then Connect, then the first sync. gcloud, when installed, does steps 1 and 2. Errors are plain sentences.
+- `krnl health setup` prints the same steps from the same list; `--gcloud` does steps 1 and 2. The Health tour's watch step rings the setup button before connecting.
+- Signed out with stored days: the device card's Connect and Own project lead into the same setup.
+- Walked in the preview at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, and in Free at 148 %: no clipping, no scrolling, nothing cut off. The console drawings are not yet compared with the live Google pages; gcloud and the Downloads watch ran against preview mocks and unit tests only.
+## [2026-12-11] — Health: live heart rate, labels that fit any font, sleep temperature read (health-biometrics F51-F52)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/pulse.ts` (new), `src/shared/health/{window,types}.ts`, `src/main/health/{report,googleHealth}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (Pulse (new), index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/shared/health.pulse.test.ts`, `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Live heart rate, at the owner's request (the one exception to "words, not readings"): the newest bpm beside the watch in Now, with or without a session, with the last hour as a line and its age ("4 min ago"), since Google has it only after the phone syncs. Also in the device card, and as `krnl health now` in the read envelope, with the same effort word.
+- Labels fit under any app font (the owner uses a monospace one): card labels, pane titles and the session name wrap to a second line, the day's date is short in narrow windows, the view tabs tighten in a 340 cell, and the device card stays inside the window.
+- Sleep temperature parsed nothing (0 of 14): the parser now reads Google's real fields (`nightlyTemperatureCelsius`, `baselineTemperatureCelsius`) and keeps the difference.
+- The strip's "not synced yet" after a sync was a stale main process; on the owner's data the window reads the sync time correctly.
+- Walked at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, normal and monospace font: nothing cut off or outside the window. The device card still scrolls in a 430x300 window.
+
+## [2026-12-11] — Health: the sync button tells every sync, heart rate through the day with zoom, Start resumes (health-biometrics F53-F55)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/shared/health/{window,dayDetail}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (useSyncState (new), V4Charts, CoachParts, index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/main/health.google.test.ts`, `tests/unit/shared/health.window.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every sync shows on the sync button: lime with turning arrows while it runs (the watch lights too), a check and "Synced HH:MM" when done, coral with a plain reason when it fails. The "synced" pop-up is gone. The main process sends `health:syncState` at each start and end, the 15-minute sync included.
+- Today's main chart switches to Heart rate: the day minute by minute, calm line, sleep and sessions under it; drag to zoom into any stretch, double-click or Whole day to go back. `krnl health hr [DAY] --from HH:MM --to HH:MM` reads the same stretch. Day details now carry per-minute heart rate.
+- Now's Start a session did nothing when the timer was paused or on a break; it now resumes it.
+- The Coach view's cards are its only switch (a ring marks the shown list); the duplicate Learned / Trying / History tabs are gone.
+- Checked in the preview at 900x620, 540x700, 430x474, 430x300 and 340x392, dark and light: the heart chart and its header fit; the sync states checked by their values.
+
+## [2026-12-11] — Health: a small watch light that says what is happening (health-biometrics F56)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/` (AirHead, useSyncState, index, health.css), `src/renderer/assets/health/head/` (the four lit renders removed), `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.led.test.ts` (new)
+
+**Summary:**
+- The watch light was a wide glowing bloom baked into four renders. Now one unlit render (head-off, with the soft shadow from 87098d49) carries a small LED element in its own slot: a short pill with a tight glow, on the Now watch and the header watch alike.
+- It says, first match wins: red after a failed sync (until the next good one or until the device card is opened), a soft 1 s blink while any sync runs (steady dim with reduced motion), green for 3 s after a good sync, otherwise the effort colour in a session, dim when the data is fresh, off when not. Hover and the label say it in words.
+- Checked in the preview at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, through sync, saved, failed and seen. In the 340 cell the header watch steps aside as before (Today, Patterns, Coach), so there the light shows only in Now.
+
+## [2026-12-11] — Health: quick view switch, the watch light in its slot (fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825` (fd6b0bbc, b8ad64f5); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`
+
+**Summary:**
+- The LED now sits exactly in the render's light slot (its length and tilt, soft ends); idle shows no light, only the slot (the grey idle pill looked like a sticker).
+- The view switch is quick again: the watch flies in 0.22 s with a fast ease-out and the new view fades in at once (owner: the slower one was too slow).
+
+## [2026-12-11] — Health: syncs after what you do, fresh reads for the assistant, a lighter sync, sync timing (health-biometrics F57-F61)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{autoSync (new),service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthAutoSync.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/shared/health/{minutes,types,digest}.ts`, `src/sys/commands/health.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/main/health.autosync.test.ts` (new), `tests/unit/shared/health.incremental.test.ts` (new), `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Syncs at session start, at session end and 10 minutes after it (dropped if a new session starts or another sync ran), on app focus and on opening Health when the last sync is over 5 minutes old; never within 2 minutes of the last start; only when connected and not demo. The sync button and the watch light show them all.
+- `krnl health now|hr|day|brief|status` sync through the open app first when the data is over 10 minutes old (`--fresh`, `--no-sync`), say when the app is closed, and always end with the data's age. The assistant's prompt and health skill say so.
+- A routine sync reads today from the last stored minute minus an hour and merges it in; whole days otherwise, as before.
+- Each sync's time and request count are kept and shown in the sync button's hover and `krnl health status`.
+- Decided: health files stay unencrypted like board.json (CLI and assistant read them; a keychain key would not survive a new PC); the sign-in is sealed; protect at rest with Device encryption or FileVault.
+- Not done: the `analytics` health columns do not sync before reading.
+
+
+## [2026-12-11] — Health: the watch light is the real status dot, rendered in Blender (F56 amended)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/assets/health/head/` (head-off plus seven lit layers: calm, steady, high, vhigh, error, saved, sync), `src/renderer/components/nodes/HealthNode/{AirHead.tsx,health.css}`, `.design/health/blender/{fitbit_air.py,post_head.py}`, `docs/06-requirements/health-biometrics.md`
+
+**Summary:**
+- The owner rejected the CSS-drawn LED and the long bar. The light is now the watch's small round status dot, rendered in Blender (`--view head`, `AIR_LED` emitter behind the frosted window, `AIR_LED_SX` 2.4): an unlit render and one lit layer per colour at the same size; the current state's layer fades over the unlit one, blinks while syncing and swells in the breather.
+- Checked at 540x700, 430x474, 900x620 and 430x300, dark and light, on the Now watch and the header watch: every layer is the same size and lines up exactly; sync, saved, error, effort and breathing states switch the right layer.
+
+## [2026-12-12] — Health: sharp on a zoomed canvas (health-biometrics F62); sleep finding units
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`, `src/shared/insight/glossary.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/renderer/healthNoLayers.test.ts` (new)
+
+**Summary:**
+- The Health window went soft after a zoom on the Free canvas, and it came back with every sync: the light's blink, the sync arrows' spin, the breather, fades, presses and the view switch animated opacity and transform, which Chromium runs on the compositor with a layer of its own drawn at the zoom of that moment (canvas-smoothness F14). Every motion now animates registered custom properties that opacity and transform only read; the view switch cancels its animations and removes its inline styles when it ends. Checked on the Free canvas: during a sync only custom properties animate, and after zooming out and in the text is as sharp as at rest.
+- A new test fails if a Health keyframe or transition names opacity, transform, rotate, scale, translate or filter, if the switch animates them, or if the stylesheet's comments break the rules after them.
+- Other canvas windows break the same rule (not changed here): the Clock's sweep (`window-frame.css`, `krnl-clock-sweep` rotate) and the opacity/filter blinks in `chassis.css` (`dk-pulse`, `dk-blink`, `tel-blink`, `tel-flick`, `bp-blink`, `dk-nuke-*`, `md-synth-led-pulse`).
+- `health brief` failed its units check on some demo dates: the sleep finding's r, p, median night and averages now have glossary entries.
+
+
+## [2026-12-12] — Health: the JSON brief fits on any date
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/shared/insight/envelope.ts` (`BRIEF_JSON_MAX_CHARS`), tests `tests/unit/sys/health.briefBudget.test.ts` (new)
+
+**Summary:**
+- `krnl health brief --json` had no size fitting, so it passed or failed its 8,000-character budget by the date (36 of 60 demo dates were over, up to 8,677). Past the budget the findings now shed their data, then their evidence, then count (with the top sessions), and the envelope's `truncated` points to `krnl health insights --json`; room is kept for the data-age line. A new test builds the brief on 60 consecutive dates.
+
+## [2026-12-12] — Health: live heart rate over Bluetooth while a session runs (health-biometrics F63-F69)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (from `TMD/study-coach-engine-7a8825`); not merged yet
+**Files changed:** `src/main/health/{liveHr,bleRadio,fakeRadio (new),index,service,store}.ts`, `src/shared/health/{liveHr (new),minutes,pulse,port,types}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthLive.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/{LivePulse,LiveSetup,LiveArt (new),index,Pulse,V4Charts,health.css}`, `src/sys/commands/health.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/{previewBridge.ts,SoloPreview.tsx}`, docs (research, health-biometrics F63-F69, Decision 76 amendment), tests
+
+**Summary:**
+- While a session runs, KRNL0 reads the Fitbit Air's standard Bluetooth heart rate (0x180D / 0x2A37) about once a second through Web Bluetooth in the window, steered by the main process (a user-gesture `executeJavaScript`, the chooser answered in the app's own list). Nothing goes through the phone or Google. Research and the choice over a native module: `docs/research/live-heart-rate-bluetooth.md`.
+- Connects when the timer runs, lets go on pause, a break or stop; reconnects quietly; shows Google's reading with its age whenever it is not live, with no message.
+- Now: the heart rate says "live" instead of an age, the effort now and the watch light come from the last 30 s, the session chart from 15-second steps. Only the readout, the card line and the chart redraw as readings come.
+- No new store: per-second readings in memory; one value per finished minute merged into `health/minutes/` marked `ble`, only where Google has none (Google wins; the routine sync's resume point ignores them).
+- A three-step guided setup from the device card's new Live heart rate line (Share heart rate with Always visible, pick the watch, done); an On/Off switch afterwards. `krnl health live [status|on|off|pick NAME]`. A tour step (voicePending). A fake source for development (`KRNL0_FAKE_HR=1|drop`, preview `?live=on|drop`).
+- Checked with the fake source in the preview: an overflow walk (device card, the three setup steps, Now live) at 540x700, 430x474, 430x300 and 900x620, each in dark and light, plus screenshots; a dropped link (falls back to Google's reading, then live again); one window render in 20 s while 20 readings came in. In the Electron dev app over CDP: pick, live, close the setup, session, pause, and a real Bluetooth scan through the app's own chooser. A bare scan on the owner's laptop found "Google Fitbit Air" and a no-click connect request worked. Not tested: a full session with the real watch (Share heart rate was off), pairing on Windows, phone and laptop at once, battery cost. The Health tour's new step was not played in the app.
+- Known, not fixed here: the device card already scrolled about 70 px at 430x300; with the Live heart rate line it scrolls about 104 px.
+- Small fix on the way: the live chart's effort words are dropped in plots under 130 px high (they overlapped at 430x300).
+
 ## [2026-12-10] — Google Calendar data never reaches an AI tool (Decision 73)
 
 **Type:** Feature (privacy)
@@ -4368,3 +4529,118 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - The bottom bar is filled with the theme's accent; Done is the dark button in it.
 
 Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
+
+## [2026-12-12] — Health: counts what you worked (blocks, Focused, pauses, midnight), syncs in any window, fixes from the QA pass (health-biometrics F70-F72)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; merges of `TMD/study-coach-engine-7a8825` (c6a70a02) and `origin/main` (calendar privacy; main owns Decision 73, so the study-biometrics decision became Decision 76); not merged yet
+**Files changed:** `src/shared/health/{spans,engine,meaning}.ts`, `src/main/health/{report,autoSync,service,index}.ts`, `src/renderer/components/nodes/PomoNode/{commands,types,spanEdit}.ts`, `src/renderer/store/pomoReality.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts,health.css}`, `src/main/ipc/handlers.ts`, `src/sys/SysFacade.ts`, tests (`health.qaScenarios`, `pomoPauseLogs`), docs
+
+**Summary:**
+- A block paused and resumed is one block (same task, gaps under 3 minutes) for scoring, rows and sessions; Focused is the time log's minutes in the day (short blocks and the part after midnight count). QA scenarios: A 58, C 8, D 30, G 57, E 20 (kept as `tests/unit/main/health.qaScenarios.test.ts`).
+- The running timer is sent from its current segment, and the live span never overlaps logged work (no double count after a pause).
+- A pause records its work at once; resume, stop, break and cancel use that record; Now shows "Paused · task" with Resume.
+- The 5-minute session sync runs from AutoSync whatever window is open; the 15-minute tick skips within 2 minutes of another sync.
+- The device card fits at 430 × 300 (drops Stage, sync time and account there); the Coach list scrolls by design with its last item reachable.
+
+
+## [2026-12-12] — Health: the ring as one figure, instant view switch, a header and cards that fit any width (owner fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (ac97daaf, f5fa3a05, 056641e8 and the card fix); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{CoachParts.tsx,viewMotion.ts,index.tsx,health.css}`, tests (`healthStretch`, `healthNoLayers`, `healthHeader`, `healthCards`)
+
+**Summary:**
+- Time on task in the ring is one figure: whole minutes in tabular figures with "min / on task" under them, sized from the ring (measured 3.6 px or more inside the stroke at every ring size, 5 to 145 minutes).
+- Views switch at once like the other windows' tabs; only the watch flies between the Now strip and the header.
+- The header keeps four readable views (icons with names in tooltip and label at 460 px and under), sync and settings at every width down to the 240 px minimum; the name gives way first.
+- The device card and the other cards over the window stay inside it at every size: bounded track, values wrap under their labels, the email is cut in the middle, the buttons stack when narrow, the card scrolls only when it cannot fit (last row reachable).
+- The narrowest windows (under 280 px, down to 240): the day row's "Today" gives way while today is shown, a range row with its own switch drops its label, row labels may take two lines, chart keys wrap under their titles, the coach box keeps this week's block length, the Now strip's watch is smaller; short plots draw a compact chart instead of an empty pane. Walked every view at 240x392 to 900x620: nothing cut or past the edge.
+
+## [2026-12-12] — Health: files that survive a bad write, time counted once, a timer left running, breaks (health-biometrics F73-F77)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{store,service,report}.ts`, `src/shared/health/{types,spans,session,meaning}.ts`, `src/shared/coach/{params,kinds}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts}`, `src/renderer/dev/previewBridge.ts`, tests (`health.edgeCases`, `health.google`)
+
+**Summary:**
+- An unreadable health file is moved aside, never written over; state.json and daily.json come back from a last-good `.bak`; with no copy, the state is rebuilt and confirmed from the sealed sign-in, nights and unreadable minute days are read again from Google on the next sync (a half-written daily.json used to turn 71 nights into 1).
+- Focused is the union of work time (no double count for overlaps or duplicates); sub-minute and future spans make no rows.
+- One 4-hour "timer left running" rule for Health and the coach: counted in Focused, not scored, no stretch, no nudge; Now asks "Still working?" (Keep / Stop) and no longer drops the session after 12 h.
+- Now shows "On a break · N min left" during a pomodoro break. Stopwatch mode tested like pomodoro mode.
+
+## [2026-12-12] — Health: the data audit, batch 1 (health-biometrics F78-F81)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{service,googleHealth,store,index}.ts`, `src/shared/health/{minutes,dayDetail,types}.ts`, `src/shared/coach/log.ts`, `src/main/coach/store.ts`, `src/sys/commands/health.ts`, tests (`health.auditData`, `health.dst`, `health.google`, `helpers/fakeGoogleHealth`)
+
+**Summary:**
+- Late days are read even when Bluetooth minutes are stored today; each data type resumes from its own last minute (heart rate behind steps was missed).
+- Daylight-saving days have 23 or 25 hours and clock-time points; steps over midnight keep both parts; nights keep their dates after travel and use Google's civil end date; a day of per-second data is read whole, and one cut short is said and read again.
+- A larger sync request queues after a running one; forget during a sync stops it (and keeps the connection, said in the CLI); an offline sync fails and keeps the last sync time; network and 500 errors are retried once; a disconnect during a sync wins; another Google account's days are cleared; the window refreshes on time-log changes.
+- The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line; a timer length or rating changed back the same day counts.
+- Time-zone tests (`*.tz.test.ts`) run in their own process (vitest `poolMatchGlobs`, anchored to the repo folder), so a TZ change takes effect; each asserts the offset first.
+
+## [2026-12-12] — Health: the audit, batch 3 (privacy, CLI, Bluetooth, window; health-biometrics F82-F83)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/sys/commands/{health,coach,analyticsReads}.ts`, `src/sys/{SysFacade.ts,insight/data.ts}`, `src/shared/health/{port,liveHr}.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/health/{service,store,index,liveHr,bleRadio}.ts`, `src/main/coach/{store,load}.ts`, `src/main/{index,preload}.ts`, `src/renderer/store/{healthLive,healthMother}.ts`, `src/renderer/components/nodes/HealthNode/{index,HealthSetup,LiveSetup}.tsx` + `health.css`, `src/renderer/components/Tour/tours.ts`, `src/renderer/{env.d.ts,dev/previewBridge.ts}`, docs (decisions Decision 76 amendments), tests (`health.privacy`, `health.liveAudit`, `healthAudit`, `health.live.cli`, `health.liveHr`, `health.auditData`)
+
+**Summary:**
+- An assistant no longer sees the Google email, user id, device ids or sync error text in any `krnl health` answer; `status` never syncs for it; Google-linked calendars are left out of its analytics reads (Decision 73 widened).
+- Forget, demo, disconnect and coach reset from an assistant only ask: a confirm card in the Health window runs them on the user's yes. "Not now" on the consent card asks again later; "Don't allow" is the lasting no. Before consent the coach says "not asked" and shares no counts.
+- Forget deletes every health file but the state and blanks health-based text in the coach log. Every fresh read says the data's age (DEMO DATA, or how old stored data is); future days are refused; `status --json` and `live --json` are envelopes; the registry lists `now`, `hr`, `live`, `--fresh`, `--no-sync`.
+- Live heart rate: a reload or short pause keeps the session's readings; a paused minute is added to, not overwritten; an old reading never counts as new; two watches with one name are never confused; the setup keeps a session's link; "Change watch" on the device card; settings cached.
+- Window: setups fit at 240 px, the Coach view scrolls as one page when small, the web build hides the device buttons, the tour's Coach and Now steps switch the view.
+
+## [2026-12-12] — Health and the coach: the audit, batch 2 (links with the rest of the app; study-coach F53, health-biometrics F84)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/persistence/boards.ts`, `src/main/coach/{service,index,load}.ts`, `src/main/index.ts`, `src/shared/coach/{days,engine,checks,context,log,types}.ts`, `src/sys/commands/coach.ts`, `src/shared/timelog/diff.ts`, `src/shared/health/{engine,spans,session,meaning,types}.ts`, `src/shared/tags/resolver.ts` (new, from `sys/insight/data.ts`), `src/main/health/{report,index}.ts`, `src/renderer/components/nodes/{HealthNode/useLiveSession.ts,HealthNode/CardDetail.tsx,HealthNode/index.tsx,PomoNode/useAwayGap.ts}`, tests (`coach.links`, `healthAudit`)
+
+**Summary:**
+- The coach's log moves with its board; what it has due runs from the main process every 10 minutes, logs only on success and retries; SC-20's revert never overwrites a length the user set since.
+- Extend is one block; "no set time" is no plan; linked calendars count as events (timing only); Health writes the coach's effort summaries and passes the live effort.
+- One number for the same work: Health sums a block's pieces (44, not 53); one break rule and one tag rule for Health, the coach, the timer and Analytics; the away gap is not counted until the user answers.
+
+
+## [2026-12-12] — Health and the coach's log through the owner's server, local first (Decision 77, phase A)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync` (on top of `TMD/health-ble-live-hr-7cd633`); server side krnl0-server `feat/health-sync` (S16); not merged yet
+**Files changed:** `src/shared/health/mirror.ts` (new), `src/shared/sync/{engine,types,port}.ts`, `src/main/sync/{dataHost.ts (new),host,service,store,index,transport}.ts`, `src/web/sync/transport.ts`, `src/main/health/{store,index}.ts`, `src/main/coach/store.ts`, `src/sys/commands/{health,sync}.ts`, docs (`06-requirements/health-server-sync.md` new, Decision 77, amendments to Decisions 75 and 76 and health-biometrics F5/F82), tests (`mirror`, `engine.healthData`, `healthDataHost`, `syncHealthStatus`, integration `health.sim`)
+
+**Summary:**
+- Every computer keeps its own full copy and works from it; health days, nights, the watch's status and each board's coach log also travel through the owner's KRNL0 server as plain documents. Offline, a server restart, or switching networks mid-session changes nothing visible; changes wait on disk and go up when the server is back.
+- Copies merge by content, in any order, with the same result (minute by minute: Google beats Bluetooth, more samples beat fewer; nights field by field; coach events by id). A minute the app writes while sync waits on the network is never overwritten.
+- Forget on one computer purges the server's copies, their history and backups (krnl0-server S16) and leaves a marker; other computers remove every minute from before it (by the minute's own time), the nights up to that day and the coach's health words, also one that was offline at the time, and keep what came after. A delete alone never removes data on a device; forgetting demo data stays local; another Google account is forgotten everywhere. Demo data never travels; a lost or damaged file is fetched back or skipped, never deleted on the server.
+- Older apps are kept out: the desktop asks for health notices at hello (`features: ["data"]`), the server announces health documents only to such apps and refuses a delete without purge, so an app before this feature can neither see nor delete them.
+- `krnl sync status` says how much of health is on the server or waiting. Tested against the real server process: a year on one laptop reaching another, a two-laptop session through a server crash, and a forget with one laptop offline.
+
+## [2026-12-12] — Health on the website (Decision 77, phase B)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; not merged yet
+**Files changed:** `src/shared/health/windowData.ts` (new, from `main/health/report.ts`), `src/shared/coach/input.ts` (new, from `main/coach/load.ts`), `src/shared/health/mirror.ts` (forget trimming helpers), `src/shared/sync/{engine,types}.ts` (`wants`), `src/web/{health.ts (new),bridge.ts}`, `src/web/sync/{data.ts (new),host,store,transport}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useCoach.ts}`, docs (health-server-sync F15–F19, Decision 77), tests (`web/healthWindow.web`, integration `sync.web.sim` health case)
+
+**Summary:**
+- The website shows Health (Now, Today, Patterns, Coach) from the data the computers synced, kept in the browser's own copy; the desktop and the website build the window with the same code, so the numbers agree.
+- Read only: no Google sign-in, sync button, device card or live heart rate on the website, and the coach does and logs nothing there. With nothing synced yet it says where the data comes from.
+- The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers, and by eye in the real web build (every view, a running session, no console errors; 40–110 ms per window build).
+- Health syncs only with a server that says `features: ["data"]` (krnl0-server S16); with an older server it stays on the computer and `krnl sync status` says so. On a phone Health opens from More; the iPad has it in its rail.
+
+## [2026-12-12] — The server syncs Google Health (Decision 77, phase C)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; server side krnl0-server `feat/health-sync` (S17); not merged yet
+**Files changed:** `src/shared/health/{syncCore.ts (new, from main/health/service.ts), google.ts (moved from main/health/googleHealth.ts), token.ts (new, from oauth.ts), engine.server.ts (new), serverLink.ts (new)}`, `vite.health.config.ts` (new; `build:web` builds `engine/health.mjs`), `src/main/health/{service,index,oauth,googleHealth}.ts`, `src/main/sync/{service,index}.ts`, `src/shared/sync/engine.ts`, `src/shared/health/port.ts`, `src/sys/commands/health.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/renderer/components/Mobile/MobileShell.tsx`, docs (health-server-sync F20–F27, Decision 77, health-biometrics F80), tests (`syncCore`, `engine.server`, `health.serverSync`, `MobileShell`, integration `health.serverSync.sim`)
+
+**Summary:**
+- One pure Google sync core now runs on the desktop (over its files) and on the owner's server (over its documents, as `engine/health.mjs` from the web bundle). The desktop's behaviour is unchanged (every Health test and the data audit give the same results).
+- Device card › "On my KRNL0 server": on hands this computer's Google sign-in to the owner's own server (never automatic; an assistant can only ask), which then syncs every 15 minutes and every 5 during a session, also with every computer off. The computer steps back from its timed sync while the server's last sync is fresh and takes over when it is not. Disconnect takes the sign-in back; a sign-in Google ends is dropped and said. `krnl health server [status|on|off]`.
+- After a forget, no syncer reads anything from before it (no more 14-day re-read).
+- Health opens from More on a phone and sits in the iPad's rail.
+- Tested with a fake Google, end to end against the real server code; never yet against the real Google.

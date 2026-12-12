@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KRNL0 Health · coach draft 2: the Coach view, the coach box, the time-on-task ring</title>
+<style>
+@font-face{font-family:Geist;src:url(fonts/geist-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Geist;src:url(fonts/geist-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Geist;src:url(fonts/geist-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+/* WHO     a student or maker mid-block, glancing between rounds; at breakfast to plan; at night to look back
+   VERB    Now: keep going or stop? Today: how did my body take the work? Patterns: when and how long should I work?
+   LAYOUT  the Analytics standard (Decision 72): a row of equal answer cards, then one main chart, small charts beside
+   SIGNATURE the effort trace rising off your own calm line, the y-axis a four-step effort ramp instead of numbers;
+           in Now, your session drawn over the grey band of your usual session, with your climb point ahead
+   COLOUR  a colour per measure on the cards (effort coral, time lime, breaks teal, best hours sand, sleep periwinkle);
+           effort in charts is one amber hue in four steps (validated); kinds of work keep their tag colours (validated) */
+:root{color-scheme:light dark;
+--stage:light-dark(#e2d8b8,#0d0c0a);--win:light-dark(#f6efd0,#1a1813);--panel:light-dark(#ece3c2,#221f19);--panel-2:light-dark(#e2d7b2,#2a2720);--rule:light-dark(rgba(60,45,10,.12),rgba(255,255,255,.07));
+--ink:light-dark(#1a1612,#f4efe2);--ink-2:light-dark(#38302a,#ddd6c6);--ink-3:light-dark(#5c5240,#a89f8a);--ink-4:light-dark(#7a6e56,#7d745f);
+--on:#12110d;--on-2:rgba(18,17,13,.68);--on-3:rgba(18,17,13,.16);
+--m-effort:#f3a07f;--m-time:#c9f158;--m-break:#7fd6d0;--m-best:#e6d3a3;--m-sleep:#b9c3f5;
+--e0:light-dark(#f0dcac,#4f3e1e);--e1:light-dark(#e0b257,#86612a);--e2:light-dark(#c4831d,#c4872f);--e3:light-dark(#8e560a,#f2b64e);
+--trace:light-dark(#b0700f,#e8a23e);--wash:light-dark(rgba(176,112,15,.12),rgba(232,162,62,.13));
+--usual:light-dark(rgba(60,45,10,.10),rgba(244,239,226,.08));--usual-line:light-dark(rgba(60,45,10,.35),rgba(244,239,226,.32));
+--t-study:light-dark(#5a7d12,#7fa81c);--t-writing:light-dark(#b8476a,#d4607e);--t-code:light-dark(#2f7fb0,#3b98d4);--t-reading:light-dark(#9a6a18,#c8862a);
+--shadow:0 1px 0 rgba(0,0,0,.04),0 24px 60px -12px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--stage);color:var(--ink);font:14px/1.4 Geist,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;padding:12px 16px;font-size:13px;color:var(--ink-3)}
+.bar .grp{display:flex;gap:4px;align-items:center}.bar .grp b{font-weight:500;margin-right:4px}
+.bar button{border:0;background:var(--panel);border-radius:999px;padding:5px 11px;cursor:pointer;color:var(--ink-2)}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--win)}
+.stagewrap{display:grid;place-items:center;padding:8px 16px 28px;min-height:0;overflow:auto}
+
+/* window */
+.win{position:relative;width:var(--w);height:var(--h);background:var(--win);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;container:hw/size}
+.head{display:flex;align-items:center;gap:8px;height:46px;padding:0 10px 0 16px;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--acid,#c9f158);box-shadow:0 0 0 3px rgba(201,241,88,.22)}
+.name{font-weight:600;font-size:15px}.sp{flex:1}
+.views{display:flex;background:var(--panel);border-radius:999px;padding:3px}
+.views button{border:0;background:none;padding:5px 12px;border-radius:999px;cursor:pointer;color:var(--ink-3);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.views button[aria-pressed=true]{background:var(--panel-2);color:var(--ink);font-weight:600}
+.live{width:6px;height:6px;border-radius:50%;background:#e8a23e}
+.ib{width:32px;height:32px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:var(--ink-3);cursor:pointer}
+.ib:hover{background:var(--panel)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.range{display:flex;align-items:center;gap:8px;padding:0 12px 0 14px;height:34px;flex:none;font-size:13px;color:var(--ink-3)}
+.range .lbl{font-weight:600;color:var(--ink)}
+.range .pill{border:0;background:var(--panel);border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--ink-2)}
+.range .pill[aria-pressed=true]{background:var(--panel-2);color:var(--ink);font-weight:600}
+.fresh{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.body{flex:1;min-height:0;padding:2px 12px 12px;display:grid;gap:10px}
+
+/* the watch: a Blender render of the Fitbit Air, its status light lit in the state it reports */
+.watch{position:relative;flex:none}
+.watch img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .45s cubic-bezier(.23,1,.32,1)}
+.watch img.lit{opacity:0}
+/* the light's colour spills onto the stage a little, so it reads at window size */
+.watch .halo{position:absolute;left:64%;top:51%;width:46%;height:34%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--lc,transparent) 45%,transparent),transparent);pointer-events:none;transition:background .45s}
+.watch[data-light=calm]{--lc:#2ad0c4}.watch[data-light=steady]{--lc:#86e02a}.watch[data-light=high]{--lc:#f5a321}.watch[data-light=vhigh]{--lc:#f2553b}
+.watch[data-light=calm] img[data-l=calm],.watch[data-light=steady] img[data-l=steady],.watch[data-light=high] img[data-l=high],.watch[data-light=vhigh] img[data-l=vhigh]{opacity:1}
+.hwatch[hidden]{display:none}
+.hwatch{width:54px;height:30px;margin-left:-6px;border:0;padding:0;background:none;cursor:pointer;border-radius:8px}
+.hwatch:hover{background:var(--panel)}
+.strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:0 14px 0 12px;height:84px;flex:none}
+.strip .watch{width:148px;height:81px;cursor:pointer}
+.strip .who{display:grid;gap:2px;min-width:0}
+.strip .who b{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip .who span{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip .lightword{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.strip .lightword i{width:9px;height:9px;border-radius:50%;background:var(--lc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lc) 25%,transparent)}
+.lc-calm{--lc:#2ad0c4}.lc-steady{--lc:#86e02a}.lc-high{--lc:#f5a321}.lc-vhigh{--lc:#f2553b}
+
+/* answer cards: equal, solid, dark text, an icon, a small picture of the answer; a click opens the card over the window */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.card{background:var(--c);color:var(--on);border-radius:14px;padding:10px 12px 11px;display:grid;grid-template-rows:auto auto 1fr;gap:3px;min-width:0;min-height:84px;border:0;text-align:left;font:inherit;cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1),filter .16s}
+.card:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.card:active{transform:scale(.98)}
+.card:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.card .k{font-size:12px;font-weight:500;color:var(--on-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.card .k svg.i{width:14px;height:14px;color:var(--on);flex:none}
+.card .v{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .v small{font-size:13px;font-weight:500;color:var(--on-2);margin-left:3px;letter-spacing:0}
+.card .pic{align-self:end;height:8px;display:flex;gap:2px}
+.card .pic i{flex:1;border-radius:2px;background:var(--on-3)}
+.card .pic i.on{background:var(--on)}
+.card .track{align-self:end;height:6px;border-radius:3px;background:var(--on-3);overflow:hidden}
+.card .track i{display:block;height:100%;background:var(--on);border-radius:3px}
+
+.pan{background:var(--panel);border-radius:14px;min-height:0;min-width:0;position:relative;display:grid;grid-template-rows:36px minmax(0,1fr)}
+.ph{display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;font-size:13px;min-width:0}
+.ph b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .sub{color:var(--ink-3);white-space:nowrap;margin-left:auto;display:inline-flex;align-items:center;gap:12px}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:14px;height:2px;background:var(--trace);border-radius:1px}
+.key i.band{height:8px;background:var(--usual);border-top:1px solid var(--usual-line);border-bottom:1px solid var(--usual-line);border-radius:0}
+.plot{position:relative;min-height:0;min-width:0}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+text{font-family:Geist,system-ui,sans-serif}
+.ax{fill:var(--ink-4);font-size:10.5px;font-family:"JetBrains Mono",monospace}
+.axw{fill:var(--ink-3);font-size:11px}
+.lab{fill:var(--ink);font-size:11.5px;font-weight:600}
+.labq{fill:var(--ink-2);font-size:11px}
+.halo{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.gl{stroke:var(--rule);stroke-width:1}
+.hit{fill:transparent}
+.coach{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:10px 14px;background:var(--panel);border-radius:14px;font-size:13.5px;color:var(--ink-2)}
+.coach b{color:var(--ink);font-weight:600}
+.coach .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--panel-2);color:var(--ink)}
+
+/* views */
+.v-now{grid-template-rows:auto minmax(0,1fr) auto}
+.v-now .p-day{display:none}
+.v-today{grid-template-rows:auto minmax(0,1fr) 96px}
+.v-today .p-list{display:none}
+.v-pat{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr)}
+.v-pat .cards,.v-pat .p-map{grid-column:1/-1}
+.v-idle{grid-template-rows:auto minmax(0,1fr) auto}
+
+/* session list (Today) */
+.list{display:grid;align-content:start;padding:0 8px 6px;overflow:auto;min-height:0}
+.row{display:grid;grid-template-columns:8px minmax(0,1fr) 72px 92px;align-items:center;gap:10px;height:40px;padding:0 6px;border-radius:9px;cursor:pointer}
+.row+.row{box-shadow:0 -1px 0 var(--rule)}
+.row:hover{background:var(--panel-2)}
+.row .tg{width:8px;height:8px;border-radius:50%}
+.row .nm{display:grid;line-height:1.25;min-width:0}
+.row .nm b{font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm span{font:11.5px "JetBrains Mono",monospace;color:var(--ink-3)}
+.row svg{width:72px;height:24px;overflow:visible}
+.row .ef{justify-self:end;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.row .ef i{width:10px;height:10px;border-radius:3px}
+
+/* weekday x hour map (Patterns) */
+.map{display:grid;padding:0 14px 10px;gap:3px;min-height:0}
+.map .mr{display:grid;gap:3px;align-items:stretch;min-height:0}
+.map .dl{font-size:11px;color:var(--ink-3);align-self:center}
+.map .c{border-radius:3px;min-height:0}
+.map .hl{font:10.5px "JetBrains Mono",monospace;color:var(--ink-4);text-align:center}
+.map .best{outline:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tagrows{display:grid;align-content:space-evenly;gap:4px;padding:0 14px 8px;min-height:0}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:12.5px}
+.tr .bt{grid-column:1/-1}
+.tr .bt i{background-clip:padding-box}
+.tr .bt{height:8px;display:flex;align-items:center;background:var(--panel-2);border-radius:4px}
+.tr .bt i{height:8px;border-radius:4px}
+.tr .w{color:var(--ink-2);text-align:right}
+
+.sw{display:inline-flex;background:var(--panel-2);border-radius:8px;padding:2px}
+.sw button{border:0;background:none;border-radius:6px;padding:3px 9px;font-size:12px;color:var(--ink-3);cursor:pointer}
+.sw button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600}
+.p-sw[data-sw=tags] .c-sleep{display:none}.p-sw[data-sw=sleep] .tagrows{display:none}
+.p-wide-sleep{display:none}
+.x{position:absolute;z-index:5;background:var(--c);color:var(--on);border-radius:14px;clip-path:inset(var(--from) round 14px);transition:clip-path .46s cubic-bezier(.23,1,.32,1);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.x.open{clip-path:inset(0 round 14px)}
+.x .xh{display:flex;align-items:center;gap:10px;padding:14px 14px 6px 16px}
+.x .xh svg.i{width:22px;height:22px}
+.x .xh h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.015em;flex:1;min-width:0}
+.x .xh h2 small{display:block;font-size:12.5px;font-weight:500;color:var(--on-2);letter-spacing:0;margin-top:1px}
+.x .close{width:34px;height:34px;border:0;border-radius:10px;background:var(--on-3);color:var(--on);display:grid;place-items:center;cursor:pointer}
+.x .close:hover{background:rgba(18,17,13,.24)}
+.x .xb{display:grid;align-content:start;gap:14px;padding:6px 16px 16px;overflow:auto;min-height:0}
+.x .xb > *{opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s cubic-bezier(.23,1,.32,1)}
+.x.open .xb > *{opacity:1;transform:none}
+.x.open .xb > *:nth-child(2){transition-delay:.05s}.x.open .xb > *:nth-child(3){transition-delay:.1s}.x.open .xb > *:nth-child(4){transition-delay:.15s}.x.open .xb > *:nth-child(5){transition-delay:.2s}
+.x .big{font-size:30px;font-weight:600;letter-spacing:-.025em;line-height:1.05}
+.x .say{font-size:14px;color:var(--on);line-height:1.45;max-width:46ch;margin:0}
+.x .say b{font-weight:600}
+.x .blk{display:grid;gap:8px}
+.x .blk h3{margin:0;font-size:12.5px;font-weight:600;color:var(--on-2);display:flex;align-items:center;gap:6px}
+.x .blk h3 svg.i{width:14px;height:14px}
+.x svg.xc{width:100%;display:block;overflow:visible}
+.x .xc text{fill:var(--on);font-size:11px}
+.x .xc .m{fill:var(--on-2);font:10.5px "JetBrains Mono",monospace}
+.seg{display:flex;gap:2px;height:28px}
+.seg i{border-radius:4px;display:flex;align-items:center;padding-left:7px;font-style:normal;font-size:11.5px;font-weight:600;color:var(--on);min-width:0;overflow:hidden;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--on-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
+.acts{display:grid;gap:6px}
+.act{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:rgba(18,17,13,.09);font-size:13.5px}
+.act .ai{width:30px;height:30px;border-radius:8px;background:var(--on-3);display:grid;place-items:center}
+.act b{font-weight:600}.act small{display:block;font-size:12px;color:var(--on-2)}
+.act button{border:0;border-radius:9px;background:var(--on);color:var(--c);font-weight:600;font-size:12.5px;height:30px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.rows3{display:grid;gap:6px}
+.r3{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:12.5px}
+.r3 .tk{height:10px;border-radius:5px;background:var(--on-3);position:relative}
+.r3 .tk i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--on)}
+.r3 .tk u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--on);opacity:.55}
+.r3 .w{text-align:right;color:var(--on-2);font:12px "JetBrains Mono",monospace}
+
+/* the breather: the window turns teal, the watch light swells and fades with the breath */
+.breathe{--c:var(--m-break)}
+.breathe .xb{justify-items:center;text-align:center;align-content:center;gap:10px}
+.breathe .watch{width:min(360px,84%);aspect-ratio:538/296}
+.breathe .watch .glow{position:absolute;left:64%;top:51%;width:42%;height:18%;transform:translate(-50%,-50%) scale(.6);border-radius:50%;background:radial-gradient(closest-side,rgba(42,208,196,.65),rgba(42,208,196,0));opacity:.2;animation:breath 10s cubic-bezier(.45,0,.55,1) infinite}
+.breathe .watch img[data-l=calm]{animation:breathimg 10s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes breath{0%{transform:translate(-50%,-50%) scale(.6);opacity:.2}40%{transform:translate(-50%,-50%) scale(1.25);opacity:1}100%{transform:translate(-50%,-50%) scale(.6);opacity:.2}}
+@keyframes breathimg{0%{opacity:.15}40%{opacity:1}100%{opacity:.15}}
+.breathe .phase{font-size:28px;font-weight:600;letter-spacing:-.02em;min-height:36px}
+.breathe .dots{display:flex;gap:6px}.breathe .dots i{width:8px;height:8px;border-radius:50%;background:var(--on-3)}.breathe .dots i.on{background:var(--on)}
+@media (prefers-reduced-motion:reduce){.x{transition:none}.x .xb > *{transition:none}.breathe .watch .glow,.breathe .watch img[data-l=calm]{animation:none;opacity:1}}
+.coach2{grid-template-columns:auto minmax(0,1fr) auto}
+.bbtn{border:0;border-radius:10px;background:var(--m-break);color:var(--on);font-weight:600;font-size:12.5px;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.bbtn:hover{filter:brightness(1.05)}.bbtn:active{transform:scale(.97)}
+@container hw (max-height:560px){.x .p2{display:none}.x .big{font-size:24px}.x .xh{padding-top:10px}.x .xb{gap:10px}.x .act{padding:6px 8px}.x .act small{display:none}}
+@container hw (max-height:360px){.x .blk h3{display:none}.x .say{display:none}.x .xh h2 small{display:none}.x .p3{display:none}.x .rows3{gap:3px}.x .xb{padding-bottom:10px}.x .big{font-size:20px}}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--win);font-size:12px;padding:6px 9px;border-radius:8px;white-space:nowrap;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .12s;z-index:9}
+.tip.on{opacity:1}.tip b{font-weight:600}
+.foot{display:flex;align-items:center;justify-content:center;height:20px;font-size:11.5px;color:var(--ink-4);flex:none;margin-top:-6px}
+
+/* idle Now */
+.idle{display:grid;place-items:center;text-align:center;gap:6px;padding:10px}
+.idle h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.015em}
+.idle p{margin:0;color:var(--ink-3);font-size:13.5px;max-width:36ch}
+.go{height:36px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:var(--win);font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}
+
+/* sizes */
+@container hw (max-width:470px){
+  .strip .lightword{display:none}.r3{grid-template-columns:88px minmax(0,1fr) 56px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{min-height:70px}
+  .row{grid-template-columns:8px minmax(0,1fr) 56px 78px}.row svg{width:56px}
+}
+@container hw (max-height:520px){
+  .strip{height:58px}.strip .watch{width:100px;height:55px}
+  .cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .card{min-height:0;padding:7px 9px;gap:1px}.card .v{font-size:15px}.card .k{font-size:11px}.card .k svg.i{display:none}.card .v small{font-size:11px}.card .pic,.card .track{display:none}
+  .v-today{grid-template-rows:auto minmax(0,1fr) 78px}
+  .v-now .coach{padding:7px 12px;font-size:12.5px}
+  .v-pat{grid-template-rows:auto minmax(0,1fr)}.v-pat .p-small{display:none}
+}
+@container hw (max-height:360px){
+  .strip{height:42px}.strip .watch{width:72px;height:40px}.strip .who span{display:none}
+  .body{gap:8px;padding:0 8px 8px}
+  .pan{grid-template-rows:28px minmax(0,1fr)}
+  .v-now{grid-template-rows:auto minmax(0,1fr)}.v-now .coach{display:none}
+  .v-today{grid-template-rows:auto minmax(0,1fr)}.v-today .p-ribbon{display:none}
+  .v-pat{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}.v-pat .p-small{display:none}
+  .foot{display:none}
+}
+@container hw (min-width:780px){
+  .v-now{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  .v-now .cards{grid-column:1/-1}.v-now .p-live{grid-column:1;grid-row:2/4}.v-now .p-day{display:grid;grid-column:2;grid-row:2}.v-now .coach{grid-column:2;grid-row:3}
+  .v-today{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 96px}
+  .v-today .cards{grid-column:1/-1}.v-today .p-work{grid-column:1;grid-row:2}.v-today .p-ribbon{grid-column:1;grid-row:3}.v-today .p-list{display:grid;grid-column:2;grid-row:2/4}
+  .v-pat{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}
+  .v-pat .p-map{grid-column:1;grid-row:2/5}.v-pat .p-small{grid-column:2}
+  .v-pat .p-sw .ph .sw button[data-v=sleep]{display:none}.v-pat .p-sw[data-sw=sleep] .tagrows{display:grid}.v-pat .p-sw .c-sleep{display:none}.v-pat .p-wide-sleep{display:grid}
+}
+
+
+/* ════ coach draft 2 ════ the coach as a place of its own: what it learned, what it is trying, what came of it.
+   SIGNATURE: evidence you can count (one dot per block or day) and the A/B week strip of a running experiment. */
+:root{--lime-ink:light-dark(#7cab14,#c9f158);--c-helped:var(--m-time);--c-unclear:var(--m-best);--c-worse:var(--m-effort);--c-check:var(--m-sleep)}
+/* the coach box in Now: one fixed height in every state (owner: "make it a fixed size") */
+.cb{--cbh:72px;height:var(--cbh);flex:none;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 12px 0 14px;background:var(--panel);border-radius:14px;min-width:0;overflow:hidden}
+.cb .tile{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--c);color:var(--on)}
+.cb .tile svg.i{width:18px;height:18px}
+.cb .tx{display:grid;gap:2px;min-width:0}
+.cb .lead{font-weight:600;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.cb .sub{font-size:12.5px;line-height:1.3;color:var(--ink-3);text-wrap:pretty}
+.cb .tx{overflow:hidden;max-height:calc(var(--cbh) - 8px)}
+.cb .acts{display:flex;gap:6px;align-items:center}
+.cb .s-narrow,.cb .s-wide{display:none}.cb .s-mid{display:inline}
+.cb .b2 .il{display:none}
+.b1{border:0;border-radius:10px;height:34px;padding:0 13px;font:inherit;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;background:var(--c,var(--m-time));color:var(--on);transition:transform .16s cubic-bezier(.23,1,.32,1),filter .16s}
+.b1:hover{filter:brightness(1.05)}.b1:active{transform:scale(.97)}
+.b2{border:0;border-radius:10px;height:34px;padding:0 12px;font:inherit;font-size:13px;background:var(--panel-2);color:var(--ink-2);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:transform .16s cubic-bezier(.23,1,.32,1)}
+.b2:hover{color:var(--ink)}.b2:active{transform:scale(.97)}
+.b1 svg.i,.b2 svg.i{width:15px;height:15px}
+/* the block rating: three big, equal, one-tap choices that fill with their colour */
+.rate{display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.rate button{--c:var(--panel-2);border:0;border-radius:10px;height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;background:var(--panel-2);color:var(--ink-2);transition:background .18s,color .18s,transform .16s cubic-bezier(.23,1,.32,1)}
+.rate button svg.i{width:17px;height:17px}
+.rate button:hover{color:var(--ink)}.rate button:active{transform:scale(.96)}
+.rate button[data-r=hard]:hover,.rate button[data-r=hard][aria-pressed=true]{background:var(--m-effort);color:var(--on)}
+.rate button[data-r=ok]:hover,.rate button[data-r=ok][aria-pressed=true]{background:var(--m-best);color:var(--on)}
+.rate button[data-r=good]:hover,.rate button[data-r=good][aria-pressed=true]{background:var(--m-time);color:var(--on)}
+/* a small A/B week strip (the experiment's signature), inline in the box and large in the Coach view */
+.abs{display:grid;grid-auto-flow:column;gap:3px;align-items:end}
+.abs i{width:18px;height:22px;border-radius:5px;background:var(--rule);display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:600;color:var(--ink-3)}
+.abs i.done{background:var(--m-time);color:var(--on)}.abs i.now{background:color-mix(in srgb,var(--m-time) 45%,transparent);color:var(--ink);outline:1.5px solid var(--m-time)}
+/* the time-on-task ring beside the watch: minutes since your last real break, against when a break is due */
+.tot{position:relative;width:70px;height:70px;flex:none}
+.tot svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tot .tr{fill:none;stroke:var(--rule);stroke-width:6}
+.tot .pr{fill:none;stroke:var(--lime-ink);stroke-width:6;stroke-linecap:round}
+.tot .ov{fill:none;stroke:var(--m-effort);stroke-width:6;stroke-linecap:round}
+.tot .lb{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}
+.tot .lb b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tot .lb span{font-size:9.5px;color:var(--ink-3)}
+.strip.ring{grid-template-columns:auto auto minmax(0,1fr) auto}
+
+/* ── the Coach view ── */
+.v-coach{grid-template-rows:auto auto minmax(0,1fr)}
+.card.cs{cursor:pointer}
+.idea{background:var(--panel);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);row-gap:5px;min-width:0;align-content:start}
+.idea .eb{font-size:12px;font-weight:500;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.idea .eb i{width:7px;height:7px;border-radius:50%;background:var(--lime-ink)}
+.idea h2{margin:0;font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.2;color:var(--ink);text-wrap:balance}
+.idea p{margin:0;font-size:13px;color:var(--ink-2);text-wrap:pretty}
+.idea .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.idea .ev{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:2px}
+.dots{display:grid;grid-template-columns:repeat(20,12px);gap:4px}
+.dots i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-4)}
+.dots i.f{background:var(--lime-ink);box-shadow:none}
+.dots i.k{background:var(--m-time);box-shadow:inset 0 0 0 3.5px var(--m-time),inset 0 0 0 12px var(--panel)}
+.dots i.k{background:none;box-shadow:inset 0 0 0 3.5px var(--lime-ink)}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:9px;height:9px;border-radius:50%;background:var(--lime-ink)}
+.legend i.k{background:none;box-shadow:inset 0 0 0 2.5px var(--lime-ink)}
+.legend i.o{background:none;box-shadow:inset 0 0 0 1.5px var(--ink-4)}
+.cpan{background:var(--panel);border-radius:14px;min-height:0;min-width:0;display:grid;grid-template-rows:40px minmax(0,1fr)}
+.cpan .ph{gap:10px}
+.clist{overflow:auto;min-height:0;padding:0 6px 6px;scrollbar-width:thin}
+/* what it learned: a rule, its evidence as two bars, how sure */
+.rule{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 12px;padding:10px 8px;border-radius:10px}
+.rule+.rule{box-shadow:0 -1px 0 var(--rule)}
+.rule .ri{width:30px;height:30px;border-radius:9px;background:var(--c);color:var(--on);display:grid;place-items:center;grid-row:1/3}
+.rule .ri svg.i{width:15px;height:15px}
+.rule .rt{font-size:13.5px;font-weight:600;color:var(--ink);text-wrap:pretty}
+.rule .rm{font-size:12px;color:var(--ink-3)}
+.rule .bars{grid-column:2;display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:3px 8px;align-items:center;font-size:11.5px;color:var(--ink-3);margin-top:3px}
+.rule .bars b{display:block;height:7px;border-radius:4px;background:var(--c)}
+.rule .bars b.o{background:var(--ink-4);opacity:.45}
+.rule .bars em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.sure{grid-column:3;grid-row:1;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.sure i{display:inline-grid;grid-auto-flow:column;gap:2px}.sure i b{width:4px;height:12px;border-radius:2px;background:var(--rule)}.sure i b.on{background:var(--ink-2)}
+/* experiments */
+.exp{padding:10px 8px 12px;display:grid;gap:8px}
+.exp+.exp{box-shadow:0 -1px 0 var(--rule)}
+.exp .eh{display:flex;align-items:baseline;gap:10px;min-width:0}
+.exp .eh b{font-size:13.5px;font-weight:600;color:var(--ink)}
+.exp .eh span{font-size:12px;color:var(--ink-3);margin-left:auto;white-space:nowrap}
+.weeks4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:end}
+.wk{display:grid;gap:4px;justify-items:stretch;text-align:center}
+.wk .col{height:46px;border-radius:7px;background:var(--rule);position:relative;overflow:hidden}
+.wk .col b{position:absolute;left:0;right:0;bottom:0;border-radius:7px;background:var(--c)}
+.wk.now .col{outline:1.5px solid var(--c);outline-offset:-1.5px}
+.wk.next .col{background:repeating-linear-gradient(135deg,var(--rule) 0 4px,transparent 4px 8px)}
+.wk .wl{font-size:11px;color:var(--ink-3)}.wk .wl b{color:var(--ink);font-weight:600}
+.wk .wv{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.ba{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:4px 10px;align-items:center;font-size:12px;color:var(--ink-3)}
+.ba b{display:block;height:9px;border-radius:5px;background:var(--c)}.ba b.o{background:var(--ink-4);opacity:.45}
+.ba em{font-style:normal;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--c);color:var(--on);white-space:nowrap}
+.chip svg.i{width:12px;height:12px}
+.chip.ghost{background:none;color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--rule);font-weight:500}
+.verdict{font-size:12.5px;color:var(--ink-2)}
+/* what came of each */
+.hrow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 10px;padding:9px 8px;align-items:center}
+.hrow+.hrow{box-shadow:0 -1px 0 var(--rule)}
+.hrow .hd{font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;grid-row:1/3}
+.hrow .ht{font-size:13px;color:var(--ink);font-weight:500}
+.hrow .hy{font-size:11.5px;color:var(--ink-3)}
+.hrow .chip,.hrow .chip.ghost{grid-row:1/3;grid-column:3}
+.cpan .ph .sw{margin-left:auto}
+
+/* sizes */
+@container hw (max-width:500px){
+  .head .views button{padding:5px 9px}.head .ib.sync{display:none}.head{gap:6px}
+  .cb .s-mid{display:none}.cb .s-narrow{display:inline}
+  .cb .b2.io{width:34px;padding:0;justify-content:center}.cb .b2.io .tl{display:none}
+  .dots{grid-template-columns:repeat(20,10px);gap:3px}.dots i{width:10px;height:10px}.legend span:last-child{display:none}
+}
+@container hw (max-height:520px){
+  .cb{--cbh:60px;grid-template-columns:34px minmax(0,1fr) auto;gap:10px}.cb .tile{width:34px;height:34px;border-radius:10px}
+  .cb .lead{font-size:13.5px}.cb .sub{font-size:12px}
+  .rate button{height:36px;padding:0 10px}
+  .tot{width:50px;height:50px}.tot .lb span{display:none}
+  .idea{padding:10px 12px;row-gap:2px}.idea h2{font-size:17px}.idea p{display:none}.idea .ev{display:none}.idea .acts{margin-top:6px}
+  .idea .b1,.idea .b2{height:30px}
+  .rule .bars{display:none}.rule{padding:8px}.exp .weeks4 .wk .col{height:30px}
+}
+@container hw (max-height:360px){
+  .cb{--cbh:44px;grid-template-columns:minmax(0,1fr) auto;padding:0 6px 0 12px}.cb .tile{display:none}.cb .sub{display:none}
+  .cb .b1,.cb .b2{height:32px;padding:0 10px}.rate button{height:32px;padding:0 9px}.rate button span{display:none}
+  .v-now,.v-idle{grid-template-rows:auto minmax(0,1fr) auto}
+  .tot{width:38px;height:38px}.tot .lb b{font-size:10px}
+  .v-coach{grid-template-rows:auto auto minmax(0,1fr)}
+  .idea{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:6px 6px 6px 12px}.idea .eb{display:none}.idea h2{font-size:14px;grid-row:1}.idea .acts{grid-column:2;grid-row:1;margin:0}.idea .b2{display:none}
+  .cpan{grid-template-rows:32px minmax(0,1fr)}
+}
+@container hw (min-width:780px){
+  .cb .s-mid{display:none}.cb .s-wide{display:inline}
+  .v-now .p-live{grid-row:2}.v-now .p-day{grid-row:2}.v-now .cb{grid-column:1/-1;grid-row:3}
+  .v-coach{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  .v-coach .cards{grid-column:1/-1}.v-coach .idea{grid-column:1;grid-row:2}.v-coach .p-try{grid-column:1;grid-row:3;display:grid}.v-coach .p-sec{grid-column:2;grid-row:2/4}
+  .v-coach .p-sec .sw button[data-v=trying]{display:none}
+}
+.p-try{display:none}
+
+.draftnote{flex-basis:100%;text-align:center;margin:2px 0 0;font-size:12px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="grp"><b>View</b><button data-k="view" data-v="now">Now</button><button data-k="view" data-v="today">Today</button><button data-k="view" data-v="pat">Patterns</button></span>
+  <span class="grp"><b>Effort</b><button data-k="lvl" data-v="0">Calm</button><button data-k="lvl" data-v="1">Steady</button><button data-k="lvl" data-v="2">High</button><button data-k="lvl" data-v="3">Very high</button></span>
+  <span class="grp"><b>Session</b><button data-k="run" data-v="on">Running</button><button data-k="run" data-v="off">None</button></span>
+  <span class="grp"><b>Coach box in Now</b><button data-k="coach" data-v="nudge">Break due</button><button data-k="coach" data-v="idea">Idea</button><button data-k="coach" data-v="rating">Rate the block</button><button data-k="coach" data-v="exp">Experiment</button><button data-k="coach" data-v="none">Nothing new</button></span>
+  <span class="grp"><b>Size</b><button data-k="size" data-v="540x700">Free 540 × 700</button><button data-k="size" data-v="430x474">Station 430 × 474</button><button data-k="size" data-v="900x620">Wide 900 × 620</button><button data-k="size" data-v="430x300">Short 430 × 300</button></span>
+  <span class="grp"><b>Theme</b><button data-k="theme" data-v="dark">Dark</button><button data-k="theme" data-v="light">Light</button></span>
+  <p class="draftnote">Coach draft 2. New: the Coach view (header switch), the time-on-task ring beside the watch, and the coach box in Now, one fixed height in every state. Example data.</p>
+</div>
+<div class="stagewrap">
+  <section class="win" id="win" aria-label="Health window">
+    <div class="head">
+      <button class="hwatch watch" id="hwatch" aria-label="Fitbit Air: synced 3 minutes ago, battery 82%. Open the device card" title="Fitbit Air: synced 3 min ago, battery 82%"></button><span class="name">Health</span><span class="sp"></span>
+      <span class="views" role="group" aria-label="View" id="views"></span>
+      <button class="ib sync" aria-label="Sync now" title="Sync now"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg></button>
+      <button class="ib" aria-label="Device and settings" title="Device and settings"><svg class="i" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>
+    </div>
+    <div class="range" id="range"></div>
+    <div class="body" id="body"></div>
+    <div class="foot">Example data</div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+// ── example data, made with a fixed seed (the app computes these from heart rate, sleep and the sessions) ──
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const WORDS = ['calm', 'steady', 'high', 'very high'];
+const step = (v) => (v < 25 ? 0 : v < 50 ? 1 : v < 75 ? 2 : 3);
+const word = (v) => WORDS[step(v)];
+const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ''}` : `${m} m`);
+// your usual session: effort by minute (median and the middle half of your sessions)
+const USUAL = Array.from({ length: 91 }, (_, m) => { const base = 22 + 6 * Math.sin(m / 30) + (m > 48 ? (m - 48) * 0.85 : 0); return [base - 9 - m * 0.04, base, base + 10 + m * 0.06]; });
+const CLIMB = 50;
+// the running session: 42 minutes so far, a little calmer than usual
+const NOW = { name: 'Exam practice', tag: 'study', start: 14 * 60 + 8, elapsed: 42, fresh: 3 };
+const RAW = Array.from({ length: NOW.elapsed + 1 }, (_, m) => Math.max(6, USUAL[m][1] - 2 + 4 * Math.sin(m / 6) + (rnd() - 0.5) * 6));
+// the app shows a 5-minute rolling median, so a single beat never jumps the line
+const BASE = RAW.map((_, i) => { const w = RAW.slice(Math.max(0, i - 4), i + 1).sort((a, b) => a - b); return w[Math.floor(w.length / 2)]; });
+// the draft's Effort switch lifts the last 15 minutes to show each state of the window and the watch light
+let LIVE = BASE.slice();
+const LEVEL_END = [14, 37, 62, 84];
+function setLevel(l) { const end = BASE.at(-1), want = LEVEL_END[l]; LIVE = BASE.map((v, i) => (i < BASE.length - 15 ? v : v + (want - end) * ((i - (BASE.length - 15)) / 15) ** 1.6)); }
+// today's sessions, effort per 5 minutes
+const mk = (from, len, lvl, climb) => Array.from({ length: Math.round(len / 5) }, (_, i) => Math.max(6, Math.min(96, lvl + (i * 5 > climb ? (i * 5 - climb) * 0.7 : 0) + (rnd() - 0.5) * 9)));
+const SESS = [
+  { name: 'Read chapter 4', tag: 'reading', from: 8 * 60 + 55, to: 10 * 60 + 14, e: mk(535, 79, 24, 60) },
+  { name: 'Fix parser bug', tag: 'code', from: 10 * 60 + 40, to: 11 * 60 + 55, e: mk(640, 75, 34, 40) },
+  { name: 'Lunch notes', tag: 'writing', from: 12 * 60 + 36, to: 13 * 60 + 19, e: mk(756, 43, 38, 99) },
+  { name: 'Exam practice', tag: 'study', from: NOW.start, to: NOW.start + NOW.elapsed, e: LIVE.filter((_, i) => i % 5 === 0) },
+];
+const TAG = { study: 'var(--t-study)', writing: 'var(--t-writing)', code: 'var(--t-code)', reading: 'var(--t-reading)' };
+// patterns: average effort while working, weekday x hour (null = no work then)
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const HOURS = Array.from({ length: 15 }, (_, i) => 7 + i); // 07..21
+const GRID = DAYS.map((d, di) => HOURS.map((h) => { if (di > 4 && (h < 10 || h > 17)) return null; if (h < 8 && rnd() < 0.6) return null; if (h > 19 && rnd() < 0.5) return null; const v = 22 + (h >= 9 && h < 12 ? -6 : 0) + (h >= 14 ? (h - 14) * 5 : 0) + (di === 0 ? 6 : 0) + (rnd() - 0.5) * 16; return Math.max(8, Math.min(92, Math.round(v))); }));
+const BEST = [9, 12];
+const TAGS = [['study', 'Study', 66], ['writing', 'Writing', 54], ['code', 'Code', 41], ['reading', 'Reading', 26]];
+const SLEEP = [['< 6 h', 64, 4], ['6–7 h', 53, 7], ['7–8 h', 40, 12], ['8 h+', 38, 5]];
+
+// ── helpers ──
+const $ = (id) => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, cls, anchor = 'start') => { const t = el('text', { x, y, class: cls, 'text-anchor': anchor }, p); t.textContent = s; return t; };
+const tip = $('tip');
+const hover = (n, html) => { n.addEventListener('pointermove', (e) => { tip.innerHTML = typeof html === 'function' ? html(e) : html; tip.classList.add('on'); tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; }); n.addEventListener('pointerleave', () => tip.classList.remove('on')); };
+const ICON = {
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', timer: '<path d="M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/>',
+  up: '<path d="m22 7-8.5 8.5-5-5L2 17M16 7h6v6"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>', flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+  walk: '<circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 2v5M8 9l4-2 3 3 3 1M10 14l-2 3"/>', drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z"/>',
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83ZM22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  coffee: '<path d="M10 2v2M14 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>', play: '<path d="M7 4v16l13-8Z"/>', check: '<path d="M20 6 9 17l-5-5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>', down: '<path d="m22 17-8.5-8.5-5 5L2 7M16 17h6v-6"/>', minus: '<path d="M5 12h14"/>' };
+const icon = (n, s = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px" aria-hidden="true">${ICON[n]}</svg>`;
+const size = (svg) => { const r = svg.getBoundingClientRect(); return [r.width, r.height]; };
+/** The y axis of every effort chart: a four-step ramp with its words, instead of numbers. */
+function effortAxis(svg, L, y, W, words, top = 100) {
+  for (let s = 0; s * 25 < top; s++) {
+    if (s) el('line', { x1: L, x2: W, y1: y(s * 25), y2: y(s * 25), class: 'gl' }, svg);
+    const cy = y(Math.min(top, s * 25 + 12.5));
+    if (words) { el('rect', { x: 6, y: cy - 4, width: 8, height: 8, rx: 2, fill: `var(--e${s})` }, svg); txt(svg, 19, cy + 4, WORDS[s], 'axw'); }
+  }
+  el('line', { x1: L, x2: W, y1: y(0), y2: y(0), class: 'gl' }, svg);
+}
+/** Show the "very high" zone only when the data reaches it. */
+const topOf = (vals) => (Math.max(...vals) > 72 ? 100 : 75);
+const cards = (list) => `<div class="cards">${list.map(([c, k, v, pic, id, ic]) => `<button type="button" class="card" data-card="${id}" style="--c:var(${c})" aria-haspopup="dialog" aria-label="${k}: ${String(v).replace(/<[^>]+>/g, '')}. Open the details"><span class="k">${icon(ic, 14)}${k}</span><span class="v">${v}</span>${pic ?? '<span></span>'}</button>`).join('')}</div>`;
+const meter = (v) => `<span class="pic" aria-hidden="true">${[0, 1, 2, 3].map((s) => `<i class="${s <= step(v) ? 'on' : ''}"></i>`).join('')}</span>`;
+const track = (f) => `<span class="track" aria-hidden="true"><i style="width:${Math.round(Math.min(1, f) * 100)}%"></i></span>`;
+
+// ── the watch: five renders of the same pose, light off and lit in each state; only opacity changes ──
+const LIGHT = ['calm', 'steady', 'high', 'vhigh'];
+const watchImgs = (glow = false) => `<span class="halo"></span><img src="air/head/head-off.webp" alt="">${LIGHT.map((l) => `<img class="lit" data-l="${l}" src="air/head/head-${l}.webp" alt="">`).join('')}${glow ? '<span class="glow"></span>' : ''}`;
+
+// ── ink charts for the opened cards (dark marks on the card's colour) ──
+const INK = 'var(--on)', INK2 = 'rgba(18,17,13,.55)', INK3 = 'rgba(18,17,13,.16)';
+function inkLine(svg, vals, { marks = [], max = 100, labels = [] } = {}) {
+  if (!svg || !svg.clientWidth) return;
+  const W = svg.clientWidth, H = +svg.getAttribute('height'), L = 4, R = 4, T = 16, B = 18;
+  const x = (i) => L + (i / (vals.length - 1)) * (W - L - R), y = (v) => T + (1 - v / max) * (H - T - B);
+  for (const g of [25, 50, 75]) if (g < max) el('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: INK3 }, svg);
+  el('path', { d: `M${x(0)} ${y(0)}L${vals.map((v, i) => `${x(i)} ${y(v)}`).join('L')}L${x(vals.length - 1)} ${y(0)}Z`, fill: 'rgba(18,17,13,.1)' }, svg);
+  el('path', { d: `M${vals.map((v, i) => `${x(i)} ${y(v)}`).join('L')}`, fill: 'none', stroke: INK, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+  for (const [i, t, solid] of marks) { el('line', { x1: x(i), x2: x(i), y1: T - 6, y2: H - B, stroke: INK, 'stroke-width': solid ? 1.5 : 1, 'stroke-dasharray': solid ? '' : '' , opacity: solid ? 1 : 0.6 }, svg); txt(svg, x(i) + (x(i) > W - 90 ? -5 : 5), T - 4, t, '', x(i) > W - 90 ? 'end' : 'start').setAttribute('font-weight', 600); }
+  labels.forEach(([i, t]) => { const a = txt(svg, x(i), H - 4, t, 'm', i === 0 ? 'start' : i === vals.length - 1 ? 'end' : 'middle'); });
+}
+function inkColumns(svg, vals, { line = null, lineLabel = '', labels = [], max = 10 } = {}) {
+  if (!svg || !svg.clientWidth) return;
+  const W = svg.clientWidth, H = +svg.getAttribute('height'), L = 2, R = 2, T = 14, B = 18, n = vals.length, bw = (W - L - R) / n;
+  const y = (v) => T + (1 - v / max) * (H - T - B);
+  vals.forEach((v, i) => { const w = Math.min(18, bw * 0.6), x0 = L + i * bw + (bw - w) / 2, top = y(v), rr = Math.min(4, w / 2); el('path', { d: `M${x0} ${H - B}V${top + rr}Q${x0} ${top} ${x0 + rr} ${top}H${x0 + w - rr}Q${x0 + w} ${top} ${x0 + w} ${top + rr}V${H - B}Z`, fill: v >= (line ?? 0) ? INK : INK2 }, svg); if (labels[i]) txt(svg, L + i * bw + bw / 2, H - 4, labels[i], 'm', 'middle'); });
+  if (line !== null) { el('line', { x1: L, x2: W - R, y1: y(line), y2: y(line), stroke: INK, 'stroke-width': 1.5 }, svg); txt(svg, W - R, y(line) - 4, lineLabel, '', 'end').setAttribute('font-weight', 600); }
+}
+const seg = (parts) => `<div class="seg" role="img" aria-label="${parts.map(([t, v]) => `${t} ${dur(v)}`).join(', ')}">${parts.map(([t, v, shade]) => `<i style="flex:${v};background:${shade}" title="${t}: ${dur(v)}">${v > 40 ? dur(v) : ''}</i>`).join('')}</div><div class="legend">${parts.map(([t, v, shade]) => `<span><i style="background:${shade}"></i>${t} ${dur(v)}</span>`).join('')}</div>`;
+const SHADES = ['rgba(18,17,13,.14)', 'rgba(18,17,13,.32)', 'rgba(18,17,13,.55)', 'rgba(18,17,13,.85)'];
+const blk = (ic, h, inner, p2 = false) => `<div class="blk${p2 ? ' p2' : ''}"><h3>${icon(ic, 14)}${h}</h3>${inner}</div>`;
+const act = (ic, b, sm, btn = '') => `<div class="act"><span class="ai">${icon(ic, 15)}</span><span><b>${b}</b><small>${sm}</small></span>${btn}</div>`;
+const r3 = (rows, scale, mark) => `<div class="rows3">${rows.map(([n, v, w]) => `<div class="r3"><span>${n}</span><span class="tk"><i style="width:${Math.min(100, (v / scale) * 100)}%"></i>${mark ? `<u style="left:${(mark / scale) * 100}%"></u>` : ''}</span><span class="w">${w}</span></div>`).join('')}</div>`;
+
+/** What each card opens: the question it answers, in detail. */
+const DETAIL = {
+  effort: () => { const cur = LIVE.at(-1), was = LIVE.at(-11); const trend = cur - was > 5 ? 'and rising' : was - cur > 5 ? 'and easing' : 'and holding'; return {
+    ic: 'activity', title: 'Effort now', sub: `${NOW.name}, ${NOW.elapsed} min in`,
+    html: `<div class="big">${word(cur).replace(/^./, (c) => c.toUpperCase())} <span style="font-size:18px;font-weight:500;color:var(--on-2)">${trend}</span></div>
+      ${blk('activity', 'The last 20 minutes', `<svg class="xc" id="xa" height="92" role="img" aria-label="Effort over the last 20 minutes"></svg>`, true)}
+      ${blk('wind', 'What brings it down', `<div class="acts">${act('wind', 'Breathe slowly for a minute', 'Four seconds in, six out, with the watch light', `<button type="button" data-breathe>${icon('wind', 13)}Start</button>`)}${act('walk', 'Walk for three minutes', 'After a walk you are usually back to calm within 8 minutes').replace('class="act"', 'class="act p3"')}${act('coffee', `Break at ${CLIMB} minutes`, `Before your usual climb: ${Math.max(0, CLIMB - NOW.elapsed)} minutes from now`)}</div>`)}`,
+    after: (x) => inkLine(x.querySelector('#xa'), LIVE.slice(-21), { labels: [[0, '20 min ago'], [20, 'now']] }) }; },
+  blocks: () => ({ ic: 'timer', title: 'Your blocks today', sub: `Against your climb at ${CLIMB} minutes`,
+    html: `${blk('timer', 'Each block, in minutes', r3(SESS.map((s) => [s.name, s.to - s.from, `${s.to - s.from} m`]), 90, CLIMB))}
+      <p class="say"><b>2 blocks went past your climb.</b> Stopping at about ${CLIMB - 5} to ${CLIMB} minutes keeps the next block easier: your effort starts lower after a break.</p>
+      ${blk('coffee', 'Breaks between them', r3([['After Read', 26, '26 m'], ['After Fix', 41, '41 m'], ['After Lunch', 49, '49 m']], 60), true)}` }),
+  climb: () => ({ ic: 'up', title: 'When your effort climbs', sub: 'Your usual session, last 30 days',
+    html: `${blk('up', 'Effort through a session', `<svg class="xc" id="xc" height="150" role="img" aria-label="Your usual effort by minutes into a session"></svg>`)}
+      <p class="say"><b>About ${CLIMB} minutes in, your effort starts climbing.</b> In 14 of your last 21 sessions longer than 45 minutes it rose after that point. A short break just before it resets the curve.</p>
+      ${blk('timer', 'How your blocks ended', seg([['before the climb', 12, SHADES[1]], ['past it', 9, SHADES[3]]]).replace(/ (\d+) m/g, ' $1').replace(/>(\d+) m</g, '>$1<'), true)}`,
+    after: (x) => inkLine(x.querySelector('#xc'), USUAL.map((u) => u[1]), { marks: [[CLIMB, `climb, ${CLIMB} min`, true], ...(st.view === 'now' ? [[NOW.elapsed, 'you', false]] : [])], labels: [[0, '0'], [30, '30'], [60, '60'], [90, '90 min']] }) }),
+  focused: () => ({ ic: 'target', title: 'Focused today', sub: '3 h 39 m in 4 blocks',
+    html: `${blk('activity', 'How hard it was', seg([['calm', 64, SHADES[0]], ['steady', 118, SHADES[1]], ['high', 34, SHADES[2]], ['very high', 3, SHADES[3]]]))}
+      ${blk('sun', 'In your best hours', r3([['Used', 119, '1 h 59 m'], ['Left today', 0, '0 m']], 180), true)}
+      <p class="say"><b>Most of today was steady.</b> Only 37 minutes ran high, all of it in the afternoon, outside your best hours.</p>` }),
+  ready: () => ({ ic: 'zap', title: 'Ready for deep work', sub: 'From last night',
+    html: `<div class="big">Recovered</div>
+      ${blk('moon', 'Last night, 7 h 52 m', seg([['deep', 72, SHADES[3]], ['light', 245, SHADES[1]], ['dream (REM)', 108, SHADES[2]], ['awake', 47, SHADES[0]]]))}
+      <p class="say"><b>22 minutes more sleep than usual, and your body recovered well.</b> Hard work fits today; it goes easiest between 09:00 and 12:00.</p>
+      ${blk('moon', 'This week', `<svg class="xc" id="xr" height="96" role="img" aria-label="Hours slept each night this week"></svg>`, true)}`,
+    after: (x) => inkColumns(x.querySelector('#xr'), [6.2, 7.4, 6.8, 7.9, 5.6, 7.3, 7.9], { line: 7, lineLabel: 'your 7 h', labels: ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'], max: 9 }) }),
+  effortday: () => ({ ic: 'flame', title: 'Effort today', sub: 'How hard the work was on you',
+    html: `${blk('activity', 'All of today', seg([['calm', 64, SHADES[0]], ['steady', 118, SHADES[1]], ['high', 34, SHADES[2]], ['very high', 3, SHADES[3]]])).replace('class="blk"', 'class="blk p3"')}
+      ${blk('layers', 'Each session', r3(SESS.map((s) => { const a = s.e.reduce((p, c) => p + c, 0) / s.e.length; return [s.name, a, word(a)]; }), 100))}
+      <p class="say"><b>Fix parser bug ran hottest.</b> It climbed after 40 minutes; the other sessions stayed steady.</p>` }),
+  best: () => ({ ic: 'sun', title: 'Your best hours', sub: '09:00 to 12:00, when work is easiest',
+    html: `${blk('sun', 'Today', `<svg class="xc" id="xb" height="70" role="img" aria-label="Today's sessions against your best hours"></svg>`)}
+      <p class="say"><b>You used 1 h 59 m of your 3 best hours.</b> Your effort there averaged calm; the same work after 14:00 ran a step higher.</p>
+      ${blk('activity', 'Effort while working, by hour', `<svg class="xc" id="xh" height="110" role="img" aria-label="Average effort while working, by hour"></svg>`, true)}`,
+    after: (x) => { const s = x.querySelector('#xb'), W = s.clientWidth, a = 7 * 60, b = 20 * 60, X = (m) => ((m - a) / (b - a)) * W;
+      el('rect', { x: X(BEST[0] * 60), y: 0, width: X(BEST[1] * 60) - X(BEST[0] * 60), height: 52, rx: 6, fill: 'rgba(18,17,13,.16)' }, s);
+      txt(s, (X(BEST[0] * 60) + X(BEST[1] * 60)) / 2, 12, 'best hours', '', 'middle').setAttribute('font-weight', 600);
+      for (const ss of SESS) el('rect', { x: X(ss.from), y: 22, width: X(ss.to) - X(ss.from), height: 22, rx: 4, fill: INK }, s);
+      for (let h = 7; h <= 20; h += 2) txt(s, X(h * 60), 66, String(h).padStart(2, '0'), 'm', h === 7 ? 'start' : 'middle');
+      inkColumns(x.querySelector('#xh'), HOURS.map((h, i) => { const v = GRID.map((r) => r[i]).filter((q) => q !== null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length / 10 : 0; }), { labels: HOURS.map((h) => (h % 3 === 0 ? String(h).padStart(2, '0') : '')), max: 7 }); } }),
+  bestweek: () => ({ ic: 'sun', title: 'Best hours, day by day', sub: 'Last 30 days',
+    html: `${blk('sun', 'Your easiest two hours each day', `<div class="rows3">${DAYS.map((d, di) => { const row = GRID[di]; let bi = -1, bv = 1e9; for (let i = 0; i + 1 < row.length; i++) if (row[i] !== null && row[i + 1] !== null && row[i] + row[i + 1] < bv) { bv = row[i] + row[i + 1]; bi = i; } return `<div class="r3" style="grid-template-columns:40px minmax(0,1fr) 92px"><span>${d}</span><span style="display:flex;gap:2px;height:14px">${row.map((v, i) => `<i style="flex:1;border-radius:2px;background:${v === null ? 'transparent' : SHADES[step(v)]};${i === bi || i === bi + 1 ? 'box-shadow:inset 0 0 0 1.5px var(--on)' : ''}"></i>`).join('')}</span><span class="w">${bi < 0 ? '–' : `${String(HOURS[bi]).padStart(2, '0')}–${String(HOURS[bi] + 2).padStart(2, '0')}`}</span></div>`; }).join('')}</div>`)}
+      <p class="say"><b>Weekday mornings are easiest.</b> Put your hardest work there; leave reading and routine for after 15:00, when effort runs a step higher.</p>` }),
+  tags: () => ({ ic: 'flame', title: 'Hardest work', sub: 'Effort by kind of work, last 30 days',
+    html: `${blk('layers', 'Kind of work', r3(TAGS.map(([t, n, v]) => [n, v, word(v)]), 100))}
+      <p class="say"><b>Study costs you the most, reading the least.</b> After a study block, a reading block lets your effort settle before the next hard one.</p>
+      ${blk('timer', 'Minutes of each, last 30 days', r3([['Study', 21 * 48, '16 h 48 m'], ['Code', 16 * 52, '13 h 52 m'], ['Reading', 24 * 31, '12 h 24 m'], ['Writing', 9 * 45, '6 h 45 m']], 1100), true)}` }),
+  sleep: () => ({ ic: 'moon', title: 'Sleep you need', sub: '7 hours or more',
+    html: `${blk('moon', 'The last 14 nights', `<svg class="xc" id="xs" height="110" role="img" aria-label="Hours slept, last 14 nights"></svg>`)}
+      <p class="say"><b>After nights under 7 hours, the next day's work runs about 30% harder.</b> 5 of the last 14 nights were under 7 hours.</p>
+      ${blk('activity', 'Effort the day after', r3(SLEEP.map(([l, v, d]) => [`after ${l}`, v, word(v)]), 100), true)}`,
+    after: (x) => inkColumns(x.querySelector('#xs'), [6.4, 7.8, 7.1, 5.9, 7.6, 8.1, 6.7, 7.2, 6.2, 7.4, 6.8, 7.9, 5.6, 7.3], { line: 7, lineLabel: '7 h', labels: ['', '', '', '', '', '', '', '', '', '', '', '', '', 'last'], max: 9 }) }),
+};
+
+let X = null;
+function overlayAt(btn) {
+  const win = $('win'), body = $('body'), wr = win.getBoundingClientRect(), br = body.getBoundingClientRect(), cs = getComputedStyle(body);
+  const pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
+  const box = { left: br.left - wr.left + pl, top: br.top - wr.top + pt, width: br.width - pl * 2, height: br.height - pt - pb };
+  const x = document.createElement('section'); x.className = 'x';
+  Object.assign(x.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  const from = (b) => { const c = b ? b.getBoundingClientRect() : { left: br.left + br.width / 2, right: br.left + br.width / 2, top: br.bottom - 40, bottom: br.bottom - 40 }; return `${c.top - (wr.top + box.top)}px ${(wr.left + box.left + box.width) - c.right}px ${(wr.top + box.top + box.height) - c.bottom}px ${c.left - (wr.left + box.left)}px`; };
+  x.style.setProperty('--from', from(btn));
+  return { x, from };
+}
+function openCard(btn) {
+  closeX(true);
+  const id = btn.dataset.card, d = DETAIL[id]?.(); if (!d) return;
+  const { x } = overlayAt(btn);
+  x.style.setProperty('--c', btn.style.getPropertyValue('--c'));
+  x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', d.title);
+  x.innerHTML = `<div class="xh">${icon(d.ic, 22)}<h2>${d.title}<small>${d.sub}</small></h2><button type="button" class="close" aria-label="Close">${icon('x', 16)}</button></div><div class="xb">${d.html}</div>`;
+  $('win').appendChild(x);
+  const short = $('win').clientHeight < 560;
+  if (short) x.querySelectorAll('svg.xc').forEach((g) => g.setAttribute('height', Math.round(+g.getAttribute('height') * 0.72)));
+  d.after?.(x);
+  x.querySelector('.close').addEventListener('click', () => closeX());
+  requestAnimationFrame(() => requestAnimationFrame(() => x.classList.add('open')));
+  x.querySelector('.close').focus({ preventScroll: true });
+  X = { x, sel: `.card[data-card="${id}"]` };
+}
+let breathTimer = 0;
+function openBreathe(btn) {
+  closeX(true);
+  const { x } = overlayAt(btn.closest('.coach') ?? btn);
+  x.classList.add('breathe'); x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'Breathe for a minute');
+  x.innerHTML = `<div class="xh">${icon('wind', 22)}<h2>Breathe for a minute<small>Follow the light on your watch</small></h2><button type="button" class="close" aria-label="Stop">${icon('x', 16)}</button></div>
+    <div class="xb"><span class="watch" data-light="calm">${watchImgs(true)}</span><div class="phase" aria-live="polite">Breathe in</div><div class="dots">${'<i></i>'.repeat(6)}</div><p class="say" style="color:var(--on-2)">Four seconds in, six out. Six breaths.</p></div>`;
+  $('win').appendChild(x);
+  x.querySelector('.close').addEventListener('click', () => closeX());
+  requestAnimationFrame(() => requestAnimationFrame(() => x.classList.add('open')));
+  let n = 0; const ph = x.querySelector('.phase'), dots = x.querySelectorAll('.dots i');
+  const tick = () => { if (!x.isConnected) return; const t = n % 10; ph.textContent = t < 4 ? 'Breathe in' : 'Breathe out'; dots.forEach((d, i) => d.classList.toggle('on', i < Math.floor(n / 10) + (t >= 0 ? 1 : 0) && i <= Math.floor(n / 10))); n++; if (n > 60) { ph.textContent = 'Done'; x.querySelector('.say').textContent = 'Your next reading shows whether it helped.'; return; } breathTimer = setTimeout(tick, 1000); };
+  tick();
+  X = { x, sel: '.bbtn' };
+}
+function closeX(now) {
+  if (!X) return; const { x, sel } = X; X = null; clearTimeout(breathTimer);
+  if (now) { x.remove(); return; }
+  const btn = document.querySelector(sel); const { from } = overlayAt(btn); x.style.setProperty('--from', from(btn));
+  x.classList.remove('open'); setTimeout(() => x.remove(), 480); btn?.focus({ preventScroll: true });
+}
+
+// ── state ──
+
+
+// ════ coach draft 2: example data ════
+const RULE = 90;                       // a real break is due after 90 minutes on task (60 when your usual stretch is under 40)
+const ONTASK = () => (st.coach === 'nudge' ? 95 : 42);
+const fmtM = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+const clock = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+function totRing() {
+  const m = ONTASK(), r = 26, C = 2 * Math.PI * r, p = Math.min(1, m / RULE), over = Math.max(0, Math.min(1, (m - RULE) / RULE));
+  return `<span class="tot" role="img" aria-label="${fmtM(m)} on task; a break is due after ${RULE} minutes"><svg viewBox="0 0 62 62"><circle class="tr" cx="31" cy="31" r="${r}"/><circle class="pr" cx="31" cy="31" r="${r}" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}"/>${over ? `<circle class="ov" cx="31" cy="31" r="${r}" stroke-dasharray="${Math.max(2, over * C).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><span class="lb"><b>${clock(m)}</b><span>${m >= RULE ? 'break due' : 'on task'}</span></span></span>`;
+}
+const BOX = {
+  nudge: { c: '--m-break', ic: 'coffee', lead: ['Break due · 1 h 35 on task', 'Break due · 1 h 35 on task', 'Break due'], sub: ['A real break away from the screen makes the next block easier.', 'A real break makes the next block easier.', '1 h 35 on task'],
+    acts: () => `<button class="b1" style="--c:var(--m-break)">${icon('coffee', 15)}Take a break</button><button class="b2 io" data-breathe aria-label="Breathe">${icon('wind', 15)}<span class="tl">Breathe</span></button>` },
+  idea: { c: '--m-time', ic: 'timer', lead: ['Next block: try 35 minutes', 'Next block: try 35 minutes', 'Try 35 minutes'], sub: ['You went on past the bell in 11 of your last 20 blocks.', 'You went on past the bell in 11 of 20.', 'Often past the bell'],
+    acts: () => `<button class="b1" style="--c:var(--m-time)">${icon('timer', 15)}Set 35 min</button><button class="b2 io" aria-label="Not now">${icon('x', 15)}<span class="tl">Not now</span></button>` },
+  rating: { c: '--m-best', ic: 'check', lead: ['How did that block go?', 'How did that block go?', 'That block?'], sub: ['One tap. It helps the coach check its ideas.', 'One tap helps the coach check its ideas.', 'One tap'],
+    acts: () => `<span class="rate" role="group" aria-label="How did that block go?"><button data-r="hard" aria-pressed="false" aria-label="Hard">${icon('down', 17)}<span>Hard</span></button><button data-r="ok" aria-pressed="false" aria-label="Okay">${icon('minus', 17)}<span>Okay</span></button><button data-r="good" aria-pressed="false" aria-label="Good">${icon('up', 17)}<span>Good</span></button></span>` },
+  exp: { c: '--m-time', ic: 'layers', lead: ['Experiment · week 2 of 4', 'Experiment · week 2 of 4', 'Week 2 of 4'], sub: ['This week: 35-minute blocks. Next week back to 25.', 'This week: 35-minute blocks.', '35-min blocks'],
+    acts: () => `<span class="abs" aria-label="Weeks: 25, 35 (this week), 25, 35"><i class="done">25</i><i class="now">35</i><i>25</i><i>35</i></span><button class="b2 io" data-k="view" data-v="coach" aria-label="Open the Coach">${icon('right', 15)}<span class="tl">Open</span></button>` },
+  none: { c: '--m-sleep', ic: 'check', lead: ['On track', 'On track', 'On track'], sub: ['Nothing to change right now. The next idea comes after this block.', 'Nothing to change now. The next idea comes after this block.', 'Nothing to change now'],
+    acts: () => `<button class="b2" data-k="view" data-v="coach">${icon('layers', 15)}Coach</button>` },
+};
+function coachBox() {
+  const k = BOX[st.coach];
+  return `<div class="cb" data-state="${st.coach}"><span class="tile" style="--c:var(${k.c})">${icon(k.ic, 18)}</span><span class="tx"><span class="lead"><span class="s-wide">${k.lead[0]}</span><span class="s-mid">${k.lead[1]}</span><span class="s-narrow">${k.lead[2]}</span></span><span class="sub"><span class="s-wide">${k.sub[0]}</span><span class="s-mid">${k.sub[1]}</span><span class="s-narrow">${k.sub[2]}</span></span></span><span class="acts">${k.acts()}</span></div>`;
+}
+
+const SURE = { sure: [3, 'Sure'], fairly: [2, 'Fairly sure'], checking: [1, 'Checking'] };
+const sure = (k) => `<span class="sure"><i>${[1, 2, 3].map((n) => `<b class="${n <= SURE[k][0] ? 'on' : ''}"></b>`).join('')}</i>${SURE[k][1]}</span>`;
+const RULES = [
+  { c: '--lime-ink', ic: 'sun', t: 'Your blocks run their course more often before noon', m: 'Based on 38 blocks over 4 weeks', s: 'sure', a: ['before 12', 0.8, '8 in 10'], b: ['after 12', 0.5, '5 in 10'] },
+  { c: '--m-break', ic: 'coffee', t: 'You usually work about 55 minutes before a real break', m: 'Based on 10 working days · a break is due at 90 min', s: 'sure', a: ['usual', 55 / 120, '55 min'], b: ['due at', 90 / 120, '90 min'] },
+  { c: '--m-best', ic: 'target', t: 'Your writing tasks take about a third longer than you plan', m: 'Based on 14 finished writing tasks', s: 'sure', a: ['planned', 30 / 45, '30 min'], b: ['took', 40 / 45, '40 min'] },
+  { c: '--m-sleep', ic: 'moon', t: 'After nights under 7 hours you finish fewer blocks', m: 'Based on 22 days with your watch', s: 'fairly', a: ['7 h or more', 0.8, '8 in 10'], b: ['under 7 h', 0.6, '6 in 10'] },
+  { c: '--m-effort', ic: 'drop', t: '"Read 20 pages" happens more on days it has a time', m: 'Being tried now · day 9 of 21', s: 'checking', a: ['with a time', 5 / 7, '5 of 7'], b: ['before', 2 / 7, '2 of 7'] },
+];
+const ruleHtml = (r) => `<div class="rule" style="--c:var(${r.c})"><span class="ri">${icon(r.ic, 15)}</span><span class="rt">${r.t}</span>${sure(r.s)}<span class="rm">${r.m}</span><span class="bars"><span>${r.a[0]}</span><b style="width:${Math.round(r.a[1] * 100)}%"></b><em>${r.a[2]}</em><span>${r.b[0]}</span><b class="o" style="width:${Math.round(r.b[1] * 100)}%"></b><em>${r.b[2]}</em></span></div>`;
+const WEEKS = [{ l: 'A', v: 25, f: 112, s: 'done' }, { l: 'B', v: 35, f: 128, s: 'now' }, { l: 'A', v: 25, f: null, s: 'next' }, { l: 'B', v: 35, f: null, s: 'next' }];
+const expHtml = (big) => `
+  <div class="exp" style="--c:var(--lime-ink)"><div class="eh"><b>Block length: 35 against 25 minutes</b><span>week 2 of 4 · day 3</span></div>
+    <div class="weeks4">${WEEKS.map((w) => `<div class="wk ${w.s}"><span class="wv">${w.f === null ? (w.s === 'now' ? '…' : '&nbsp;') : `${Math.floor(w.f / 60)} h ${String(w.f % 60).padStart(2, '0')}`}</span><span class="col">${w.f !== null ? `<b style="height:${Math.round((w.f / 150) * 100)}%"></b>` : ''}</span><span class="wl"><b>${w.v} min</b>${big ? ` · week ${'ABAB'.indexOf(w.l) >= 0 ? WEEKS.indexOf(w) + 1 : ''}` : ''}</span></div>`).join('')}</div>
+    <span class="verdict">Focus in finished blocks, a day. Each length meets good and bad weeks; the coach compares them after week 4.</span></div>
+  <div class="exp" style="--c:var(--m-effort)"><div class="eh"><b>A time for "Read 20 pages" (09:00)</b><span>day 9 of 21</span></div>
+    <div class="ba"><span>before</span><b class="o" style="width:29%"></b><em>2 of 7 days</em><span>since</span><b style="width:71%"></b><em>5 of 7 days</em></div></div>
+  <div class="exp" style="--c:var(--c-helped)"><div class="eh"><b>A nudge after long stretches</b><span class="chip" style="--c:var(--c-helped)">${icon('check', 12)}Helped</span></div>
+    <span class="verdict">After a nudge you took a break about 20 minutes sooner than when it was held back (12 and 12 times).</span></div>`;
+const HIST = [
+  ['9 Dec', 'A time for "Read 20 pages"', 'You tried it', 'check', 'Checking'],
+  ['2 Dec', '35-minute blocks for four weeks', 'You tried it', 'check', 'Checking'],
+  ['24 Nov', 'Plan 40 minutes for writing tasks', 'You tried it', 'helped', 'Helped'],
+  ['18 Nov', 'A day off after 14 days of work', 'Not now', 'none', 'Not tried'],
+  ['11 Nov', 'A break nudge after long stretches', 'On', 'helped', 'Helped'],
+  ['4 Nov', 'Hardest task before noon', 'You tried it', 'unclear', 'No clear difference'],
+];
+const histHtml = () => HIST.map(([d, t, y, k, w]) => `<div class="hrow"><span class="hd">${d}</span><span class="ht">${t}</span><span class="hy">${y}</span>${k === 'none' ? `<span class="chip ghost">${w}</span>` : k === 'check' ? `<span class="chip ghost">${icon('layers', 12)}${w}</span>` : `<span class="chip" style="--c:var(--c-${k})">${k === 'helped' ? icon('check', 12) : ''}${w}</span>`}</div>`).join('');
+
+function renderCoach(body, range) {
+  range.className = 'range';
+  range.innerHTML = `<span class="lbl">What the coach has learned</span><span class="sp"></span><span class="fresh">from 58 days of your work</span>`;
+  body.className = 'body v-coach';
+  const csCard = (c, k, v, ic, sec, pic) => `<button type="button" class="card cs" data-k="cs" data-v="${sec}" style="--c:var(${c})"><span class="k">${icon(ic, 14)}${k}</span><span class="v">${v}</span>${pic}</button>`;
+  const pips = (n, on) => `<span class="pic">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`;
+  body.innerHTML = `<div class="cards">${csCard('--m-time', 'Learned', '5 <small>rules</small>', 'zap', 'learned', pips(5, 4))}${csCard('--m-break', 'Trying', '2 <small>now</small>', 'layers', 'trying', pips(4, 1))}${csCard('--m-best', 'Helped', '3 <small>of 4</small>', 'check', 'history', pips(4, 3))}${csCard('--m-sleep', 'Next result', 'in 9 <small>days</small>', 'timer', 'trying', '<span class="track"><i style="width:57%"></i></span>')}</div>
+    <section class="idea" aria-label="Today's idea"><span class="eb"><i></i>Today's idea</span><h2>Try 35-minute blocks for four weeks</h2><p>You finished 18 of your last 20 blocks and went on past the bell in 11. Weeks then alternate 25 and 35.</p>
+      <span class="ev"><span class="dots" aria-label="Your last 20 blocks: 18 finished, 11 of them went on past the bell">${Array.from({ length: 20 }, (_, i) => `<i class="${i < 11 ? 'k' : i < 18 ? 'f' : ''}"></i>`).join('')}</span><span class="legend"><span><i></i>finished</span><span><i class="k"></i>finished, went on</span><span><i class="o"></i>stopped early</span></span></span><span class="acts"><button class="b1" style="--c:var(--m-time)">${icon('play', 14)}Start the experiment</button><button class="b2">Not now</button><button class="b2">${icon('info', 14)}Why?</button></span>
+      </section>
+    <div class="cpan p-sec"><div class="ph"><b>${st.cs === 'learned' ? 'What it learned about you' : st.cs === 'trying' ? 'What it is trying' : 'What came of each idea'}</b><span class="sw" role="group"><button data-k="cs" data-v="learned">Learned</button><button data-k="cs" data-v="trying">Trying</button><button data-k="cs" data-v="history">History</button></span></div>
+      <div class="clist">${st.cs === 'learned' ? RULES.map(ruleHtml).join('') : st.cs === 'trying' ? expHtml(false) : histHtml()}</div></div>
+    <div class="cpan p-try"><div class="ph"><b>What it is trying</b></div><div class="clist">${expHtml(true)}</div></div>`;
+  body.querySelectorAll('.p-sec .sw [data-k=cs]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st.cs)));
+}
+
+const st = { view: 'coach', run: 'on', size: '540x700', theme: 'dark', sw: 'tags', lvl: '1', coach: 'nudge', cs: 'learned' };
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-card]'); if (c) { openCard(c); return; }
+  if (e.target.closest('[data-breathe]')) { openBreathe(e.target.closest('[data-breathe]')); return; }
+  const rb = e.target.closest('.rate button'); if (rb) { rb.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === rb))); setTimeout(() => { const box = rb.closest('.cb'); if (box) box.querySelector('.tx').innerHTML = '<span class="lead">Thanks</span><span class="sub">The coach counts it when it checks its ideas.</span>'; }, 380); return; }
+  const b = e.target.closest('[data-k]'); if (!b) return; closeX(true); st[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'coach') { st.view = 'now'; st.run = b.dataset.v === 'rating' ? 'off' : 'on'; } apply();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeX(); });
+function apply() {
+  setLevel(+st.lvl);
+  const [w, h] = st.size.split('x'); $('win').style.setProperty('--w', `${w}px`); $('win').style.setProperty('--h', `${h}px`);
+  document.documentElement.dataset.theme = st.theme;
+  $('hwatch').innerHTML = watchImgs(); $('hwatch').dataset.light = 'steady'; $('hwatch').hidden = st.view === 'now';
+  $('views').innerHTML = [['now', 'Now'], ['today', 'Today'], ['pat', 'Patterns'], ['coach', 'Coach']].map(([v, l]) => `<button data-k="view" data-v="${v}">${v === 'now' && st.run === 'on' ? '<span class="live"></span>' : ''}${l}</button>`).join('');
+  document.querySelectorAll('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(st[b.dataset.k] === b.dataset.v)));
+  render();
+}
+
+function render() {
+  const body = $('body'), range = $('range');
+  if (st.view === 'coach') { if (window.matchMedia && st.cs === 'trying' && +st.size.split('x')[0] >= 780) st.cs = 'learned'; renderCoach(body, range); return; }
+  range.className = 'range';
+  if (st.view === 'now') {
+    if (st.run === 'off') {
+      range.innerHTML = `<span class="lbl">No session running</span><span class="sp"></span><span class="fresh">updated 2 min ago</span>`;
+      body.className = 'body v-idle';
+      body.innerHTML = `${cards([['--m-effort', 'Effort now', 'Calm', meter(14), 'effort', 'activity'], ['--m-time', 'Focused', '2 h 57 m', track(0.6), 'focused', 'target'], ['--m-break', 'Since a break', '18 min', track(0.6), 'blocks', 'coffee'], ['--m-best', 'Calmest', '09–12', track(0), 'best', 'sun']])}
+        <div class="pan"><div class="ph"><b>Your next block</b></div><div class="idle"><div><h2>Ready for your next block</h2><p>Your timer is set to 25 minutes. Start it and this window follows the session.</p><button class="go">${icon('play', 14)}Start a session</button></div></div></div>
+        ${coachBox()}`;
+      return;
+    }
+    const cur = LIVE.at(-1), left = CLIMB - NOW.elapsed;
+    range.innerHTML = '';
+    range.className = 'strip ring';
+    range.innerHTML = `<span class="watch" id="swatch" data-light="${LIGHT[step(cur)]}" role="img" aria-label="The Fitbit Air; its light shows your effort now: ${word(cur)}" title="The light shows your effort now">${watchImgs()}</span>${totRing()}<span class="who"><b><span style="width:8px;height:8px;border-radius:50%;background:${TAG[NOW.tag]};flex:none"></span>${NOW.name}</b><span>Started ${hm(NOW.start)} · updated ${NOW.fresh} min ago</span></span><span class="lightword lc-${LIGHT[step(cur)]}"><i></i>${word(cur)}</span>`;
+    body.className = 'body v-now';
+    body.innerHTML = `${cards([['--m-effort', 'Effort now', word(cur).replace(/^./, (c) => c.toUpperCase()), meter(cur), 'effort', 'activity'], ['--m-time', 'In this block', `${NOW.elapsed} min`, track(NOW.elapsed / CLIMB), 'blocks', 'timer'], ['--m-break', 'On task', st.coach === 'nudge' ? '1 h 35 m' : '42 min', track(ONTASK() / 120), 'blocks', 'coffee'], ['--m-best', 'Focused', '3 h 39 m', track(3.65 / 5), 'focused', 'target']])}
+      <div class="pan p-live"><div class="ph"><b>This session</b><span class="sub"><span class="key"><i></i>now</span><span class="key"><i class="band"></i>your usual</span></span></div><div class="plot"><svg id="clive" role="img" aria-label="Effort in this session against your usual session"></svg></div></div>
+      <div class="pan p-day"><div class="ph"><b>Today so far</b></div><div class="plot"><svg id="cmini" role="img" aria-label="Effort through today"></svg></div></div>
+      ${coachBox()}`;
+    drawLive($('clive'));
+    const mini = $('cmini'); if (mini) drawDay(mini, true);
+  } else if (st.view === 'today') {
+    range.innerHTML = `<button class="ib" aria-label="Earlier day">${icon('left', 15)}</button><span class="lbl">Today, Friday 11 December</span><span class="sp"></span><button class="pill" aria-pressed="true">Today</button><button class="ib" aria-label="Later day" disabled style="opacity:.35">${icon('right', 15)}</button>`;
+    body.className = 'body v-today';
+    body.innerHTML = `${cards([['--m-time', 'Ready for', 'Deep work', track(0.8), 'ready', 'zap'], ['--m-effort', 'Effort today', 'Steady', meter(38), 'effortday', 'flame'], ['--m-best', 'In best hours', '1 h 59 m', track(119 / 180), 'best', 'sun'], ['--m-break', 'Breaks', '3', track(0.75), 'blocks', 'coffee']])}
+      <div class="pan p-work"><div class="ph"><b>Your work today, back to back</b><span class="sub">3 h 59 m</span></div><div class="plot"><svg id="cwork" role="img" aria-label="Effort through each session today, sessions placed back to back"></svg></div></div>
+      <div class="pan p-ribbon"><div class="ph"><b>Your day</b><span class="sub"><span class="key"><i style="width:10px;height:8px;border-radius:2px;background:var(--m-sleep)"></i>sleep</span><span class="key"><i class="band"></i>best hours</span></span></div><div class="plot"><svg id="cribbon" role="img" aria-label="When you slept and worked today"></svg></div></div>
+      <div class="pan p-list"><div class="ph"><b>Sessions</b><span class="sub">${SESS.length} sessions</span></div><div class="list">${SESS.map((s, i) => { const avg = s.e.reduce((a, b) => a + b, 0) / s.e.length; return `<div class="row" data-i="${i}"><span class="tg" style="background:${TAG[s.tag]}"></span><span class="nm"><b>${s.name}</b><span>${hm(s.from)}–${hm(s.to)}</span></span><svg data-spark="${i}" viewBox="0 0 72 24" preserveAspectRatio="none"></svg><span class="ef"><i style="background:var(--e${step(avg)})"></i>${word(avg)}</span></div>`; }).join('')}</div></div>`;
+    drawWork($('cwork'));
+    drawRibbon($('cribbon'));
+    document.querySelectorAll('[data-spark]').forEach((svg) => spark(svg, SESS[+svg.dataset.spark].e));
+    document.querySelectorAll('.row').forEach((r) => { const s = SESS[+r.dataset.i]; const avg = s.e.reduce((a, b) => a + b, 0) / s.e.length; hover(r, `<b>${s.name}</b>, ${hm(s.from)} to ${hm(s.to)}<br>effort ${word(avg)}, peak ${word(Math.max(...s.e))}`); });
+  } else {
+    range.innerHTML = `<span class="lbl">Last 30 days</span><span class="sp"></span><button class="pill">14 days</button><button class="pill" aria-pressed="true">30 days</button><button class="pill">90 days</button>`;
+    body.className = 'body v-pat';
+    body.innerHTML = `${cards([['--m-best', 'Calmest', '09–12', track(0.25), 'bestweek', 'sun'], ['--m-break', 'Break after', `${CLIMB} min`, track(CLIMB / 90), 'climb', 'coffee'], ['--m-effort', 'Hardest work', 'Study', meter(66), 'tags', 'flame'], ['--m-sleep', 'Sleep need', '7 h +', track(7 / 9), 'sleep', 'moon']])}
+      <div class="pan p-map"><div class="ph"><b>When work is easiest</b><span class="sub"><span class="key" style="gap:3px">calm${[0, 1, 2, 3].map((s) => `<i style="width:12px;height:10px;border-radius:2px;background:var(--e${s})"></i>`).join('')}very high</span></span></div><div class="map" id="map"></div></div>
+      <div class="pan p-small"><div class="ph"><b>Through a session</b></div><div class="plot"><svg id="cthru" role="img" aria-label="Your usual effort by minutes into a session"></svg></div></div>
+      <div class="pan p-small p-sw" data-sw="${st.sw}"><div class="ph"><span class="sw" role="group" aria-label="Show"><button data-k="sw" data-v="tags" aria-pressed="${st.sw === 'tags'}">Kind of work</button><button data-k="sw" data-v="sleep" aria-pressed="${st.sw === 'sleep'}">Sleep</button></span></div><div class="tagrows" id="tags"></div><div class="plot c-sleep"><svg id="csleep" role="img" aria-label="Effort the day after, by hours slept"></svg></div></div>
+      <div class="pan p-small p-wide-sleep"><div class="ph"><b>The day after a night of</b></div><div class="plot"><svg id="csleep2" role="img" aria-label="Effort the day after, by hours slept"></svg></div></div>`;
+    drawMap($('map'));
+    drawThrough($('cthru'));
+    $('tags').innerHTML = TAGS.map(([t, n, v]) => `<div class="tr"><span>${n}</span><span class="w">${word(v)}</span><span class="bt"><i style="width:${v}%;background:${TAG[t]}"></i></span></div>`).join('');
+    document.querySelectorAll('.tr').forEach((r, i) => hover(r, `<b>${TAGS[i][1]}</b>: effort ${word(TAGS[i][2])} on average`));
+    drawSleep($('csleep')); drawSleep($('csleep2'));
+  }
+}
+
+// NOW: this session over the grey band of your usual session, the climb ahead
+function drawLive(svg) {
+  const [W, H] = size(svg); if (H < 40) return; svg.innerHTML = '';
+  const words = W > 330, L = words ? 74 : 14, R = 14, T = 14, B = 22, span = 90;
+  const top = topOf([...LIVE, ...USUAL.map((u) => u[2])]);
+  const x = (m) => L + (m / span) * (W - L - R), y = (v) => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  effortAxis(svg, L, y, W - R, words, top);
+  // usual band (the middle half of your sessions) and its median
+  el('path', { d: `M${USUAL.map(([lo], m) => `${x(m)} ${y(lo)}`).join('L')}L${USUAL.map(([, , hi], m) => `${x(m)} ${y(hi)}`).reverse().join('L')}Z`, fill: 'var(--usual)' }, svg);
+  el('path', { d: `M${USUAL.map(([, md], m) => `${x(m)} ${y(md)}`).join('L')}`, fill: 'none', stroke: 'var(--usual-line)', 'stroke-width': 1.5 }, svg);
+  // the climb ahead
+  el('line', { x1: x(CLIMB), x2: x(CLIMB), y1: T, y2: H - B, stroke: 'var(--ink-3)', 'stroke-width': 1 }, svg);
+  txt(svg, x(CLIMB) + 6, T + 10, 'your effort', 'labq halo');
+  txt(svg, x(CLIMB) + 6, T + 24, 'usually rises', 'lab halo');
+  // now: the area and line so far
+  const pts = LIVE.map((v, m) => [x(m), y(v)]);
+  el('path', { d: `M${x(0)} ${y(0)}L${pts.map((p) => p.join(' ')).join('L')}L${x(LIVE.length - 1)} ${y(0)}Z`, fill: 'var(--wash)' }, svg);
+  el('path', { d: `M${pts.map((p) => p.join(' ')).join('L')}`, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  const [nx, ny] = pts.at(-1);
+  el('line', { x1: nx, x2: nx, y1: ny + 6, y2: H - B, stroke: 'var(--trace)', 'stroke-width': 1, opacity: 0.5 }, svg);
+  el('circle', { cx: nx, cy: ny, r: 5, fill: 'var(--trace)', stroke: 'var(--panel)', 'stroke-width': 2 }, svg);
+  const nearClimb = Math.abs(x(CLIMB) - nx) < 120 && ny < T + 60;
+  txt(svg, nearClimb ? nx - 9 : nx, nearClimb ? ny + 4 : ny - 11, `now · ${word(LIVE.at(-1))}`, 'lab halo', nearClimb ? 'end' : 'middle');
+  for (const m of [0, 15, 30, 45, 60, 75, 90]) txt(svg, x(m), H - 6, `${m}`, 'ax', m === 0 ? 'start' : m === 90 ? 'end' : 'middle');
+  txt(svg, W - R, H - 6, '', 'ax', 'end');
+  // crosshair
+  const hit = el('rect', { x: L, y: T, width: W - L - R, height: H - T - B, class: 'hit' }, svg);
+  const cross = el('line', { y1: T, y2: H - B, stroke: 'var(--ink-3)', 'stroke-width': 1, opacity: 0 }, svg);
+  hover(hit, (e) => { const r = svg.getBoundingClientRect(); const m = Math.max(0, Math.min(span, Math.round(((e.clientX - r.left - L) / (W - L - R)) * span))); cross.setAttribute('x1', x(m)); cross.setAttribute('x2', x(m)); cross.setAttribute('opacity', 1); return `<b>${m} min in</b><br>${m <= NOW.elapsed ? `now: ${word(LIVE[m])}<br>` : ''}usually: ${word(USUAL[Math.min(90, m)][1])}`; });
+  hit.addEventListener('pointerleave', () => cross.setAttribute('opacity', 0));
+}
+
+// TODAY: effort through the day, sessions only (outside them the heart is moving, not working)
+function drawDay(svg, mini) {
+  const [W, H] = size(svg); if (H < 40) return; svg.innerHTML = '';
+  const words = !mini && W > 330, L = words ? 74 : 14, R = 12, T = mini ? 10 : 30, B = 22;
+  const a = 7 * 60, b = 20 * 60, top = topOf(SESS.flatMap((s) => s.e));
+  const x = (m) => L + ((m - a) / (b - a)) * (W - L - R), y = (v) => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  // best hours: a quiet band behind, named at the bottom
+  el('rect', { x: x(BEST[0] * 60), y: T, width: x(BEST[1] * 60) - x(BEST[0] * 60), height: H - T - B, fill: 'var(--usual)' }, svg);
+  if (!mini) txt(svg, (x(BEST[0] * 60) + x(BEST[1] * 60)) / 2, H - B - 6, 'your best hours', 'labq halo', 'middle');
+  effortAxis(svg, L, y, W - R, words, top);
+  for (const s of SESS) {
+    const pts = s.e.map((v, i) => [x(s.from + i * 5 + 2.5), y(v)]);
+    el('path', { d: `M${x(s.from)} ${y(0)}L${x(s.from)} ${pts[0][1]}L${pts.map((p) => p.join(' ')).join('L')}L${x(s.to)} ${pts.at(-1)[1]}L${x(s.to)} ${y(0)}Z`, fill: 'var(--wash)' }, svg);
+    el('path', { d: `M${x(s.from)} ${pts[0][1]}L${pts.map((p) => p.join(' ')).join('L')}L${x(s.to)} ${pts.at(-1)[1]}`, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+    if (!mini) {
+      // the session named above its trace, its tag as a short bar
+      el('rect', { x: x(s.from), y: 8, width: Math.max(3, x(s.to) - x(s.from)), height: 3, rx: 1.5, fill: TAG[s.tag] }, svg);
+      if (x(s.to) - x(s.from) > 40) txt(svg, x(s.from), 24, s.name.length * 6.4 > x(s.to) - x(s.from) + 24 ? s.name.split(' ')[0] : s.name, 'labq');
+    }
+    const hit = el('rect', { x: x(s.from), y: 0, width: x(s.to) - x(s.from), height: H - B, class: 'hit' }, svg);
+    hover(hit, (e) => { const r = svg.getBoundingClientRect(); const m = a + ((e.clientX - r.left - L) / (W - L - R)) * (b - a); const i = Math.max(0, Math.min(s.e.length - 1, Math.floor((m - s.from) / 5))); return `<b>${s.name}</b>, ${hm(m)}<br>effort ${word(s.e[i])}`; });
+  }
+  const nowM = NOW.start + NOW.elapsed;
+  el('line', { x1: x(nowM), x2: x(nowM), y1: mini ? T : 14, y2: H - B, stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg);
+  for (let h = 7; h <= 20; h += (W < 420 ? 4 : mini ? 4 : 2)) txt(svg, x(h * 60), H - 6, `${String(h).padStart(2, '0')}`, 'ax', h === 7 ? 'start' : h === 20 ? 'end' : 'middle');
+}
+
+// TODAY: every session's effort, placed back to back (no empty hours), breaks as gaps
+function drawWork(svg) {
+  const [W, H] = size(svg); if (H < 40) return; svg.innerHTML = '';
+  const words = W > 330, L = words ? 74 : 12, R = 12, T = 30, B = 22, GAP = 14;
+  const total = SESS.reduce((a, s) => a + (s.to - s.from), 0);
+  const per = (W - L - R - GAP * (SESS.length - 1)) / total;
+  const top = topOf(SESS.flatMap((s) => s.e)), y = (v) => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  effortAxis(svg, L, y, W - R, words, top);
+  let x0 = L;
+  SESS.forEach((s, k) => {
+    const w = (s.to - s.from) * per, x = (m) => x0 + (m - s.from) * per;
+    // the break before this session, as a gap in the floor
+    if (k) { el('rect', { x: x0 - GAP + 3, y: T - 2, width: GAP - 6, height: H - T - B + 4, fill: 'var(--panel)' }, svg); }
+    const pts = s.e.map((v, i) => [x(s.from + i * 5 + 2.5), y(v)]);
+    el('path', { d: `M${x0} ${y(0)}L${x0} ${pts[0][1]}L${pts.map((p) => p.join(' ')).join('L')}L${x0 + w} ${pts.at(-1)[1]}L${x0 + w} ${y(0)}Z`, fill: 'var(--wash)' }, svg);
+    el('path', { d: `M${x0} ${pts[0][1]}L${pts.map((p) => p.join(' ')).join('L')}L${x0 + w} ${pts.at(-1)[1]}`, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    el('rect', { x: x0, y: 6, width: w, height: 3, rx: 1.5, fill: TAG[s.tag] }, svg);
+    const name = s.name.length * 6.6 < w - 4 ? s.name : s.name.split(' ')[0].length * 6.6 < w - 4 ? s.name.split(' ')[0] : '';
+    if (name) txt(svg, x0, 22, name, 'labq');
+    if (w > 36) txt(svg, x0, H - 6, hm(s.from), 'ax');
+    if (k === SESS.length - 1) { el('circle', { cx: x0 + w, cy: pts.at(-1)[1], r: 4.5, fill: 'var(--trace)', stroke: 'var(--panel)', 'stroke-width': 2 }, svg); txt(svg, x0 + w - 2, pts.at(-1)[1] - 10, 'now', 'lab halo', 'end'); }
+    const xx = x0;
+    hover(el('rect', { x: x0, y: 0, width: w, height: H, class: 'hit' }, svg), (e) => { const r = svg.getBoundingClientRect(); const m = s.from + (e.clientX - r.left - xx) / per; const i = Math.max(0, Math.min(s.e.length - 1, Math.floor((m - s.from) / 5))); return `<b>${s.name}</b>, ${hm(m)}<br>effort ${word(s.e[i])}`; });
+    x0 += w + GAP;
+  });
+}
+
+// TODAY: the day as one ribbon: sleep, the best hours, the sessions in their tag colours, now
+function drawRibbon(svg) {
+  const [W, H] = size(svg); if (H < 30) return; svg.innerHTML = '';
+  const L = 12, R = 12, a = 0, b = 24 * 60, x = (m) => L + ((m - a) / (b - a)) * (W - L - R);
+  const y0 = 6, h = Math.max(14, H - 30);
+  el('rect', { x: L, y: y0, width: W - L - R, height: h, rx: 4, fill: 'var(--panel-2)' }, svg);
+  el('rect', { x: x(BEST[0] * 60), y: y0 - 3, width: x(BEST[1] * 60) - x(BEST[0] * 60), height: h + 6, rx: 4, fill: 'var(--usual)' }, svg);
+  for (const [f, t] of [[0, 6 * 60 + 52], [23 * 60 + 20, 24 * 60]]) el('rect', { x: x(f), y: y0, width: x(t) - x(f), height: h, rx: 4, fill: 'var(--m-sleep)', opacity: 0.85 }, svg);
+  for (const s of SESS) { const r = el('rect', { x: x(s.from), y: y0 + 3, width: Math.max(2, x(s.to) - x(s.from)), height: h - 6, rx: 2, fill: TAG[s.tag] }, svg); hover(r, `<b>${s.name}</b>, ${hm(s.from)} to ${hm(s.to)}`); }
+  const nowM = NOW.start + NOW.elapsed;
+  el('line', { x1: x(nowM), x2: x(nowM), y1: y0 - 4, y2: y0 + h + 4, stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg);
+  for (let hr = 0; hr <= 24; hr += W < 420 ? 6 : 3) txt(svg, x(hr * 60), H - 5, String(hr % 24).padStart(2, '0'), 'ax', hr === 0 ? 'start' : hr === 24 ? 'end' : 'middle');
+}
+
+// a session's effort in 72 x 24
+function spark(svg, e) {
+  const x = (i) => (i / Math.max(1, e.length - 1)) * 72, y = (v) => 22 - (v / 100) * 20;
+  el('path', { d: `M0 24L${e.map((v, i) => `${x(i)} ${y(v)}`).join('L')}L72 24Z`, fill: 'var(--wash)' }, svg);
+  el('path', { d: `M${e.map((v, i) => `${x(i)} ${y(v)}`).join('L')}`, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, svg);
+}
+
+// PATTERNS: weekday x hour, one amber hue in four steps; the best window ringed
+function drawMap(box) {
+  const cols = `34px repeat(${HOURS.length}, minmax(0, 1fr))`;
+  let h = `<div class="mr" style="grid-template-columns:${cols};height:14px"><span></span>${HOURS.map((hr) => `<span class="hl">${hr % 3 === 0 ? String(hr).padStart(2, '0') : ''}</span>`).join('')}</div>`;
+  h += DAYS.map((d, di) => `<div class="mr" style="grid-template-columns:${cols}"><span class="dl">${d}</span>${GRID[di].map((v, hi) => `<span class="c${HOURS[hi] >= BEST[0] && HOURS[hi] < BEST[1] && di < 5 ? ' bestc' : ''}" data-d="${di}" data-h="${hi}" style="background:${v === null ? 'var(--panel-2)' : `var(--e${step(v)})`}"></span>`).join('')}</div>`).join('');
+  box.style.gridTemplateRows = `14px repeat(7, minmax(0, 1fr)) 18px`;
+  h += `<div class="mr" style="grid-template-columns:${cols}"><span></span><span style="grid-column:${BEST[0] - 7 + 2} / ${BEST[1] - 7 + 2};border-top:1.5px solid var(--ink);padding-top:2px;text-align:center;font-size:11px;font-weight:600;white-space:nowrap">your best hours</span></div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('.c').forEach((c) => { const v = GRID[+c.dataset.d][+c.dataset.h]; hover(c, v === null ? `${DAYS[+c.dataset.d]} ${HOURS[+c.dataset.h]}:00: no work` : `<b>${DAYS[+c.dataset.d]} ${HOURS[+c.dataset.h]}:00</b>, effort ${word(v)}`); });
+}
+
+// PATTERNS: your usual session, with the climb
+function drawThrough(svg) {
+  const [W, H] = size(svg); if (H < 40) return; svg.innerHTML = '';
+  const L = 14, R = 12, T = 18, B = 20, top = topOf(USUAL.map((u) => u[2])), x = (m) => L + (m / 90) * (W - L - R), y = (v) => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  effortAxis(svg, L, y, W - R, false, top);
+  el('path', { d: `M${USUAL.map(([lo], m) => `${x(m)} ${y(lo)}`).join('L')}L${USUAL.map(([, , hi], m) => `${x(m)} ${y(hi)}`).reverse().join('L')}Z`, fill: 'var(--wash)' }, svg);
+  el('path', { d: `M${USUAL.map(([, md], m) => `${x(m)} ${y(md)}`).join('L')}`, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 2 }, svg);
+  el('line', { x1: x(CLIMB), x2: x(CLIMB), y1: T - 6, y2: H - B, stroke: 'var(--ink-3)', 'stroke-width': 1 }, svg);
+  const label = W - L - R > 200 ? `climbs at ${CLIMB} min` : `${CLIMB} min`, lw = label.length * 6.6, right = x(CLIMB) - L < lw;
+  txt(svg, x(CLIMB) + (right ? 5 : -5), T + 2, label, 'lab halo', right ? 'start' : 'end');
+  for (const m of [0, 30, 60, 90]) txt(svg, x(m), H - 5, `${m}`, 'ax', m === 0 ? 'start' : m === 90 ? 'end' : 'middle');
+  const hit = el('rect', { x: L, y: T, width: W - L - R, height: H - T - B, class: 'hit' }, svg);
+  hover(hit, (e) => { const r = svg.getBoundingClientRect(); const m = Math.max(0, Math.min(90, Math.round(((e.clientX - r.left - L) / (W - L - R)) * 90))); return `<b>${m} min in</b>: usually ${word(USUAL[m][1])}`; });
+}
+
+function drawSleep(svg) {
+  const [W, H] = size(svg); if (H < 40) return; svg.innerHTML = '';
+  const L = 8, R = 8, T = 16, B = 20, n = SLEEP.length, bw = (W - L - R) / n, y = (v) => T + (1 - v / 100) * (H - T - B);
+  SLEEP.forEach(([lab, v, d], i) => {
+    const cx = L + i * bw, w = Math.min(24, bw * 0.5), x0 = cx + (bw - w) / 2, top = y(v), r = 4;
+    el('path', { d: `M${x0} ${H - B}V${top + r}Q${x0} ${top} ${x0 + r} ${top}H${x0 + w - r}Q${x0 + w} ${top} ${x0 + w} ${top + r}V${H - B}Z`, fill: `var(--e${step(v)})` }, svg);
+    txt(svg, cx + bw / 2, top - 4, word(v), 'labq', 'middle');
+    txt(svg, cx + bw / 2, H - 5, lab, 'ax', 'middle');
+    hover(el('rect', { x: cx, y: 0, width: bw, height: H, class: 'hit' }, svg), `After <b>${lab}</b>: effort ${word(v)}, ${d} days`);
+  });
+}
+
+new ResizeObserver(() => render()).observe($('win'));
+const q = new URLSearchParams(location.search); for (const k of ['view', 'run', 'size', 'theme', 'lvl']) if (q.get(k)) st[k] = q.get(k);
+apply();
+</script>
+</body>
+</html>

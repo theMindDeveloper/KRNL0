@@ -15,6 +15,7 @@ import { readServerUpdate, type ServerUpdate, type ServerUpdateResult } from '..
 import { addedKeyFrom, serviceKeysFrom, type AddServiceKeyResult, type RemoveServiceKeyResult, type ServiceKeysState } from '../../shared/sync/serviceKeys';
 import type { ViewName } from '../../shared/views/build';
 import { DesktopHost } from './host';
+import { readServerHealthStatus, type HealthHandOver, type HealthServerLink, type ServerHealthStatus } from '../../shared/health/serverLink';
 import { onAssetStored, onFileWritten, onTimelogAppended } from './observers';
 import { FileSyncStore } from './store';
 import { NodeTransport, request } from './transport';
@@ -33,6 +34,8 @@ export interface SyncServiceDeps {
   secrets: SecretBox;
   notifyBoardChanged: () => void;
   switchToBoard: (id: string) => boolean;
+  /** Decision 77: health or coach data arrived from another device. */
+  notifyHealthChanged?: () => void;
   onStatus: (info: SyncInfo) => void;
   log?: (msg: string, fields?: Record<string, unknown>) => void;
   /** The device's clock (tests give one that is off). */
@@ -58,6 +61,9 @@ export function normalizeAddress(address: string): string {
   return `https://${u.host}`;
 }
 
+/** Decision 77 F5: how often health files are compared with what was last sent (catches the krnl CLI's writes). */
+const DATA_SCAN_MS = 60_000;
+
 const json = (b: Buffer): Record<string, unknown> => { try { return JSON.parse(b.toString('utf8')) as Record<string, unknown>; } catch { return {}; } };
 
 export class SyncService implements SyncPort {
@@ -72,12 +78,25 @@ export class SyncService implements SyncPort {
   constructor(private readonly deps: SyncServiceDeps) {
     this.configPath = join(deps.userDataDir, 'sync.json');
     this.store = new FileSyncStore(join(deps.boardDir, 'sync'));
-    this.host = new DesktopHost({ boardDir: deps.boardDir, notifyBoardChanged: deps.notifyBoardChanged, switchToBoard: deps.switchToBoard });
+    this.host = new DesktopHost({ boardDir: deps.boardDir, notifyBoardChanged: deps.notifyBoardChanged, switchToBoard: deps.switchToBoard, ...(deps.notifyHealthChanged ? { notifyHealthChanged: deps.notifyHealthChanged } : {}) });
     this.config = this.readConfig();
   }
 
   private readConfig(): SyncConfig | null {
     try { return existsSync(this.configPath) ? (JSON.parse(readFileSync(this.configPath, 'utf-8')) as SyncConfig) : null; } catch { return null; }
+  }
+
+  /** Decision 77 F13: what of health and the coach's log is on the server, and what still waits. */
+  healthSync(): { stored: number; waiting: number; serverOld?: boolean } {
+    const data = this.host.data;
+    if (this.engine?.serverKeepsData() === false) return { stored: 0, waiting: data.list().length, serverOld: true };
+    let stored = 0;
+    let waiting = 0;
+    for (const name of data.list()) {
+      const a = this.store.dataAgreed(name);
+      if (a && a.ver === data.version(name)) stored++; else waiting++;
+    }
+    return { stored, waiting };
   }
 
   info(): SyncInfo {
@@ -112,12 +131,24 @@ export class SyncService implements SyncPort {
     });
     this.engine = engine;
     this.unsubscribe = [
-      onFileWritten((path) => { const name = this.host.docForPath(path); if (name) engine.changed(name); }),
+      onFileWritten((path) => {
+        const name = this.host.docForPath(path);
+        if (name) { engine.changed(name); return; }
+        for (const n of this.host.data.docsForPath(path)) engine.changed(n); // Decision 77
+      }),
       onTimelogAppended((boardDir, entries) => { const id = this.host.boardIdForDir(boardDir); if (id) engine.timelogAppended(id, entries as unknown[]); }),
       onAssetStored((id) => engine.assetAdded(id)),
     ];
     engine.start();
+    // Decision 77 F5: health files written outside this process (the krnl CLI) are found within a minute.
+    const scan = setInterval(() => engine.scanData(), DATA_SCAN_MS);
+    this.unsubscribe.push(() => clearInterval(scan));
     this.emit();
+  }
+
+  /** Decision 77 F9: the owner forgot their health data here; the server's copies go too (now, or when it is back). */
+  healthForgotten(): void {
+    this.engine?.forgetHealth();
   }
 
   stop(): void {
@@ -234,6 +265,43 @@ export class SyncService implements SyncPort {
       return { ok: false, message: e instanceof Error ? e.message : String(e), update: null };
     }
   }
+
+  // ── Decision 77 phase C: the server's Google Health sync (krnl0-server S17) ──
+
+  /** The server's side of health sync, as a link the health service uses. */
+  readonly healthServer: HealthServerLink = {
+    status: async () => {
+      const cfg = this.config;
+      if (!cfg || !this.engine?.serverHasFeature('healthSync')) return null;
+      try {
+        const r = await request(cfg.origin, 'GET', '/api/v1/health-sync', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken) });
+        return r.status === 200 ? readServerHealthStatus(json(r.body)) : null;
+      } catch { return null; }
+    },
+    handOver: async (s: HealthHandOver) => {
+      const cfg = this.config;
+      if (!cfg) return { ok: false, message: 'No KRNL0 server is connected.', status: null };
+      try {
+        const r = await request(cfg.origin, 'PUT', '/api/v1/health-sync/signin', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken), json: s });
+        if (r.status === 200) return { ok: true, message: 'Your KRNL0 server now syncs Google Health, also while this computer is off.', status: readServerHealthStatus(json(r.body)) };
+        const err = (json(r.body).error ?? {}) as { message?: unknown };
+        return { ok: false, message: typeof err.message === 'string' ? err.message : `The server answered ${r.status}.`, status: null };
+      } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e), status: null }; }
+    },
+    takeBack: async () => {
+      const cfg = this.config;
+      if (!cfg) return { ok: true, message: 'No KRNL0 server is connected.' };
+      try {
+        const r = await request(cfg.origin, 'DELETE', '/api/v1/health-sync/signin', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken) });
+        return r.status === 200 || r.status === 404 ? { ok: true, message: 'Your KRNL0 server no longer syncs Google Health; this computer does.' } : { ok: false, message: `The server answered ${r.status}.` };
+      } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e) }; }
+    },
+    hint: async (running: boolean) => {
+      const cfg = this.config;
+      if (!cfg || !this.engine?.serverHasFeature('healthSync')) return;
+      try { await request(cfg.origin, 'POST', '/api/v1/health-sync/hint', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken), json: { running } }); } catch { /* the hint lapses by itself */ }
+    },
+  };
 
   startServerUpdate(password: string, code?: string): Promise<ServerUpdateResult> {
     return this.serverWrite('POST', '/api/v1/server/update', { password, ...(code ? { code } : {}) });

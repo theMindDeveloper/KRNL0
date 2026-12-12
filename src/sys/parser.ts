@@ -1,4 +1,6 @@
 export type SysCommand =
+  | { kind: 'health'; sub: string | undefined; args: string[] }
+  | { kind: 'coach'; sub: string | undefined; args: string[] }
   // Audit #52 — window actions that had no command (commands/window.ts).
   | { kind: 'window'; sub: 'list'; json: boolean }
   | { kind: 'window'; sub: 'show' | 'hide'; name: string | undefined }
@@ -247,6 +249,8 @@ export type SysCommand =
   | { kind: 'analytics'; sub: 'cards'; json: boolean }
   | { kind: 'analytics'; sub: 'hide' | 'unhide'; card: string | undefined }
   | { kind: 'analytics'; sub: 'reset-cards' }
+  // Decision 74 — the read standard (flags parsed in commands/analyticsReads.ts).
+  | { kind: 'analytics'; sub: 'read'; read: string; args: string[] }
   | { kind: 'log'; sub: 'tail'; limit: number | undefined; json: boolean }
   | { kind: 'log'; sub: 'stats'; json: boolean }
   | { kind: 'theme'; sub: 'show'; json: boolean }
@@ -302,6 +306,8 @@ const BOOLEAN_FLAGS = new Set([
   // These swallowed the next word (`habit rest --off Run` read "--off" as the habit).
   // (--note takes a value in `show`; `text look --note` reads its id below.)
   'sticky', 'off', 'yes', 'link', 'bypass',
+  // health setup --find, health connect --wait
+  'find', 'wait',
 ]);
 
 /**
@@ -1156,8 +1162,18 @@ export class SysParser {
       }
     }
 
+    // Decision 76 — Google Health × study sessions (flags parsed in commands/health.ts).
+    if (cmd === 'health') return { kind: 'health', sub, args: rest };
+
+    // Decision 75 — the study coach (flags parsed in commands/coach.ts).
+    if (cmd === 'coach') return { kind: 'coach', sub, args: rest };
+
     // Decision 29 — analytics reads
     if (cmd === 'analytics') {
+      // Decision 74 — the read standard (brief, days, sessions, …).
+      if (sub !== undefined && ['brief', 'days', 'sessions', 'tasks', 'habits', 'tags', 'patterns', 'series', 'timeline', 'explain'].includes(sub)) {
+        return { kind: 'analytics', sub: 'read', read: sub, args: rest };
+      }
       if (sub === 'show') {
         const rangeRaw = flag(rest, 'range');
         return {

@@ -6,6 +6,7 @@
  * useMemo from board.nodes / board.edges. RF runs in controlled mode.
  */
 
+import { findHealthMother, toggleHealthShown } from '../../store/healthMother';
 import { useMemo, useCallback, useState, useEffect, useLayoutEffect, useRef, createContext, useContext, memo, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createSmoothZoom } from './smoothZoom';
 import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes/CalendarNode/calendarDrag';
@@ -1157,13 +1158,13 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // (or 'A') toggles its window in Station mode (where it takes the canvas
     // panel) and brings it into view in Canvas mode (where it sits in the
     // mother row).
-    if (args.kind === 'analytics') {
+    if (args.kind === 'analytics' || args.kind === 'health') {
       const current = useBoardStore.getState().board;
       if (isStationShown(current?.layoutMode)) {
-        toggleAnalyticsShown();
+        if (args.kind === 'health') toggleHealthShown(); else toggleAnalyticsShown();
         return;
       }
-      const mother = findAnalyticsMother(current);
+      const mother = args.kind === 'health' ? findHealthMother(current) : findAnalyticsMother(current);
       if (mother) {
         const y = motherRowY(current?.nodes ?? []);
         const rf = getNodes().find((n) => n.id === mother.id);
@@ -1190,6 +1191,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       frame: defaultFrameState() as unknown as Record<string, unknown>,
       // analytics is a permanent mother (Decision 32) — handled above.
       analytics: {},
+      // health is a permanent mother (Decision 76) — handled above.
+      health: {},
       // media is created by dropping a file or link (dropMedia.ts).
       media: {},
     };

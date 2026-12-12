@@ -101,6 +101,14 @@ describe('MobileShell', () => {
     expect(screen.getByTestId('m-nav-more').getAttribute('aria-current')).toBe('page');
   });
 
+  it('phone: Health opens from More (health-server-sync F15)', () => {
+    render(<MobileShell ff="phone" />);
+    fireEvent.click(screen.getByTestId('m-nav-more'));
+    fireEvent.click(screen.getByTestId('m-more-health'));
+    expect(screen.getByTestId('m-health')).toBeTruthy();
+    expect(screen.getByTestId('m-nav-more').getAttribute('aria-current')).toBe('page');
+  });
+
   it('phone: Todos have their own tab (phone-web F9)', () => {
     render(<MobileShell ff="phone" />);
     fireEvent.click(screen.getByTestId('m-nav-todos'));
@@ -111,6 +119,7 @@ describe('MobileShell', () => {
   it('iPad keeps Insights and Canvas in its rail (no More)', () => {
     render(<MobileShell ff="tablet" />);
     expect(screen.getByTestId('m-nav-insights')).toBeTruthy();
+    expect(screen.getByTestId('m-nav-health')).toBeTruthy();
     expect(screen.queryByTestId('m-nav-more')).toBeNull();
   });
 

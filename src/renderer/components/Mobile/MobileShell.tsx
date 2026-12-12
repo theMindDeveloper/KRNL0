@@ -9,7 +9,7 @@
 // Today on a phone (design "KRNL0 phone Today", direction A, 2026-11-22) fits
 // one screen: the date and one line, the Clock with the day's plans as arcs,
 // the day's items as small chips, and one compact Timer card. Todos have their
-// own tab; Insights and Canvas sit under More. Focus: the Timer on its own.
+// own tab; Insights, Health and Canvas sit under More. Focus: the Timer on its own.
 // The open view is this browser's own (sessionStorage), never synced.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
 import logo from '../../assets/launch/logo.webp';
 import './mobile.css';
 
-type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'canvas' | 'more';
+type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'health' | 'canvas' | 'more';
 
 const VIEWS: ReadonlyArray<{ id: View; phone: string; tablet: string; d: string }> = [
   { id: 'today', phone: 'Today', tablet: 'Today', d: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 9h16M8 3v4M16 3v4M12 14h.01' },
@@ -46,17 +46,19 @@ const VIEWS: ReadonlyArray<{ id: View; phone: string; tablet: string; d: string 
   { id: 'calendar', phone: 'Calendar', tablet: 'Week', d: 'M4 5h16v15H4zM4 9h16M9.5 9v11M14.5 9v11' },
   { id: 'habits', phone: 'Habits', tablet: 'Habits', d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17l2 2 4-4' },
   { id: 'insights', phone: 'Insights', tablet: 'Insights', d: 'M5 20V10M10 20V4M15 20v-7M20 20v-4' },
+  // Decision 77 phase B: Health (what the computers synced), under More on a phone, in the iPad's rail
+  { id: 'health', phone: 'Health', tablet: 'Health', d: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z' },
   { id: 'canvas', phone: 'Canvas', tablet: 'Canvas', d: 'M4 5h6v5H4zM14 14h6v5h-6zM10 7.5h3a2 2 0 0 1 2 2V14' },
   { id: 'more', phone: 'More', tablet: 'More', d: 'M4.5 12h1M11.5 12h1M18.5 12h1' },
 ];
 const viewOf = (id: View) => VIEWS.find((v) => v.id === id)!;
-/** The phone's tab bar and the sideways phone's rail; Insights and Canvas open from More. */
+/** The phone's tab bar and the sideways phone's rail; Insights, Health and Canvas open from More. */
 const PHONE_TABS: View[] = ['today', 'todos', 'calendar', 'habits', 'more'];
 type Shell = Exclude<FormFactor, 'desktop'>;
 /** Phone and sideways phone: small screens, More holds the rest. */
 const small = (ff: Shell): boolean => ff !== 'tablet';
 /** The iPad's rail (its Today already holds the Plans). */
-const TABLET_RAIL: View[] = ['today', 'calendar', 'habits', 'insights', 'canvas'];
+const TABLET_RAIL: View[] = ['today', 'calendar', 'habits', 'insights', 'health', 'canvas'];
 
 const VIEW_KEY = 'krnl0-web-view';
 const readView = (): View => {
@@ -317,6 +319,7 @@ function PhoneToday({ onFocus }: { onFocus: () => void }) {
 
 const MORE_ROWS: Array<{ id: View; hint: string }> = [
   { id: 'insights', hint: 'Where your time went' },
+  { id: 'health', hint: 'Heart rate, nights and effort' },
   { id: 'canvas', hint: 'Your board, free to arrange' },
 ];
 
@@ -386,6 +389,7 @@ function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell
     case 'calendar': return <CalendarView ff={ff} />;
     case 'habits': return <div className="m-fill m-enter"><MotherWindow kind="habit" label="Habits" /></div>;
     case 'insights': return <div className="m-fill m-enter"><MotherWindow kind="analytics" label="Insights" /></div>;
+    case 'health': return <div className="m-fill m-enter" data-testid="m-health"><MotherWindow kind="health" label="Health" /></div>;
     case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} />{ff === 'phone' && <div className="m-float-top"><PhoneTopEnd /></div>}</div>;
   }
 }
@@ -477,8 +481,8 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
   if (!boardReady) return <div className="m-shell" />;
 
-  // On a phone, Insights and Canvas live under More: the More tab stays marked there.
-  const tabOf = (v: View): View => (small(ff) && (v === 'insights' || v === 'canvas') ? 'more' : v);
+  // On a phone, Insights, Health and Canvas live under More: the More tab stays marked there.
+  const tabOf = (v: View): View => (small(ff) && (v === 'insights' || v === 'health' || v === 'canvas') ? 'more' : v);
   const nav = (small(ff) ? PHONE_TABS : TABLET_RAIL).map(viewOf).map((v) => (
     <button
       key={v.id}

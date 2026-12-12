@@ -4,7 +4,7 @@
 // layout and returns a new, valid one (NF2, NF3). Shared by the Station
 // (renderer) and `krnl window …` (CLI).
 
-export const LAYOUT_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'term', 'canvas'] as const;
+export const LAYOUT_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'health', 'term', 'canvas'] as const;
 export type LayoutWindow = (typeof LAYOUT_WINDOWS)[number];
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 export type Dir = 'row' | 'column';
@@ -35,11 +35,11 @@ const before = (side: Side): boolean => side === 'left' || side === 'top';
 // ── Names ────────────────────────────────────────────────────────────────────
 
 const NAMES: Record<LayoutWindow, string> = {
-  pomo: 'timer', todo: 'todos', habit: 'habits', calendar: 'calendar', clock: 'clock', analytics: 'analytics', term: 'terminal', canvas: 'canvas',
+  pomo: 'timer', todo: 'todos', habit: 'habits', calendar: 'calendar', clock: 'clock', analytics: 'analytics', health: 'health', term: 'terminal', canvas: 'canvas',
 };
 const ALIASES: Record<string, LayoutWindow> = {
   pomo: 'pomo', timer: 'pomo', pomodoro: 'pomo', todo: 'todo', todos: 'todo', plans: 'todo', habit: 'habit', habits: 'habit',
-  calendar: 'calendar', cal: 'calendar', clock: 'clock', analytics: 'analytics', term: 'term', terminal: 'term', canvas: 'canvas',
+  calendar: 'calendar', cal: 'calendar', clock: 'clock', analytics: 'analytics', health: 'health', watch: 'health', fitbit: 'health', term: 'term', terminal: 'term', canvas: 'canvas',
 };
 /** The name a person uses for a window ("timer" for pomo). */
 export const windowName = (w: LayoutWindow): string => NAMES[w];
@@ -77,6 +77,7 @@ export function defaultLayout(): SplitLayout {
     hidden: {
       habit: { near: 'todo', side: 'right' },
       analytics: { near: 'calendar', side: 'right' },
+      health: { near: 'calendar', side: 'right' },
       term: { near: 'calendar', side: 'right' },
       canvas: { near: 'calendar', side: 'right' },
     },

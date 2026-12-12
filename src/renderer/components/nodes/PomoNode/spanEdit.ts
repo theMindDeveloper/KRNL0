@@ -22,7 +22,8 @@ function liveSpan(state: PomoState, nowMs: number): SpanTimes | null {
   if ((state.status === 'running' || state.status === 'break') && state.startedAt) {
     return { startMs: Date.parse(state.startedAt), endMs: nowMs };
   }
-  if (state.status === 'paused' && state.startedAt) {
+  // (Since F70 a pause records its span at once: it is then an ordinary recorded span.)
+  if (state.status === 'paused' && state.startedAt && !(state.pauseRecordId && state.history.some((r) => r.id === state.pauseRecordId))) {
     const paused = state.pausedAt ? Date.parse(state.pausedAt) : nowMs;
     return { startMs: Date.parse(state.startedAt), endMs: Number.isFinite(paused) ? paused : nowMs };
   }

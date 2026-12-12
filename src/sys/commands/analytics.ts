@@ -29,7 +29,9 @@ function loadBoard(ctx: AnalyticsCtx): BoardLike {
   if (typeof raw !== 'object' || raw === null) return { nodes: [] };
   const b = raw as Record<string, unknown>;
   const nodes = Array.isArray(b['nodes']) ? (b['nodes'] as BoardLike['nodes']) : [];
-  return { nodes };
+  // The completion ledger counts finished tasks (#169); without it tasksDone was always 0.
+  const completions = Array.isArray(b['completions']) ? (b['completions'] as NonNullable<BoardLike['completions']>) : [];
+  return { nodes, completions };
 }
 
 export async function analyticsShow(
@@ -45,7 +47,17 @@ export async function analyticsShow(
   const today = todayLocal();
   const range = lastNDays(rangeDays, today);
   if (opts.view === 'estimates') return analyticsEstimates(ctx, rangeDays, range, opts.json === true);
-  if (opts.view === 'tags') return analyticsTags(ctx, rangeDays, range, opts.json === true);
+  if (opts.view === 'tags' || opts.view === 'time') return analyticsTags(ctx, rangeDays, range, opts.json === true);
+  const views = ['overview', 'calendar', 'patterns', 'insights', 'sources'];
+  if (opts.view !== undefined && !views.includes(opts.view)) {
+    return { ok: false, message: `analytics show: unknown --view "${opts.view}" (use overview, calendar, patterns, insights, estimates, time, tags or sources)` };
+  }
+  const metrics = ['taskCount', 'habitCount', 'focusMin', 'sessions'] as const;
+  type Metric = typeof metrics[number];
+  if (opts.metric !== undefined && !(metrics as readonly string[]).includes(opts.metric)) {
+    return { ok: false, message: `analytics show: unknown --metric "${opts.metric}" (use ${metrics.join(', ')})` };
+  }
+  const metric: Metric = (opts.metric as Metric | undefined) ?? 'taskCount';
 
   const board = loadBoard(ctx);
   const engine = buildAnalytics(board);
@@ -54,9 +66,45 @@ export async function analyticsShow(
   const byDay = engine.byDay(range);
   const activeHabitDays = byDay.filter((d) => d.habitCount > 0).length;
 
+  // Decision 74 F12: each view adds the data its name promises (added keys only).
+  const view = opts.view ?? 'overview';
+  const dowNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const extra: Record<string, unknown> = { view, metric };
+  if (view === 'calendar') extra['values'] = byDay.map((d) => ({ date: d.date, value: d[metric] }));
+  if (view === 'patterns' || view === 'insights') {
+    extra['dow'] = engine.byDayOfWeek(range);
+    extra['hour'] = engine.byHourOfDay(range);
+    extra['month'] = engine.byMonth(Number(today.slice(0, 4)));
+  }
+  if (view === 'sources') {
+    const counts: Record<string, number> = {};
+    for (const e of engine.events()) counts[e.source] = (counts[e.source] ?? 0) + (e.date >= range.start && e.date <= range.end ? 1 : 0);
+    extra['sources'] = counts;
+    extra['streaks'] = engine.streaks();
+  }
+
   if (opts.json) {
-    const payload = { range: { days: rangeDays, start: range.start, end: range.end }, totals, open, byDay };
+    const payload = { range: { days: rangeDays, start: range.start, end: range.end }, totals, open, byDay, ...extra };
     return { ok: true, message: JSON.stringify(payload), data: payload };
+  }
+
+  if (view === 'calendar') {
+    const active = byDay.filter((d) => d[metric] > 0);
+    const lines = [`analytics calendar — ${metric}, last ${rangeDays} days (${range.start} → ${range.end})`, `  ${active.length} of ${rangeDays} days with any`, ...active.map((d) => `  ${d.date}  ${d[metric]}`)];
+    return { ok: true, message: lines.join('\n'), data: { rangeDays, metric, totals } };
+  }
+  if (view === 'patterns' || view === 'insights') {
+    // Weekday buckets carry tasks, habits and focus; hour buckets tasks and focus (sessions read as focus).
+    const key = metric === 'taskCount' ? 'tasks' : metric === 'habitCount' ? 'habits' : 'focusMin';
+    const hk = metric === 'taskCount' ? 'tasks' : 'focusMin';
+    const dow = engine.byDayOfWeek(range);
+    const hour = engine.byHourOfDay(range);
+    const lines = [
+      `analytics patterns — last ${rangeDays} days (${range.start} → ${range.end})`,
+      `  weekday ${key}: ${dow.map((d) => `${dowNames[d.dow]} ${Math.round((d as unknown as Record<string, number>)[key] ?? 0)}`).join(' · ')}`,
+      `  hour ${hk}: ${hour.filter((h) => ((h as unknown as Record<string, number>)[hk] ?? 0) > 0).map((h) => `${String(h.hour).padStart(2, '0')} ${Math.round((h as unknown as Record<string, number>)[hk] ?? 0)}`).join(' · ') || 'nothing'}`,
+    ];
+    return { ok: true, message: lines.join('\n'), data: { rangeDays, totals } };
   }
 
   const lines = [

@@ -16,6 +16,7 @@ import {
   type DocRevision,
   type Json,
   type PutOptions,
+  type DeleteOptions,
   type Notice,
   type PutResult,
   type RemoteDoc,
@@ -60,6 +61,15 @@ export class WebTransport implements SyncTransport {
   setConnectionId(id: string | null): void { this.connectionId = id; }
 
   /** The server's time now, from the last Date header; NaN before any answer. */
+  /** krnl0-server S16: what the server offers (its /api/v1/health), for polling, which has no hello. */
+  private async serverFeatures(): Promise<string[]> {
+    try {
+      const r = await this.call('GET', '/api/v1/health');
+      const j = (await r.json()) as { features?: unknown };
+      return Array.isArray(j.features) ? j.features.filter((f): f is string => typeof f === 'string') : [];
+    } catch { return []; }
+  }
+
   private serverTimeNow(): number {
     return this.serverClock ? this.serverClock.serverMs + (Date.now() - this.serverClock.at) : Number.NaN;
   }
@@ -129,6 +139,7 @@ export class WebTransport implements SyncTransport {
 
   async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult> {
     const headers: Record<string, string> = opts?.intent ? { 'X-KRNL0-Intent': opts.intent } : {};
+    if (opts?.history === 'latest') headers['X-KRNL0-History'] = 'latest';
     const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body }, headers });
     const j = await r.json();
     if (r.status === 200) return { ok: true, rev: j.rev as number };
@@ -156,8 +167,8 @@ export class WebTransport implements SyncTransport {
     throw new SyncError('server', err.message ?? `restore ${name}: ${r.status}`);
   }
 
-  async deleteDoc(name: string, baseRev: number): Promise<DeleteResult> {
-    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}`);
+  async deleteDoc(name: string, baseRev: number, opts?: DeleteOptions): Promise<DeleteResult> {
+    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}${opts?.purge ? '&purge=1' : ''}`);
     const j = await r.json();
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean };
@@ -233,10 +244,10 @@ export class WebTransport implements SyncTransport {
           const docs = await this.listDocs();
           if (first) {
             first = false;
-            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now() });
+            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now(), features: await this.serverFeatures() });
           } else if (++ticks % 15 === 0) {
             // Every minute: a full catch-up (time log, pictures).
-            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now() });
+            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now(), features: await this.serverFeatures() });
           } else {
             for (const d of docs) if (known.get(d.name) !== d.rev) handlers.onNotice({ kind: 'doc', name: d.name, rev: d.rev, deleted: !!d.deleted, by: null } as Notice);
           }
@@ -290,7 +301,8 @@ export class WebTransport implements SyncTransport {
         }
       };
       sock.onopen = () => {
-        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'web', version: this.opts.appVersion }));
+        // Decision 77 / krnl0-server S16: this website keeps health and coach documents for its Health window.
+        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'web', version: this.opts.appVersion, features: ['data'] }));
       };
       sock.onmessage = (ev: MessageEvent) => {
         let msg: Record<string, unknown>;
@@ -299,7 +311,7 @@ export class WebTransport implements SyncTransport {
           opened = true;
           failedOpens = 0;
           delay = 1000;
-          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now() });
+          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now(), features: Array.isArray(msg.features) ? (msg.features as unknown[]).filter((f): f is string => typeof f === 'string') : [] });
           pingTimer = setInterval(() => {
             lastPing = Date.now();
             if (sock.readyState === 1) sock.send(JSON.stringify({ type: 'ping' }));

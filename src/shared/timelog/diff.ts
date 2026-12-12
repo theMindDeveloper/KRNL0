@@ -18,6 +18,7 @@ export interface TimeLogBoardNode {
   id: string;
   kind: string;
   state?: unknown;
+  config?: unknown;
 }
 
 export interface TimeLogBoardLike {
@@ -33,6 +34,8 @@ interface SpanLike {
   tag: string | null;
   kind: 'work' | 'break';
   manual: boolean;
+  /** The timer's length (study-coach F4): the record's own, else the pomodoro setting when it closed. */
+  targetMin?: number;
 }
 
 interface PlanLike {
@@ -71,6 +74,7 @@ function readSpan(raw: unknown): SpanLike | null {
     tag: typeof r['tag'] === 'string' && r['tag'] ? (r['tag'] as string) : null,
     kind: r['kind'] === 'break' ? 'break' : 'work',
     manual: r['manual'] === true,
+    ...(num(r['targetMin']) !== undefined ? { targetMin: num(r['targetMin'])! } : {}),
   };
 }
 
@@ -81,9 +85,15 @@ function spansOf(board: TimeLogBoardLike): Map<string, SpanLike> {
     if (n.kind !== 'pomo') continue;
     const history = (n.state as { history?: unknown } | undefined)?.history;
     if (!Array.isArray(history)) continue;
+    // The length the timer is set to now is the length of a span that closes now (pomodoro mode only).
+    const st = n.state as { durationMin?: unknown } | undefined;
+    const cfg = n.config as { mode?: unknown } | undefined;
+    const set = cfg?.mode !== 'observe' ? num(st?.durationMin) : undefined;
     for (const raw of history) {
       const s = readSpan(raw);
-      if (s) out.set(s.id, s);
+      if (!s) continue;
+      if (s.targetMin === undefined && s.kind === 'work' && !s.manual && set !== undefined && set < 24 * 60) s.targetMin = set;
+      out.set(s.id, s);
     }
   }
   return out;
@@ -104,7 +114,8 @@ function readTask(n: TimeLogBoardNode): TaskLike {
     done: state.done === true,
     completedAt: typeof state.completedAt === 'string' ? state.completedAt : null,
     plan: planOf(state),
-    plannedMin: num(state.plannedMin) ?? num(state.durationMin) ?? 0,
+    // a task with no set time (timeOpen) carries the timer length only as a placeholder: no plan (as Analytics reads it)
+    plannedMin: state.timeOpen === true ? 0 : num(state.plannedMin) ?? num(state.durationMin) ?? 0,
     state,
   };
 }
@@ -232,6 +243,7 @@ export function timeLogEntriesFromBoards(
         startedAt: s.startedAt,
         endedAt: s.endedAt,
         ...(s.manual ? { manual: true } : {}),
+        ...(s.targetMin !== undefined ? { targetMin: s.targetMin } : {}),
       });
       continue;
     }

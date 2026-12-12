@@ -23,6 +23,9 @@ import { randomUUID } from 'crypto';
 import { readBoardText, saveBoardTo, seedBoard, sleepSync, writeFileAtomic } from './board';
 import { TIMELOG_DIRNAME } from './timelog';
 
+/** The coach's log folder beside a board (study-coach F28): parked and brought back with it. */
+const COACH_DIRNAME = 'coach';
+
 export const BOARDS_INDEX = 'boards.json';
 export const BOARDS_DIRNAME = 'boards';
 export const BOARD_FILE = 'board.json';
@@ -289,6 +292,8 @@ export function switchBoard(dir: string, ref: string | undefined): BoardMeta | s
 
   const here = activeBoardPath(dir);
   const hereLog = join(dir, TIMELOG_DIRNAME);
+  // study-coach F28 (Decision 49): the coach's memory belongs to its board and moves with it
+  const hereCoach = join(dir, COACH_DIRNAME);
   const park = parkedDir(dir, index.activeId);
   const target = parkedDir(dir, hit.id);
   const leaving = recordingOf(readRaw(here), index.activeId);
@@ -307,9 +312,11 @@ export function switchBoard(dir: string, ref: string | undefined): BoardMeta | s
     mkdirSync(park, { recursive: true });
     move(here, join(park, BOARD_FILE));
     move(hereLog, join(park, TIMELOG_DIRNAME));
+    move(hereCoach, join(park, COACH_DIRNAME));
     if (existsSync(join(target, BOARD_FILE))) move(join(target, BOARD_FILE), here);
     else saveBoardTo(here, seedBoard());
     move(join(target, TIMELOG_DIRNAME), hereLog);
+    move(join(target, COACH_DIRNAME), hereCoach);
 
     // One timer at a time: remember where one is still running.
     const arriving = recordingOf(readRaw(here), hit.id);
