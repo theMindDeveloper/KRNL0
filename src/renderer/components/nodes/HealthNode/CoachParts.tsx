@@ -6,16 +6,27 @@
  * view (what it learned, what it is trying, what came of each idea).
  */
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CoachCheckView, CoachOutput, CoachRule, CoachSuggestion } from '../../../../shared/coach';
 import { HIcon, type HealthIconName } from './icons';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
-const hm = (m: number): string => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`);
-const clock = (m: number): string => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+/** Whole minutes, never NaN or negative (a missing value is 0). */
+const whole = (m: number): number => (Number.isFinite(m) && m > 0 ? Math.round(m) : 0);
+const hm = (m: number): string => { const t = whole(m); return t >= 60 ? `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}` : `${t} min`; };
+const clock = (m: number): string => { const t = whole(m); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
 // ── the time-on-task ring: minutes since your last real break, against when a break is due ──
-export function TotRing({ minutes, due }: { minutes: number; due: number }): JSX.Element {
+
+/** The ring in Now: counts on by itself between data reloads; a missing start falls back to the minutes given. */
+export function LiveRing({ from, minutes, due }: { from: number; minutes: number; due: number }): JSX.Element {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  const since = Number.isFinite(from) ? Math.floor((now - from) / 60_000) : 0;
+  return <TotRing minutes={Math.max(whole(minutes), whole(since))} due={due} />;
+}
+export function TotRing({ minutes: rawMin, due: rawDue }: { minutes: number; due: number }): JSX.Element {
+  const minutes = whole(rawMin), due = Number.isFinite(rawDue) && rawDue > 0 ? rawDue : 90;
   const r = 26, C = 2 * Math.PI * r;
   const p = Math.min(1, minutes / due), over = Math.max(0, Math.min(1, (minutes - due) / due));
   return (

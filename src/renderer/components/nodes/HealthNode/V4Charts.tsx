@@ -88,9 +88,12 @@ const path = (pts: Array<[number, number]>): string => pts.map((p, i) => `${i ? 
 export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read | undefined; fine?: ReadonlyArray<[number, number]> }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
+  // a missing number is no reason to draw NaN: no break mark, minute 0
+  if (!Number.isFinite(breakAt)) breakAt = Infinity;
+  if (!Number.isFinite(live.elapsed)) live = { ...live, elapsed: 0 };
   // the effort words need about 26 px a step; a short plot keeps only the line
   const words = W > 330 && H > 130, L = words ? 74 : 12, R = 14, T = 16, B = 22;
-  const span = Math.max(90, Math.ceil((Math.max(live.elapsed, breakAt) + 15) / 15) * 15);
+  const span = Math.max(90, Math.ceil((Math.max(live.elapsed, Number.isFinite(breakAt) ? breakAt : 0) + 15) / 15) * 15);
   const top = topOf([...known(live.trace), ...fine.map((f) => f[1]), ...usual.map((u) => u.hi)]);
   const x = (m: number): number => L + (m / span) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
   const fineFrom = fine.length ? fine[0]![0] : Infinity;

@@ -447,6 +447,28 @@ export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfte
   };
 }
 
+/** A count of minutes that is safe to show: a missing, NaN or negative value is 0. */
+export const safeMin = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/**
+ * The running session as the window shows it, every number checked: data from
+ * an older main process (a field it did not send yet) or a bad value shows as
+ * 0 minutes, never NaN.
+ */
+export function safeLive(l: LiveSession, now = Date.now()): LiveSession {
+  const elapsed = safeMin(l.elapsed), stretch = Math.max(elapsed, safeMin(l.stretch));
+  return {
+    ...l,
+    name: typeof l.name === 'string' && l.name ? l.name : 'Work',
+    from: typeof l.from === 'number' && Number.isFinite(l.from) ? l.from : 0,
+    elapsed, stretch,
+    breakIn: safeMin(l.breakIn),
+    stretchFrom: typeof l.stretchFrom === 'number' && Number.isFinite(l.stretchFrom) ? l.stretchFrom : now - stretch * 60_000,
+    trace: Array.isArray(l.trace) ? l.trace.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)) : [],
+    now: typeof l.now === 'number' && Number.isFinite(l.now) ? l.now : null,
+  };
+}
+
 /** Load by minutes into a session (every 5, to 90): the middle half of your scored sessions and its median. */
 export function usualOf(sessions: readonly SessionScore[]): UsualPoint[] {
   const out: UsualPoint[] = [];

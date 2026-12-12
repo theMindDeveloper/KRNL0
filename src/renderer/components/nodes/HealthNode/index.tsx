@@ -15,7 +15,7 @@ import { WindowName } from '../WindowName';
 import type { NodeProps } from '../types';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
 import type { HealthWindowData } from '../../../../shared/health/window';
-import { LIVE_ID, effortOf, hhmm, hoursText, type HealthMeaning } from '../../../../shared/health/meaning';
+import { LIVE_ID, effortOf, hhmm, hoursText, safeLive, type HealthMeaning } from '../../../../shared/health/meaning';
 import { useBoardStore } from '../../../store/boardStore';
 import { boardTagLibrary, spanTagColor } from '../../../store/spanTags';
 import { makeCommandHandler } from '../../Canvas/commandDispatch';
@@ -30,7 +30,7 @@ import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
-import { CoachBox, CoachView, TotRing } from './CoachParts';
+import { CoachBox, CoachView, LiveRing } from './CoachParts';
 import { PulseNow, useLiveLoad, useLiveOn, useLiveTrace } from './LivePulse';
 import { LiveSetup } from './LiveSetup';
 import { useLiveHr } from '../../../store/healthLive';
@@ -335,7 +335,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   } else if (!data || !m) {
     body = <div className="hw-body" ref={bodyRef} />;
   } else if (view === 'now') {
-    const lv = liveNow;
+    // every number checked: never NaN on screen (an older main process may not send a field yet)
+    const lv = liveNow ? safeLive(liveNow) : null;
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
     // F51: the newest heart rate, its last hour and its age, beside the watch (Google has it after the phone syncs)
     const pulse = data.pulse ?? null;
@@ -609,13 +610,6 @@ function Breather(): JSX.Element {
 function liveWords(status: string, on: boolean): string {
   if (!on) return 'Off';
   return status === 'live' ? 'Live now' : status === 'searching' ? 'Looking for the watch' : status === 'lost' ? 'Reconnecting' : 'Connects when a session starts';
-}
-
-/** Time on task counts on by itself between data reloads (it never waits for the next one). */
-function LiveRing({ from, minutes, due }: { from: number; minutes: number; due: number }): JSX.Element {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
-  return <TotRing minutes={Math.max(minutes, Math.floor((now - from) / 60_000))} due={due} />;
 }
 
 /** The live chart with the watch's per-second readings (F66); only it redraws as they come. */
