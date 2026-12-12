@@ -8,6 +8,8 @@ import { splitLayoutOf, withPreset } from '../../shared/stationLayouts';
 import type { StationGeometry } from '../../shared/types/board';
 import { contains, hideWindow, isWindow, moveBeside, moveToEdge, parseWindow, printTree, showWindow, swapWindows, windowName, type LayoutWindow, type Side, type SplitLayout } from '../../shared/splitLayout';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
+import { layoutGate } from '../../shared/layoutShape';
+import { LAYOUT_PRESETS, presetOf } from '../../shared/layoutPresets';
 import type { SysResult } from '../SysFacade';
 import type { Board } from '../../shared/types';
 import { pomoSetLiveLabel } from '../../renderer/components/nodes/PomoNode/commands';
@@ -115,7 +117,9 @@ export function windowSetShown(ctx: WindowCtx, name: string | undefined, show: b
     return { ok: false, message: 'Easy mode has no terminal; switch to Advanced first (krnl settings mode advanced)' };
   }
   const split = splitOfBoard(board);
-  saveSplitTo(ctx, board, show ? showWindow(split, w) : hideWindow(split, w));
+  const next = show ? showWindow(split, w) : hideWindow(split, w);
+  if (show && !layoutGate(split.tree, next.tree, null).ok) return { ok: false, message: TWO_ROWS };
+  saveSplitTo(ctx, board, next);
   const note = board['layoutMode'] === 'station' ? '' : ' (applies in My layout; the canvas always shows every window)';
   return { ok: true, message: `${label(w)} ${show ? 'shown' : 'hidden'}${note}`, data: { window: w, shown: show } };
 }
@@ -131,6 +135,7 @@ export function windowMove(ctx: WindowCtx, name: string | undefined, side: strin
   const split = splitOfBoard(board);
   if (target === 'screen' || target === 'edge') {
     const next = moveToEdge(split, w, side as Side);
+    if (!layoutGate(split.tree, next.tree, null).ok) return { ok: false, message: TWO_ROWS };
     saveSplitTo(ctx, board, next);
     return { ok: true, message: `${label(w)} along the ${side} edge — layout: ${printTree(next.tree)}`, data: { layout: printTree(next.tree) } };
   }
@@ -139,8 +144,26 @@ export function windowMove(ctx: WindowCtx, name: string | undefined, side: strin
   if (t === w) return { ok: false, message: 'Pick another window to move it beside' };
   if (!contains(split.tree, t)) return { ok: false, message: `${label(t)} is hidden; show it first (krnl window show ${label(t)}) or move beside a shown window` };
   const next = moveBeside(split, w, t, side as Side);
+  if (!layoutGate(split.tree, next.tree, null).ok) return { ok: false, message: TWO_ROWS };
   saveSplitTo(ctx, board, next);
   return { ok: true, message: `${label(w)} ${side === 'top' ? 'above' : side === 'bottom' ? 'below' : `on the ${side} of`} the ${label(t)} — layout: ${printTree(next.tree)}`, data: { layout: printTree(next.tree) } };
+}
+
+/** Decision 73 — what `move` / `show` say when the change would need a third row or a deeper nesting. */
+const TWO_ROWS = 'My layout has two rows at most, and a place in a row holds one window or a stack: put it beside a window in a row, or above / below one.';
+
+/** `krnl window preset <laptop|calendar-first>` — a ready-made layout (Decision 73, layout-maker F4, F10). */
+export function windowPreset(ctx: WindowCtx, name: string | undefined): SysResult {
+  const names = LAYOUT_PRESETS.map((p) => p.id).join('|');
+  const p = presetOf(name);
+  if (!p) return { ok: false, message: `Usage: krnl window preset <${names}>` };
+  const board = load(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  // The CLI does not know the screen: the preset's own shares (the app fits them to the screen when it opens).
+  const next = p.build(null);
+  saveSplitTo(ctx, board, next);
+  const note = board['layoutMode'] === 'station' ? '' : ' (applies in My layout)';
+  return { ok: true, message: `${p.label}: ${p.hint}${note} — layout: ${printTree(next.tree)}`, data: { preset: p.id, layout: printTree(next.tree) } };
 }
 
 /** `krnl window size <name> [width height]` — a window's size on the Free canvas (Decision 60: the Calendar). */

@@ -4142,3 +4142,210 @@ Typecheck clean; all tests pass (354 files).
 - Checked in the browser preview at 1440×900 and 1024×768 (Station, Free canvas) and the web app's tablet shell at 820×1180, 1180×820, 1024×700: no clipping. The phone shell has no such card (its Focus card is separate).
 
 Typecheck clean; all tests pass.
+
+
+---
+
+## [2026-12-10] — Clock: the plans are written on the ring
+
+**Type:** Feature
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `src/renderer/components/nodes/ClockNode/ClockRingLabels.tsx` (new), `ClockNode/index.tsx`, `tests/unit/renderer/clockRingLabels.test.tsx`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- The owner did not like the day's plans floating as small grey text beside the dial. Three drafts (a card, names on the ring, a 12-hour rail) were tried in the app behind a temporary menu; the owner kept **Ring**. The menu, the card and the rail were removed again.
+- Each plan's name and time now sits right beside its arc, outside the dial; the list under/beside the dial is gone. Labels on one side are spaced apart in real pixels (never touching), kept centred on their arcs and inside the window; a side with more plans than fit drops the times and shows names only. Labels are as wide as the room to the window's edge (the dial takes 60% of the width, 50% in a narrow window). Click, right-click and hover work as on the arcs. The big clock (dial only) shows no labels.
+- Checked in the browser preview at 760×520, 420×560, 844×390 and 1100×700.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Calendar and Clock: two header lines at most; search in the Calendar
+
+**Type:** Feature / redesign
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/{index,WeekView,MonthView,YearView,EventCard}.tsx`, `CalendarNode/calendarSearch.ts` (new), `ClockNode/{index,ClockRingLabels}.tsx`, `styles/window-frame.css`, `Tour/tours.ts`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/cal.ts`, `src/shared/cli/commandRegistry.ts`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Calendar (owner pick C+ from the header board):** the header line is name · one field that **searches and adds** · Today (only when away) · "Week ▾" view menu · menu. Typing finds plans and events by name (results under the field; a click or Enter shows that day); typing an event with a time opens its card under the field and Enter adds it, as the old add bar did. The "Week of …" row and the add bar at the bottom are gone; the week's ‹ › sit in the corner of the day-names row and the month shows on the first day. Day, Month and Year put their ‹ label › in the header (no row of their own). The empty any-time strip is slimmer. A small Calendar went from ~180 px of chrome to ~70.
+- **Clock:** one header line (‹ day › Today when away, AM / PM, Day / Week, big clock); a narrow header drops the name, writes "Thu 10", makes AM / PM one chip, and below ~410 px leaves out the big-clock icon. The plans stand in columns beside the dial, each joined to its arc by a thin line; the dial keeps the full height again. A crowded side shows names only; a narrow, tall window puts the names in a grid under the dial.
+- `sys cal search <words> [--json]` searches like the field (checked end to end on a seeded board: "gym" → "plan Gym — Today · 18:00").
+- Narrow Calendar headers (Station, phone): in Day / Month / Year the field folds to its search button and opens over the line while in use; labels shorten ("Dec 2026", "Thu 10"); the results list stays on screen. A small Clock puts its names in two columns with their times under a big dial.
+- Also checked: the web app's phone shell at 375×812 (Today's Clock, the Calendar tab with search open) and the Digital style (square field, chips and list).
+- The events tour now says "the field at the top"; that step is silent until its voice clip is recorded (`voicePending` on the routines tour).
+- Checked in the browser preview: Calendar week / day / month / year at 1100×640 and 480×600, search and add; Clock at 760×520, 420×560, 360×520, 844×390; the whole Station at 1440×900; the web app's iPad shell at 820×1180.
+
+Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — One size standard for every header and footer, in every style
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx` (new), `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/{index,ClockRingLabels}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Why:** the owner uses Tonal, and the earlier checks ran only in the default style. In Tonal the new Calendar field was 28 px beside 34 px keys and 36 px switches; the Clock's day controls became big round keys; the Timer's buttons sat lower than the Todo field beside them; the main buttons had lost their colour.
+- **The standard:** one control height per style for everything in a header (base 28, Tonal 34, Digital 24; switch segments one step smaller), as manifest tokens `--k-ctl-h`, `--k-seg-h`, `--k-foot-inset`. Tonal's switch now matches its keys (34). The Timer's buttons sit 12 px above the edge like the add fields beside them. Table in window-frame.md, "Sizes per style".
+- **One date control** (`ui/DateNav.tsx`): ‹ label › as a single pill, in the Clock and every Calendar view (Week: "Dec 7 – 13" in the header, so the arrows are no longer crammed into the day row's corner). Today only when away; in a very narrow header it folds into the date. The Calendar field has a real magnifier, optically centred; it folds to a search key below 400 px.
+- **Calendar gutter:** the week number, the any-time icon and the hours share one right edge (measured: centres equal).
+- **Clock:** the dial comes first. Names stand beside it only if the dial keeps 90% of its full size (room only on the side that has names); otherwise no names and the dial fills the window. The under-the-dial list is gone; the big-clock button is back at every width; lines start at the dial's edge and never cross a ring; more space between the plan arcs and the day ring.
+- **Colour:** the main action carries the accent again (Tonal: accent pill; Digital: a key tinted with it, readable at 5.2:1).
+- **Narrow headers:** the existing narrow rule now wins in Tonal too (Analytics' range ran past its window); below 315 px a window's name gives way (the Timer on the iPad ran past its edge).
+- **Checked by measurement** in Pro, Paper, Tonal and Digital at 1440×900 Station, the Free canvas, 480 and 351 px windows, and the web app's iPad (820×1180, 1180×820) and phone (375×812) shells: every header one height on one centre line, footer rows on one line, no cut text.
+
+Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — Nothing moves when you switch; Calendar arrows at the row ends; Tonal corners
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx`, `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/index.tsx`, `PomoNode/index.tsx`, `Station/StationCell.tsx`, `analytics/useElementSize.ts`, `styles/{window-frame,themes-2026,chassis}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Switching never moves a control: Clock Day/Week, Timer Sessions/Stopwatch and going to another Calendar week were measured before and after (same positions); switch segments no longer change width when chosen.
+- Calendar Week and Month: ‹ › at the two ends of the day-names row, the period's name in the header; the any-time strip is part of the day band; a narrow Calendar keeps its date and keys at the right (no gap at the top right).
+- Tonal: continuous corners on windows (first attempt bulged: its mask SVG had no size, so the browser assumed 300 × 150 — reverted at once and redone); the footer field and Timer buttons are 44 px with corners that nest in the window's (14 px) and even 12 px gaps.
+- Move grips show when you move over a window; the Station divider is a short rounded grip.
+- `useElementSize` follows its element when it is mounted again (a remounted header measured 0).
+- Measured in Tonal at the desktop Station and a wide Calendar: headers one height on one line, footers aligned, no cut text.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Hybrid corners, the small Timer, the Terminal redesigned
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,PillTime}.tsx`, `TerminalNode/{index,MotdBanner}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, `tests/unit/renderer/TerminalNode.scenarios.test.ts`, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Tonal corners: the eased (Apple) corner read smaller than the old 26 px round one; now a 30 px arc with eased ends (`--k-mother-radius` 30). One nested radius for everything at a window's bottom (`--k-inner-radius` 18): add fields, Timer keys, Log past time.
+- Timer: no backing behind Tonal's time; a small Station Timer keeps the time large and shows the actions as small round icon keys (the row under the time steps aside).
+- Terminal redesigned: standard header with the real shell (PowerShell / zsh / bash) or your title, one menu (Copy, Paste, Select all, Clear); a dark inset well; one quiet line instead of the block logo; no traffic lights, no LIVE badge.
+- Checked in the browser preview (Tonal): Station at 1440×900, a small Timer, the Terminal.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Terminal rebuilt from the approved draft
+
+**Type:** Design fix (owner review: "the terminal design is really bad")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `TerminalNode/{index,session,liveTerminals}.tsx/ts`, `TerminalNode/MotdBanner.tsx` (removed), `bin/krnl-init.ps1`, `src/main/ipc/handlers.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/dev/previewBridge.ts`, `themes/manifests.ts`, `styles/window-frame.css`, tests (`TerminalNode.scenarios`, new `terminalShellMeta`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- The draft was shown as an HTML page first and approved; this builds it.
+- One dark surface: the window is the terminal, the standard header sits on it; the inset well and the banner line are gone.
+- The header shows the folder the shell reports (OSC 7 from a short `›` PowerShell prompt; the spawn folder until then) and "Claude is working" / "Running" while a command runs, with an amber dot.
+- The shell uses the app's colours (dot palette, accent cursor, prompt and selection). Thin hover scrollbar; a "Latest" key when scrolled up; a "Start again" card when the shell ends; the menu adds New shell, What krnl can do, Larger / Smaller text.
+- Checked in the browser preview (Tonal): 540 × 540, 300 × 420, 300 × 240, ended, scrolled up.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Cards stay off windows; menus open at their key; Timer corner; quieter Clock header
+
+**Type:** Bug fix + design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/spawnPlace.ts`, `store/boardStore.ts`, `ContextMenu/index.tsx`, `CalendarNode/{index,WeekView}.tsx`, `TerminalNode/index.tsx`, `PomoNode/index.tsx`, `ClockNode/index.tsx`, tests (`shared/clearCardsOffWindows`, `ClockNode.scenarios`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Cards no longer sit under the Calendar: the Calendar is drawn 1400 px tall, and cards from the AI, older boards or a window resize could land under it. On load, reload and resize every such card moves to the nearest free spot.
+- Menus opened from a header key open right under that key, lined up with its edge (Calendar menu, Calendar view menu, Terminal menu), instead of at a guessed offset.
+- Timer: in Stopwatch the empty settings place now sits before the list key, so the list key stays in the corner.
+- Clock header simplified to the date and Day / Week; the separate Today and AM / PM keys are gone (the date brings you back to now; AM / PM sits on the dial).
+- Checked in the browser preview (Tonal, Station 1440 × 900): measured the Timer key and the Calendar menu.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Calmer Calendar day row; size sweep
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/WeekView.tsx`, `styles/window-frame.css`, `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Calendar week: the day row reads "MON 7" in the reading font, the tracked time small under it (not a third item on the line); quiet week number; no icon on the any-time band, which gets a little room above its chips.
+- Size sweep in the browser preview with the header / footer / clipping audit: Station 1440 × 900, wide Calendar 1100, iPad 820 × 1180 and 1180 × 820, phone 375 × 812 (web build: Today, Calendar). One fault found and fixed: at iPad landscape the Calendar header (286 px) overflowed by 26 px; under 330 px it now hides its dot and the view key's caret.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Timer's time grows with the free height
+
+**Type:** Design fix (owner: "why is the number so small while it has so much place?")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,ObserveDash}.tsx`, `tests/unit/renderer/windowFrame.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** The time was sized from the window's width only (17 % up to 136 px). It now takes the smaller of a larger share of the width and the height left after the other rows, measured from those rows only. Checked in the browser preview (Tonal): 376 × 545 59 → 87 px, 540 × 540 → 128 px, 760 × 320 → 139 px with START 18 px clear, 300 × 420, Station 1440 × 900 in Sessions and Stopwatch, audit clean.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Good minimum sizes for every window in My layout
+
+**Type:** Design fix (owner: small windows make the product "feel cheap")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,SplitStationLayout}.ts(x)`, `styles/window-frame.css`, `tests/unit/renderer/stationMinSize.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** One 240 px floor for every window is replaced by a per-window good minimum (Calendar 560 × 440, Timer 360 × 380, Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260), each checked in the preview at that size. Nested parts sum their windows' minimums; on a screen too small for a whole row, all shrink evenly. Window names are no longer cut with an ellipsis. Found while checking: Analytics crowds its overview below ~480 px tall (rows cut, a moment of overlap); not fixed here.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Rows refuse windows that don't fit; one-line Todo rows; bigger Calendar minimum
+
+**Type:** Design fix (owner: "yes enforce")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `MotherFrame/motherDrag.ts`, `TodoNode/index.tsx`, `tests/unit/renderer/stationMinSize.test.ts`
+
+**Summary:** A drag that would squeeze any window under its good minimum shows no drop preview and the window goes back; layout changes are refused unless they fit (or fit no worse on a screen that never fitted). Showing a hidden window picks the place where it fits. The Calendar's minimum is 720 × 520. Todo rows keep one line: the name takes what the time and length leave, a long name wraps inside its own column (checked at 280 px: every row 27 px).
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The layout maker: two rows, good minimums, presets, animated drag and drop
+
+**Type:** Feature (Decision 73, issue #343)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/{windowSizes,layoutShape,layoutPresets,splitLayout}.ts`, `renderer/components/LayoutMaker/{LayoutMaker,carry,boardGeometry,WindowArt}.ts(x)`, `styles/layout-maker.css`, `Station/{minSize,SplitStationLayout,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `ui/LayoutMenu.tsx`, `App.tsx`, `index.tsx`, `sys/{parser,SysFacade,commands/window}.ts`, `shared/cli/commandRegistry.ts`, tests (`shared/layoutMaker.model`, `renderer/layoutMakerBoard`, `renderer/stationMinSize`, `shared/splitLayout`, `sys/window.split`, `renderer/station-grid-preset`), docs (`06-requirements/layout-maker.md`, `split-layout.md`, `03-architecture/decisions.md`)
+
+**Summary:**
+- **One pure model** in `src/shared`: good minimums per window (the Calendar wide 960 × 260 or large 720 × 520), every size a layout can take (`needsOf`), the two-row shape, one gate (`layoutGate`: shape, then room on this screen) used by the maker, the Station drag, the keyboard, showing a window and `krnl window`; presets built per screen.
+- **Presets:** *Laptop* (Timer, Clock, Todos on top; the Calendar across the bottom) is the new default and Reset; *Calendar first* (stacked column, tall Calendar) is offered when the screen is tall enough (its stack needs 1098 px), otherwise shown as "Needs a taller screen".
+- **The maker** (My layout → Arrange): presets, a board in the Station's proportions, the windows not on it. Pointer carry for mouse, touch and pen: the window lifts, the board makes room only when the place changes, letting go settles it (the copy flies into its new box), letting go nowhere flies it home; places that break two rows or squeeze a window never open. Use this layout morphs the real Station (View Transitions). Theme tokens only; reduced motion respected.
+- **CLI:** `krnl window preset <laptop|calendar-first>`; `move` / `show` refuse a third row.
+- Checked in the browser preview: Tonal 1440 × 900 (drop from list, drop into row, swap from list, hide by dragging to the list, apply), Pro light 1180 × 820 with a touch drag that is refused for room.
+
+Typecheck clean; all tests pass. Owed: the guided tour for the maker.
+
+---
+
+## [2026-12-11] — Arrange in place (replaces the pop-up maker)
+
+**Type:** Redesign (owner: "not a whole pop-up … press a button, the whole canvas gets empty, then drag and drop them from the top"; the landing animation stretched the window; Calendar first must always be pickable)
+**PRs/Commits:** `feat/clock-plan-views` (issue #343)
+**Files changed:** `store/{arrangeState,splitLayout}.ts`, `Station/arrange/{ArrangeLayer,carry,boardGeometry}.ts(x)` (the pop-up `LayoutMaker/` removed), `Station/{SplitStationLayout,StationToolbar}.tsx`, `ui/LayoutMenu.tsx`, `shared/layoutFit.ts`, `styles/arrange.css` (replaces `layout-maker.css`), tests (`renderer/arrangeMode`, `shared/layoutFit`, updated `layoutMakerBoard`, `station-grid-preset`), docs (`layout-maker.md`, Decision 73)
+
+**Summary:**
+- My layout → Arrange empties the Station into a draft (nothing saved; every change, drags inside the Station included, goes to the draft); the bar's window buttons become clear chips you carry down; a bar holds Laptop, Calendar first, Clear, Cancel, Done. Done saves once; Cancel / Escape restores.
+- While a chip hovers a place, plain boxes show and glide to where every window will be; the windows behind step back. The chip only moves (checked frozen mid-flight: 95 × 28 throughout); a drop fades it while the window appears; a miss slides it home. No View Transitions (they were global).
+- Every drop is re-sized (`layoutFit.ts`): each window at least its minimum, the Calendar the room left (a Calendar beside the Timer: 830 of 1440 px, not half).
+- Presets are always pickable; Calendar first at 1440 × 900 gives the stack about 260–290 px a window (compact forms).
+- Checked in the browser preview: Tonal 1440 × 900 (empty, carry, frozen glide, drop, preset, Done, Calendar first, Cancel, miss), Pro 1280 × 800.
+
+Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.

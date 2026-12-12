@@ -13,7 +13,9 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) [data-testid="statusbar"] { f
 html:is([data-dock="tonal"], [data-dock="cinema"]) ::selection { background: color-mix(in srgb, var(--acid) 30%, transparent); color: var(--ink); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid-ink, var(--acid)); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid-ink, var(--acid)); }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0.3; transition: opacity 140ms ease-out; }
+/* Grips: hidden at rest, shown when you move over the window (owner, 2026-12-10). */
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0; transition: opacity 140ms ease-out; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :is(.station-cell, .mother-frame):hover > .station-drag-handle { opacity: 0.6; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { opacity: 0.9; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame { border-color: transparent !important; }
 /* Each window its own colour (owner: "the app should have multiple colours"). */
@@ -29,11 +31,12 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="moth
    a minute ring for the Timer (PillTime). Signature: everything is a soft
    container, your colours included: an event is a tonal container of its
    colour; a window's dot is its own colour. */
+/* The control sizes (--k-ctl-h, --k-seg-h, --k-foot-inset) are tokens in each style's manifest (window-frame.md, "Sizes per style"). */
 html[data-dock="tonal"] .kw-head { height: 52px; padding: 0 12px 0 22px; border-bottom: 0; }
 html[data-dock="tonal"] .kw-title { font-size: 15px; font-weight: 580; letter-spacing: 0; }
 html[data-dock="tonal"] .kw-dot { width: 9px; height: 9px; }
-html[data-dock="tonal"] .kw-views { height: 36px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
-html[data-dock="tonal"] .kw-views > button { height: 30px; line-height: 30px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-views { height: 34px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
+html[data-dock="tonal"] .kw-views > button { height: 28px; line-height: 28px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-views > button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 html[data-dock="tonal"] .kw-views > button[aria-pressed='true'],
 html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: var(--k-sel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -92,7 +95,7 @@ html[data-dock="tonal"] .cal-linked { border-radius: 9px !important; }
    a pill or a circle; a tile inside a card is the card's curve minus its gap. */
 html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"]) { border-radius: 22px !important; }
 html[data-dock="tonal"] [data-testid="event-card-date"] { border-radius: 12px !important; }
-html[data-dock="tonal"] .krnl-frame-node { border-radius: 26px !important; }
+html[data-dock="tonal"] .krnl-frame-node { border-radius: 30px !important; }
 html[data-dock="tonal"] :is(.pomo-btn, [data-testid="pomo-discard"], .task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"], .kw-kbd) { border-radius: 999px !important; }
 
 /* ═══ Digital (id `cinema`) — a sharp pro studio ═════════════════════════════
@@ -150,3 +153,27 @@ html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-ope
 html[data-dock="cinema"] :is(.kw-action, .pomo-btn, .pomo-foot button) { height: 30px !important; min-height: 30px !important; }
 /* Square inside popups and cards too: their fields, chips and day dots (owner: "round"). */
 html[data-dock="cinema"] :is(.kw-card, .krnl-popover, [role="dialog"]) :is(*, *::before, *::after) { border-radius: 0 !important; }
+/* The Timer's buttons sit on the same line as the add fields beside it: the
+   same 12 px above the window's edge (owner, 2026-12-10: "on another y-axis"). */
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(48px + var(--k-foot-inset)); padding-bottom: var(--k-foot-inset); box-sizing: border-box; }
+html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + var(--k-foot-inset)); }
+
+
+/* ── Tonal: continuous corners (owner, 2026-12-10: "Apple angles") ──────────────
+   Apple's shape: a 30 px arc in the middle of the corner (the old 26 px round
+   corner's size, which an eased corner needs to read as large), eased into
+   the straight edge over 60% more length (no kink where the line meets the curve).
+   A 9-slice mask (its SVG has an exact size: without one the browser assumes
+   300 × 150 and the corners bulge). A chosen window's ring is drawn inside it,
+   as the mask would hide one outside. */
+html[data-dock="tonal"] .mother-frame { border-radius: 0 !important; -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='black'/%3E%3C/svg%3E") 48.000 / 48.000px stretch; }
+html[data-dock="tonal"] .react-flow__node.selected:is(.krnl-kind-pomo, .krnl-kind-todo, .krnl-kind-habit, .krnl-kind-calendar, .krnl-kind-clock, .krnl-kind-analytics, .krnl-kind-terminal) > div:not(.react-flow__handle) { box-shadow: none !important; }
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame { box-shadow: inset 0 0 0 2px var(--acid) !important; }
+
+/* Tonal footer: one height for the add field and the Timer's buttons (44), 12 px
+   from the window's sides and bottom, and corners that nest in the window's:
+   its radius (26) minus the gap (12). */
+/* One radius for everything that sits at the window's bottom: the window's (30) minus the gap (12). */
+html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: var(--k-inner-radius); }
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(44px + var(--k-foot-inset)); }
+html[data-dock="tonal"] .pomo-foot :is(button, .kw-action, .pomo-btn) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }

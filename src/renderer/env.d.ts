@@ -36,7 +36,7 @@ interface KrnlBridge {
   /** Decision 71 F5: the open board was recovered from a copy at start (no first-day tour). */
   boardRecovered?: () => Promise<boolean>
   boardSaveViewport: (viewport: { x: number; y: number; zoom: number }) => Promise<void>
-  ptyCreate: (cols: number, rows: number, shell?: string) => Promise<{ sessionId: string; motd: string }>
+  ptyCreate: (cols: number, rows: number, shell?: string) => Promise<{ sessionId: string; motd: string; cwd?: string }>
   ptyWrite: (sessionId: string, data: string) => Promise<void>
   ptyResize: (sessionId: string, cols: number, rows: number) => Promise<void>
   ptyKill: (sessionId: string) => Promise<void>

@@ -2,6 +2,11 @@
 // their actual container size instead of a hard-coded width/height. Returns
 // {width, height} of the observed element; SSR-safe (returns {0,0} until the
 // first observer tick).
+//
+// It follows the element: when the ref points at a new element (a window that
+// is mounted again, e.g. moved to another Station slot), the new one is
+// measured. Watching only the first element left a header measuring 0 forever
+// (2026-12-10: the Calendar header kept its wide layout in a narrow slot).
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -16,9 +21,14 @@ export function useElementSize<T extends HTMLElement>(): [
 ] {
   const ref = useRef<T>(null);
   const [size, setSize] = useState<ElementSize>({ width: 0, height: 0 });
+  const watched = useRef<{ el: T; ro: ResizeObserver } | null>(null);
 
+  // After every render: start watching the element the ref points at now, if it changed.
   useEffect(() => {
     const el = ref.current;
+    if (watched.current?.el === el) return;
+    watched.current?.ro.disconnect();
+    watched.current = null;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -33,8 +43,9 @@ export function useElementSize<T extends HTMLElement>(): [
       );
     });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    watched.current = { el, ro };
+  });
+  useEffect(() => () => { watched.current?.ro.disconnect(); watched.current = null; }, []);
 
   return [ref, size];
 }

@@ -698,6 +698,7 @@ export class SysFacade {
           if (command.sub === 'swap') return windowCmd.windowSwap(wctx, command.a, command.b);
           if (command.sub === 'move') return windowCmd.windowMove(wctx, command.name, command.side, command.target);
           if (command.sub === 'size') return windowCmd.windowSize(wctx, command.name, command.width, command.height);
+          if (command.sub === 'preset') return windowCmd.windowPreset(wctx, command.name);
           return windowCmd.windowSetShown(wctx, command.name, command.sub === 'show');
         case 'pomoLabel': return windowCmd.pomoLabel(wctx, command.text, command.tag);
         case 'analyticsSet': return windowCmd.analyticsSet(wctx, {
@@ -1028,6 +1029,9 @@ export class SysFacade {
       const ctx: calCmd.CalCtx = { boardPath: this.deps.boardPath };
       if (command.sub === 'show') {
         return calCmd.calShow(ctx, command.from, command.to, command.json);
+      }
+      if (command.sub === 'search') {
+        return calCmd.calSearch(ctx, command.query, command.json);
       }
       if (command.sub === 'zoom') {
         return calCmd.calZoom(

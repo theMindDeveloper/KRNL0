@@ -539,8 +539,10 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         handleRowContextMenu(e, item.id, item.taskNodeId !== null)
       }
       style={{
+        // One line per plan (owner, 2026-12-11: rows split into two when the
+        // window was small): the name takes what the meta leaves.
         display: 'flex',
-        flexWrap: 'wrap',
+        flexWrap: 'nowrap',
         alignItems: 'center',
         gap: '2px 8px',
         padding: '4px 14px',
@@ -631,9 +633,9 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           onDoubleClick={() => !item.done && startEdit(item.id, item.text)}
           onClick={(e) => e.stopPropagation()}
           style={{
-            // Decision 40 — a long name wraps at word breaks; the meta moves
-            // under it as one group. Nothing is cut off.
-            flex: '1 1 120px',
+            // Decision 40 — nothing is cut off: a long name wraps inside its own
+            // column at word breaks; the meta stays on the row's right.
+            flex: '1 1 0',
             minWidth: 0,
             fontFamily: 'var(--font-sans)',
             fontSize: 12.5,

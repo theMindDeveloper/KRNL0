@@ -31,12 +31,14 @@ import { StationCell } from './StationCell';
 import { EmbeddedCanvasCell } from './EmbeddedCanvasCell';
 import { StationToolbar } from './StationToolbar';
 import { CellWrapper, EmptyShellHint } from './StationShell';
-import { MIN_WINDOW, minSizeOf } from './minSize';
+import { partMins, partNeeds } from './minSize';
 import { sashHandlers } from './sashIntent';
 import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
 import { changeSplit, drawnTree, useSplit } from '../../store/splitLayout';
 import { isLeaf, setShares, windowsIn, type Item, type Split } from '../../../shared/splitLayout';
+import { useArrange } from '../../store/arrangeState';
+import { ArrangeLayer } from './arrange/ArrangeLayer';
 
 // No cursor here: it shows only once the pointer rests on the gap (sashIntent.ts).
 const vHandle: React.CSSProperties = { width: 9, margin: '0 -4px', flexShrink: 0, position: 'relative', zIndex: 3 };
@@ -59,6 +61,10 @@ export function SplitStationLayout() {
   const tree = drawnTree(layout);
   // A reset bumps `rev`: everything lays out afresh from the saved sizes.
   const rev = useBoardStore((s) => s.board?.layoutGeometry?.station?.rev ?? 0);
+  // Arranging (Decision 73): the draft is drawn, laid out afresh on every change.
+  const arranging = useArrange((s) => s.active);
+  const version = useArrange((s) => s.version);
+  const previewing = useArrange((s) => !!s.carry?.over);
 
   return (
     <div
@@ -86,8 +92,9 @@ export function SplitStationLayout() {
         {/* ADR 0009 F9 — styles that slot the toggles elsewhere drop this row. */}
         {panelSlot === 'row' && <StationToolbar />}
         {/* The area motherDrag measures for drops on the Station's own edges (F4). */}
-        <div data-split-area="true" style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-          {tree ? <ItemView key={rev} item={tree} path={[]} /> : <EmptyShellHint />}
+        <div data-split-area="true" className={`${arranging ? 'is-arranging' : ''}${previewing ? ' is-previewing' : ''}`} style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
+          {tree ? <ItemView key={arranging ? `a${version}` : rev} item={tree} path={[]} /> : arranging ? null : <EmptyShellHint />}
+          <ArrangeLayer />
         </div>
       </div>
     </div>
@@ -114,7 +121,9 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
   // Sizes are read when this arrangement first draws, never from a save (#199).
   const sizes = useSnapshot(`${split.dir}|${ids.join('|')}`, () => split.parts.map((p) => p.share * 100));
   const extent = horizontal ? box.width : box.height;
-  const min = minSizeOf(horizontal ? MIN_WINDOW.width : MIN_WINDOW.height, extent, split.parts.length);
+  // Each part keeps its windows' good minimum for the room it has the other way
+  // (shared/windowSizes.ts; a Calendar strip may be short only when it is wide).
+  const mins = partMins(partNeeds(split.parts.map((p) => p.item), horizontal ? 'width' : 'height', horizontal ? box.height : box.width), extent);
 
   const onLayoutChanged = useCallback((dropped: Layout) => {
     let layout: Layout = dropped;
@@ -147,7 +156,7 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
   split.parts.forEach((p, i) => {
     if (i > 0) children.push(<Separator key={`sep-${ids[i]}`} className="station-splitter" data-split-dir={split.dir} style={horizontal ? vHandle : hHandle} {...sashHandlers(split.dir)} />);
     children.push(
-      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={min}>
+      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={mins[i]}>
         <ItemView item={p.item} path={[...path, i]} />
       </Panel>,
     );

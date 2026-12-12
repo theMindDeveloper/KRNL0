@@ -7,11 +7,14 @@
  *   - a board saved on a retired preset (Grid, Planner) opens as My layout
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { useArrange } from '../../../src/renderer/store/arrangeState';
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import { StationToolbar } from '../../../src/renderer/components/Station/StationToolbar';
-import { LayoutMenu } from '../../../src/renderer/components/ui/LayoutMenu';
+import { LayoutMenu, resetMyLayout } from '../../../src/renderer/components/ui/LayoutMenu';
+import { splitOf } from '../../../src/renderer/store/splitLayout';
+import { printTree } from '../../../src/shared/splitLayout';
 import { CLASSIC_HIDDEN, CLASSIC_SLOTS, layoutChoiceOf, parseLayoutChoice, presetOf } from '../../../src/shared/stationLayouts';
 import type { Board } from '../../../src/shared/types';
 
@@ -69,10 +72,18 @@ describe('The layout menu (Decision 60, F11)', () => {
     expect(station().bottomFractions).toEqual({ 'station-bottom-canvas': 0.55 });
   });
 
-  it('Reset: Timer, Clock and Todos on top, the Calendar the full width below, the rest hidden (F9)', () => {
+  it('My layout has Arrange: the Station empties for arranging in place (Decision 73)', () => {
     render(<LayoutMenu />);
     fireEvent.click(screen.getByTestId('layout-menu'));
-    fireEvent.click(screen.getByTestId('layout-reset-mine'));
+    fireEvent.click(screen.getByTestId('layout-arrange'));
+    expect(useArrange.getState().active).toBe(true);
+    expect(useArrange.getState().draft?.tree).toBeNull();
+    useArrange.setState({ active: false, draft: null, before: null, carry: null });
+  });
+
+  it('Reset: Timer, Clock and Todos on top, the Calendar the full width below, the rest hidden (F9)', () => {
+    resetMyLayout();
+    expect(printTree(splitOf(useBoardStore.getState().board).tree)).toMatch(/^column \d+\/\d+ \[ row .* \[ timer, clock, todos \], calendar \]$/);
     expect(cfg('mother-pomo').stationSlot).toBe('top-left');
     expect(cfg('mother-clock').stationSlot).toBe('top-center');
     expect(cfg('mother-todo').stationSlot).toBe('top-right-pre');

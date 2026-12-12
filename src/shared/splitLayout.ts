@@ -50,17 +50,22 @@ export function parseWindow(word: string | undefined): LayoutWindow | null {
 
 // ── The default (F8) ─────────────────────────────────────────────────────────
 
-/** Draft A: Clock, Timer and Todos stacked on the left; the Calendar top to bottom on the right. */
+/**
+ * Decision 73 — the default and Reset are "Laptop" (the owner's own laptop
+ * layout): Timer, Clock and Todos side by side on top, the Calendar across the
+ * whole bottom. These are its shares with no screen known; the app builds it
+ * for the real screen with `layoutPresets.ts` (same arrangement).
+ */
 export function defaultTree(): Split {
   return {
-    dir: 'row',
+    dir: 'column',
     parts: [
-      { share: 0.31, item: { dir: 'column', parts: [
-        { share: 0.37, item: { window: 'clock' } },
-        { share: 0.27, item: { window: 'pomo' } },
-        { share: 0.36, item: { window: 'todo' } },
+      { share: 0.45, item: { dir: 'row', parts: [
+        { share: 0.353, item: { window: 'pomo' } },
+        { share: 0.333, item: { window: 'clock' } },
+        { share: 0.314, item: { window: 'todo' } },
       ] } },
-      { share: 0.69, item: { window: 'calendar' } },
+      { share: 0.55, item: { window: 'calendar' } },
     ],
   };
 }
@@ -70,10 +75,10 @@ export function defaultLayout(): SplitLayout {
   return {
     tree: defaultTree(),
     hidden: {
-      habit: { near: 'todo', side: 'bottom' },
-      analytics: { near: 'calendar', side: 'bottom' },
-      term: { near: 'calendar', side: 'bottom' },
-      canvas: { near: 'calendar', side: 'bottom' },
+      habit: { near: 'todo', side: 'right' },
+      analytics: { near: 'calendar', side: 'right' },
+      term: { near: 'calendar', side: 'right' },
+      canvas: { near: 'calendar', side: 'right' },
     },
   };
 }

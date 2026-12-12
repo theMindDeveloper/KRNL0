@@ -12,7 +12,7 @@ Each window used to be built on its own. Switching views sat in four different p
 ┌──────────────────────────────────────────────────────────────┐
 │ ● NAME  context                          [ VIEWS ]  [ ≡ ]    │  header  36px
 ├──────────────────────────────────────────────────────────────┤
-│ ‹  where in time  ›   [Today]                                │  time row 32px (only if it moves in time)
+│ ‹  where in time  ›   [Today]                                │  (2026-12-10: no separate time row — see "Two lines at most")
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  the window's own content                                    │
@@ -30,8 +30,8 @@ Each window used to be built on its own. Switching views sat in four different p
 
 ## Rules
 
-1. **Views go in the header, top right, as one `.kw-views` switch.** Never tabs at the bottom, never loose buttons, never an unlabelled icon row for the main views.
-2. **Adding goes in the footer.** A window with a list or a grid you add to has `add a …` as its last row, with the `↵` hint. No `+` button in a header or a time row.
+1. **Views go in the header, top right, as one `.kw-views` switch** (two or three views: Clock, Habits, Timer, Analytics' range). **The Calendar's four views are one menu button** ("Week ▾"). Never tabs at the bottom, never loose buttons, never an unlabelled icon row for the main views.
+2. **Adding goes in the footer** for Todo and Habits: `add a …` as the last row, with the `↵` hint. **The Calendar adds from its header field, which also searches** (2026-12-10). No `+` button in a header or a time row.
 3. **The main button goes in the footer** (the Timer's START / STOP). Secondary actions sit beside it in the same row at the same height, never as a text link under it.
 4. **One size per kind of control.** Header and time-row buttons are 22px high (`.kw-btn`); footer actions are 30px high (`.kw-action`); the view switch is 22px high.
 5. **A window with nothing to add or do has no footer.** A window that does not move in time has no time row.
@@ -46,8 +46,8 @@ Each window used to be built on its own. Switching views sat in four different p
 
 **The Timer is a clock first** (owner pick A, 2026-11-19). The stopwatch face is the time, large and centred; its state in words under it (Not running, Recording, On break); then today as one line over the day strip ("2h 35m recorded · 15m break"). There are no total tiles. The face sits in the middle of the room the window has, in both modes. When a plan is due now and the Timer is not running, its card (the plan's name and **Start on it**) is the one choice shown; "pick something else" hides it and the picker line comes back.
 | Todo | name with the open count, overdue count | — | add a plan |
-| Calendar | name; DAY / WEEK / MONTH / YEAR; one menu (what it shows besides plans, repeating events, zoom) | ‹ week or day › Today; in the day view also the day's recorded total and the hour arrows | add a plan (day and week views) |
-| Clock | name ("Clock"); DAY / BIG CLOCK / WEEK | ‹ day › Today (back to today and this half of the day), AM / PM | — (under the dial: only the day's list) |
+| Calendar | name; **one field that searches and adds**; Day / Month / Year: ‹ the day, month or year › in the header; **Today** only when away; the view as one **Week ▾** menu; one menu | none (week: ‹ › sit in the corner of the day-names row, the month on the first day) | none: the header field adds (day and week views) |
+| Clock | name; ‹ day › Today (only when away from now), AM / PM; DAY / WEEK; big clock | none | — (the plans are written beside the dial, each joined to its arc) |
 | Habits | name with the week; WEEK / MONTH / YEAR; settings | — | add a habit |
 | Analytics | name; totals as plain words; settings | the page icons (one each, the current page named beside them), then the range switch; the range moves to a second line in a narrow window | — |
 | Terminal | traffic lights, label, live badge | — | — |
@@ -119,9 +119,9 @@ Every window's top and bottom are built from the same parts in the same order. T
 3. **The view switch**, the same control everywhere: a quiet filled bar (28 px), 24 px segments, the chosen view lifted one shade. Not outlined, not lime. Words in normal letters; AM / PM stay capitals.
 4. **At most two icon buttons** at the far right, 28 px, no outline. Settings is the last one.
 
-**Time row (36 px), when a window moves through time:** earlier at the left edge, later at the right edge, the label and **Today** in the middle; a second switch (AM / PM, the range) sits before the right arrow. Arrow buttons are filled; Today is a small filled chip.
+**Where in time (2026-12-10: in the header, no row of its own):** ‹ label › sit in the header line after the name or the field; **Today** is a small filled chip shown only when you are elsewhere; a second switch (AM / PM) sits after them. The Calendar week puts its ‹ › in the corner of the day-names row. (Analytics keeps its page icons and range on a second line.)
 
-**Footer (48 px):** a bar at the bottom edge with a line above it. It holds the add field (Todos, Habits, Calendar; reading font, 13.5 px, with a filled ↵ key) or the main button (Timer). Other actions sit in the same row as quiet filled buttons, 34 px. No second row. **No underlined text links, anywhere.**
+**Footer (48 px):** a bar at the bottom edge with a line above it. It holds the add field (Todos, Habits; reading font, 13.5 px, with a filled ↵ key) or the main button (Timer). Other actions sit in the same row as quiet filled buttons, 34 px. No second row. **No underlined text links, anywhere.**
 
 **Edges:** 16 px at the left, 12 px at the right, 8 px between parts.
 
@@ -162,3 +162,63 @@ The dev builds check it. `src/renderer/dev/overflowGuard.ts` (`findCuts`) looks 
     [ui-rule] "Focus" (analytics-card-focus) is cut by an edge
 
 A box that scrolls on that axis is not a cut (a row half out of sight in a list is scrolling), and neither is a window panned off the canvas. In the page, `window.__krnlCuts()` lists the cuts at once; walk it at the owner's sizes (phone 390×844, 375×667 and 320×568; iPad 820×1180, 768×1024 and 1024×768; desktop 573×717 and 355×474) after any layout change. A part that is meant to reach past its box carries `data-cut-ok`.
+
+
+## Two lines at most (owner, 2026-12-10)
+
+The header chrome was taking most of a small Calendar: header, a "Week of …" row, day names, the any-time strip and an add bar. The rule now:
+
+- **Line 1 is the header and holds where you are in time.** ‹ › and the day, month or year sit in it (Clock, Calendar Day / Month / Year). **Today** is shown only when you are somewhere else.
+- **Line 2 is only for a row the content itself needs**: the Calendar week's day names (its ‹ › sit in that row's corner, so the columns stay over their hours). No separate time row.
+- **The Calendar's field** is in line 1: type a word to find plans and events (results under the field; Enter or a click shows that day); type a time ("Dentist fri 15:00") and its card opens under the field; Enter adds it. `sys cal search <words>` does the same search. There is no add bar at the bottom.
+- **The Calendar's four views are one menu button** ("Week ▾"); switches of two or three (Day / Week, AM / PM, Habits' Week / Month / Year) stay switches.
+- **A narrow header gives way in this order:** the window's name, then long words (the date gets short, the field's example goes), then two-way switches become one chip (AM / PM → "PM"), then the big-clock icon. Nothing wraps to a third line.
+- **The Clock's plans** stand in columns beside the dial, each joined to the middle of its arc by a thin line; the dial keeps the full height. A side with more plans than fit shows names only. In a narrow, tall window the names sit in a grid under the dial instead.
+- **The any-time strip** under the day names stays (it is where a plan with no hour is dropped), slim when the week has nothing in it.
+
+## Sizes per style (owner, 2026-12-10)
+
+Every control in a header is **one height**: keys, switches, the Calendar's field, the date control (‹ label ›), the view button. A switch's segments are one step smaller. The values live in CSS variables (`--k-ctl-h`, `--k-seg-h`, `--k-foot-inset`; `styles/window-frame.css` and `styles/themes-2026.css`), never in a component.
+
+| Style | Header | Control (`--k-ctl-h`) | Switch segment (`--k-seg-h`) | Footer: field / Timer buttons | Footer inset from the window's edge |
+|---|---|---|---|---|---|
+| Pro, Paper (base) | 40 px | 28 px | 24 px | 48 px bar | 0 |
+| Tonal | 52 px | 34 px | 28 px | 48 px pill / 34 px pills | 12 px (`--k-foot-inset`) |
+| Digital | 32 px | 24 px | 20 px | 30 px keys | 0 |
+
+- **One centre line.** Every control in a header shares its vertical centre; footers of windows side by side share theirs (the Timer's buttons and the Todo / Habits add fields sit at the same height above the edge).
+- **Where in time is one control:** `ui/DateNav.tsx`, a single pill ‹ label › at control height, in the Clock and every Calendar view. Today is its own chip, shown only when you are elsewhere; in a very narrow header it folds into the date (press the date to go back).
+- **The Calendar's gutter is one column:** the week number over it, the any-time icon and the hour numbers share its right edge (8 px in).
+- **The main action carries your accent** in every style (Tonal: the accent pill; Digital: a key tinted with it, its icon lit); quiet actions stay neutral.
+- **The Clock's dial comes first:** names beside it only where it keeps at least 90% of its full size; their lines start at the dial's edge and never cross a ring. The big-clock button is always there.
+- **Checked by measurement**, not by eye: a script measures each header's control heights and centres, each footer row's centre line, and any text cut by its box, in every style at 1440×900 Station, the Free canvas, 480 and 351 px windows and the web app's iPad and phone shells (see #335).
+
+## Nothing moves when you switch (owner, 2026-12-10)
+
+- A control one mode has and another hasn't keeps its place, empty: the Timer's settings key in Stopwatch, the Clock's day controls and big-clock key in Week. Today keeps its room while you are on today (in a tight header it folds into the date: press the date).
+- A switch's chosen segment is lifted by its fill, not a bolder font (bold made it wider).
+- Date labels have a least width, so the keys after them never shift as dates change.
+- **The Calendar's arrows:** Week and Month put ‹ › at the two ends of the day-names row, the period's name stays in the header; Day, Year and narrow weeks / months keep the header date control.
+- **The any-time band** is part of the day-names band (no line between them, no column lines); its icon shows only when the week has something with no hour.
+- **Tonal corners:** continuous (Apple) corners on the windows: a 26 px arc eased into the edges; inner corners nest (window radius minus the 12 px gap: 14 px for the footer field and Timer buttons, both 44 px tall).
+- **Grips** to move a window appear when you move over it; **the divider** between Station windows is a short rounded grip, not a full-height line.
+
+## Corners, the small Timer and the Terminal (owner, 2026-12-10)
+
+- **Tonal corners are a hybrid:** the old corner's size (a 30 px arc, so it reads as large as the old 26 px round corner) with Apple's eased ends. Everything at a window's bottom uses one nested radius, the window's minus the gap: `--k-inner-radius` 18 px (add fields, every Timer key, Log past time).
+- **The Timer's time stands on the window** (Tonal drew a pill behind it).
+- **A small Timer shows the time first:** below ~295 px of height the row under the time goes and the actions become small round keys with their icons; words and text-only keys step aside.
+- **The Terminal** (approved draft, 2026-12-10): the window *is* the terminal, one dark surface in every style (`--term-bg`, edge `--k-term-border`), with light inks scoped to it. The standard header on it: the dot (amber while a command runs), Terminal, the folder the shell reports, "Claude is working" / "Running" while busy, one menu (Copy, Paste, Select all, Clear, New shell, What krnl can do, Larger / Smaller text). No traffic lights, LIVE badge or banner. The shell's colours are the app's dot colours; bright green is the accent. PowerShell's default prompt becomes `›` and reports its folder with OSC 7 (`bin/krnl-init.ps1`; a profile's own prompt stays; `KRNL0_KEEP_PROMPT=1` opts out). Scrolled up, a "Latest" key; an ended shell shows "Start again".
+
+## Menus at their key, cards off the windows, a quieter Clock (owner, 2026-12-11)
+
+- **A menu opens at the key that opened it:** `ContextMenu` takes `anchor` (the key's box, `anchorOf(el)`) and `align` ('end' for keys at a window's right). It opens 6 px under the key, lined up with its edge, above it when there is no room. Never place a menu by a guessed width (`r.right - 200`).
+- **No card is drawn under a window:** on load, after an AI / CLI change and when a window is resized, any card that touches a drawn window moves to the nearest free spot (`clearCardsOffWindows`, spawnPlace.ts). Cards inside a frame stay with it.
+- **Header keys keep the corner:** a key's kept-empty place (Timer's settings in Stopwatch) sits before the last key, so the last key stays in the window's corner.
+- **Clock header:** the date (press it to come back to now when away), Day / Week, the full-dial key. Morning or afternoon is chosen on the dial (AM / PM under the hub).
+- **Calendar day row (2026-12-11):** each day is one line, weekday and date in the reading font (no mono, no wide tracking); the tracked time sits small and quiet under it, and every day keeps that line so the dates stay level. The week number in the corner is quiet. The any-time band has no icon (it shows only when it holds something). A Calendar header under 330 px hides its dot and the view key's caret, so all keys fit (iPad landscape).
+- **The Timer's time fills its room (2026-12-11):** the figures take the smaller of a share of the window's width and the height left after the Timer's other rows (`--pomo-time-room`, measured from those rows only, so it never feeds back). A tall Timer no longer keeps a small number.
+
+## Minimum sizes in My layout (owner, 2026-12-11)
+
+Each window has a good minimum: the smallest size at which its whole design still shows (not the size where it starts to break). Checked one by one in the preview: Calendar 560 × 440 (full day names, search field, its name), Timer 360 × 380 (time, task, Today strip, Start), Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260 (`Station/minSize.ts`). A part made of several windows needs their sum along its direction and the largest across it. Only when the screen cannot hold every minimum in a row do all of them shrink by the same factor. A window's name is never cut to "Cale…": the header gives it up instead.

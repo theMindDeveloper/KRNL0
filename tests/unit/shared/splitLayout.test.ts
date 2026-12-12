@@ -6,11 +6,21 @@ import {
   type Item, type SplitLayout,
 } from '../../../src/shared/splitLayout';
 
-const A = (): SplitLayout => defaultLayout();
+// Draft A (Decision 70's default): the fixture these change tests were written
+// on. The default itself is "Laptop" since Decision 73.
+const DRAFT_A = (): SplitLayout => ({
+  tree: { dir: 'row', parts: [
+    { share: 0.31, item: { dir: 'column', parts: [{ share: 0.37, item: { window: 'clock' } }, { share: 0.27, item: { window: 'pomo' } }, { share: 0.36, item: { window: 'todo' } }] } },
+    { share: 0.69, item: { window: 'calendar' } },
+  ] },
+  hidden: { habit: { near: 'todo', side: 'bottom' }, analytics: { near: 'calendar', side: 'bottom' }, term: { near: 'calendar', side: 'bottom' }, canvas: { near: 'calendar', side: 'bottom' } },
+});
+const A = DRAFT_A;
 
 describe('the default (F8)', () => {
   it('is draft A: Clock, Timer, Todos stacked left; the Calendar top to bottom right', () => {
-    expect(printTree(defaultTree())).toBe('row 31/69 [ column 37/27/36 [ clock, timer, todos ], calendar ]');
+    // Decision 73 — Laptop: Timer, Clock, Todos on top; the Calendar across the bottom.
+    expect(printTree(defaultTree())).toBe('column 45/55 [ row 35/33/31 [ timer, clock, todos ], calendar ]');
     expect(isValidLayout(A())).toBe(true);
     expect(Object.keys(A().hidden).sort()).toEqual(['analytics', 'canvas', 'habit', 'term']);
   });
@@ -73,7 +83,7 @@ describe('show and hide (F7)', () => {
     const hidden = hideWindow(A(), 'clock');
     expect(printTree(hidden.tree)).toBe('row 31/69 [ column 43/57 [ timer, todos ], calendar ]');
     expect(hidden.hidden.clock).toEqual({ near: 'pomo', side: 'top', share: 0.37 });
-    expect(printTree(showWindow(hidden, 'clock').tree)).toBe(printTree(defaultTree()));
+    expect(printTree(showWindow(hidden, 'clock').tree)).toBe(printTree(A().tree!));
     const back = showWindow(hidden, 'clock');
     expect(windowsIn(back.tree)).toEqual(['clock', 'pomo', 'todo', 'calendar']);
   });

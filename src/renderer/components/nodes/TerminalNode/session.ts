@@ -19,6 +19,30 @@ export interface TermSurface {
   /** xterm's paste: normalises line endings and wraps the text in bracketed-
    *  paste markers when the shell asked for them, then emits it via onData. */
   paste?(text: string): void;
+  /** Shell integration (owner, 2026-12-10): the prompt reports its folder (OSC 7). */
+  parser?: { registerOscHandler(ident: number, cb: (data: string) => boolean): { dispose(): void } };
+  onTitleChange?(handler: (title: string) => void): { dispose(): void };
+}
+
+/** What the header shows about the shell: its folder, whether something runs, the title a program set. */
+export interface TermMeta { cwd: string | null; busy: boolean; title: string }
+
+/** The folder an OSC 7 report names (file://host/C:/Users/x → C:/Users/x), decoded. */
+export function cwdFromOsc7(data: string): string | null {
+  const m = /^file:\/\/[^/]*(\/.*)$/.exec(data.trim());
+  if (!m || !m[1]) return null;
+  let path = m[1];
+  try { path = decodeURIComponent(path); } catch { /* keep raw */ }
+  // Windows: /C:/Users → C:/Users
+  if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1);
+  return path;
+}
+
+/** The last folder of a path, for the header ("C:/Users/momo/krnl0" → "krnl0", "/" stays "/"). */
+export function folderName(path: string | null): string {
+  if (!path) return '';
+  const parts = path.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
 }
 
 /** Minimal FitAddon surface (proposeDimensions lets fits be guarded, #200). */
@@ -26,7 +50,7 @@ export type FitSurface = GuardedFitSurface;
 
 /** The krnl preload bridge surface (subset used by the terminal). */
 export interface KrnlBridge {
-  ptyCreate(cols: number, rows: number, shell?: string): Promise<{ sessionId: string; motd: string }>;
+  ptyCreate(cols: number, rows: number, shell?: string): Promise<{ sessionId: string; motd: string; cwd?: string }>;
   ptyWrite(sessionId: string, data: string): void | Promise<void>;
   ptyResize(sessionId: string, cols: number, rows: number): void | Promise<void>;
   ptyKill(sessionId: string): void | Promise<void>;
@@ -49,6 +73,10 @@ export interface SessionDeps {
   isCancelled: () => boolean;
   /** The terminal's saved shell, read at every (re)start; 'default' = OS default. */
   shell?: () => string | undefined;
+  /** The header's live facts about the shell (folder, busy, title). */
+  onMeta?: (meta: TermMeta) => void;
+  /** Receives "start a new shell now" (ending the current one first), for the menu and the ended card. */
+  setRestart?: (restart: () => void) => void;
 }
 
 /**
@@ -89,12 +117,28 @@ export async function startTerminalSession(deps: SessionDeps): Promise<() => voi
   // one — the node never turns into a dead black box.
   let sid: string | null = null;
   let stopShell = (): void => undefined;
+
+  // Shell integration: the prompt reports its folder with OSC 7 (bin/krnl-init.ps1).
+  // A prompt means nothing runs; Enter at a prompt means something does. Only
+  // shells that report a prompt can say "busy", so the others never get stuck on it.
+  const meta: TermMeta = { cwd: null, busy: false, title: '' };
+  let marks = false;
+  const emit = (): void => deps.onMeta?.({ ...meta });
+  term.parser?.registerOscHandler(7, (data) => {
+    marks = true;
+    const cwd = cwdFromOsc7(data);
+    if (cwd) meta.cwd = cwd;
+    meta.busy = false;
+    emit();
+    return true;
+  });
+  term.onTitleChange?.((title) => { meta.title = title; emit(); });
   let finished = false;
   let starting = false;
 
   const spawn = async (spawnCols: number, spawnRows: number): Promise<void> => {
     starting = true;
-    let created: { sessionId: string };
+    let created: { sessionId: string; cwd?: string };
     try {
       const shell = deps.shell?.();
       created = shell && shell !== 'default'
@@ -108,6 +152,7 @@ export async function startTerminalSession(deps: SessionDeps): Promise<() => voi
     }
     starting = false;
     const id = created.sessionId;
+    if (created.cwd && !meta.cwd) { meta.cwd = created.cwd; emit(); }
     if (isCancelled() || finished) {
       krnl.ptyKill(id);
       return;
@@ -125,8 +170,9 @@ export async function startTerminalSession(deps: SessionDeps): Promise<() => voi
       cleanupData();
       cleanupExit();
       if (sid === id) { sid = null; setSessionId(null); }
+      meta.busy = false; meta.title = ''; emit();
       stopShell = () => undefined;
-      term.write('\r\n[Process exited] Press Enter to start a new shell.\r\n');
+      term.write('\r\n\x1b[2m[Process exited] Press Enter to start a new shell.\x1b[0m\r\n');
       onCommand('term.sessionEnd', { sessionId: id });
     });
     stopShell = () => {
@@ -201,12 +247,30 @@ export async function startTerminalSession(deps: SessionDeps): Promise<() => voi
   const { dispose: disposeOnData } = term.onData((data) => {
     if (sid) {
       krnl.ptyWrite(sid, data);
+      if (marks && !meta.busy && data.includes('\r')) { meta.busy = true; emit(); }
       return;
     }
     if (!starting && data.includes('\r')) {
       const ok = safeFit(fit, term); // too small → keep the last size
       void spawn(ok ? term.cols : cols, ok ? term.rows : rows);
     }
+  });
+
+  // Menu "New shell" and the ended card's "Start again": end the current shell, start a fresh one.
+  deps.setRestart?.(() => {
+    if (starting) return;
+    if (sid) {
+      const old = sid;
+      stopShell();
+      stopShell = () => undefined;
+      sid = null;
+      setSessionId(null);
+      onCommand('term.sessionEnd', { sessionId: old });
+    }
+    meta.busy = false; meta.title = ''; emit();
+    term.write('\x1bc');
+    const ok = safeFit(fit, term);
+    void spawn(ok ? term.cols : cols, ok ? term.rows : rows);
   });
 
   // Focus immediately so the user can type

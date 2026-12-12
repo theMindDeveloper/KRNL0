@@ -10,7 +10,8 @@ import type { Board } from '../../shared/types';
 import { routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { AnyNode as SharedAnyNode } from '../../shared/dispatch/types';
-import { isValidYMD } from '../../shared/ymd';
+import { isValidYMD, localYMD } from '../../shared/ymd';
+import { searchCalendar, hitWhen } from '../../renderer/components/nodes/CalendarNode/calendarSearch';
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import { lineUp } from '../../renderer/components/nodes/CalendarNode/lineUp';
 import { taskSchedule } from './task';
@@ -51,6 +52,19 @@ function hhmm(iso: string): string {
  * reaches for when asked "show me tomorrow's calendar" (user report
  * 2026-05-17 r2).
  */
+/** `krnl cal search <words>` — plans and events whose name matches, best first. */
+export async function calSearch(ctx: CalCtx, query: string, json = false): Promise<SysResult> {
+  if (!query.trim()) return { ok: false, message: 'cal search needs some words, e.g. cal search dentist' };
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'Board not found or empty.' };
+  const today = localYMD(new Date());
+  const hits = searchCalendar(board as unknown as Parameters<typeof searchCalendar>[0], query, today, 20);
+  if (json) return { ok: true, message: JSON.stringify(hits, null, 2), data: { hits } };
+  if (hits.length === 0) return { ok: true, message: `Nothing on the calendar called "${query.trim()}".`, data: { hits } };
+  const lines = hits.map((h) => `${h.kind === 'plan' ? 'plan ' : 'event'}  ${h.name}  —  ${hitWhen(h, today)}`);
+  return { ok: true, message: lines.join('\n'), data: { hits } };
+}
+
 export async function calShow(
   ctx: CalCtx,
   from: string | undefined,

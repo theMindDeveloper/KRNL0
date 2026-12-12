@@ -1,5 +1,6 @@
 import { WindowName } from '../WindowName';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 // ADR 0001 — CalendarNode (Slice 2: MonthView wired).
 // Slice 1 shell upgraded: 'month' case now renders the real MonthView.
 // Week and year remain placeholder stubs for Slices 3/4.
@@ -11,9 +12,14 @@ import type { NodeProps } from '../types';
 import type { CalendarConfig, CalendarState } from './types';
 import { defaultCalendarConfig } from './types';
 import { MonthView } from './MonthView';
-import { WeekView, requestEventsList } from './WeekView';
-import { ContextMenu } from '../../ContextMenu';
+import { WeekView, requestEventsList, type CalendarAddField } from './WeekView';
+import { searchCalendar, hitWhen, type CalendarHit } from './calendarSearch';
+import { useElementSize } from '../../../analytics/useElementSize';
+import { Z } from '../../ui/layers';
+import { todayYMD as todayYmd } from '../../../../shared/ymd';
+import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { MenuIcon } from '../../ui/menuIcons';
+import { LineGlyph } from '../../ui/LineGlyph';
 import { useEasyMode } from '../../../store/uiMode';
 import { calendarLayersOf } from './types';
 import { YearView } from './YearView';
@@ -31,8 +37,8 @@ export function CalendarNode({
   // The Calendar's menu button is in the header in every view (it never comes
   // and goes when the view changes): the day and week views fill it with their
   // items; Month and Year have their own.
-  const weekMenu = useRef<((x: number, y: number) => void) | null>(null);
-  const [ownMenu, setOwnMenu] = useState<{ x: number; y: number } | null>(null);
+  const weekMenu = useRef<((x: number, y: number, anchor?: { left: number; right: number; top: number; bottom: number }) => void) | null>(null);
+  const [ownMenu, setOwnMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   // Decision 64 (Manage A): the Other calendars card, opened from the menu.
   // `n` remounts the card on every open, so it always starts on its list.
   const [otherCals, setOtherCals] = useState<{ x: number; y: number; n: number } | null>(null);
@@ -57,9 +63,10 @@ export function CalendarNode({
   const easy = useEasyMode();
   const hasLinks = useBoardStore((s) => Array.isArray((s.board as { calendarLinks?: unknown[] } | null)?.calendarLinks) && ((s.board as { calendarLinks?: unknown[] }).calendarLinks?.length ?? 0) > 0);
   const layers = calendarLayersOf(node.state as CalendarState);
-  const openMenu = (x: number, y: number) => {
-    if ((config.view === 'week' || config.view === 'day') && weekMenu.current) weekMenu.current(x, y);
-    else setOwnMenu({ x, y });
+  // Opens right under the menu key, lined up with its right edge (ContextMenu anchor).
+  const openMenu = (anchor: { left: number; right: number; top: number; bottom: number }) => {
+    if ((config.view === 'week' || config.view === 'day') && weekMenu.current) weekMenu.current(anchor.right, anchor.bottom, anchor);
+    else setOwnMenu({ x: anchor.right, y: anchor.bottom, anchor });
   };
   // phone-web F3c — on a phone the top row says the date the view shows (each
   // view tells it), and the view switch sits between the view's own arrows.
@@ -83,6 +90,80 @@ export function CalendarNode({
     </span>
   );
 
+  // ── The header field (owner, 2026-12-10): search the calendar, or add an event ──
+  // Day and week add (their card opens under the field); every view searches.
+  const canAdd = config.view === 'day' || config.view === 'week';
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [hi, setHi] = useState(-1);
+  // Pressed "Add …" under the results: the add card shows instead of them.
+  const [addChosen, setAddChosen] = useState(false);
+  const fieldRef = useRef<HTMLLabelElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const addApi = useRef<{ submit: () => boolean } | null>(null);
+  const board = useBoardStore((s) => s.board);
+  const today = todayYmd();
+  const hits = useMemo<CalendarHit[]>(() => (q.trim() ? searchCalendar(board, q, today, 7) : []), [board, q, today]);
+  useEffect(() => { setHi(-1); setAddChosen(false); }, [q]);
+  const showHits = focused && q.trim() !== '' && hits.length > 0 && !addChosen;
+  const addField: CalendarAddField = {
+    text: q,
+    setText: setQ,
+    anchor: fieldRef,
+    cardOn: canAdd && (hits.length === 0 || addChosen),
+    api: addApi,
+  };
+  const clearField = () => { setQ(''); setHi(-1); setAddChosen(false); };
+  const jumpTo = (h: CalendarHit) => {
+    onCommand('calendar.setAnchor', { date: h.date });
+    if (config.view !== 'day' && config.view !== 'week') onCommand('calendar.setView', { view: 'week' });
+    clearField();
+    inputRef.current?.blur();
+  };
+  const onFieldKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { clearField(); inputRef.current?.blur(); return; }
+    if (showHits && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const n = hits.length + (canAdd ? 1 : 0);
+      setHi((h) => (e.key === 'ArrowDown' ? (h + 1) % n : (h - 1 + n) % n));
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (showHits && hi >= 0 && hi < hits.length) { jumpTo(hits[hi]!); return; }
+    if (canAdd) { if (addApi.current?.submit()) clearField(); return; }
+    if (hits[0]) jumpTo(hits[0]);
+  };
+
+  // "Today" shows in the header only when the Calendar is somewhere else.
+  const anchor = (node.state as CalendarState).anchorDate;
+  const mondayOf = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toDateString(); };
+  const awayFromToday = config.view === 'day' ? anchor !== today
+    : config.view === 'week' ? mondayOf(anchor) !== mondayOf(today)
+      : config.view === 'month' ? anchor.slice(0, 7) !== today.slice(0, 7)
+        : anchor.slice(0, 4) !== today.slice(0, 4);
+
+  // A tight header has no room for Today: pressing the date goes back instead.
+  const goToday = () => onCommand('calendar.setAnchor', { date: today });
+
+  // The view menu ("Week ▾"): one button instead of four tabs.
+  const [viewMenu, setViewMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
+  // Month and Year draw their arrows and label here (a portal), in the header line.
+  const [navSlot, setNavSlot] = useState<HTMLSpanElement | null>(null);
+  const VIEW_NAMES = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' } as const;
+  const [headRef, head] = useElementSize<HTMLDivElement>();
+  // A narrow header gives the name up first (window-frame.md).
+  const headNarrow = head.width > 0 && head.width < 470;
+  // Day, Month and Year also carry their ‹ label › in the header: in a narrow one
+  // the field folds to its search button and opens over the line while in use.
+  const slotFull = true; // every view now has its ‹ date › in the header
+  // Below ~400 px the field folds to its search button (it still opens over the line).
+  const headTight = head.width > 0 && head.width < 400;
+  const fieldFolded = headTight && slotFull && !focused && q === '';
+  const searching = headTight && slotFull && (focused || q !== '');
+  const navToday = headTight && awayFromToday ? goToday : undefined;
+
   // Placeholder body — replaced by real views in Slices 2/3/4.
   const renderBody = () => {
     switch (config.view) {
@@ -95,6 +176,10 @@ export function CalendarNode({
             singleDay
             menuRef={weekMenu}
             onOtherCalendars={openOtherCals}
+            addField={addField}
+            navSlot={phone ? null : navSlot}
+            navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'week':
@@ -105,6 +190,10 @@ export function CalendarNode({
             onCommand={onCommand}
             menuRef={weekMenu}
             onOtherCalendars={openOtherCals}
+            addField={addField}
+            navSlot={phone ? null : navSlot}
+            navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'month':
@@ -113,10 +202,13 @@ export function CalendarNode({
             state={node.state as CalendarState}
             config={config}
             onCommand={onCommand}
+            navSlot={phone ? null : navSlot}
+            navCompact={headNarrow}
+            navToday={navToday}
           />
         );
       case 'year':
-        return <YearView state={node.state as CalendarState} onCommand={onCommand} />;
+        return <YearView state={node.state as CalendarState} onCommand={onCommand} navSlot={phone ? null : navSlot} navToday={navToday} />;
       default: {
         const _exhaustive: never = config.view;
         void _exhaustive;
@@ -137,18 +229,71 @@ export function CalendarNode({
       resizable={{ onResize: (w, h, first) => useBoardStore.getState().resizeMother(node.id, w, h, { skipHistory: !first }), min: MOTHER_MIN, max: MOTHER_MAX }}
       position={node.position}
     >
-      {/* window-frame.md — the standard header: name, then the views. */}
-      <div className="krnl-node-header kw-head">
+      {/* window-frame.md — one header line (owner pick C+, 2026-12-10): the name,
+          one field that searches and adds, Today when away, the view menu, the menu. */}
+      <div ref={headRef} className={`krnl-node-header kw-head${searching ? ' cal-head--searching' : ''}`}>
         <span className="kw-dot" style={{ background: 'var(--cyan)' }} />
+        {phone ? <>
         <WindowName phoneTitle={top?.title} phoneSub={top?.sub}>Calendar</WindowName>
         <span className="kw-sp" />
-        {!phone && viewSwitch}
-        {phone && (
           <PhoneTopEnd
             before={top?.away ? <button type="button" className="m-round m-round--chip nodrag" data-testid="calendar-phone-today" onClick={(e) => { e.stopPropagation(); top.toToday(); }}>Today</button> : null}
-            options={{ label: 'Calendar options', open: (a) => { const r = a.getBoundingClientRect(); openMenu(r.right - 220, r.bottom + 6); } }}
+            options={{ label: 'Calendar options', open: (a) => openMenu(anchorOf(a)) }}
           />
-        )}
+        </> : <>
+        {!headNarrow && <WindowName>Calendar</WindowName>}
+        <label
+          ref={fieldRef}
+          className={`cal-field nodrag${focused ? ' is-focused' : ''}${fieldFolded ? ' is-folded' : ''}`}
+          title={fieldFolded ? 'Search the calendar' : undefined}
+          data-testid="calendar-field"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <svg className="cal-field__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20 20" /></svg>
+          <input
+            ref={inputRef}
+            data-testid="calendar-add-input"
+            aria-label={canAdd ? 'Search the calendar, or add an event' : 'Search the calendar'}
+            placeholder={canAdd ? (headNarrow ? 'Search or add' : 'Search or add, e.g. "gym fri 7pm"') : 'Search the calendar'}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onKeyDown={onFieldKey}
+          />
+          {q ? (
+            <button type="button" className="cal-field__clear" aria-label="Clear" onMouseDown={(e) => e.preventDefault()} onClick={clearField}><LineGlyph name="close" size={11} /></button>
+          ) : !headNarrow ? <span className="kw-kbd" aria-hidden>↵</span> : null}
+        </label>
+        <span ref={setNavSlot} data-compact={headNarrow ? 'true' : undefined} className={`cal-navslot nodrag${fieldFolded ? ' cal-navslot--after-fold' : ''}`} onMouseDown={(e) => e.stopPropagation()} />
+        {/* Today keeps its place, empty, while you are on today: going to another
+            week never moves the controls (owner, 2026-12-10). */}
+        {!headTight && <button
+          type="button"
+          className={`kw-btn nodrag cal-today${awayFromToday ? '' : ' k-slot-hidden'}`}
+          data-testid={awayFromToday ? 'week-today' : undefined}
+          aria-hidden={awayFromToday ? undefined : true}
+          tabIndex={awayFromToday ? undefined : -1}
+          title="Back to today"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => onCommand('calendar.setAnchor', { date: today })}
+        >
+          Today
+        </button>}
+        <button
+          type="button"
+          className="kw-btn nodrag cal-viewbtn"
+          data-testid="calendar-view-switch"
+          aria-haspopup="menu"
+          aria-label={`View: ${VIEW_NAMES[config.view]}`}
+          title="Day, week, month or year"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); const a = anchorOf(e.currentTarget); setViewMenu({ x: a.left, y: a.bottom, anchor: a }); }}
+        >
+          {VIEW_NAMES[config.view]}
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        </>}
         {!phone && <button
           ref={menuBtn}
           type="button"
@@ -158,15 +303,78 @@ export function CalendarNode({
           aria-haspopup="menu"
           title={easy ? 'Repeating events' : config.view === 'month' ? 'What the month shows, repeating events' : config.view === 'year' ? 'Repeating events' : 'What the Calendar shows, repeating events, zoom'}
           onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 200, r.bottom + 4); }}
+          onClick={(e) => { e.stopPropagation(); openMenu(anchorOf(e.currentTarget)); }}
         >
           <MenuIcon name="list" size={12} />
         </button>}
       </div>
+      {viewMenu && (
+        <ContextMenu
+          x={viewMenu.x}
+          y={viewMenu.y}
+          anchor={viewMenu.anchor ?? null}
+          onDismiss={() => setViewMenu(null)}
+          items={(['day', 'week', 'month', 'year'] as const).map((view) => ({
+            label: VIEW_NAMES[view],
+            testId: `calendar-view-${view}`,
+            icon: config.view === view ? <MenuIcon name="check" /> : <span />,
+            onSelect: () => onCommand('calendar.setView', { view }),
+          }))}
+        />
+      )}
+      {showHits && (() => {
+        const r = fieldRef.current?.getBoundingClientRect();
+        if (!r) return null;
+        return createPortal(
+          <div
+            className="cal-hits"
+            data-testid="calendar-search-results"
+            role="listbox"
+            style={(() => {
+              // On screen: as wide as the field (at least 300, at most the window), never past an edge.
+              const w = Math.min(Math.max(r.width, 300), window.innerWidth - 16);
+              return { position: 'fixed' as const, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 6, width: w, zIndex: Z.popover };
+            })()}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {hits.map((h, i) => (
+              <button
+                type="button"
+                key={`${h.kind}-${h.id}`}
+                role="option"
+                aria-selected={hi === i}
+                data-testid="calendar-search-hit"
+                className={`cal-hit${hi === i ? ' is-hi' : ''}`}
+                onMouseEnter={() => setHi(i)}
+                onClick={() => jumpTo(h)}
+              >
+                <span className="cal-hit__kind">{h.kind === 'plan' ? 'Plan' : 'Event'}</span>
+                <span className="cal-hit__name" style={{ textDecoration: h.done ? 'line-through' : 'none' }}>{h.name}</span>
+                <span className="cal-hit__when">{hitWhen(h, today)}</span>
+              </button>
+            ))}
+            {canAdd && (
+              <button
+                type="button"
+                data-testid="calendar-search-add"
+                className={`cal-hit cal-hit--add${hi === hits.length ? ' is-hi' : ''}`}
+                onMouseEnter={() => setHi(hits.length)}
+                onClick={() => { setAddChosen(true); inputRef.current?.focus(); }}
+              >
+                <MenuIcon name="plus" size={13} />
+                <span className="cal-hit__name">Add “{q.trim()}” as an event</span>
+              </button>
+            )}
+          </div>,
+          document.body,
+        );
+      })()}
       {ownMenu && (
         <ContextMenu
           x={ownMenu.x}
           y={ownMenu.y}
+          anchor={ownMenu.anchor ?? null}
+          align="end"
           onDismiss={() => setOwnMenu(null)}
           items={[
             // Decision 64 — first and tinted, so people find it.

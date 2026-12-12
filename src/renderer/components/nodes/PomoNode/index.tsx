@@ -87,6 +87,40 @@ export function PomoNode({
     return () => ro.disconnect();
   }, [inStation, bodyEl]);
   const bodyGap = inStation ? 10 : 16;
+  // The height the time may use (owner, 2026-12-11: "why is the number so small
+  // while it has so much place?"): the body's height minus every other row. The
+  // figures size to the smaller of this and the width (TimerClock). Measured from
+  // the other rows only, so the time growing never feeds back into it.
+  const [timeRoom, setTimeRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = bodyEl;
+    if (!el || typeof ResizeObserver === 'undefined') { setTimeRoom(null); return; }
+    const measure = (): void => {
+      const cs = getComputedStyle(el);
+      let room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      let shown = 0;
+      for (const c of Array.from(el.children) as HTMLElement[]) {
+        if (c.offsetHeight === 0 && c.offsetWidth === 0) continue;
+        shown += 1;
+        // The face (the time's own row) is what gets the room.
+        if (c.matches('[data-testid="pomo-face-fit"], [data-testid="pomo-timer-clock"]') || c.querySelector('[data-testid="pomo-timer-clock"]')) continue;
+        room -= c.offsetHeight;
+      }
+      room -= Math.max(0, shown - 1) * bodyGap;
+      const next = Math.max(0, Math.floor(room));
+      setTimeRoom((cur) => (cur !== null && Math.abs(cur - next) < 2 ? cur : next));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    const mo = new MutationObserver(() => { for (const c of Array.from(el.children)) ro.observe(c); measure(); });
+    mo.observe(el, { childList: true });
+    measure();
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [bodyEl, bodyGap]);
+  // A small Timer shows the time first (owner, 2026-12-10): the row under it goes
+  // and the actions become small round keys, so the figures keep their size.
+  const tight = compact >= 2;
 
   // Gear panel local UI state (Decision 22 F9).
   const [gearOpen, setGearOpen] = useState(false);
@@ -399,18 +433,6 @@ export function PomoNode({
             );
           })}
         </div>}
-        {/* Span log — every recorded span, to find and delete misclicks. */}
-        <button
-          type="button"
-          className="pomo-gear-btn kw-btn"
-          data-testid="pomo-log-toggle"
-          aria-pressed={logOpen}
-          title={logOpen ? 'Back to the timer' : 'Recorded spans — see and delete them'}
-          onClick={(e) => { e.stopPropagation(); setGearOpen(false); setLogOpen((o) => !o); }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          {logOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="menu" size={12} />}
-        </button>
         {/* A.2 — Decision 22 F9 — Gear icon, disabled while session in-flight.
             Observe (and Easy) has no session settings, so no gear there. */}
         {!observe && <button
@@ -430,6 +452,23 @@ export function PomoNode({
         >
           {gearOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>}
+        {/* Switching to Stopwatch must not move the header (owner, 2026-12-10): the
+            settings key's place is kept, empty. */}
+        {/* Stopwatch has no settings: its place is kept, empty, before the list key,
+            so switching moves nothing and the list key stays in the corner (owner, 2026-12-11). */}
+        {observe && <span aria-hidden className="kw-btn kw-btn--placeholder" />}
+        {/* Span log — every recorded span, to find and delete misclicks. */}
+        <button
+          type="button"
+          className="pomo-gear-btn kw-btn"
+          data-testid="pomo-log-toggle"
+          aria-pressed={logOpen}
+          title={logOpen ? 'Back to the timer' : 'Recorded spans — see and delete them'}
+          onClick={(e) => { e.stopPropagation(); setGearOpen(false); setLogOpen((o) => !o); }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {logOpen ? <SettingsIcon name="close" size={12} /> : <SettingsIcon name="menu" size={12} />}
+        </button>
       </div>
 
       {/* Body — either settings panel OR vapor tube */}
@@ -513,7 +552,7 @@ export function PomoNode({
           )}
         </div>
       ) : (
-        <div ref={setBodyEl} className="pomo-body" data-idle={state.status === 'idle' || state.status === 'done' ? 'true' : undefined} style={{ padding: bodyPadding, display: 'flex', flexDirection: 'column', gap: bodyGap, flex: '1 1 auto', minHeight: 0 }}>
+        <div ref={setBodyEl} className="pomo-body" data-idle={state.status === 'idle' || state.status === 'done' ? 'true' : undefined} style={{ padding: bodyPadding, display: 'flex', flexDirection: 'column', gap: bodyGap, flex: '1 1 auto', minHeight: 0, ...(timeRoom !== null ? { ['--pomo-time-room' as string]: `${timeRoom}px` } : {}) }}>
           {/* PR4 — timer face switch: swap inner face without touching outer chrome.
               In a station slot the face is fitted to the room left, so the
               controls below it (START, task) are never cut off. */}
@@ -636,7 +675,7 @@ export function PomoNode({
               Start / Continue / Back to work record it. */}
           {/* window-frame.md, Timer A — one row under the time: the state as a small
               marker, the session dots, then what you are on. No line of words. */}
-          <div className="pomo-what" data-testid="pomo-what" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
+          <div className="pomo-what" data-testid="pomo-what" style={{ display: tight ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
           {oneFace && compact < 3 && (
             <span
               data-testid="pomo-pips"
@@ -745,7 +784,7 @@ export function PomoNode({
           {/* Observe mode: Start → (Break ⇄ Back to work) → Stop. Work and
               breaks are both recorded spans; there is no pause. */}
           {/* window-frame.md — the standard footer row: the main button(s). */}
-          <div className={`kw-foot pomo-foot${away || promptDone ? ' pomo-foot--tall' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
+          <div className={`kw-foot pomo-foot${away || promptDone ? ' pomo-foot--tall' : tight ? ' pomo-foot--tight' : ''}`} style={{ margin: inStation ? 'auto -14px -12px' : 'auto -20px -16px' }}>
           {away ? (
             <div
               data-testid="pomo-away"
@@ -833,7 +872,7 @@ export function PomoNode({
                   : 'Stop — record this span and end'}
               >
                 <PomoIcon kind={state.status === 'idle' || state.status === 'done' ? 'play' : 'stop'} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="pomo-btn__text" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {state.status === 'idle' || state.status === 'done'
                     ? continueName ? `Continue ${truncate(continueName, 18)}` : 'Start'
                     : 'Stop'}
@@ -893,7 +932,7 @@ export function PomoNode({
                 title={primaryTooltip(state.status)}
               >
                 <PomoIcon kind={state.status === 'running' ? 'pause' : state.status === 'break' ? 'skip' : 'play'} />
-                {buttonLabel}
+                <span className="pomo-btn__text">{buttonLabel}</span>
               </button>
             </div>
           )}

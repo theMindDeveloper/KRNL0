@@ -5,15 +5,27 @@ import { FitAddon } from '@xterm/addon-fit';
 import type { NodeProps } from '../types';
 import type { TermState, TermConfig } from './types';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
-import { HEADER_LABEL, LIVE_BADGE_TEXT, TERM_CLEAR_EVENT } from './constants';
-import { startTerminalSession } from './session';
+import { TERM_CLEAR_EVENT } from './constants';
+import { startTerminalSession, folderName, type TermMeta } from './session';
 import { getLiveTerminal, setLiveTerminal, type LiveTerminal } from './liveTerminals';
 import { fitAndSyncPty } from './fitGuard';
-import { MotdBanner } from './MotdBanner';
-import { ContextMenu } from '../../ContextMenu';
-import pkg from '../../../../../package.json';
+import { WindowName } from '../WindowName';
+import { MenuIcon } from '../../ui/menuIcons';
+import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { xtermFor } from '../../../themes/applyFrameTheme';
+
+/** The shell's colours are the app's own (owner, 2026-12-10): the window dots'
+ *  blue, green, coral, violet and amber, so `krnl` output looks like KRNL0. Bright
+ *  green is the accent: the short prompt's sign uses it. */
+const APP_ANSI = {
+  black: '#1c1d21', red: '#f29a84', green: '#9fdc9a', yellow: '#f1cd73', blue: '#8cb8ff', magenta: '#c2acf5', cyan: '#86d3e0', white: '#cdd0d6',
+  brightBlack: '#6b6e76', brightRed: '#f6b3a2', brightYellow: '#f5da94', brightBlue: '#a9caff', brightMagenta: '#d3c6f8', brightCyan: '#a9e2ec', brightWhite: '#eceef2',
+};
+const withAnsi = <T extends { cursor: string }>(c: T) => ({
+  ...APP_ANSI, ...c, brightGreen: c.cursor,
+  selectionBackground: /^#[0-9a-f]{6}$/i.test(c.cursor) ? `${c.cursor}44` : 'rgba(201, 241, 88, 0.27)',
+});
 
 export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHER_TOTAL }: NodeProps<TermState, TermConfig>) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -36,7 +48,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
     });
   };
 
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; anchor?: { left: number; right: number; top: number; bottom: number } } | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   // The shell ran and is gone (exit / crash): the badge says so until Enter
   // starts a new one (session.ts).
@@ -49,7 +61,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
   useEffect(() => onAccentChange(() => setAccent(loadAccent())), []);
   const styleXterm = xtermFor(frameStyle, frameMode);
   const xtermColors = useMemo(
-    () => (styleXterm && accent ? { ...styleXterm, cursor: accent } : styleXterm),
+    () => (styleXterm ? withAnsi(accent ? { ...styleXterm, cursor: accent } : styleXterm) : undefined),
     [styleXterm, accent],
   );
   const xtermColorsRef = useRef(xtermColors);
@@ -69,20 +81,10 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
     syncSize();
   }, [fontSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Height of the column that holds banner + xterm: a short panel gets the
-  // one-line banner, not the 9-row logo. Measured on the column (not the
-  // xterm body) so the banner switching size can't feed back into it.
-  const [bodyHeightPx, setBodyHeightPx] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    const column = containerRef.current?.parentElement;
-    if (!column || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const h = entries[0]?.contentRect.height;
-      if (h) setBodyHeightPx(Math.round(h));
-    });
-    ro.observe(column);
-    return () => ro.disconnect();
-  }, []);
+  // What the header says about the shell (session.ts): its folder, whether something runs.
+  const [meta, setMeta] = useState<TermMeta>({ cwd: null, busy: false, title: '' });
+  // Scrolled up: a quiet "Latest" key brings the newest line back.
+  const [away, setAway] = useState(false);
 
   // `krnl term clear` — clears the screen and scrollback of this terminal.
   useEffect(() => {
@@ -97,7 +99,12 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
 
   // `krnl term setTitle` — a custom title replaces the default header label.
   const customTitle = node.state?.title;
-  const headerLabel = customTitle && customTitle !== 'Terminal' ? customTitle : HEADER_LABEL;
+  // The header's quiet context: your own title, else the shell this platform runs
+  // (the fixed "claude-code · ~/krnl0 · zsh" was wrong on Windows).
+  // The header's context: your own title, else the folder the shell reports (never a guess).
+  const headerLabel = customTitle && customTitle !== 'Terminal' ? customTitle : folderName(meta.cwd);
+  const claudeOpen = /claude/i.test(meta.title);
+  const stateLabel = meta.busy ? (claudeOpen ? 'Claude is working' : 'Running') : '';
 
   const copySelection = () => {
     const sel = termRef.current?.getSelection() ?? '';
@@ -150,15 +157,18 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       });
     } else {
       const term = new Terminal({
-        fontSize: node.config?.fontSize ?? 11.5,
+        fontSize: node.config?.fontSize ?? 12,
         fontFamily: "'JetBrains Mono', monospace",
-        theme: { ...(xtermColorsRef.current ?? {
-          background: '#05040a',
-          foreground: '#d4cfc0',
+        lineHeight: 1.25,
+        cursorStyle: 'bar',
+        cursorWidth: 2,
+        theme: { ...(xtermColorsRef.current ?? withAnsi({
+          background: '#121316',
+          foreground: '#cdd0d6',
           // xterm needs a real colour: the accent (Settings → Appearance), else KRNL0 green.
           cursor: loadAccent() ?? '#c9f158',
-          cursorAccent: '#0e0d0b',
-        }) },
+          cursorAccent: '#121316',
+        })) },
         cursorBlink: true,
         scrollback: 5000,
         // No smoothScrollDuration — the animation feels heavy on macOS
@@ -176,7 +186,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       host.style.width = '100%';
       host.style.height = '100%';
       container.appendChild(host);
-      const e: LiveTerminal = { term, fit, host, sessionId: null, ptySize: null, everStarted: false, onSession: null, onCommand, shell: () => undefined };
+      const e: LiveTerminal = { term, fit, host, sessionId: null, ptySize: null, everStarted: false, onSession: null, onCommand, shell: () => undefined, meta: { cwd: null, busy: false, title: '' }, onMeta: null, restart: null };
       setLiveTerminal(node.id, e);
       entry = e;
 
@@ -236,6 +246,8 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           isCancelled: () => false,
           // Read at every start, so `krnl term setShell` applies to the next shell.
           shell: () => e.shell(),
+          onMeta: (m) => { e.meta = m; e.onMeta?.(m); },
+          setRestart: (fn) => { e.restart = fn; },
         });
       };
       // Defer the renderer-load → open → session-start sequence to the next
@@ -252,6 +264,22 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
     live.onSession = bindSession;
     live.onCommand = onCommand;
     live.shell = () => shellRef.current;
+    live.onMeta = setMeta;
+    setMeta(live.meta);
+    // Scrolled away from the newest line?
+    let awayRaf = 0;
+    const checkAway = () => {
+      // Next frame: a capture listener runs before xterm has read the new scroll position.
+      cancelAnimationFrame(awayRaf);
+      awayRaf = requestAnimationFrame(() => {
+        const b = live.term.buffer?.active;
+        setAway(!!b && b.viewportY < b.baseY);
+      });
+    };
+    const scrollSub = live.term.onScroll?.(checkAway);
+    const writeSub = live.term.onWriteParsed?.(checkAway);
+    // Scroll events don't bubble; capturing on the host also catches a viewport xterm creates later.
+    live.host.addEventListener('scroll', checkAway, { capture: true, passive: true });
     liveRef.current = live;
     termRef.current = live.term;
     // Theme / font changes made while detached (those effects ran first).
@@ -269,6 +297,11 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       ro.disconnect();
       // Detach, don't kill: the next mount picks the terminal up again.
       if (live.onSession === bindSession) live.onSession = null;
+      if (live.onMeta === setMeta) live.onMeta = null;
+      scrollSub?.dispose();
+      writeSub?.dispose();
+      live.host.removeEventListener('scroll', checkAway, { capture: true });
+      cancelAnimationFrame(awayRaf);
       // Only if it is still here: an overlapping newer mount may own it now.
       if (live.host.parentElement === container) live.host.remove();
       liveRef.current = null;
@@ -297,14 +330,10 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
       slotTotal={slotTotal}
       width={MOTHER_WIDTH}
       background="var(--term-bg)"
+      borderColor="var(--k-term-border, #2a241c)"
       position={node.position}
     >
       <style>{`
-        @keyframes term-live-pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.35; }
-        }
-        .term-live-dot { animation: term-live-pulse 1.4s ease-in-out infinite; }
         /* Override global body { user-select: none } so the DOM-renderer fallback
            path can natively select text. WebGL/Canvas renderers use xterm's own
            selection logic and ignore this, but it doesn't hurt them. */
@@ -313,8 +342,8 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
 
       <div
         onClick={focusTerm}
+        className="term-window"
         style={{
-          borderRadius: 5,
           overflow: 'hidden',
           flex: 1,
           display: 'flex',
@@ -322,74 +351,31 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           minHeight: 0,
         }}
       >
-        {/* Header — .term-head */}
-        <div
-          // window-frame.md — the standard header size; the terminal keeps its own colours.
-          className="term-head krnl-node-header kw-head"
-          style={{
-            background: 'var(--term-bg-2)',
-            borderBottom: '1px solid var(--k-term-border, #2a241c)',
-            textTransform: 'none',
-          }}
-        >
-          {/* Traffic lights — .lights */}
-          <div className="lights" style={{ display: 'flex', gap: 5 }}>
-            <span className="light r" style={{ width: 9, height: 9, borderRadius: '50%', background: '#c8553d', display: 'inline-block' }} />
-            <span className="light y" style={{ width: 9, height: 9, borderRadius: '50%', background: '#c9a455', display: 'inline-block' }} />
-            <span className="light g" style={{ width: 9, height: 9, borderRadius: '50%', background: '#7ba87b', display: 'inline-block' }} />
-          </div>
-          {/* Centre label */}
-          <span
-            className="label"
-            style={{
-              flex: 1,
-              textAlign: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--term-dim)',
-              letterSpacing: '0.04em',
-            }}
+        {/* window-frame.md, "The Terminal" (owner, 2026-12-10): the window is the
+            terminal, one dark surface. The standard header sits on it: the dot
+            (amber while something runs), the name, the shell's folder, what is
+            happening, one menu. No traffic lights, no LIVE badge, no banner. */}
+        <div className="term-head krnl-node-header kw-head">
+          <span className="kw-dot" data-testid="term-dot" style={{ background: ended ? 'var(--ink-4)' : meta.busy ? 'var(--k-dot-5, #f1cd73)' : 'var(--accent-on-dark, var(--acid))' }} />
+          <WindowName>Terminal</WindowName>
+          {headerLabel && (
+            <span className="term-where" data-testid="term-context" title={meta.cwd ?? headerLabel}>{headerLabel}</span>
+          )}
+          <span className="kw-sp" />
+          {stateLabel && <span className="term-state" data-testid="term-state">{stateLabel}</span>}
+          <button
+            type="button"
+            className="kw-btn nodrag"
+            aria-label="Terminal menu"
+            aria-haspopup="menu"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); const a = anchorOf(e.currentTarget); setMenu({ x: a.right, y: a.bottom, anchor: a }); }}
           >
-            {headerLabel}
-          </span>
-          {/* LIVE badge */}
-          <div
-            className="badge"
-            data-testid="term-badge"
-            title={ended ? 'The shell exited — press Enter in the terminal to start a new one' : undefined}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              // The terminal is dark in every theme: use the accent that stays
-              // light on dark (Macintosh light's --acid is near-black).
-              color: ended ? 'var(--ink-3)' : 'var(--term-bg)',
-              background: ended ? 'transparent' : 'var(--accent-on-dark)',
-              border: ended ? '1px solid var(--ink-4)' : '1px solid transparent',
-              padding: '2px 6px',
-              borderRadius: 3,
-              fontWeight: 600,
-              letterSpacing: '0.03em',
-            }}
-          >
-            <span
-              className="term-live-dot"
-              style={{
-                width: 4, height: 4, borderRadius: '50%',
-                background: 'var(--term-bg)', flexShrink: 0,
-                display: ended ? 'none' : undefined,
-              }}
-            />
-            {ended ? 'EXITED' : LIVE_BADGE_TEXT}
-          </div>
+            <MenuIcon name="list" size={12} />
+          </button>
         </div>
 
-        {/* MOTD banner — rendered as React above xterm so PowerShell/PSReadLine
-            can't clear it on startup. See MotdBanner.tsx header for rationale. */}
-        <MotdBanner version={pkg.version} sessionId={activeSessionId} {...(bodyHeightPx !== undefined ? { bodyHeightPx } : {})} />
-
+        <div className="term-screen">
         {/* xterm mount — nodrag/nopan/nowheel keep RF from consuming pointer
             events. tabIndex=-1 + nodesFocusable={false} on <ReactFlow> stop RF
             from grabbing focus from xterm's internal textarea.
@@ -440,8 +426,39 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
             }
           }}
           onKeyUp={(e) => e.stopPropagation()}
-          style={{ width: '100%', flex: 1, minHeight: 0, background: 'var(--term-bg)', position: 'relative' }}
+          style={{ width: '100%', flex: 1, minHeight: 0, position: 'relative' }}
         />
+
+        {away && !ended && (
+          <button
+            type="button"
+            className="term-latest nodrag"
+            data-testid="term-latest"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); termRef.current?.scrollToBottom(); setAway(false); focusTerm(); }}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 3v10M4 9l4 4 4-4" /></svg>
+            Latest
+          </button>
+        )}
+
+        {ended && (
+          <div className="term-ended" data-testid="term-badge">
+            <div className="term-ended__t">The shell has ended</div>
+            <div className="term-ended__s">Your board is fine.</div>
+            <button
+              type="button"
+              className="term-ended__btn nodrag"
+              data-testid="term-restart"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); liveRef.current?.restart?.(); focusTerm(); }}
+            >
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M13 8a5 5 0 1 1-1.5-3.6M13 3v3h-3" /></svg>
+              Start again
+            </button>
+          </div>
+        )}
+        </div>
 
         {/* The app's shared menu: portalled to <body> (MotherFrame's
             containment trapped the old click-away blanket) and kept inside
@@ -450,11 +467,18 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
           <ContextMenu
             x={menu.x}
             y={menu.y}
+            anchor={menu.anchor ?? null}
+            align="end"
             onDismiss={() => setMenu(null)}
             items={[
               { label: 'Copy', onSelect: () => { copySelection(); focusTerm(); }, disabled: !termRef.current?.getSelection() },
               { label: 'Paste', onSelect: () => { void pasteClipboard(); focusTerm(); } },
-              { label: 'Select All', onSelect: () => { selectAll(); focusTerm(); } },
+              { label: 'Select all', onSelect: () => { selectAll(); focusTerm(); } },
+              { label: 'Clear', divider: true, onSelect: () => { termRef.current?.clear(); focusTerm(); } },
+              { label: 'New shell', onSelect: () => { liveRef.current?.restart?.(); focusTerm(); } },
+              { label: 'What krnl can do', onSelect: () => { const sid = sessionIdRef.current; if (sid) void window.krnl?.ptyWrite(sid, 'krnl help\r'); focusTerm(); } },
+              { label: 'Larger text', divider: true, onSelect: () => { onCommand('term.setFontSize', { fontSize: Math.min(20, (node.config?.fontSize ?? 12) + 1) }); focusTerm(); } },
+              { label: 'Smaller text', onSelect: () => { onCommand('term.setFontSize', { fontSize: Math.max(9, (node.config?.fontSize ?? 12) - 1) }); focusTerm(); } },
             ]}
           />
         )}

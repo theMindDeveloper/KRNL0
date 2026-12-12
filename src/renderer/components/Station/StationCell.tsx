@@ -57,7 +57,7 @@ export function StationCell({ slot, kind }: Props) {
 
   return (
     <MotherFrameStationContext.Provider value={true}>
-      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div className="station-cell" style={{ position: 'relative', width: '100%', height: '100%' }}>
         {/* Every layout lets you swap windows by dragging (Decision 58). */}
         <DragHandle nodeId={node.id} />
         <Component

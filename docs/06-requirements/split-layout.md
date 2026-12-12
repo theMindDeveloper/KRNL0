@@ -1,5 +1,7 @@
 # My layout, any way you like (split layout)
 
+> **Narrowed by Decision 73 ([layout-maker.md](layout-maker.md), 2026-12-11):** two rows at most (a place in a row may be a stack), good per-window minimums instead of the 240 px floor (F6), the screen's edge adds a row only while a second row is free (F4), and the default and Reset are *Laptop* (F8). Everything else here stands.
+
 *Issue [#317](https://github.com/theMindDeveloper/KRNL0/issues/317). Decision 70. Replaces the two-row My layout of [station-layouts.md](station-layouts.md) (Decisions 54, 58–60); Free canvas is unchanged.*
 
 The owner (2026-12-03): "I want to make sure that the user can do the layout however he wants." And a new default: **the Calendar from the very top to the bottom**, with the Clock, the Timer and the Todos stacked on the left, so the Calendar has all the height and nothing looks cluttered (draft A, picked on the layout drafts canvas).

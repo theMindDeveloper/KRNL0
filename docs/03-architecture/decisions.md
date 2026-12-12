@@ -3176,3 +3176,9 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** `Pages.tsx`, `PosterCharts.tsx` and `PageNav.tsx` are gone, with the poster test. `TimeLogHeatmap` stays as the Time chapter's Log. A dev-only `?fixture=analytics` board (two months of sessions, tasks and habits) serves render checks in the browser preview.
 
+
+## Decision 73 — My layout: two rows at most, good minimums, presets and a layout maker (2026-12-11)
+
+**Context.** Decision 70 let My layout nest without limit; the owner found small windows "cheap" and asked for a maker: "maximum 2 rows", a big Calendar, presets (his laptop layout as default), smooth drag animations, every screen.
+
+**Decision.** The split tree stays the one truth but is limited to one or two rows; a place in a row may be a stack (`layoutShape.ts`). Each window has good minimums in `shared/windowSizes.ts`; the Calendar has two (wide strip 960 × 260, or large 720 × 520). One pure gate (`layoutGate`) decides every change, from the app or the CLI: shape first, then room on this screen. Presets (`layoutPresets.ts`) are worked out per screen from the minimums; *Laptop* replaces draft A as default and Reset. Arranging happens in place (owner, same day: "not a whole pop-up"): My layout → Arrange empties the Station into a draft held in memory (`store/arrangeState.ts`), the top bar's window buttons are carried down into it (`Station/arrange/`), each drop is re-sized to the minimums with the Calendar first (`layoutFit.ts`), and Done saves once. Presets are always pickable. Supersedes F1, F4 (the screen edge makes a row only while a second row is free), F6 (240 px floor) and F8 (default) of split-layout.md. Requirements: [layout-maker.md](../06-requirements/layout-maker.md).

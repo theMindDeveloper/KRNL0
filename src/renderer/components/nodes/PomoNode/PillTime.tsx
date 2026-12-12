@@ -13,7 +13,8 @@ export function PillTime({ text }: { text: string; blink?: boolean }): JSX.Eleme
         // Nunito's figures sit 0.025em above the middle of a 1em line (measured with the canvas:
         // ink 0.72em tall on a baseline at 0.83em), so the top gets that much more room.
         display: 'inline-flex', alignItems: 'center', padding: '0.105em 0.4em 0.055em',
-        borderRadius: 999, background: 'var(--k-pill-bg, var(--paper-2))',
+        // No backing behind the figures (owner, 2026-12-10: "the white thing behind it"): the time stands on the window.
+        borderRadius: 999, background: 'transparent',
         fontFamily: "'Nunito Variable', 'Nunito', var(--font-clock)", fontWeight: 640, letterSpacing: '-0.01em',
       }}
     >

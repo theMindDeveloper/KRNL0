@@ -25,10 +25,12 @@ describe('Every window uses the standard header', () => {
 });
 
 describe('Views sit in the header as one switch', () => {
-  it('Calendar: DAY / WEEK / MONTH / YEAR in the header, no tabs at the bottom', () => {
+  it('Calendar: DAY / WEEK / MONTH / YEAR as one "Week ▾" menu in the header (owner pick C+, 2026-12-10)', () => {
     const s = src('CalendarNode/index.tsx');
     expect(s).toContain('data-testid="calendar-view-switch"');
-    expect(s).toContain('kw-views');
+    expect(s).toContain('aria-haspopup="menu"');
+    for (const v of ['day', 'week', 'month', 'year']) expect(s).toContain(`'${v}'`);
+    expect(s).toContain('testId: `calendar-view-${view}`');
     expect(s).not.toContain('View toggle buttons');
   });
   it('Clock: one switch (DAY / BIG CLOCK / WEEK), not loose buttons', () => {
@@ -46,17 +48,23 @@ describe('The thing you do sits in the footer', () => {
   it('Todo, Habits, Calendar and the Timer each have the standard footer row', () => {
     expect(src('TodoNode/index.tsx')).toContain('todo-add kw-foot');
     expect(src('HabitNode/index.tsx')).toContain('habit-add kw-foot');
-    // phone-web F3b — the footer row (a phone adds a sheet or "away" class to it).
-    expect(src('CalendarNode/WeekView.tsx')).toContain('className={`kw-foot${phoneAdd');
+    // The Calendar adds from its header field (owner pick C+, 2026-12-10); only the
+    // phone keeps a footer row, behind its green + (phone-web F3b).
+    expect(src('CalendarNode/WeekView.tsx')).not.toContain('className="kw-foot"');
+    expect(src('CalendarNode/WeekView.tsx')).toContain("className={`kw-foot ${calAdding ? 'kw-foot--sheet' : 'kw-foot--away'}`}");
     expect(src('PomoNode/index.tsx')).toContain('kw-foot pomo-foot');
   });
-  it('the Calendar adds from its footer, not from a + in the time row', () => {
-    const s = src('CalendarNode/WeekView.tsx');
-    // Decision 58 — the footer is a field like Todo's; "add a plan" opens it.
-    const foot = s.slice(s.indexOf('className={`kw-foot${phoneAdd'));
+  it('the Calendar adds from one field in its header that also searches (owner pick C+, 2026-12-10); a phone adds behind its +', () => {
+    const s = src('CalendarNode/index.tsx');
+    const head = s.slice(s.indexOf('krnl-node-header kw-head'));
+    expect(head.slice(0, 8000)).toContain('data-testid="calendar-add-input"');
+    expect(s).toContain('searchCalendar(');
+    const w = src('CalendarNode/WeekView.tsx');
+    expect(w).not.toContain('data-testid="calendar-new"');
+    // phone-web F3b — the phone's own row: a field while adding, the + otherwise.
+    const foot = w.slice(w.indexOf("className={`kw-foot ${calAdding"));
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-add-input"');
-    expect(foot.slice(0, 5000)).toContain('data-testid="calendar-new"');
-    expect(s.split('data-testid="calendar-new"').length - 1).toBe(1);
+    expect(foot.slice(0, 5000)).toContain('testId="phone-add-event"');
   });
   it('"log past time" is a button in the Timer footer, not a link under START', () => {
     const s = src('PomoNode/PomoTimeLinks.tsx');
@@ -214,7 +222,7 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(css).toContain('.kw-btn.clock-day-today {');
   });
   it('the Timer body fills its window in both layouts, so nothing is left empty under START', () => {
-    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0 }}>");
+    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0,");
   });
   it('a card shows a time range as "start – end" after the field, not a grey "to" before it', () => {
     const c = read('components/nodes/CalendarNode/EventCard.tsx');
@@ -229,9 +237,10 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(p).toContain("aria-label=\"Kind of work\"");
     expect(p).toContain("fontFamily: 'var(--font-read)'");
   });
-  it('the Year view has the standard time row and names its colours', () => {
+  it('the Year view puts its arrows and year in the header, Today is the header\'s, and it names its colours', () => {
     const y = read('components/nodes/CalendarNode/YearView.tsx');
-    expect(y).toContain('data-testid="calendar-year-today"');
+    expect(y).toContain('createPortal(nav, navSlot)');
+    expect(read('components/nodes/CalendarNode/index.tsx')).toContain("'week-today'");
     expect(y).toContain('data-testid="calendar-year-legend"');
   });
 });
@@ -383,7 +392,8 @@ describe('The Timer clock, the layout switch and a flat Analytics header (owner,
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
   it('the time is set in the clock font, grows with the window, and its colon is two drawn dots centred on the digits', () => {
     const d = read('components/nodes/PomoNode/ObserveDash.tsx');
-    expect(d).toContain("text.length > 5 ? 'clamp(44px, 14cqw, 112px)' : 'clamp(60px, 20cqw, 152px)'");
+    // Owner, 2026-12-11: the size follows the width and the free height (--pomo-time-room).
+    expect(d).toContain("text.length > 5 ? 'clamp(44px, min(20cqw, var(--pomo-time-room, 124px) * 0.9), 200px)' : 'clamp(60px, min(28cqw, var(--pomo-time-room, 168px) * 0.9), 260px)'");
     expect(d).toContain("alignItems: 'center', fontFamily: 'var(--font-clock)'");
     expect(d).toContain("'pomo-colon' : 'pomo-colon-h'} role=\"presentation\"");
     // Every colon is drawn, the one after the hours too (owner, 2026-11-21).
