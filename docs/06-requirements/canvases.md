@@ -1,6 +1,6 @@
 # Canvases (free content per canvas, shared mother data)
 
-> **Superseded in the app's UI by [boards.md](boards.md) (Decision 49, 2026-11-20).** The top bar now lists separate boards; a board has one canvas. The model below still describes `krnl canvas …` and the data inside one board.
+> **Decision 74 (2026-12-12):** in the app a canvas is called a **board** ([boards.md](boards.md)). The storage below is current, with one change to F2: task and habit cards (`todo.task`, `habit.lane`) are no longer on every canvas. A card has a home canvas (`canvasId`) and may be shown on others (`shownOn`); the data stays shared. Wires carry the canvas they were drawn on.
 
 *ADR: [Decision 33](../03-architecture/decisions.md)*
 

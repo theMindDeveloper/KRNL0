@@ -40,7 +40,7 @@ import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../.
 import { SPACE, popupColumn } from '../../ui/spacing';
 import { msAtWallHours } from './wallHours';
 import { localYMD } from '../../../../shared/ymd';
-import { CX, CY, R_FACE, pt, arcPath, sectorPath } from './dialGeometry';
+import { CX, CY, R_FACE, pt, arcPath, sectorPath, capInset } from './dialGeometry';
 import { DragAddCard, hmOfMin } from '../CalendarNode/DragAddCard';
 import { holdToDraw } from '../CalendarNode/holdToDraw';
 
@@ -152,7 +152,7 @@ export function ClockNode({
   // filtering. Defaults to today; the day-selector UI below lets the user
   // page through other days without touching the wall-clock hands.
   const { viewWindow, selectedDate } = node.state;
-  const dialOnly = node.state.dialOnly === true;
+  const dialOnlyWanted = node.state.dialOnly === true;
   const weekView = node.state.weekView === true;
   // ADR 0009 F6 — the frame style only restyles the dial; every feature stays.
   const clockSkin = useFrameTheme().manifest.components.clock;
@@ -357,6 +357,13 @@ export function ClockNode({
     () => (placementsMap ? planForDay(placementsMap.values(), taskInfo, scheduledHabits, selectedDate, viewWindow) : []),
     [placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
   );
+  // The other half of the day: the dial is sized for the whole day, so
+  // switching AM / PM never resizes or moves it (owner, 2026-12-11: the button
+  // moved out from under the pointer).
+  const plannedOther: TaskEntry[] = useMemo(
+    () => (placementsMap ? planForDay(placementsMap.values(), taskInfo, scheduledHabits, selectedDate, viewWindow === 1 ? 0 : 1) : []),
+    [placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
+  );
   // Decision 61 — what is being moved on the Calendar moves here too, live.
   // Decision 63 (owner, 2026-11-22: "too slow and too stuttery") — the Clock
   // window is drawn again only when a drag starts and ends (which item is
@@ -441,7 +448,12 @@ export function ClockNode({
     for (const [id, pl] of lanes) m.set(id, pl.lane);
     return m;
   }, [tasks]);
-  const trackTotalLanes = Math.max(1, ...[...laneByTaskId.values()].map((l) => l + 1));
+  const otherLanes = useMemo(
+    () => Math.max(0, ...[...packLanes(plannedOther.map((t) => ({ id: t.id, start: t.start, end: t.end }))).values()].map((pl) => pl.lane + 1)),
+    [plannedOther],
+  );
+  // The lanes of the busier half, so the dial is the same size in both.
+  const trackTotalLanes = Math.max(1, otherLanes, ...[...laneByTaskId.values()].map((l) => l + 1));
   // Thinner lanes when many run in parallel, so the dial doesn't shrink to
   // make room for them (the viewBox grows with the outermost lane).
   const TRACK_STROKE = trackTotalLanes <= 2 ? 7 : trackTotalLanes <= 4 ? 5 : 4;
@@ -461,7 +473,7 @@ export function ClockNode({
   const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 14 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
   const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
-  const ringRoom = !dialOnly && tasks.length > 0;
+  const ringRoom = tasks.length > 0 || plannedOther.length > 0;
   // The header line holds the day too: below ~540 px it drops the window's name.
   const [headRef, head] = useElementSize<HTMLDivElement>();
   const headNarrow = head.width > 0 && head.width < 540;
@@ -471,10 +483,16 @@ export function ClockNode({
   // The names stand beside the dial in columns (ClockRingLabels): the dial keeps
   // the full height and gives up only the width the columns need.
   const ringFont = stage.height >= 380 ? 13.5 : stage.height >= 260 ? 13 : 12;
-  const ring = ringRoom && stage.width > 0 && stage.height > 0
+  const ringFits = ringRoom && stage.width > 0 && stage.height > 0
     // Lines start just outside the dial's outer ring, at the plan's angle: they never cross a ring.
-    ? layoutRing(tasks, stage.width, stage.height, dialHalf, () => dialHalf - 1, ringFont)
+    ? layoutRing(tasks, stage.width, stage.height, dialHalf, () => dialHalf - 1, ringFont, [...tasks, ...plannedOther])
     : null;
+  // Big clock hides the names beside the dial and the due list under it. With
+  // neither on screen it would change nothing (owner, 2026-12-11), so the key
+  // shows only when there is something to hide, and is off otherwise.
+  const bigClockUseful = ringFits?.mode === 'sides' || dueItems.length > 0;
+  const dialOnly = dialOnlyWanted && bigClockUseful;
+  const ring = dialOnly ? null : ringFits;
   const planProps: PlanViewProps = {
     tasks,
     activeIdx,
@@ -587,7 +605,8 @@ export function ClockNode({
           )}
           {/* Decision 58 — the big clock is a quiet icon, not a third view: the
               dial takes the whole window, and the icon brings the list back. */}
-          {(weekView ? <span aria-hidden className="kw-btn kw-btn--placeholder clock-expand" /> : null)}{!weekView && (
+          {/* Its place stays when it is not shown, so Day / Week never moves. */}
+          {(weekView || !bigClockUseful ? <span aria-hidden className="kw-btn kw-btn--placeholder clock-expand" /> : null)}{!weekView && bigClockUseful && (
             <button
               type="button"
               className="kw-btn nodrag clock-expand"
@@ -813,10 +832,11 @@ export function ClockNode({
                     key={`track-${lane}`}
                     cx={CX} cy={CY} r={radiusForLane(lane)}
                     fill="none"
-                    stroke="var(--k-clock-track, var(--paper-3))"
+                    stroke="var(--k-clock-track, var(--paper-2))"
                     strokeWidth={stroke}
-                    // Faint guide only — empty lanes were heavy grey rings.
-                    opacity={0.18}
+                    // A soft solid track the pieces sit in, as on the
+                    // timer's day strip.
+                    opacity={0.75}
                   />,
                 );
               }
@@ -834,6 +854,8 @@ export function ClockNode({
                   ? { filter: 'drop-shadow(0 0 6px currentColor)', color: t.colorVar }
                   : {};
                 const breakdown = t.breakdown;
+                // The drawn stretch: round ends kept inside the task's own time.
+                const [cs, ce] = capInset(t.start, t.end, r, sw);
 
                 // Single-stroke ring — same visual language as calendar.
                 // Calendar uses task-tone background + tone-color border;
@@ -841,18 +863,23 @@ export function ClockNode({
                 const hovered = hoverTaskId === t.id;
                 const hoverOn = () => setHoverTaskId(t.id);
                 const hoverOff = () => setHoverTaskId((h) => (h === t.id ? null : h));
+                // `draw: false` keeps only the hit area (a task split into
+                // work pieces draws its pieces itself).
                 const baseArc = (
                   key: string,
                   s: number,
                   e: number,
                   cap: 'round' | 'butt',
-                ): React.ReactElement => (
+                  draw = true,
+                ): React.ReactElement => {
+                  const [ds, de] = cap === 'round' ? capInset(s, e, r, sw) : [s, e];
+                  return (
                   <g key={`${key}-base`} onPointerEnter={hoverOn} onPointerLeave={hoverOff}>
                     {/* Wide invisible hit area: the drawn arc is thin, this
                         makes it easy to hover, click and right-click. */}
                     <path
                       data-testid="clock-plan-arc-hit"
-                      d={arcPath(s, e, r)}
+                      d={arcPath(ds, de, r)}
                       fill="none"
                       stroke="transparent"
                       strokeWidth={Math.max(12, sw + 8)}
@@ -864,30 +891,31 @@ export function ClockNode({
                     >
                       <title>{`${t.name} · ${fmtTime(t.realStart)}–${fmtTime(t.realEnd)} · click for details, right-click for actions`}</title>
                     </path>
-                    <path
+                    {draw && <path
                       data-testid="clock-plan-arc"
                       data-task-id={t.id}
                       onClick={(ev) => openTaskInfo(t.id, t.realStart, t.realEnd, ev)}
                       onContextMenu={(ev) => openTaskMenu(t.id, t.realStart, t.realEnd, ev)}
-                      d={arcPath(s, e, r)}
+                      d={arcPath(ds, de, r)}
                       fill="none"
                       stroke={t.colorVar}
                       strokeWidth={sw}
                       strokeLinecap={cap}
-                      opacity={hovered ? 1 : opacity * (active ? 0.95 : 0.7)}
+                      opacity={hovered ? 1 : opacity}
                       data-hovered={hovered ? 'true' : undefined}
                       style={{ ...activeStyle, cursor: 'context-menu', transition: 'opacity 120ms, filter 120ms', filter: hovered ? 'brightness(1.35)' : undefined }}
                     >
                       <title>{`${t.name} · ${fmtTime(t.realStart)}–${fmtTime(t.realEnd)}`}</title>
-                    </path>
+                    </path>}
                   </g>
-                );
+                  );
+                };
 
                 // No set time: one arc whose colour fades smoothly to nothing
                 // toward its end (a gradient laid along the arc's chord).
                 if (t.timeOpen) {
-                  const p0 = pt(t.start, r);
-                  const p1 = pt(t.end, r);
+                  const p0 = pt(cs, r);
+                  const p1 = pt(ce, r);
                   const gid = `clock-open-${t.id}`;
                   const hit = baseArc(t.id, t.start, t.end, 'round');
                   return [
@@ -901,7 +929,7 @@ export function ClockNode({
                     <g key={`${t.id}-open`} data-time-open="true" opacity={0}>{hit}</g>,
                     <path
                       key={`${t.id}-open-arc`}
-                      d={arcPath(t.start, t.end, r)}
+                      d={arcPath(cs, ce, r)}
                       fill="none"
                       stroke={`url(#${gid})`}
                       strokeWidth={sw}
@@ -916,44 +944,57 @@ export function ClockNode({
                 if (t.routine) {
                   return [
                     <g key={`${t.id}-routine-hit`} opacity={0}>{baseArc(t.id, t.start, t.end, 'round')}</g>,
-                    <path key={`${t.id}-routine-o`} data-testid="clock-routine-arc" d={arcPath(t.start, t.end, r)} fill="none" stroke={t.colorVar} strokeWidth={sw} strokeLinecap="round" opacity={hovered ? 1 : 0.85} pointerEvents="none" />,
-                    <path key={`${t.id}-routine-i`} d={arcPath(t.start, t.end, r)} fill="none" stroke="var(--k-clock-face, var(--node-bg))" strokeWidth={Math.max(1, sw - 3)} strokeLinecap="round" pointerEvents="none" />,
+                    <path key={`${t.id}-routine-o`} data-testid="clock-routine-arc" d={arcPath(cs, ce, r)} fill="none" stroke={t.colorVar} strokeWidth={sw} strokeLinecap="round" opacity={hovered ? 1 : 0.85} pointerEvents="none" />,
+                    <path key={`${t.id}-routine-i`} d={arcPath(cs, ce, r)} fill="none" stroke="var(--k-clock-face, var(--node-bg))" strokeWidth={Math.max(1, sw - 3)} strokeLinecap="round" pointerEvents="none" />,
                   ];
                 }
                 if (breakdown === null || breakdown.segments.length <= 1) {
                   return [baseArc(t.id, t.start, t.end, 'round')];
                 }
 
-                const out: React.ReactElement[] = [];
-                out.push(baseArc(t.id, t.start, t.end, 'round'));
-
-                // Break overlays — track-color stroke cuts through the task
-                // arc cleanly (matches the calendar's dashed-border + stripe
-                // language — neutral panel break in the timeline).
-                //
-                // Break overlay stroke matches the task arc exactly.
-                // (Earlier polish bumped this to +2 and then +1 to kill an
-                // AA halo, but the user judged both visibly too thick — a
-                // faint edge of tone is the acceptable trade.)
-                const breakStroke = sw;
+                // Split by its breaks, the way the timer's day strip draws a
+                // day: each work stretch its own solid rounded piece, each
+                // break a thin line through the gap between them.
+                const out: React.ReactElement[] = [baseArc(t.id, t.start, t.end, 'round', false)];
+                const pieceStyle: React.CSSProperties = { ...activeStyle, transition: 'opacity 120ms, filter 120ms', filter: hovered ? 'brightness(1.35)' : undefined };
                 let segCursor = t.start;
                 for (let sIdx = 0; sIdx < breakdown.segments.length; sIdx++) {
                   const seg = breakdown.segments[sIdx]!;
-                  const segEnd = Math.min(segCursor + seg.min / 60, t.end);
-                  if (seg.kind !== 'work' && segEnd > segCursor) {
-                    out.push(
-                      <path
-                        key={`${t.id}-seg-${sIdx}`}
-                        data-testid="clock-task-break-arc"
-                        data-break-kind={seg.kind}
-                        d={arcPath(segCursor, segEnd, r)}
-                        fill="none"
-                        stroke="var(--k-clock-track, var(--paper-3))"
-                        strokeWidth={breakStroke}
-                        strokeLinecap="butt"
-                        opacity={opacity}
-                      />,
-                    );
+                  const segEnd = sIdx === breakdown.segments.length - 1 ? t.end : Math.min(segCursor + seg.min / 60, t.end);
+                  if (segEnd > segCursor) {
+                    if (seg.kind === 'work') {
+                      const [ps, pe] = capInset(segCursor, segEnd, r, sw);
+                      out.push(
+                        <path
+                          key={`${t.id}-seg-${sIdx}`}
+                          data-testid="clock-plan-arc"
+                          data-task-id={t.id}
+                          d={arcPath(ps, pe, r)}
+                          fill="none"
+                          stroke={t.colorVar}
+                          strokeWidth={sw}
+                          strokeLinecap="round"
+                          opacity={hovered ? 1 : opacity}
+                          pointerEvents="none"
+                          style={pieceStyle}
+                        />,
+                      );
+                    } else {
+                      out.push(
+                        <path
+                          key={`${t.id}-seg-${sIdx}`}
+                          data-testid="clock-task-break-arc"
+                          data-break-kind={seg.kind}
+                          d={arcPath(segCursor, segEnd, r)}
+                          fill="none"
+                          stroke="var(--ink-4)"
+                          strokeWidth={Math.min(2, sw)}
+                          strokeLinecap="butt"
+                          opacity={opacity}
+                          pointerEvents="none"
+                        />,
+                      );
+                    }
                   }
                   segCursor = segEnd;
                 }
@@ -1070,6 +1111,38 @@ export function ClockNode({
             {/* F94: the time being dragged, as a wedge in the 12 hours the dial shows (the
                 dial turns to the other half, or day, as the end goes past 12; no second ring).
                 Drawn over the face and the arcs (under it, the face hid it), under the numbers. */}
+            {/* Morning or afternoon (owner, 2026-12-12): one small, quiet
+                label for the half shown; click it to switch to the other.
+                A tiny green dot beside it when "now" is in the other half.
+                Drawn UNDER the hands; the overlay above lets clicks through. */}
+            {(() => {
+              const other = viewWindow === 0 ? 1 : 0;
+              const nowOther = isToday && (now.getHours() < 12 ? 0 : 1) === other;
+              const flip = () => onCommand('clock.setViewWindow', { window: other });
+              return (
+                <g
+                  className="clock-dial-half nodrag"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={viewWindow === 0 ? 'Showing midnight to noon. Switch to afternoon' : 'Showing noon to midnight. Switch to morning'}
+                  data-testid="clock-window-toggle"
+                  data-window={viewWindow === 0 ? 'am' : 'pm'}
+                  style={{ cursor: 'pointer', pointerEvents: 'auto' }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); flip(); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } }}
+                >
+                  <title>{(viewWindow === 0 ? 'Morning: click for afternoon' : 'Afternoon: click for morning') + (nowOther ? ' (now)' : '')}</title>
+                  {/* Hit area larger than the label. */}
+                  <rect x={CX - 12} y={CY + 22} width={24} height={13} rx={6.5} fill="transparent" />
+                  <text className="clock-dial-half__label" x={CX} y={CY + 28.5} textAnchor="middle" dominantBaseline="central"
+                    fontFamily="var(--font-read, system-ui)" fontSize={6.5} fontWeight={600} letterSpacing="0.5">
+                    {viewWindow === 0 ? 'AM' : 'PM'}
+                  </text>
+                  {nowOther && <circle cx={CX + 9.5} cy={CY + 28.5} r={1.3} fill="var(--acid)" opacity={0.8} />}
+                </g>
+              );
+            })()}
             {dialDraw && (() => {
               const s0 = Math.min(dialDraw.m0, dialDraw.m);
               const e0 = Math.max(dialDraw.m0, dialDraw.m);
@@ -1176,35 +1249,6 @@ export function ClockNode({
             <circle cx={CX} cy={CY} r={0.75} fill="var(--k-clock-face, var(--node-bg))" />
             </g>
 
-            {/* Morning or afternoon, chosen on the dial (owner, 2026-12-11): the
-                half shown is bright, press the other to switch. */}
-            <g className="clock-dial-half nodrag" role="group" aria-label="Half of the day">
-              {([0, 1] as const).map((w) => {
-                const on = viewWindow === w;
-                return (
-                  <g
-                    key={w}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={on}
-                    data-testid={w === 0 ? 'clock-window-am' : 'clock-window-pm'}
-                    style={{ cursor: on ? 'default' : 'pointer', pointerEvents: 'auto' }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => { e.stopPropagation(); if (!on) onCommand('clock.setViewWindow', { window: w }); }}
-                    onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !on) { e.preventDefault(); onCommand('clock.setViewWindow', { window: w }); } }}
-                  >
-                    <title>{w === 0 ? 'Midnight to noon' : 'Noon to midnight'}</title>
-                    <rect x={w === 0 ? CX - 22 : CX + 1} y={CY + 21} width={21} height={14} rx={7}
-                      fill={on ? 'var(--k-sel, var(--paper-3))' : 'transparent'} />
-                    <text x={w === 0 ? CX - 11.5 : CX + 11.5} y={CY + 28.5} textAnchor="middle" dominantBaseline="central"
-                      fontFamily="var(--font-read, system-ui)" fontSize={7.5} fontWeight={600} letterSpacing="0.4"
-                      fill={on ? 'var(--k-clock-hand, var(--ink))' : 'var(--k-clock-readout, var(--ink-4))'}>
-                      {w === 0 ? 'AM' : 'PM'}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
           </svg>
           {/* Sweep: the seconds hand turned by the GPU over the dial (SecondHand.tsx). */}
           <SweepSecondHand viewBox={dialViewBox} cx={CX} cy={CY} />

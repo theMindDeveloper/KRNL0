@@ -15,7 +15,7 @@ import { loadBoardFrom, saveBoardTo, seedBoard, migrateBoard, RendererRevGuard, 
 import { recoveriesThisRun } from '../persistence/recovery';
 import { backupNow, listBoardBackups, restoreBoardBackup } from '../persistence/backups';
 import { notifyBoardChanged, windowViewSize } from '../boardIo';
-import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
+import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, mergeSeparateBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
 import { mergeBoards } from '../../shared/boardMerge';
 import { renderMotd } from '../rpc/motd';
 import {
@@ -202,9 +202,13 @@ function hasOpenRenderer(): boolean {
 
 export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('board:load', async (event) => {
-    // The list of boards exists before the first load (this is also where
-    // canvases become boards, once).
-    try { readBoardsIndex(BOARD_DIR); } catch (err) { console.warn('[boards] index not ready:', err instanceof Error ? err.message : err); }
+    // The list of boards exists before the first load, and separate boards
+    // from an older version join the one plan, once (Decision 74, boards.md F10).
+    try {
+      readBoardsIndex(BOARD_DIR);
+      const { merged } = mergeSeparateBoards(BOARD_DIR);
+      if (merged.length > 0) console.log(`[boards] merged into one plan: ${merged.join(', ')}`);
+    } catch (err) { console.warn('[boards] index not ready:', err instanceof Error ? err.message : err); }
     const afterSwitch = boardsSwitching;
     boardsSwitching = false;
     const board = loadBoard();

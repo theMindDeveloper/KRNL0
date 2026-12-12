@@ -26,6 +26,10 @@
       .bs-body { flex: 1; min-width: 0; padding: 48px 40px 32px 8px; display: flex; flex-direction: column; gap: 24px; }
       .bs-label { font-size: 10.5px; line-height: 16px; letter-spacing: .12em; text-transform: uppercase; color: #b3aa94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .bs-word { display: flex; align-items: center; gap: 6px; font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+      /* Hidden until JetBrains Mono has loaded: drawn first in the fallback
+         font, the letters jumped in size next to the fixed 0 when it arrived. */
+      .bs-word { opacity: 0; transition: opacity 160ms ease-out; }
+      .bs-word.is-ready { opacity: 1; }
       .bs-zero { display: inline-block; width: 28px; height: 48px; border: 7px solid #c9f158; border-radius: 999px; margin-left: 2px; }
       .bs-tag { font-size: 13px; line-height: 20px; color: #ddd6c6; }
       .bs-steps { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #d4cfc0; }
@@ -82,6 +86,15 @@
       } else {
         var bar = document.getElementById('bs-bar');
         for (var i = 0; i < 30; i++) { var seg = document.createElement('span'); if (i < 3) seg.className = 'on'; bar.appendChild(seg); }
+        // Show the wordmark once its font is in (or after 1.2 s offline).
+        var word = document.querySelector('.bs-word');
+        var showWord = function () { if (word) word.classList.add('is-ready'); };
+        if (document.fonts && document.fonts.load) {
+          Promise.race([
+            document.fonts.load('800 64px "JetBrains Mono"', 'KRNL'),
+            new Promise(function (r) { setTimeout(r, 1200); }),
+          ]).then(showWord, showWord);
+        } else showWord();
       }
     </script>
     <div id="root"></div>

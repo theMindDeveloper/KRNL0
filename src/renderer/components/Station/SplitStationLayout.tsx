@@ -63,8 +63,6 @@ export function SplitStationLayout() {
   const rev = useBoardStore((s) => s.board?.layoutGeometry?.station?.rev ?? 0);
   // Arranging (Decision 73): the draft is drawn, laid out afresh on every change.
   const arranging = useArrange((s) => s.active);
-  const version = useArrange((s) => s.version);
-  const previewing = useArrange((s) => !!s.carry?.over);
 
   return (
     <div
@@ -92,8 +90,9 @@ export function SplitStationLayout() {
         {/* ADR 0009 F9 — styles that slot the toggles elsewhere drop this row. */}
         {panelSlot === 'row' && <StationToolbar />}
         {/* The area motherDrag measures for drops on the Station's own edges (F4). */}
-        <div data-split-area="true" className={`${arranging ? 'is-arranging' : ''}${previewing ? ' is-previewing' : ''}`} style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-          {tree ? <ItemView key={arranging ? `a${version}` : rev} item={tree} path={[]} /> : arranging ? null : <EmptyShellHint />}
+        <div data-split-area="true" className={arranging ? 'is-arranging' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
+          {/* While arranging the layout is drawn as cards (ArrangeLayer), not live windows. */}
+          {arranging ? null : tree ? <ItemView key={rev} item={tree} path={[]} /> : <EmptyShellHint />}
           <ArrangeLayer />
         </div>
       </div>

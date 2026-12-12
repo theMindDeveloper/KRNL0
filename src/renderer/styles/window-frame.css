@@ -487,3 +487,9 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
   .kw-head > .cal-viewbtn { padding: 0 10px; }
   .kw-head > .cal-viewbtn svg { display: none; }
 }
+
+/* The Clock's AM / PM switch: no focus ring after a click, only for the keyboard. */
+.clock-dial-half { outline: none; }
+.clock-dial-half__label { fill: var(--k-clock-readout, var(--ink-4)); opacity: 0.55; transition: opacity 120ms ease; }
+.clock-dial-half:hover .clock-dial-half__label { opacity: 0.95; }
+.clock-dial-half:focus-visible rect { stroke: var(--acid-ink, var(--acid)); stroke-width: 1; }

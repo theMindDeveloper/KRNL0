@@ -154,7 +154,17 @@ html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + 
    as the mask would hide one outside. */
 html[data-dock="tonal"] .mother-frame { border-radius: 0 !important; -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='black'/%3E%3C/svg%3E") 48.000 / 48.000px stretch; }
 html[data-dock="tonal"] .react-flow__node.selected:is(.krnl-kind-pomo, .krnl-kind-todo, .krnl-kind-habit, .krnl-kind-calendar, .krnl-kind-clock, .krnl-kind-analytics, .krnl-kind-terminal) > div:not(.react-flow__handle) { box-shadow: none !important; }
-html[data-dock="tonal"] .react-flow__node.selected .mother-frame { box-shadow: inset 0 0 0 2px var(--acid) !important; }
+/* The ring follows the window's own curve (owner, 2026-12-12: a square ring
+   was cut thin at the corners by the mask). Same path as the mask, stroked:
+   half the 4 px stroke falls outside and is cut, 2 px shows inside. */
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame,
+html[data-dock="tonal"] .mother-frame[data-drop-target='true'] { outline: none !important; }
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame::after,
+html[data-dock="tonal"] .mother-frame[data-drop-target='true']::after {
+  /* display / opacity: chassis.css hides every window's ::after (an old hover glow). */
+  content: ''; display: block !important; opacity: 1 !important; position: absolute; inset: 0; z-index: 6; pointer-events: none; background: var(--acid);
+  -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='none' stroke='black' stroke-width='4'/%3E%3C/svg%3E") 48.000 / 48.000px stretch;
+}
 
 /* Tonal footer: one height for the add field and the Timer's buttons (44), 12 px
    from the window's sides and bottom, and corners that nest in the window's:

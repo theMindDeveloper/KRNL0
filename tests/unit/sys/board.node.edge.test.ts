@@ -7,7 +7,7 @@ import { tmpdir } from 'os';
 
 import { boardShow, boardSummary, type BoardCtx } from '../../../src/sys/commands/board';
 import { nodeList, nodeRead, nodeRemove, nodeSetPosition, type NodeCtx } from '../../../src/sys/commands/node';
-import { edgeAdd, edgeList, edgeRemove, edgeEnable, type EdgeCtx } from '../../../src/sys/commands/edge';
+import { edgeAdd, edgeList, edgeRemove, edgeEnable, edgeLabel, type EdgeCtx } from '../../../src/sys/commands/edge';
 import { taskAdd, type TaskCtx } from '../../../src/sys/commands/task';
 
 const TODO_MOTHER = 'mother-todo';
@@ -257,5 +257,18 @@ describe('edge CRUD', () => {
     await edgeEnable(eCtx, edgeId, true);
     const list2 = JSON.parse((await edgeList(eCtx, true)).message!) as Array<{ enabled: boolean }>;
     expect(list2[0]!.enabled).toBe(true);
+  });
+
+  it('label names a connection and an empty label clears it (owner, 2026-12-11)', async () => {
+    const eCtx: EdgeCtx = { boardPath };
+    const add = await edgeAdd(eCtx, `${TODO_MOTHER}:done`, `${POMO_MOTHER}:start`);
+    const edgeId = (add.data as { id: string }).id;
+    const named = await edgeLabel(eCtx, edgeId.slice(0, 10), '  needs sources  ');
+    expect(named.ok).toBe(true);
+    const list = JSON.parse((await edgeList(eCtx, true)).message!) as Array<{ args?: { label?: string } }>;
+    expect(list[0]!.args?.label).toBe('needs sources');
+    await edgeLabel(eCtx, edgeId, '');
+    const list2 = JSON.parse((await edgeList(eCtx, true)).message!) as Array<{ args?: { label?: string } }>;
+    expect(list2[0]!.args?.label).toBeUndefined();
   });
 });

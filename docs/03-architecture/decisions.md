@@ -3149,3 +3149,17 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 **Context.** Decision 70 let My layout nest without limit; the owner found small windows "cheap" and asked for a maker: "maximum 2 rows", a big Calendar, presets (his laptop layout as default), smooth drag animations, every screen.
 
 **Decision.** The split tree stays the one truth but is limited to one or two rows; a place in a row may be a stack (`layoutShape.ts`). Each window has good minimums in `shared/windowSizes.ts`; the Calendar has two (wide strip 960 × 260, or large 720 × 520). One pure gate (`layoutGate`) decides every change, from the app or the CLI: shape first, then room on this screen. Presets (`layoutPresets.ts`) are worked out per screen from the minimums; *Laptop* replaces draft A as default and Reset. Arranging happens in place (owner, same day: "not a whole pop-up"): My layout → Arrange empties the Station into a draft held in memory (`store/arrangeState.ts`), the top bar's window buttons are carried down into it (`Station/arrange/`), each drop is re-sized to the minimums with the Calendar first (`layoutFit.ts`), and Done saves once. Presets are always pickable. Supersedes F1, F4 (the screen edge makes a row only while a second row is free), F6 (240 px floor) and F8 (default) of split-layout.md. Requirements: [layout-maker.md](../06-requirements/layout-maker.md).
+
+## Decision 74 — One plan, many boards: the plan is shared, a board holds what you put on it (2026-12-12)
+
+**Context.** Decision 49 made each board a separate world, so a student's day was cut in two: plans on "Uni" were not in "Main"'s calendar or analytics. The owner's rule: "the tasks all in the mother node stay as they are on all [boards]. The one difference is what you draw, what you put on the boards" — a card shows on the board it was made on, and can be shown on another board too.
+
+**Decision.**
+- **Storage:** back to one `board.json` with canvases (Decision 33). In the UI a canvas is called a board. `boards.json` keeps one entry, so sync and every reader stay valid.
+- **Shared:** mothers and their data (todo items, habits, calendar, timer, time log, analytics).
+- **Cards** (`todo.task`, `habit.lane`) have a home board (`canvasId`, at `position`) and optional spots on other boards (`shownOn`: board id → x, y). One node, so ticking or planning it from any board changes the one task; React Flow ids stay the task ids, because only one board is drawn at a time. All placement goes through `shared/canvas.ts` (`isOnCanvas`, `positionOn`, `withPositionOn`).
+- **Free content** (notes, images, shapes, frames, drawings) belongs to one board, as in Decision 33.
+- **Wires** carry the board they were drawn on (`edge.canvasId`); a wire shows there while both ends are there. Unstamped (older) wires show wherever both ends are.
+- **Deleting a board** never deletes tasks or habits: cards homed there move home to a board they are shown on, else to the first board.
+- **Migration:** separate boards are merged into the open one on start (boards.md F10), by id, so a second run adds nothing; the merged folders move to `boards/.merged-<date>/` and a copy of `board.json` is kept. Rejected: keeping separate files with a shared plan (every reader would need two files), and link nodes (a second node per extra card: menus, wires and ticks would all need mapping).
+- Supersedes Decision 49. Requirements: [boards.md](../06-requirements/boards.md).

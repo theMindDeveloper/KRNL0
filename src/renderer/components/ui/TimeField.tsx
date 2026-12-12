@@ -109,37 +109,79 @@ export function TimeField({ value, onChange, testId, minuteStep = 5, style, onEn
   );
 }
 
+const reducedMotion = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function Column({ label, items, selected, onPick }: { label: string; items: number[]; selected: number; onPick: (n: number) => void }) {
   const list = useRef<HTMLDivElement>(null);
+  const centre = (el: HTMLElement, smooth: boolean): void => {
+    const box = list.current;
+    if (!box) return;
+    const top = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+    if (smooth && !reducedMotion() && typeof box.scrollTo === 'function') box.scrollTo({ top, behavior: 'smooth' });
+    else box.scrollTop = top;
+  };
+  // The drum: a number in the outer third of the column flattens, moves toward
+  // the middle and fades, the way a face of a drum does as it turns away. At
+  // the very start or end of the list that side is left alone (nothing more
+  // to roll in), so the first and last number rest whole. Set as plain styles
+  // once a frame while scrolling, so the text is drawn sharp at every step.
+  const drum = (): void => {
+    const box = list.current;
+    if (!box) return;
+    const h = box.clientHeight;
+    const zone = h * 0.34;
+    const more = { top: Math.min(1, box.scrollTop / 40), bottom: Math.min(1, (box.scrollHeight - h - box.scrollTop) / 40) };
+    for (const el of Array.from(box.children) as HTMLElement[]) {
+      const mid = el.offsetTop - box.scrollTop + el.offsetHeight / 2;
+      const top = mid < h / 2;
+      const depth = Math.max(0, 1 - (top ? mid : h - mid) / zone) * (top ? more.top : more.bottom);
+      if (depth <= 0.001) { el.style.transform = ''; el.style.opacity = ''; continue; }
+      const turn = depth * depth;
+      el.style.transform = `translateY(${(top ? 1 : -1) * turn * 14}px) scaleY(${1 - turn * 0.6})`;
+      el.style.opacity = String(1 - turn * 0.85);
+    }
+  };
+  // Opening: the chosen number is in the middle. Nothing moves by itself.
   useEffect(() => {
-    const el = list.current?.querySelector<HTMLElement>('[data-on="true"]');
-    if (el && list.current) list.current.scrollTop = el.offsetTop - list.current.clientHeight / 2 + el.offsetHeight / 2;
+    const box = list.current;
+    const el = box?.querySelector<HTMLElement>('[data-on="true"]');
+    if (el) centre(el, false);
+    if (!box || reducedMotion()) return;
+    let raf = 0;
+    const onScroll = (): void => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drum(); }); };
+    drum();
+    box.addEventListener('scroll', onScroll, { passive: true });
+    return () => { box.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
   }, []);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 54 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 58 }}>
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-4)', padding: '4px 6px 4px', textAlign: 'center' }}>{label}</span>
-      <div ref={list} style={{ maxHeight: 216, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 1, position: 'relative', scrollbarWidth: 'thin' }}>
-        {items.map((n) => {
-          const on = n === selected;
-          return (
-            <button
-              key={n}
-              type="button"
-              data-on={on ? 'true' : undefined}
-              onClick={() => onPick(n)}
-              style={{
-                flexShrink: 0, height: 28, borderRadius: 6, border: 'none', cursor: 'pointer',
-                fontFamily: 'var(--font-mono)', fontSize: 13, fontVariantNumeric: 'tabular-nums',
-                background: on ? 'var(--acid)' : 'transparent',
-                color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink-2)', fontWeight: on ? 700 : 500,
-              }}
-              onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = 'var(--paper-2)'; }}
-              onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = 'transparent'; }}
-            >
-              {pad(n)}
-            </button>
-          );
-        })}
+      {/* Owner, 2026-12-11: no scroll bar. It scrolls freely (no snapping: it
+          moved to numbers nobody meant) and the numbers stay sharp (no 3D or
+          scaling: that made them soft); they only fade toward the top and bottom. */}
+      <div className="tf-wheel-wrap">
+        <div ref={list} className="tf-wheel" style={{ height: 232, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative' }}>
+          {items.map((n) => {
+            const on = n === selected;
+            return (
+              <button
+                key={n}
+                type="button"
+                data-on={on ? 'true' : undefined}
+                className="tf-wheel__item"
+                onClick={() => onPick(n)}
+                style={{
+                  flexShrink: 0, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)', fontSize: 14, fontVariantNumeric: 'tabular-nums',
+                  background: on ? 'var(--acid)' : 'transparent',
+                  color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink)', fontWeight: on ? 700 : 500,
+                }}
+              >
+                {pad(n)}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

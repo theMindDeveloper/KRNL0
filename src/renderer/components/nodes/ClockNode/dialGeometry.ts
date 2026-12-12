@@ -16,6 +16,22 @@ export function pt(h: number, r: number): { x: number; y: number } {
   return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
 }
 
+/**
+ * The stretch of [startH, endH] a round-capped arc of width `stroke` may draw
+ * so that its rounded ends stay inside its own time, with `gap` px to spare.
+ * Two tasks back to back then never overlap (owner, 2026-12-11: the
+ * overlapping round ends showed as circles). A task too short for that is a
+ * small pill centred on its time.
+ */
+export function capInset(startH: number, endH: number, r: number, stroke: number, gap = 2): [number, number] {
+  const dh = (stroke / 2 + gap / 2) / (r * (Math.PI / 6));
+  if (endH - startH <= 2 * dh + 0.05) {
+    const mid = (startH + endH) / 2;
+    return [mid - 0.025, mid + 0.025];
+  }
+  return [startH + dh, endH - dh];
+}
+
 /** SVG arc path from startH to endH on the 12-h face at radius r. */
 export function arcPath(startH: number, endH: number, r: number): string {
   const span = Math.max(0.05, endH - startH);

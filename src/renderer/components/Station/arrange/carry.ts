@@ -1,73 +1,86 @@
-// Carrying a window down from the bar above into the Station while arranging
-// (Decision 73). One pointer gesture for mouse, touch and pen. Imperative on
-// purpose (split-layout NF4, NF7): the held button only MOVES (translate, on
-// the GPU), never changes its size or shape; the Station hears about a place
-// only when the place under the pointer changes.
+// Carrying a window while arranging (Decision 73): from its button in the bar
+// above, or its card on the board. One pointer gesture for mouse, touch and pen.
 //
-//   press ─(4 px)→ lift   (the button rises: a shadow, nothing scales)
-//         → move   (it follows the pointer; the place under it is looked up
-//                   in boxes measured when the carry began)
-//         → let go on a place: the window appears there; the button fades out
-//         → let go anywhere else, Escape: the button slides back home
+//   press ─(4 px)→ lift: a circle in the window's colour, its icon inside,
+//                   pops up under the pointer
+//         → move: it is moved in the same event as the pointer (no easing, no
+//           frame of delay); the place under it is looked up once a frame
+//         → let go on a place: the circle sinks into it (the place fills
+//           with its colour, ArrangeLayer)
+//         → let go anywhere else, Escape: the circle shrinks away; nothing changes
+//
+// The circle is built fresh (never a clone of the button: the button's own
+// transitions would make it trail the pointer). Its position is `transform`;
+// the pop and sink use `scale` on the inner disc, so they never fight.
 
-import type { Target } from './boardGeometry';
+import type { DropTarget } from './boardGeometry';
 
 export interface CarryOptions {
   event: PointerEvent;
   source: HTMLElement;
-  /** The Station's area: target boxes are relative to its top left. */
+  /** The Station's area: the look-up gets coordinates relative to its top left. */
   area: HTMLElement;
-  targets: readonly Target[];
-  pick: (targets: readonly Target[], x: number, y: number) => Target | null;
+  label: string;
+  /** Which window (its colour comes from the theme, styles/arrange.css). */
+  window: string;
+  /** The window's icon, copied into the circle. */
+  icon: Element | null;
+  pick: (x: number, y: number, inArea: boolean) => DropTarget | null;
   onLift: () => void;
-  onOver: (over: Target | null) => void;
-  onDrop: (over: Target) => void;
+  onOver: (over: DropTarget | null) => void;
+  /** Let go on a place; (x, y) in the Station's coordinates. */
+  onDrop: (over: DropTarget, x: number, y: number) => void;
   onCancel: () => void;
-  /** A press that never moved 4 px: a click (show / hide, as always). */
-  onClick?: () => void;
+  /** A press that never moved 4 px: a click. */
+  onClick?: (() => void) | undefined;
 }
 
-const reducedMotion = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const reduced = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function carryWindow(o: CarryOptions): void {
   const e = o.event;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const startX = e.clientX;
   const startY = e.clientY;
-  const from = o.source.getBoundingClientRect();
   const areaBox = o.area.getBoundingClientRect();
-  const reduce = reducedMotion();
   let ghost: HTMLElement | null = null;
-  let over: Target | null = null;
+  let over: DropTarget | null = null;
   let px = startX;
   let py = startY;
   let raf = 0;
   let done = false;
 
+  const place = (): void => {
+    if (ghost) ghost.style.transform = `translate3d(${px - 23}px, ${py - 23}px, 0)`;
+  };
+
   const lift = (): void => {
-    ghost = o.source.cloneNode(true) as HTMLElement;
-    ghost.classList.add('ar-ghost');
-    ghost.removeAttribute('data-testid');
-    Object.assign(ghost.style, {
-      position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
-      margin: '0', transform: 'translate3d(0,0,0)', pointerEvents: 'none', zIndex: '6000',
-    });
+    ghost = document.createElement('div');
+    ghost.className = 'ar-ghost';
+    ghost.setAttribute('data-window', o.window);
+    ghost.setAttribute('aria-hidden', 'true');
+    const disc = document.createElement('div');
+    disc.className = 'ar-ghost__disc';
+    if (o.icon) disc.appendChild(o.icon.cloneNode(true));
+    else disc.textContent = o.label.slice(0, 1);
+    ghost.appendChild(disc);
     document.body.appendChild(ghost);
+    place();
+    if (typeof disc.animate === 'function' && !reduced()) {
+      disc.animate([{ scale: '0.4', opacity: 0 }, { scale: '1.12', opacity: 1, offset: 0.6 }, { scale: '1', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
     document.body.classList.add('ar-carrying');
     o.source.classList.add('is-carried');
     o.onLift();
   };
 
-  const frame = (): void => {
+  const look = (): void => {
     raf = 0;
-    if (!ghost) return;
-    ghost.style.transform = `translate3d(${px - startX}px, ${py - startY}px, 0)`;
     const inArea = px >= areaBox.left && px <= areaBox.right && py >= areaBox.top && py <= areaBox.bottom;
-    const next = inArea ? o.pick(o.targets, px - areaBox.left, py - areaBox.top) : null;
-    if ((next?.key ?? '') !== (over?.key ?? '')) {
+    const next = o.pick(px - areaBox.left, py - areaBox.top, inArea);
+    if (next !== over) {
       over = next;
-      ghost.classList.toggle('is-over', over !== null);
+      ghost?.classList.toggle('is-over', !!over?.next);
       o.onOver(over);
     }
   };
@@ -79,7 +92,8 @@ export function carryWindow(o: CarryOptions): void {
       if (Math.hypot(px - startX, py - startY) < 4) return;
       lift();
     }
-    if (!raf) raf = requestAnimationFrame(frame);
+    place();
+    if (!raf) raf = requestAnimationFrame(look);
   };
 
   const finish = (): void => {
@@ -90,38 +104,37 @@ export function carryWindow(o: CarryOptions): void {
     window.removeEventListener('keydown', onKey, true);
     cancelAnimationFrame(raf);
     document.body.classList.remove('ar-carrying');
-  };
-
-  const fadeOut = (g: HTMLElement): void => {
-    if (reduce) { g.remove(); return; }
-    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' }).onfinish = () => g.remove();
-  };
-
-  /** Back home: the same size all the way, only moved. */
-  const slideHome = (g: HTMLElement): void => {
     o.source.classList.remove('is-carried');
-    if (reduce) { g.remove(); return; }
-    const now = g.style.transform;
-    g.style.transform = 'translate3d(0,0,0)';
-    g.animate([{ transform: now }, { transform: 'translate3d(0,0,0)' }], { duration: 320, easing: EASE_OUT }).onfinish = () => g.remove();
+  };
+
+  /** Landed: the circle sinks into the place. Missed: it shrinks away. */
+  const dropGhost = (landed: boolean): void => {
+    const g = ghost;
+    const disc = g?.firstElementChild as HTMLElement | null;
+    if (!g) return;
+    if (!disc || typeof disc.animate !== 'function' || reduced()) { g.remove(); return; }
+    const frames = landed
+      ? [{ scale: '1', opacity: 1 }, { scale: '1.35', opacity: 0.9, offset: 0.35 }, { scale: '0.2', opacity: 0 }]
+      : [{ scale: '1', opacity: 1 }, { scale: '0.3', opacity: 0 }];
+    disc.animate(frames, { duration: landed ? 260 : 180, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => g.remove();
   };
 
   const onUp = (): void => {
     if (done) return;
+    if (ghost) look();
     finish();
-    const g = ghost;
-    if (!g) { o.onClick?.(); return; }
-    o.source.classList.remove('is-carried');
-    if (over) { o.onDrop(over); fadeOut(g); return; }
-    o.onCancel();
-    slideHome(g);
+    if (!ghost) { o.onClick?.(); return; }
+    const ok = !!over?.next;
+    if (over && ok) o.onDrop(over, px - areaBox.left, py - areaBox.top);
+    else o.onCancel();
+    dropGhost(ok);
   };
 
   const onCancelEv = (): void => {
     if (done) return;
     finish();
     o.onCancel();
-    if (ghost) slideHome(ghost);
+    dropGhost(false);
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key !== 'Escape' || !ghost) return;

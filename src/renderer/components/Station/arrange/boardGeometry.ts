@@ -1,16 +1,26 @@
-// The layout maker's board, as numbers (Decision 73, layout-maker F5–F6).
+// Arranging My layout, as numbers (Decision 73, layout-maker F5–F6).
 //
-// `rectsOf` lays a layout out in a box the way the Station does (shares, 9 px
-// gaps scaled to the board), so the board is drawn from it and its windows can
-// glide between layouts (each card keyed by its window, moved with CSS).
-// `targetsOf` lists every place a carried window may go on that board, each
-// with the box the pointer must be in and the layout it makes; only places the
-// gate allows are listed (two rows at most, room on this screen). Measured once
-// when a drag starts: nothing is read from the page while the pointer moves.
+// One rule (owner, 2026-12-11): TWO ROWS, windows side by side. Arranging is
+// re-ordering, the way apps are moved on a phone's home screen:
+//
+//  - `boardOf`: the cards of a layout. With one row, the second row is an
+//    empty lane under it (always there, so there is nothing to discover).
+//  - `planDrop`: a carry's reference, worked out once: the board WITHOUT the
+//    carried window, and its lanes (each row, plus the empty lane).
+//  - `makePicker`: the pointer picks a lane by its height and a position in it
+//    by the cards' middles on the reference board. The answer is the layout
+//    with the carried window put there, and the board it makes: the Station
+//    draws that board, so the cards part and show the gap at its real size.
+//    While the pointer stays inside that gap nothing changes, so the board
+//    never flips back and forth.
+//
+// No halves, no stacks made by a drop, nothing replaced. A row with no room
+// (or a screen with no room for a second row) answers with `next: null`.
 
-import { contains, hideWindow, isLeaf, moveBeside, removeWindow, swapWindows, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
+import { contains, hideWindow, isLeaf, LAYOUT_WINDOWS, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
 import { layoutGate, placeInRow, placesOf, rowsOf } from '../../../../shared/layoutShape';
-import type { Size } from '../../../../shared/windowSizes';
+import { fitShares } from '../../../../shared/layoutFit';
+import { SPLIT_GAP, type Size } from '../../../../shared/windowSizes';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -32,103 +42,130 @@ export function rectsOf(tree: Item | null, box: Box, gap: number): Map<LayoutWin
   return out;
 }
 
-export type TargetKind = 'slot' | 'stack' | 'swap' | 'row' | 'tray';
-
-export interface Target {
-  /** Stable while the drag lasts (the board re-renders only when it changes). */
-  key: string;
-  kind: TargetKind;
-  /** Where the pointer must be, in board coordinates (the tray: page coordinates). */
-  hit: Box;
-  /** The draft after letting go here. */
-  next: SplitLayout;
-  /** A short label for screen readers. */
-  label: string;
-}
-
 const inBox = (b: Box, x: number, y: number): boolean => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const grow = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
 const union = (a: Box, b: Box): Box => { const x = Math.min(a.x, b.x); const y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
 
-/** `w` (shown or hidden) in `target`'s place; `target` goes to the hidden list. */
-export function replaceWindow(layout: SplitLayout, w: LayoutWindow, target: LayoutWindow): SplitLayout {
-  if (contains(layout.tree, w)) return swapWindows(layout, w, target);
-  const swap = (it: Item): Item => (isLeaf(it) ? (it.window === target ? { window: w } : it) : { dir: it.dir, parts: it.parts.map((p) => ({ share: p.share, item: swap(p.item) })) });
-  const { [w]: _gone, ...hidden } = layout.hidden;
-  return { tree: layout.tree ? swap(layout.tree) : { window: w }, hidden: { ...hidden, [target]: { near: w, side: 'right' } } };
+/** The empty second row's share of the Station's height (and its least height). */
+export const LANE_SHARE = 0.3;
+export const LANE_MIN = 150;
+
+export interface ArrangeBoard {
+  cards: Map<LayoutWindow, Box>;
+  /** The empty place beside a lone window (a first window never fills its row alone). */
+  empty: Box | null;
+  /** The empty second row (while there is one row). */
+  lane: Box | null;
 }
 
-export interface TargetsInput {
-  /** The draft as it is (the carried window still in it when it came from the board). */
-  draft: SplitLayout;
+/**
+ * The arrange board for `draft` on a Station `area` big. `fit`: sized to every
+ * window's good minimum (Arrange); off for a quick move, which keeps the sizes
+ * the windows have (what is drawn is what is saved).
+ */
+export function boardOf(draft: SplitLayout, area: Size, fit = true): ArrangeBoard {
+  const sized = (t: SplitLayout['tree'], a: Size): SplitLayout['tree'] => (fit ? fitShares(t, a) : t);
+  const full: Box = { x: 0, y: 0, w: area.width, h: area.height };
+  if (!draft.tree) return { cards: new Map(), empty: full, lane: null };
+  const rows = rowsOf(draft.tree);
+  if (rows.length > 1) return { cards: rectsOf(sized(draft.tree, area), full, SPLIT_GAP), empty: null, lane: null };
+  const laneH = Math.min(area.height / 2, Math.max(LANE_MIN, area.height * LANE_SHARE));
+  const top: Box = { x: 0, y: 0, w: area.width, h: area.height - laneH - SPLIT_GAP };
+  const lane: Box = { x: 0, y: area.height - laneH, w: area.width, h: laneH };
+  const inner: Size = { width: top.w, height: top.h };
+  // One window (or one stack) alone: an empty place beside it, sized like a real window would be.
+  if (placesOf(rows[0]!).length === 1) {
+    const standIn = LAYOUT_WINDOWS.find((w) => !contains(draft.tree, w) && w !== 'calendar');
+    const next = standIn ? placeInRow(draft, standIn, 0, 99) : null;
+    if (standIn && next && layoutGate(draft.tree, next.tree, area).ok) {
+      const cards = rectsOf(sized(next.tree, inner), top, SPLIT_GAP);
+      const empty = cards.get(standIn)!;
+      cards.delete(standIn);
+      return { cards, empty, lane };
+    }
+  }
+  return { cards: rectsOf(sized(draft.tree, inner), top, SPLIT_GAP), empty: null, lane };
+}
+
+export interface DropTarget {
+  key: string;
+  /** The layout after a drop here; null: no room (nothing changes). */
+  next: SplitLayout | null;
+  /** The board to draw while the pointer is here: `next`'s, the carried window's card being the gap. */
+  board: ArrangeBoard;
+  /** The lane the pointer is in (where "no room" is said). */
+  lane: Box;
+  row: number;
+  at: number;
+}
+
+interface Lane { row: number; box: Box; middles: number[] }
+
+export interface DropPlan {
   carried: LayoutWindow;
-  /** The board's box (board coordinates, 0,0 at its top left). */
-  board: Box;
-  gap: number;
-  /** The real Station's size, for the room check; null skips it. */
-  area: Size | null;
+  /** The board without the carried window: drawn while the pointer is over no place. */
+  ref: ArrangeBoard;
+  lanes: Lane[];
+  target: (row: number, at: number) => DropTarget;
 }
 
-/** Every allowed place for `carried` on the board. */
-export function targetsOf({ draft, carried, board, gap, area }: TargetsInput): Target[] {
-  const fromBoard = contains(draft.tree, carried);
-  // The board without the carried window: the places are measured on it.
-  const base: SplitLayout = fromBoard ? { tree: removeWindow(draft.tree, carried).tree, hidden: draft.hidden } : draft;
-  const rects = rectsOf(base.tree, board, gap);
+/** A carry's reference, worked out once when it starts. */
+export function planDrop(draft: SplitLayout, carried: LayoutWindow, area: Size, fit = true): DropPlan {
+  const base = contains(draft.tree, carried) ? hideWindow(draft, carried) : draft;
+  const ref = boardOf(base, area, fit);
   const rows = rowsOf(base.tree);
-  const out: Target[] = [];
-  const add = (t: Omit<Target, 'next'>, next: SplitLayout): void => {
-    if (next === draft) return;
-    if (!layoutGate(draft.tree, next.tree, area).ok) return;
-    out.push({ ...t, next });
-  };
-
-  // An empty board: anywhere makes the first row.
-  if (!base.tree) {
-    add({ key: 'row-0', kind: 'row', hit: board, label: 'The first row' }, placeInRow(base, carried, 0, 0));
-    return out;
-  }
-
-  // A new row along the board's top or bottom edge (when there is one row).
-  const band = Math.max(18, board.h * 0.14);
-  if (rows.length < 2) {
-    add({ key: 'row-top', kind: 'row', hit: { x: board.x, y: board.y - 12, w: board.w, h: band + 12 }, label: 'A new row on top' }, placeInRow(base, carried, -1, 0));
-    add({ key: 'row-bottom', kind: 'row', hit: { x: board.x, y: board.y + board.h - band, w: board.w, h: band + 12 }, label: 'A new row at the bottom' }, placeInRow(base, carried, rows.length, 0));
-  }
-
-  rows.forEach((row, ri) => {
-    const places = placesOf(row);
-    places.forEach((place, pi) => {
-      const ws = windowsIn(place);
-      const pr = ws.map((w) => rects.get(w)!).reduce(union);
-      // A third of the place on each side adds beside it; only the centre swaps.
-      const side = pr.w * 0.34;
-      // Left / right of a place: a new place in the row there.
-      add({ key: `slot-${ri}-${pi}`, kind: 'slot', hit: { x: pr.x, y: pr.y, w: side, h: pr.h }, label: `In the row, before the ${ws[0]}` }, placeInRow(base, carried, ri, pi));
-      add({ key: `slot-${ri}-${pi + 1}`, kind: 'slot', hit: { x: pr.x + pr.w - side, y: pr.y, w: side, h: pr.h }, label: `In the row, after the ${ws[ws.length - 1]}` }, placeInRow(base, carried, ri, pi + 1));
-      // Each window of the place: above / below it (a stack), or its middle (swap).
-      for (const w of ws) {
-        const r = rects.get(w)!;
-        const inner = { x: r.x + side, w: Math.max(0, r.w - 2 * side) };
-        const edge = r.h * 0.3;
-        add({ key: `stack-${w}-top`, kind: 'stack', hit: { x: inner.x, y: r.y, w: inner.w, h: edge }, label: `Above the ${w}` }, moveBeside(base, carried, w, 'top'));
-        add({ key: `stack-${w}-bottom`, kind: 'stack', hit: { x: inner.x, y: r.y + r.h - edge, w: inner.w, h: edge }, label: `Below the ${w}` }, moveBeside(base, carried, w, 'bottom'));
-        add({ key: `swap-${w}`, kind: 'swap', hit: { x: inner.x, y: r.y + edge, w: inner.w, h: Math.max(0, r.h - 2 * edge) }, label: fromBoard ? `Swap with the ${w}` : `In place of the ${w}` }, replaceWindow(draft, carried, w));
-      }
-    });
+  const lanes: Lane[] = rows.map((row, ri) => {
+    const places = placesOf(row).map((p) => windowsIn(p).map((w) => ref.cards.get(w)!).reduce(union));
+    return { row: ri, box: places.reduce(union), middles: places.map((b) => b.x + b.w / 2) };
   });
-  return out;
+  if (rows.length === 0) lanes.push({ row: 0, box: { x: 0, y: 0, w: area.width, h: area.height }, middles: [] });
+  if (ref.lane) lanes.push({ row: 1, box: ref.lane, middles: [] });
+
+  const made = new Map<string, DropTarget>();
+  const target = (row: number, at: number): DropTarget => {
+    const key = `${row}-${at}`;
+    let t = made.get(key);
+    if (!t) {
+      const put = placeInRow(base, carried, row, at);
+      const ok = layoutGate(draft.tree, put.tree, area).ok;
+      t = { key, next: ok ? put : null, board: ok ? boardOf(put, area, fit) : ref, lane: lanes.find((l) => l.row === row)!.box, row, at };
+      made.set(key, t);
+    }
+    return t;
+  };
+  return { carried, ref, lanes, target };
 }
 
-/** The target under a point (board coordinates): new rows first, then the tightest box. */
-export function targetAt(targets: readonly Target[], x: number, y: number): Target | null {
-  let best: Target | null = null;
-  for (const t of targets) {
-    if (!inBox(t.hit, x, y)) continue;
-    if (t.kind === 'row') return t;
-    if (!best || t.hit.w * t.hit.h < best.hit.w * best.hit.h) best = t;
-  }
-  return best;
+/** How far (px) the pointer must pass a card's middle, or leave the gap, before the board changes. */
+export const HOLD = 12;
+
+/**
+ * The place under the pointer (Station coordinates), remembering what it had.
+ * Outside the Station: null.
+ */
+export function makePicker(plan: DropPlan): (x: number, y: number, inArea: boolean) => DropTarget | null {
+  let cur: DropTarget | null = null;
+  return (x, y, inArea) => {
+    if (!inArea) { cur = null; return null; }
+    // Inside the gap it is making: nothing changes.
+    const gap = cur?.next ? cur.board.cards.get(plan.carried) : undefined;
+    if (cur && gap && inBox(grow(gap, HOLD), x, y)) return cur;
+    // The lane: the nearest one by height.
+    let lane = plan.lanes[0]!;
+    for (const l of plan.lanes) {
+      const d = y < l.box.y ? l.box.y - y : y > l.box.y + l.box.h ? y - (l.box.y + l.box.h) : 0;
+      const best = y < lane.box.y ? lane.box.y - y : y > lane.box.y + lane.box.h ? y - (lane.box.y + lane.box.h) : 0;
+      if (d < best) lane = l;
+    }
+    // The position: after every card whose middle the pointer has passed.
+    let at = 0;
+    for (const m of lane.middles) if (x > m) at++;
+    if (cur && cur.row === lane.row && Math.abs(at - cur.at) === 1) {
+      const crossed = lane.middles[Math.min(at, cur.at)]!;
+      if (Math.abs(x - crossed) < HOLD) at = cur.at;
+    }
+    cur = plan.target(lane.row, at);
+    return cur;
+  };
 }
 
-/** The draft with `w` hidden (dragged onto the list of windows). */
-export const hideIn = (draft: SplitLayout, w: LayoutWindow): SplitLayout => hideWindow(draft, w);

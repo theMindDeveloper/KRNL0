@@ -2,6 +2,8 @@
  * canvases.test.ts — Decision 33 / docs/06-requirements/canvases.md.
  * Migration, visibility filtering, store actions, CLI round trip and the
  * delete-keeps-mother-data guarantee.
+ * Decision 74 changed F2: task and habit cards are placed per canvas (a home
+ * canvas, optional spots on others); their data stays shared.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -75,7 +77,7 @@ describe('F4 — migration', () => {
   beforeEach(() => { tmp = mkdtempSync(join(tmpdir(), 'krnl0-canvas-')); });
   afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
 
-  it('legacy board lands on Main; shared nodes get no canvasId; idempotent', () => {
+  it('legacy board lands on Main; cards get a home canvas, mothers none; idempotent', () => {
     const path = join(tmp, 'board.json');
     writeFileSync(path, JSON.stringify({
       version: 1, schemaVersion: 1, savedAt: '2026-01-01T00:00:00.000Z', viewport: { x: 0, y: 0, zoom: 1 },
@@ -92,8 +94,9 @@ describe('F4 — migration', () => {
     expect(loaded.activeCanvasId).toBe(DEFAULT_CANVAS_ID);
     const byId = new Map(loaded.nodes.map((n) => [n.id, n]));
     expect(byId.get('t1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
-    expect(byId.get('task-1')!.canvasId).toBeUndefined();
-    expect(byId.get('lane-1')!.canvasId).toBeUndefined();
+    // Decision 74: a card has a home canvas (an unknown one becomes the open canvas).
+    expect(byId.get('task-1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
+    expect(byId.get('lane-1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
     expect(byId.get('mother-analytics')!.canvasId).toBeUndefined();
     expect(loaded.drawings![0]!.canvasId).toBe(DEFAULT_CANVAS_ID);
 
@@ -114,14 +117,15 @@ describe('F4 — migration', () => {
 // ── F3 filtering ─────────────────────────────────────────────────────────────
 
 describe('F3 — visibility', () => {
-  it('shared nodes everywhere, free nodes and edges only on their canvas', () => {
+  it('mothers everywhere; cards, free nodes and edges only on their canvas (Decision 74)', () => {
     const b = twoCanvasBoard();
     const main = visibleNodeIds(b.nodes, 'canvas-main');
-    expect([...main].sort()).toEqual(['lane-1', 'mother-pomo', 'mother-todo', 'task-1', 'text-a']);
+    // The unstamped task and habit cards were made on the open canvas (Scratch).
+    expect([...main].sort()).toEqual(['mother-pomo', 'mother-todo', 'text-a']);
     expect(edgesOnCanvas(b.edges, main).map((e) => e.id)).toEqual(['e-ab']);
     const scratch = visibleNodeIds(b.nodes, 'c-scratch');
     expect(edgesOnCanvas(b.edges, scratch).map((e) => e.id).sort()).toEqual(['e-b', 'e-task-b']);
-    expect(isOnCanvas(free('task-x', 'todo.task', 'c-scratch'), 'canvas-main')).toBe(true);
+    expect(isOnCanvas(free('task-x', 'todo.task', 'c-scratch'), 'canvas-main')).toBe(false);
   });
 
   it('resolveCanvas matches id, name (case-insensitive) and id prefix', () => {
@@ -146,8 +150,12 @@ describe('F6 — delete keeps mother data', () => {
     expect(after.drawings!.map((d) => d.id)).toEqual(['s-main']);
     // Mother data untouched.
     expect(after.completions).toEqual(before.completions);
-    for (const id of ['mother-pomo', 'mother-todo', 'task-1', 'lane-1']) {
+    for (const id of ['mother-pomo', 'mother-todo']) {
       expect(after.nodes.find((n) => n.id === id)).toEqual(before.nodes.find((n) => n.id === id));
+    }
+    // Decision 74: the cards stay, their home moves to the canvas that is left.
+    for (const id of ['task-1', 'lane-1']) {
+      expect(after.nodes.find((n) => n.id === id)).toEqual({ ...before.nodes.find((n) => n.id === id)!, canvasId: 'canvas-main' });
     }
   });
 
@@ -163,14 +171,14 @@ describe('F6 — delete keeps mother data', () => {
 describe('store canvas actions', () => {
   beforeEach(() => useBoardStore.getState().setBoard(twoCanvasBoard()));
 
-  it('addNode stamps the active canvas (overwriting a copied canvasId); shared nodes stay unstamped', () => {
+  it('addNode stamps the active canvas (overwriting a copied canvasId), cards too (Decision 74)', () => {
     const s = useBoardStore.getState();
     s.switchCanvas('canvas-main');
     s.addNode(free('pasted', 'text', 'c-scratch'));
     s.addNode(free('task-2', 'todo.task'));
     const nodes = useBoardStore.getState().board!.nodes;
     expect(nodes.find((n) => n.id === 'pasted')!.canvasId).toBe('canvas-main');
-    expect(nodes.find((n) => n.id === 'task-2')!.canvasId).toBeUndefined();
+    expect(nodes.find((n) => n.id === 'task-2')!.canvasId).toBe('canvas-main');
   });
 
   it('add / rename / delete canvas; undo restores the delete', () => {

@@ -82,16 +82,21 @@ const KEEP = 0.9;
  * `half` is half the dial SVG's viewBox side; `arcR` gives each plan's arc radius
  * (viewBox units: its lane), where its line starts.
  */
-export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: number, arcR: (t: TaskEntry) => number, fontPx = 13): RingLayout {
+export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: number, arcR: (t: TaskEntry) => number, fontPx = 13, sizeBy: TaskEntry[] = tasks): RingLayout {
+  // `sizeBy` decides the dial's size and place (the Clock passes the whole day:
+  // switching AM / PM must never move the dial under the pointer); `tasks` are
+  // the names drawn.
   const full = Math.max(MIN_DIAL, Math.min(w, h));
   const none: RingLayout = { mode: 'none', dialPx: full, cx: w / 2, cy: h / 2, labels: [] };
-  if (tasks.length === 0) return none;
+  if (sizeBy.length === 0) return none;
   const angleOf = (t: TaskEntry) => (((((t.start + t.end) / 2) % 12) + 12) % 12) / 12 * Math.PI * 2;
   const sideOf = (t: TaskEntry): 'left' | 'right' => (Math.sin(angleOf(t)) >= -1e-9 ? 'right' : 'left');
   const nameFont = `600 ${fontPx}px Geist, system-ui, sans-serif`;
   const labelW = (t: TaskEntry) => Math.min(MAX_COL, Math.max(textW(t.name, nameFont) + 16, 92));
   const colW = { left: 0, right: 0 };
-  for (const t of tasks) colW[sideOf(t)] = Math.max(colW[sideOf(t)], labelW(t));
+  for (const t of sizeBy) colW[sideOf(t)] = Math.max(colW[sideOf(t)], labelW(t));
+  // Too many names for one side even on one line each (either half): no names.
+  for (const side of ['left', 'right'] as const) if (sizeBy.filter((t) => sideOf(t) === side).length * 16 > h) return none;
   // Room only on the sides that have names; the dial moves over to keep its size.
   const L = colW.left > 0 ? colW.left + GAP_X : 0;
   const Rw = colW.right > 0 ? colW.right + GAP_X : 0;
@@ -110,8 +115,6 @@ export function layoutRing(tasks: TaskEntry[], w: number, h: number, half: numbe
     }).sort((p, q) => p.ay - q.ay);
     if (col.length === 0) continue;
     const compact = col.length * FULL_H > h;
-    // More names than fit even on one line each: no names (the dial stays whole).
-    if (col.length * 16 > h) return none;
     const lh = compact ? Math.max(16, Math.min(NAME_H, h / col.length)) : FULL_H;
     // Each label wants its middle level with its arc; push them apart, keep the
     // stack centred on the arcs, then inside the stage.

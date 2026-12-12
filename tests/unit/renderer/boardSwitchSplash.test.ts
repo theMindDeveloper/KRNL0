@@ -44,8 +44,8 @@ describe('a plan card keeps what was changed when you click elsewhere', () => {
 });
 
 describe('Decision 50 and the narrow-window header', () => {
-  it('only task cards draw connector dots', () => {
-    expect(read('renderer/components/Canvas/rfAdapters.tsx')).toContain("const showHandles = node.kind === 'todo.task';");
+  it('task cards and notes / shapes draw connector dots, nothing else (owner, 2026-12-11)', () => {
+    expect(read('renderer/components/Canvas/rfAdapters.tsx')).toContain("const showHandles = node.kind === 'todo.task' || node.kind === 'text';");
   });
   it('a narrow header never shortens the name, and gives way in order', () => {
     const css = read('renderer/styles/window-frame.css');

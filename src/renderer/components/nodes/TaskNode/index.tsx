@@ -10,6 +10,7 @@ import { WhenPopover } from '../../ui/WhenPopover';
 import { applyPlanWhen, planWhenOf } from '../../../store/scheduleActions';
 import { todayYMD } from '../../../../shared/ymd';
 import { MenuIcon } from '../../ui/menuIcons';
+import { cardBoardRows } from '../../Canvas/cardBoards';
 import { useEasyMode } from '../../../store/uiMode';
 import { useBoardStore } from '../../../store/boardStore';
 import { selectSchedule } from '../../../store/scheduleSelector';
@@ -381,6 +382,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
       onClose={() => setWhenAt(null)}
     />
   ) : null;
+  const boardRows = ctxMenu !== null ? cardBoardRows(taskId) : [];
   const ctxItems: ContextMenuItem[] = [
     // What happened. A plan whose block is over counts on that day ("Done on
     // Mon 16"); the checkbox itself always means "done now".
@@ -392,6 +394,10 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
     ...(plan ? [{ label: 'When…', icon: <MenuIcon name="when" />, onSelect: () => setWhenAt(ctxMenu ? { x: ctxMenu.x, y: ctxMenu.y } : { x: 200, y: 200 }) }] : []),
     { label: 'Rename', icon: <MenuIcon name="rename" />, onSelect: startEdit },
     { label: 'More', icon: <MenuIcon name="more" />, children: moreItems, onSelect: () => {} },
+    // Decision 74 — this card on other boards.
+    ...(boardRows.length > 0
+      ? [{ label: 'Boards', icon: <MenuIcon name="canvas" />, children: boardRows.map((r) => ({ label: r.label, ...(r.hint ? { hint: r.hint } : {}), icon: <MenuIcon name={r.kind === 'show' ? 'plus' : 'hide'} />, onSelect: r.onSelect })), onSelect: () => {} }]
+      : []),
     ...(!state.done && !dropped && state.todoItemId !== null
       ? [{ label: "Won't do", icon: <MenuIcon name="drop" />, hint: 'not missed', divider: true, onSelect: () => { wontDoTask(taskId); } }]
       : []),

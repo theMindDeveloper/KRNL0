@@ -541,17 +541,18 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   font-weight: 800;
   line-height: 1;
   color: var(--ink-on-bright);
+  /* The tick sits dead centre: no text baseline under it. */
+  display: grid;
+  place-items: center;
 }
+.task-check__mark svg { display: block !important; vertical-align: 0 !important; }
+/* Done (owner, 2026-12-11: the dark ring with a glowing tick looked heavy):
+   in every theme a solid accent disc with a small dark tick, no glow. */
 [data-theme="dark"] .task-check--done {
-  /* Green-on-black: dark fill, acid border, acid checkmark. */
-  background: #0a0908;
+  background: var(--acid);
   border-color: var(--acid);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--acid) 35%, transparent);
 }
-[data-theme="dark"] .task-check--done .task-check__mark {
-  color: var(--acid);
-  text-shadow: 0 0 4px color-mix(in srgb, var(--acid) 50%, transparent);
-}
+[data-theme="dark"] .task-check--done .task-check__mark { color: var(--ink-on-bright, #0a0908); }
 
 /* engagement.md F1 — the done moment: one-shot pop + ring (no loop, so the
    frame budget #197 is untouched). Off under reduced motion. */

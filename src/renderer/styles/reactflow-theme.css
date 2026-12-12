@@ -10,9 +10,11 @@
 /* ── Handles ─────────────────────────────────────────────────────────────── */
 /* easy-mode D24 — Easy has no wires: no connection dots to drag from. */
 [data-ui-mode="easy"] .react-flow__handle { display: none !important; }
-/* Decision 63 — connections are only drawn: a small, quiet dot (7 px) that
-   shows when the card is pointed at or selected, or while a line is drawn
-   to it. The 12 px box and its grab area stay, so it is as easy to drag from. */
+/* Connector ports (owner, 2026-12-11: "higher quality, smoother"). A small
+   ring sits on the card's edge; it springs in when the card is pointed at or
+   selected, grows into a solid accent port under the pointer, and every port
+   shows while a line is being drawn, so you can see where it can land. The
+   12 px box and its grab area (tokens.css) stay, so it is as easy to drag. */
 .react-flow__handle {
   width: 12px;
   height: 12px;
@@ -24,66 +26,161 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--paper);
-  border: 1.25px solid var(--ink-3);
+  background: var(--node-bg, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--ink-3) 85%, transparent);
+  box-shadow: 0 0 0 0 transparent;
   opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.14s ease, transform 0.14s ease, background 0.12s ease;
+  transform: scale(0.4);
+  transition:
+    opacity 140ms ease-out,
+    transform 220ms cubic-bezier(.34, 1.56, .64, 1),
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    box-shadow 180ms ease-out;
   pointer-events: none;
 }
 .react-flow__node:hover .react-flow__handle::before,
-.react-flow__node.selected .react-flow__handle::before,
-.react-flow__handle.connectingfrom::before,
-.react-flow__handle.connectingto::before,
-.react-flow__handle:hover::before {
-  opacity: 0.85;
+.react-flow__node.selected .react-flow__handle::before {
+  opacity: 1;
   transform: none;
 }
+/* A hand, never the cross (owner, 2026-12-11): a port is something you drag from. */
+.react-flow .react-flow__handle,
+.react-flow .react-flow__handle.connectionindicator { cursor: grab; }
+.react-flow:has(.krnl-wire-live),
+.react-flow:has(.krnl-wire-live) .react-flow__handle { cursor: grabbing; }
+/* While a line is drawn: every port is a place it can land. */
+.react-flow:has(.krnl-wire-live) .react-flow__handle::before {
+  opacity: .9;
+  transform: scale(.85);
+}
 .react-flow__handle:hover::before,
-.react-flow__handle.connectingto::before,
-.react-flow__handle.connectingfrom::before {
+.react-flow__handle.connectingfrom::before,
+.react-flow:has(.krnl-wire-live) .react-flow__handle.connectingto::before {
   background: var(--acid);
   border-color: var(--acid);
   opacity: 1;
+  transform: scale(1.3);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--acid) 22%, transparent);
 }
-/* A card carried to the Calendar shows no dots and its dots take no press
+/* A card carried to the Calendar shows no ports and its ports take no press
    (they would trail it, and a line could start from where it shrank). */
 .react-flow__node[data-calendar-carry] .react-flow__handle::before { opacity: 0 !important; }
 .react-flow__node[data-calendar-carry] .react-flow__handle,
 .react-flow__node[data-over-calendar] .react-flow__handle { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .react-flow__handle::before { transition: none; } }
 
-/* Image + text + frame node connectors auto-hide. The default handle
- * opacity (0.7) reads as visual noise on top of these node bodies, and
- * they rarely participate in task-flow chains. Hide both handles by
- * default; reveal on hover/selection. `!important` is needed because
- * rfAdapters.tsx applies an inline `opacity: 0.7` to the handle. */
-.krnl-kind-image .react-flow__handle,
-.krnl-kind-text  .react-flow__handle,
-.krnl-kind-frame .react-flow__handle {
-  opacity: 0 !important;
-  transition: opacity 160ms ease;
-}
-.krnl-kind-image:hover .react-flow__handle,
-.krnl-kind-image.selected .react-flow__handle,
-.krnl-kind-image .react-flow__handle:hover,
-.krnl-kind-text:hover .react-flow__handle,
-.krnl-kind-text.selected .react-flow__handle,
-.krnl-kind-text .react-flow__handle:hover,
-.krnl-kind-frame:hover .react-flow__handle,
-.krnl-kind-frame.selected .react-flow__handle,
-.krnl-kind-frame .react-flow__handle:hover {
-  opacity: 0.85 !important;
-}
-
-/* ── Edge paths ──────────────────────────────────────────────────────────── */
-.react-flow__edge-path {
+/* ── Wires ───────────────────────────────────────────────────────────────── */
+/* Owner, 2026-12-11. A hairline that ends in a small pin exactly on each
+   card's connector dot. Between task cards it shows the way through the
+   chain: walked (both done) is a quiet accent, the wire from the last done
+   card to the next open one carries a light that runs into the open card,
+   wires further ahead carry a faint neutral one. Notes and shapes end in a
+   slim arrow. A wire can carry a name. */
+.react-flow__edge .krnl-wire__line {
+  stroke: color-mix(in srgb, var(--ink-4) 64%, transparent);
   stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke 160ms ease-out, stroke-width 160ms ease-out;
+}
+.krnl-wire__pin,
+.krnl-wire__arrow {
+  fill: color-mix(in srgb, var(--ink-4) 80%, transparent);
+  transition: fill 160ms ease-out, stroke 160ms ease-out;
+}
+.krnl-wire__arrow { stroke: color-mix(in srgb, var(--ink-4) 80%, transparent); stroke-width: 1; }
+
+/* Pointed at, or its card is pointed at. */
+.react-flow__edge:hover .krnl-wire__line,
+.react-flow__edge .krnl-wire.is-bold .krnl-wire__line { stroke: var(--ink-2); stroke-width: 2; }
+.react-flow__edge:hover .krnl-wire__pin,
+.react-flow__edge:hover .krnl-wire__arrow,
+.krnl-wire.is-bold .krnl-wire__pin,
+.krnl-wire.is-bold .krnl-wire__arrow { fill: var(--ink-2); stroke: var(--ink-2); }
+
+/* The path already walked: both cards done. */
+.react-flow__edge .krnl-wire.is-walked .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 58%, var(--paper-3)); stroke-width: 1.75; }
+.krnl-wire.is-walked .krnl-wire__pin { fill: color-mix(in srgb, var(--acid) 80%, var(--paper-3)); }
+
+/* Done → next: an accent track the light runs along. */
+.react-flow__edge .krnl-wire.is-next .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 34%, transparent); stroke-width: 1.75; }
+.krnl-wire.is-next .krnl-wire__pin { fill: var(--acid); }
+.krnl-wire.is-next .krnl-wire__pin--end { fill: color-mix(in srgb, var(--acid) 70%, var(--paper-3)); }
+
+/* Selected wins over everything. */
+.react-flow__edge.selected .krnl-wire .krnl-wire__line { stroke: var(--acid); stroke-width: 2; }
+.react-flow__edge.selected .krnl-wire__pin,
+.react-flow__edge.selected .krnl-wire__arrow { fill: var(--acid); stroke: var(--acid); }
+
+
+/* The way through a chain: a dashed line that moves steadily toward the next
+   card, at a calm walking pace (owner, 2026-12-11: "static, it does not take
+   a lot of attention"). It runs over a faint track of the same wire. */
+.krnl-wire__march {
+  pointer-events: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 6 7;
+  animation: krnlMarch 1.3s linear infinite;
+}
+.krnl-wire.is-next .krnl-wire__march { stroke: color-mix(in srgb, var(--acid) 85%, transparent); }
+.krnl-wire.is-ahead .krnl-wire__march { stroke: color-mix(in srgb, var(--ink-3) 60%, transparent); }
+.react-flow__edge .krnl-wire.is-ahead .krnl-wire__line { stroke: color-mix(in srgb, var(--ink-4) 28%, transparent); }
+.react-flow__edge .krnl-wire.is-next .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 18%, transparent); }
+.react-flow__edge:hover .krnl-wire.is-ahead .krnl-wire__march { stroke: var(--ink-2); }
+.react-flow__edge.selected .krnl-wire__march { stroke: var(--acid); }
+@keyframes krnlMarch { to { stroke-dashoffset: -13; } }
+
+/* The line while it is drawn. */
+.krnl-wire-live__line { stroke: var(--acid); stroke-width: 1.75; stroke-linecap: round; }
+.krnl-wire-live__start { fill: var(--acid); }
+.krnl-wire-live__tip { fill: var(--paper); stroke: var(--acid); stroke-width: 1.75; }
+.krnl-wire-live.is-snapped .krnl-wire-live__tip { fill: var(--acid); }
+.krnl-wire-live__ring {
+  fill: color-mix(in srgb, var(--acid) 20%, transparent);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: krnlWireSnap 220ms cubic-bezier(.3, 1.5, .6, 1);
+}
+@keyframes krnlWireSnap { from { transform: scale(.4); opacity: 0; } }
+
+/* A wire's name: just the words, sitting on the middle of the wire (owner,
+   2026-12-11: "not on top, it should be on it"). The line breaks around the
+   text: the gap is the canvas colour, so it reads as words, not a tag. */
+.krnl-wire-name {
+  position: absolute;
+  pointer-events: all;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: text;
+  padding: 0 5px;
+  background: var(--paper);
+  transition: color 140ms ease-out;
+}
+.krnl-wire-name:hover { color: var(--ink); }
+.krnl-wire-name.is-selected { color: var(--acid); }
+.krnl-wire-name input {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  margin: 0;
+  text-align: center;
+  caret-color: var(--acid);
+}
+.krnl-wire-name input::placeholder { color: var(--ink-4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__handle::before { transition: none; }
+  .krnl-wire__march { animation: none; }
+  .krnl-wire-live__ring { animation: none; }
 }
 
 /* Grabbing cursor while a node is being dragged (RF adds .dragging itself). */

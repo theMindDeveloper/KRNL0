@@ -1,90 +1,99 @@
-# Boards (each one complete on its own)
+# Boards (one plan, a board per place you think)
 
-*ADR: [Decision 49](../03-architecture/decisions.md). Replaces the shared-data canvases of [canvases.md](canvases.md) in the app's UI.*
+*ADR: [Decision 74](../03-architecture/decisions.md), which supersedes Decision 49 (separate boards).*
 
-A board is a separate space: its own todos, habits, calendar, timer history, analytics (the time log), notes, images and drawings. Nothing is shared between boards. It is the ordinary "workspace" model, so the menu needs no explanation.
+Your day is one thing, so the plan is shared: every board shows the same todo list, habits, calendar, timer, time log and analytics. A board is a place to work and think: its cards, notes, images, shapes, drawings and wires are its own.
+
+- **Shared by every board:** Todo, Habits, Calendar, Clock, Timer, Terminal, Analytics and all their data.
+- **A card shows where you put it:** a task card or habit card is on the board where it was made, at its spot there. It can also be shown on other boards, each with its own spot.
+- **Only on this board:** notes, images, media, shapes, frames, drawings and the wires drawn on it.
+
+In storage a board is a canvas inside the one `board.json` (`canvases`, `activeCanvasId`; [canvases.md](canvases.md)).
 
 ## Functional Requirements
 
 | # | Requirement |
 |---|---|
-| F1 | The top bar has a board menu. It lists the boards, each with one fact ("18 plans · 5 habits", "nothing yet"), the open one marked. The menu shows in Easy and Advanced alike, also with a single board, and follows changes by itself: a board made on the website or another device appears without a reload (owner, 2026-11-21: in Easy a board that came by sync was out of reach). |
-| F2 | **New board** asks for a name and one choice: **Start empty**, or **Copy my habits** (the open board's habits, their history at zero; plans and history are never copied). The new board opens. Names are unique. |
-| F3 | Opening a board swaps the whole app to it: the window reloads onto that board. Easy / Advanced and the layout come along to a new board; settings, style and light / dark are one for the app. |
-| F4 | **One timer at a time.** A timer left running (or paused, or on a break) keeps running in its board. In any other board a chip in the top bar says "Recording in *board* 12:40"; pressing it opens that board. Starting the Timer while another board is recording is refused, and the chip says "Stop the timer in *board* first". |
-| F5 | A board can be renamed in the menu. |
-| F6 | A board can be deleted from the menu after an in-menu confirm. The open board and the last board cannot be deleted. A deleted board's files are kept in `boards/.deleted/`. |
-| F7 | CLI: `board list [--json]`, `board new <name> [--copy-habits]`, `board switch <id\|name>`, `board rename <id\|name> <new name>`, `board delete <id\|name>`. `board show / summary / stats` still describe the open board. Every other `krnl` command works on the open board. |
-| F8 | **Migration, once.** A board file with several canvases becomes several boards. The first canvas keeps every plan, habit, the calendar, the recorded time and its own notes. Each other canvas becomes a board with its own notes, images, drawings and the links among them, and fresh, empty lists. The file as it was is copied to `board.json.before-boards-<date>` first. The app says so once ("Your canvases are now boards"). A board with one canvas simply becomes one board, silently. |
-| F9 | **A switch is not a start.** Opening another board never shows the start-up screen, What's new or Welcome back, and the AI does not say hello: the board simply appears. |
-| F10 | **Reminders from every board.** A plan with a reminder in a board that is not open still reminds, and the notification names the board. |
-| F11 | **One timer, every way to start.** F4 holds for every way a timer can start: the Timer's button, a task, the calendar, a shortcut and `krnl pomo start` (which answers with the board the timer runs in). |
-| F12 | **A tutorial.** `krnl tour start boards` (and the Orb's Tutorials list, Advanced): the name in the top bar, opening the menu, what a line shows, rename and delete, **New board** with its two ways to start, one timer at a time and reminders from every board. It is voiced like every tour. |
+| F1 | The top bar has a board menu, in every mode and on the phone. It lists the boards, each with one fact ("6 cards · 3 notes", "empty"), the open one marked. |
+| F2 | **New board** asks for a name (unique) and opens the new, empty board. |
+| F3 | Opening a board shows it at once, without a reload. The windows (Todo, Calendar, Timer, …) stay as they are: they are the same on every board. |
+| F4 | A task card or habit card made on a board is on that board (its home). A task added from the Todo list or the CLI gets its card on the board that is open. |
+| F5 | **Show a card on another board.** A card's menu has *Show on board* with the boards it is not on; the card then appears there too, at the same spot it has here (the view is the same on every board). On each board it has its own spot: moving it on one board does not move it on another. Ticking, renaming or planning it changes the one task everywhere. |
+| F6 | **Remove a card from a board.** On a board that is not its home, the card's menu has *Remove from this board*: the card goes from that board only; the task and its other cards stay. |
+| F7 | **Show here.** A task in the Todo list whose card is not on the open board has *Show card here* in its menu (More); the card appears in the middle of the view. |
+| F8 | **Wires belong to the board they are drawn on.** A wire drawn on a board shows only there, and only while both ends are on it. Wires from before this change show wherever both ends are. |
+| F9 | A board can be renamed. A board can be deleted after an in-menu confirm, except the last one. Deleting removes its notes, images, shapes, drawings and wires. Tasks and habits are never deleted with a board: a card whose home was the deleted board moves its home to another board it is shown on, else to the first board. |
+| F10 | **Older versions, once.** Boards from the separate-boards version are merged into one on first start: the open board stays as it is; each other board becomes a board with its own notes, images, drawings and wires, its task and habit cards on it, its tasks added to the shared Todo list, its habits to the shared habits (a habit with the same name joins the existing one, ticks combined), and its recorded time to the shared time log. A copy of everything as it was is kept first (`board.json.before-one-plan-<date>`, `boards/.merged-<date>/`). The app says so once. Running it twice adds nothing. |
+| F11 | CLI: `board list [--json]`, `board new <name>`, `board switch <id\|name>`, `board rename <id\|name> <new name>`, `board delete <id\|name>`; `card show <task\|habit> [board]`, `card hide <task\|habit> [board]` (board: the open one when left out). Every other command works on the shared plan; new cards and free content land on the open board. |
 
 ## Non-Functional Requirements
 
 | # | Requirement |
 |---|---|
-| NF1 | Nothing else in the app changes how it reads a board: the open board is always `board.json` and `timelog/` in the board folder. Other boards are parked in `boards/<id>/` and swapped in on switch. |
-| NF2 | A switch never leaves the folder without a `board.json`: if bringing the target in fails, the board being left is put back. |
-| NF3 | Between swapping the files and the window's reload, the window cannot save its old board over the new one. |
-| NF4 | Each worktree's `KRNL0_BOARD_DIR` holds its own boards. |
+| NF1 | One `board.json`, one `timelog/`, one timer: nothing is swapped on disk when changing boards. |
+| NF2 | A card's position on its home board stays in `position`; its spots on other boards are in `shownOn` (board id → x, y). Every reader that places nodes on the open board uses the shared helpers in `shared/canvas.ts`. |
+| NF3 | The merge (F10) never deletes a file: merged board folders are moved to `boards/.merged-<date>/`. A board folder that cannot be read is left where it was and listed. |
+| NF4 | Each worktree's `KRNL0_BOARD_DIR` holds its own boards (unchanged). |
 
 ## Use Cases
 
-- **UC-B1:** A student makes a "Uni" board with "Copy my habits", plans lectures there, and switches back to "Main" for everything else. Neither board shows the other's plans or analytics.
-- **UC-B2:** The Timer is running in "Main". The student opens "Uni": the chip shows "Recording in Main 12:40". They press it to go back and stop it.
-- **UC-B3:** The AI runs `board list`, then `board new Side project`, then `board switch Side project` from the terminal.
-- **UC-B4:** Someone with three canvases updates the app: they read the one-time notice, find all plans in the first board, and the other two boards holding their notes.
+- **UC-B1:** A student makes a "Uni" board, adds "Linear algebra lecture" there and sketches the proof around its card. "Main" has the same task in its Todo list and calendar, but not the sketch.
+- **UC-B2:** They want the lecture card on "Main" too: *Show on board → Main*. On Main they put it next to "Review chapter 3" and draw a wire between them; the wire stays on Main.
+- **UC-B3:** The AI runs `board list`, `board new Thesis`, `card show "Review chapter 3" Thesis`.
+- **UC-B4:** Someone updates from the separate-boards version with "Main" and "Uni": after the notice, both boards are there, and the Todo list holds the plans of both.
 
 ## User Stories
 
-- As a user, I want a separate board per part of my life, so that work plans and private plans never mix.
-- As a user, I want my habits to come along to a new board, so that I do not retype them.
-- As a user, I want to see that a timer is still running elsewhere, so that I never record the same hour twice.
+- As a student, I want one plan for my whole day, so that my study time and my other plans show up in the same calendar and analytics.
+- As a student, I want a board per course, so that my notes and drawings for it don't clutter my desk.
+- As a user, I want to put the same task on two boards, so that I can think about it in both places.
 
 ## Gherkin Scenarios (ATDD)
 
 ```gherkin
-Feature: Separate boards
+Feature: One plan, many boards
 
-  Scenario: F2 — a new board with my habits
-    Given the open board has the habits "Run" and "Read" with ticks
-    When I make a board "Uni" with "Copy my habits"
-    Then "Uni" has "Run" and "Read" with no ticks
-    And "Uni" has no plans
+  Scenario: F4 — a card shows where it was made
+    Given the boards "Main" and "Uni" and "Uni" is open
+    When I add the task "Lecture"
+    Then its card is on "Uni" and not on "Main"
+    And "Main"'s Todo list has "Lecture"
 
-  Scenario: F3 — switching and coming back
-    Given the boards "Main" and "Uni"
-    When I open "Uni", add a plan, and open "Main" again
-    Then "Main" is exactly as I left it, with its time log
-    And "Uni" shows 1 plan in the menu
+  Scenario: F5 — show a card on another board
+    Given the card "Lecture" on "Uni"
+    When I show it on "Main" and move it there
+    Then it is on both boards
+    And its spot on "Uni" has not changed
 
-  Scenario: F4 — one timer at a time
-    Given the Timer is running in "Main"
-    When I open "Uni"
-    Then the top bar says "Recording in Main"
-    And pressing Start in "Uni" does not start a second timer
+  Scenario: F6 — remove a card from a board
+    Given the card "Lecture" on "Uni" and shown on "Main"
+    When I remove it from "Main"
+    Then it is only on "Uni" and the task still exists
 
-  Scenario: F6 — what cannot be deleted
-    Then the open board cannot be deleted
-    And the last board cannot be deleted
+  Scenario: F8 — a wire stays where it was drawn
+    Given the cards "A" and "B" on both boards
+    When I draw a wire from "A" to "B" on "Uni"
+    Then "Uni" shows the wire and "Main" does not
 
-  Scenario: F8 — canvases become boards
-    Given a board file with the canvases "Main", "Research" and "Ideas"
-    When the app opens it for the first time
-    Then "Main" keeps every plan and habit
-    And "Research" and "Ideas" keep their own notes and have empty lists
-    And a copy of the file as it was exists beside it
-    And the notice is shown once
+  Scenario: F9 — deleting a board keeps the tasks
+    Given the card "Lecture" with its home on "Uni"
+    When I delete "Uni"
+    Then the task "Lecture" still exists and its card is on "Main"
+
+  Scenario: F10 — separate boards become one plan
+    Given the separate boards "Main" (2 tasks) and "Uni" (3 tasks, a note)
+    When the app starts for the first time
+    Then there are two boards and the Todo list has 5 tasks
+    And "Uni" has its note and its 3 cards
+    And copies of both boards as they were are kept
+    And starting again changes nothing
 ```
 
-Tests: `tests/unit/main/boards.test.ts` (storage, migration, the timer note), `tests/unit/renderer/windowFrame.test.ts` (the menu is in the top bar; the Timer checks the other boards).
+Tests: `tests/unit/shared/canvasCards.test.ts` (the card rules), `tests/unit/main/boardsMerge.test.ts` (F10), `tests/unit/sys/boardCards.test.ts` (F11).
 
 ## Known limits
 
-- Reminders fire only for plans in the open board.
-- `krnl pomo start` from the terminal does not check the other boards (the Timer window does).
-- The chip opens the board that is recording; it does not stop that timer from afar.
-- `krnl canvas …` still works inside the open board, but the app no longer offers canvases in its UI.
-- Boards in `boards/.deleted/` are not cleaned up automatically.
+- Calendar-sync settings, Timer settings and window layouts of a merged board are not merged; the open board's are kept (the copies keep the others).
+- A habit of a merged board keeps only its ticks when it joins a habit of the same name; its counts and rest days stay in the copy.
+- The website still lists boards from `boards.json`; it shows the one plan.
+- A board list pushed back by an older device can list a merged board again; the next start merges it again, which adds nothing.

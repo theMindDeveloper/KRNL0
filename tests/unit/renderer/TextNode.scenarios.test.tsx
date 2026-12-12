@@ -191,8 +191,8 @@ describe('TextNode — F6 size source-of-truth', () => {
   });
 });
 
-describe('TextNode — Decision 50: a note has no connectors', () => {
-  it('createNodeAdapter wraps TextNode without connector dots', () => {
+describe('TextNode — notes and shapes connect (owner, 2026-12-11; was Decision 50)', () => {
+  it('createNodeAdapter wraps TextNode with a connector dot on each side', () => {
     const Adapter = createNodeAdapter(TextNode);
     render(
       <Adapter
@@ -211,8 +211,8 @@ describe('TextNode — Decision 50: a note has no connectors', () => {
         }}
       />,
     );
-    expect(screen.queryByTestId('rf-handle-target-left')).toBeNull();
-    expect(screen.queryByTestId('rf-handle-source-right')).toBeNull();
+    expect(screen.queryByTestId('rf-handle-target-left')).not.toBeNull();
+    expect(screen.queryByTestId('rf-handle-source-right')).not.toBeNull();
   });
 });
 

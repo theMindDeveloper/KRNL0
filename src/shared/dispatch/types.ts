@@ -23,7 +23,10 @@ export interface AnyEdge {
   id: string;
   from: { nodeId: string; event: string };
   to: { nodeId: string; command: string };
+  args?: Record<string, unknown>;
   enabled: boolean;
+  /** Decision 74 — the board it was drawn on. */
+  canvasId?: string;
 }
 
 export interface BoardShape {

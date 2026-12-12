@@ -1,46 +1,51 @@
 // @vitest-environment jsdom
-// The board menu in Easy and Advanced alike, and a list that follows sync
-// (boards.md F1, owner 2026-11-21): a board made on the website or another
-// device must always be reachable.
+// The board menu in every mode (boards.md F1), on the boards of the one plan
+// (Decision 74): it reads the board's canvases, switches at once, and a board
+// that arrives with a reloaded board (sync, the CLI) appears by itself.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import React from 'react';
 import { BoardSwitcher } from '../../../src/renderer/components/TopBar/BoardSwitcher';
+import { useBoardStore } from '../../../src/renderer/store/boardStore';
+import type { Board } from '../../../src/shared/types';
 
-type Row = { id: string; name: string; active: boolean; plans: number; habits: number };
-const listOf = (rows: Row[]) => ({ activeId: rows.find((r) => r.active)?.id ?? '', boards: rows, recording: null, notice: null });
-const row = (id: string, name: string, active = false): Row => ({ id, name, active, plans: 0, habits: 0 });
-
-let syncCb: ((info: unknown) => void) | null = null;
-function mount(first: Row[]) {
-  let current = listOf(first);
-  const bridge = {
-    boardsList: vi.fn(async () => current),
-    onSyncStatus: vi.fn((cb: (info: unknown) => void) => { syncCb = cb; return () => { syncCb = null; }; }),
-    onBoardChanged: vi.fn(() => () => {}),
-  };
-  (window as unknown as { krnl: typeof bridge }).krnl = bridge;
-  return { bridge, set: (rows: Row[]) => { current = listOf(rows); } };
+function boardOf(canvases: Array<{ id: string; name: string }>, active: string): Board {
+  return {
+    version: 1, schemaVersion: 2, savedAt: new Date().toISOString(), viewport: { x: 0, y: 0, zoom: 1 },
+    nodes: [
+      { id: 'task-a', kind: 'todo.task', isMother: false, position: { x: 0, y: 0 }, canvasId: canvases[0]!.id, state: { text: 'A' }, config: {} },
+      { id: 'note-b', kind: 'text', isMother: false, position: { x: 0, y: 0 }, canvasId: canvases[canvases.length - 1]!.id, state: { text: 'n' }, config: {} },
+    ],
+    edges: [],
+    canvases,
+    activeCanvasId: active,
+  } as unknown as Board;
 }
 
-afterEach(() => { cleanup(); delete (window as unknown as { krnl?: unknown }).krnl; syncCb = null; });
+function mount(): void {
+  (window as unknown as { krnl: unknown }).krnl = { boardsList: vi.fn(async () => ({ activeId: 'x', boards: [], recording: null, notice: null })), boardSave: vi.fn(async () => undefined) };
+}
+
+afterEach(() => { cleanup(); delete (window as unknown as { krnl?: unknown }).krnl; useBoardStore.setState({ board: null }); });
 
 describe('the board menu everywhere', () => {
-  it('shows with a single board (Easy mode too: there is no hidden case any more)', async () => {
-    mount([row('b1', 'Board', true)]);
+  it('shows with a single board', async () => {
+    mount();
+    useBoardStore.setState({ board: boardOf([{ id: 'b1', name: 'Board' }], 'b1') });
     await act(async () => { render(<BoardSwitcher />); });
     expect(screen.getByTestId('topbar-canvas-switcher').textContent).toContain('Board');
   });
 
-  it('a board that arrives by sync appears without reloading', async () => {
-    const { set } = mount([row('b1', 'Board', true)]);
+  it('a board that arrives with a reloaded board appears, and opening one is instant', async () => {
+    mount();
+    useBoardStore.setState({ board: boardOf([{ id: 'b1', name: 'Board' }], 'b1') });
     await act(async () => { render(<BoardSwitcher />); });
-    // The desktop connects; the server's list now has its boards too, and this one was renamed there.
-    set([row('b1', 'Home', true), row('main', 'Main'), row('new', 'new')]);
-    await act(async () => { syncCb?.({ state: 'synced' }); });
+    await act(async () => { useBoardStore.setState({ board: boardOf([{ id: 'b1', name: 'Home' }, { id: 'uni', name: 'Uni' }], 'b1') }); });
     expect(screen.getByTestId('topbar-canvas-switcher').textContent).toContain('Home');
     fireEvent.click(screen.getByTestId('topbar-canvas-switcher'));
-    await act(async () => {});
-    for (const id of ['b1', 'main', 'new']) expect(screen.getByTestId(`board-item-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('board-item-b1').textContent).toContain('1 card');
+    expect(screen.getByTestId('board-item-uni').textContent).toContain('1 note');
+    fireEvent.click(screen.getByTestId('board-item-uni'));
+    expect(useBoardStore.getState().board?.activeCanvasId).toBe('uni');
   });
 });
