@@ -55,7 +55,7 @@
 .dm-card--painted .dm-moonline, .dm-card--painted .dm-moonline svg { color: rgba(236, 230, 255, .8); }
 .dm-card--painted .dm-foot { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .dm-card--painted .dm-foot__hint { color: rgba(236, 230, 255, .55); }
-.dm-card--painted .dm-cta { background: var(--dm-accent); color: #1a1238; box-shadow: 0 8px 26px color-mix(in srgb, var(--dm-accent) 35%, transparent); }
+.dm-card--painted .dm-cta { background: var(--dm-accent); color: #1a1238; box-shadow: none; } /* flat, no glow or ring (owner, 2026-12-12: "remove the shine from popup buttons") */
 .dm-card--painted .dm-cta:hover { background: color-mix(in srgb, var(--dm-accent) 85%, #fff); color: #1a1238; }
 .dm-card--painted .dm-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
