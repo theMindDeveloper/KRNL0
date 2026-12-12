@@ -55,6 +55,7 @@ Google needs an OAuth client of the owner's Google Cloud project; without one th
 | F21 | P1 | **CLI** (hard rule 8): `krnl cal link ics <url> [--name <n>] [--color <c>]` · `krnl cal link check <url> [--json]` (reads it without adding: the card's "Found" step) · `krnl cal link set <link> [--name …] [--color …] [--show\|--hide]` · `krnl cal links [--json]` (each link, where it is checked, last check, events) · `krnl cal sync [<link>]` · `krnl cal unlink <link>` · `krnl cal export [--out <file>]` · `krnl cal import <file> [--dry-run] [--json]` · `krnl cal layers linked on\|off`. |
 | F21b | P2/P4 | **CLI, accounts:** `krnl cal link apple --user <apple-id> --password <app-password>` · `krnl cal link caldav <server> --user <u> --password <p>` · `krnl cal link google` (opens the browser), each `[--calendars "Work,Family"] [--no-send]` · `krnl cal signout <account>`. In the terminal the password is on the command line (it shows in shell history); the window's card never puts it there (its own IPC call). |
 | F22 | P1 | **A tutorial.** Help › Tutorials › **Your other calendars** (`krnl tour start calendars`): add a calendar link, see its events on their layer, and (once P2 is in) link Apple and see an event made on the Calendar appear in the KRNL0 calendar. |
+| F23 | P4 | **Google Calendar data stays away from AI tools (Decision 73).** Everything KRNL0 received from the Google Calendar API (a Google calendar's name, its events' titles, places and times, and events made on Google's side in the two-way KRNL0 calendar) is shown in the KRNL0 window only. `krnl` leaves it out of everything it prints in a terminal or to the assistant: a Google calendar reads "Google calendar" with no events, a JSON record that carries a Google event is left out, and a text line about one is left out with a one-line note. The assistant beside the board runs Claude Code with only the Bash tool, allowed to run `krnl` only, refusing everything else (`dontAsk`), without the owner's own Claude settings or connectors, and denied reading any file, so it cannot open `board.json`. The Claude instructions KRNL0 ships say never to read the board file, and its Claude settings deny reading the board folder. Events made in KRNL0, iCloud and calendar-address links are not affected. |
 
 ## Non-Functional Requirements
 
@@ -87,6 +88,7 @@ Google needs an OAuth client of the owner's Google Cloud project; without one th
 | An all-day event in a read-only calendar | A chip in the ANY TIME strip (F4). All-day events in the KRNL0 calendar come in as read-only until KRNL0 has all-day events of its own. |
 | A very large external calendar (years of events) | Only a year back and a year ahead are expanded (F4). |
 | The ICS address is wrong or private | "This link no longer answers" (F19) after 3 failed checks in a row. |
+| NF10 | **Auditable isolation.** One place decides what is Google data (`src/shared/calsync/googlePrivacy.ts`) and one place applies it (`SysFacade.run`, for every command). Only the window's own `sys:run` calls set `showGoogleData`. Unit tests prove that `board show --json`, `cal links`, `cal show`, `routine list` and a Google sign-in list print no Google title, place or calendar name. |
 
 ## Use Cases
 
@@ -96,6 +98,7 @@ Google needs an OAuth client of the owner's Google Cloud project; without one th
 - **UC-C4 Laptop closed.** They have a KRNL0 server at home. With every laptop shut, they add an event on the phone website; it reaches Google Calendar through the server.
 - **UC-C5 First a laptop, then a server.** They linked Google on the laptop last month and install a KRNL0 server today. After connecting, the server keeps Google in sync, and no event appears twice.
 - **UC-C6 From the terminal.** The AI in the terminal runs `krnl cal links` to see what is linked, and `krnl cal sync` after adding an event.
+- **UC-C7 Ask the assistant about the week.** The owner signed in to Google and asks the assistant "what do I have next week?". It answers from the plans and events made in KRNL0 and says Google Calendar events are in the KRNL0 Calendar but not shared with it. Google's events never leave the computer for an AI service.
 
 ## User Stories
 
@@ -197,6 +200,33 @@ Feature: CLI (F21)
     Given an Apple link and a calendar link "Work"
     When I run krnl cal links
     Then it prints both with their runner, last check and state
+```
+
+```gherkin
+Feature: Google Calendar data stays away from AI tools (F23)
+  Scenario: The full board read leaves Google events out
+    Given a Google calendar "Family" with the event "Dentist" on Monday at 15:00
+    When the assistant runs krnl board show --json
+    Then the output has no "Dentist" and no "Family"
+    And the Google calendar has no events in it
+
+  Scenario: A line about a Google event is left out
+    Given an event "Standup" made in Google Calendar in the KRNL0 calendar
+    When I run krnl cal show in the terminal
+    Then no line names "Standup"
+    And a note says lines from Google Calendar are not shown
+
+  Scenario: Calendar names from a Google sign-in are hidden
+    When the terminal runs krnl cal link google and Google lists "Work" and "Family"
+    Then the output says "Google calendar" instead of "Work" and "Family"
+
+  Scenario: The window still shows everything
+    When the Calendar's Other calendars card runs krnl cal links
+    Then it shows "Family" and its events
+
+  Scenario: The assistant cannot open the board file
+    When the assistant beside the board runs a question
+    Then Claude Code starts with only the Bash tool, allowed to run krnl only
 ```
 
 ## Later: the KRNL0 server runs calendars (P3, a future update)

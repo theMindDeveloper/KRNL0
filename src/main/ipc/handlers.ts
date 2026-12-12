@@ -209,6 +209,8 @@ export async function runSys(argv: string[]): Promise<{ ok: boolean; message: st
   const facade = new SysFacade({
     ...(sync ? { sync } : {}),
     ...(calendars ? { calendars } : {}),
+    // Decision 73: the window's own calls (and the app's own coach actions) show Google calendar data (the window shows it anyway).
+    showGoogleData: true,
     boardPath: BOARD_PATH,
     hasOpenRenderer,
     onBoardChanged: notifyBoardChanged,

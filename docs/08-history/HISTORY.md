@@ -4264,3 +4264,15 @@ Typecheck clean; all tests pass (354 files).
 - Checked with the fake source in the preview: an overflow walk (device card, the three setup steps, Now live) at 540x700, 430x474, 430x300 and 900x620, each in dark and light, plus screenshots; a dropped link (falls back to Google's reading, then live again); one window render in 20 s while 20 readings came in. In the Electron dev app over CDP: pick, live, close the setup, session, pause, and a real Bluetooth scan through the app's own chooser. A bare scan on the owner's laptop found "Google Fitbit Air" and a no-click connect request worked. Not tested: a full session with the real watch (Share heart rate was off), pairing on Windows, phone and laptop at once, battery cost. The Health tour's new step was not played in the app.
 - Known, not fixed here: the device card already scrolled about 70 px at 430x300; with the Live heart rate line it scrolls about 104 px.
 - Small fix on the way: the live chart's effort words are dropped in plots under 130 px high (they overlapped at 430x300).
+
+## [2026-12-10] — Google Calendar data never reaches an AI tool (Decision 73)
+
+**Type:** Feature (privacy)
+**PRs/Commits:** branch `TMD/google-oauth-verification-384930`
+**Files changed:** `src/shared/calsync/googlePrivacy.ts` (new), `src/sys/SysFacade.ts`, `src/main/ipc/handlers.ts`, `src/main/assistant/askClaude.ts`, `claude/CLAUDE.md`, `claude/.claude/settings.json` (new), `.gitignore`, `electron-builder.json`, `tests/unit/main/googlePrivacy.test.ts` (new), `docs/03-architecture/decisions.md`, `docs/06-requirements/calendar-sync.md`
+
+**Summary:**
+- Google's OAuth review asked whether Google user data reaches AI services that may train on it. `krnl board show --json` printed Google events, and the assistant could open `board.json` with Claude Code's file tools.
+- `SysFacade.run` now leaves Google data out of every command's reply outside the window: a Google calendar reads "Google calendar" with no events, a record or line about a Google event is left out (with a one-line note), and names a Google sign-in lists are hidden. Events made in KRNL0, iCloud and address links are unchanged. The window's own `sys:run` still shows everything.
+- The assistant beside the board starts Claude Code with only Bash limited to `krnl`, `dontAsk`, KRNL0's own settings only, no MCP servers and no file reads (a live check showed the owner's "auto" mode and connectors otherwise let it `cat board.json`). The shipped Claude instructions say never to read board files, and `claude/.claude/settings.json` denies reading the board folder.
+- Requirement F23 / NF10 / UC-C7 with Gherkin scenarios; Decision 73. Website privacy page updated in krnl0-website PR #25 (merge after the release).

@@ -36,14 +36,16 @@ You receive a voice transcript (or typed message) from a TerminalNode on the can
 ~/Documents/krnl0/board.json                  (macOS, Linux)
 %USERPROFILE%\Documents\krnl0\board.json     (Windows)
 ```
-**Never write to it directly** — always use `krnl`. To **read** state, prefer the CLI over reading the file:
+**Never write to it, and never open it or its backups directly** — always use `krnl`. To **read** state, use the CLI:
 - `krnl info --json` — quickest "where am I?" snapshot for AI
 - `krnl board show --json` — full board as bare JSON
 - `krnl node list --json`, `krnl node read <ref> --json` — per-node detail
 - `krnl todo list --json`, `krnl task list --json`, `krnl habit list --json`, `krnl edge list --json` — focused reads
 - `krnl frame list --json`, `krnl analytics show --json`, `krnl theme show --json` — recently added
 
-Every read command supports `--json` (bare JSON to stdout, no banner). Falling back to reading `board.json` directly is fine when the CLI can't express what you need, but the CLI is the supported surface and stays in sync with the canvas.
+Every read command supports `--json` (bare JSON to stdout, no banner). The CLI is the only supported way to read the board: it stays in sync with the canvas.
+
+**Google Calendar events are private (Decision 73).** Events from the user's Google calendars, and their calendar names, are shown in the KRNL0 window only. `krnl` leaves them out of everything it prints (a Google calendar shows as "Google calendar" with no events, and a line about a Google event is left out with a short note). Never try to get them another way (reading `board.json`, its backups or `krnl board save` copies). If the user asks about them, say they are visible in KRNL0's Calendar but not shared with the assistant. Events the user made in KRNL0 are not affected.
 
 **The mutation surface — the `krnl` CLI:**
 ```
@@ -529,6 +531,7 @@ krnl analytics days --range 1 --json          # today's counts
 6. **The CLI is the source of truth for what's possible.** If `krnl help` doesn't mention a feature, it doesn't exist yet — don't promise it.
 7. **Exit 2 means the window must be open.** Tell the user, don't loop retrying.
 8. **A damaged board.json blocks every change** (the command says so). Ask the user to make any change in the KRNL0 window, which writes the board back, then try again.
+9. **Never read `board.json`, its backups or copies directly.** Google Calendar data on the board is kept from AI tools (Decision 73); `krnl` is the only way you read the board.
 
 ---
 

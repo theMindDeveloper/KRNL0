@@ -1,7 +1,8 @@
 import { dirname } from 'path';
 import { SysParser } from './parser';
 import type { SysCommand } from './parser';
-import { boardFileIsCorrupt, loadBoardFrom } from '../main/persistence/board';
+import { boardFileIsCorrupt, loadBoardFrom, readBoardText } from '../main/persistence/board';
+import { googleDataOf, hasGoogleData, hideGoogleInText, hideGoogleInValue, mergeGoogleData, noteGoogleCalendarNames } from '../shared/calsync/googlePrivacy';
 import * as windowCmd from './commands/window';
 import { logBoardChange, appendTimeLog } from '../main/persistence/timelog';
 import { TOURS } from '../renderer/components/Tour/tours';
@@ -110,6 +111,12 @@ export interface SysFacadeDeps {
   health?: HealthPort;
   /** The command came from an AI assistant (bin/krnl.js caller); health reads need the user's OK. */
   byAssistant?: boolean;
+  /**
+   * Decision 73: Google Calendar data is left out of what commands print,
+   * because a terminal or an assistant may pass it to an AI service. Only the
+   * KRNL0 window's own calls (sys:run) set this: the window shows everything.
+   */
+  showGoogleData?: boolean;
   /** Decision 37: the floating pocket timer (main only; absent in tests / headless). */
   pocket?: PocketPort;
   /** Decision 38: launch info and app prefs (main only; absent in tests / headless). */
@@ -153,6 +160,8 @@ function readVersion(): string {
 export class SysFacade {
   private readonly deps: SysFacadeDeps;
   private readonly version: string;
+  /** Decision 73: names of Google calendars listed during this run (they are not on the board yet). */
+  private readonly listedGoogleNames: string[] = [];
 
   constructor(deps?: Partial<SysFacadeDeps>) {
     this.deps = {
@@ -163,7 +172,9 @@ export class SysFacade {
       ...(deps?.viewSize ? { viewSize: deps.viewSize } : {}),
       ...(deps?.updater ? { updater: deps.updater } : {}),
       ...(deps?.sync ? { sync: deps.sync } : {}),
-      ...(deps?.calendars ? { calendars: deps.calendars } : {}),
+      // Decision 73: outside the window, the Google calendar names a sign-in lists are noted (and hidden).
+      ...(deps?.calendars ? { calendars: deps.showGoogleData ? deps.calendars : noteGoogleCalendarNames(deps.calendars, this.listedGoogleNames) } : {}),
+      ...(deps?.showGoogleData ? { showGoogleData: true } : {}),
       ...(deps?.health ? { health: deps.health } : {}),
       ...(deps?.byAssistant ? { byAssistant: true } : {}),
       ...(deps?.pocket ? { pocket: deps.pocket } : {}),
@@ -226,6 +237,36 @@ export class SysFacade {
    * synchronously, so a renderer save cannot slip in between.
    */
   async run(argv: string[]): Promise<SysResult> {
+    if (this.deps.showGoogleData) return this.runChecked(argv);
+    // Decision 73: the Google data the board held before (a removed Google
+    // calendar or event is named in the reply) and after, plus the names of the
+    // Google calendars a sign-in listed. The board is only read here, never
+    // recovered or written (that stays the command's own business).
+    this.listedGoogleNames.length = 0;
+    const before = googleDataOf(this.rawBoard());
+    const result = await this.runChecked(argv);
+    const g = mergeGoogleData(before, googleDataOf(this.rawBoard(), this.listedGoogleNames));
+    if (!hasGoogleData(g)) return result;
+    // Help and the version print no board data (and a Google event called "Calendar" must not hide help lines).
+    if (argv[0] === 'help' || argv[0] === 'version' || argv.includes('--help')) return result;
+    const opts = { names: argv[0] === 'cal' };
+    const out: SysResult = { ok: result.ok };
+    if (result.message !== undefined) out.message = hideGoogleInText(result.message, g, opts);
+    if (result.data !== undefined) out.data = hideGoogleInValue(result.data, g, opts);
+    return out;
+  }
+
+  /** The board file as it is on disk, without migrating or recovering it; undefined when it cannot be read. */
+  private rawBoard(): unknown {
+    try {
+      const text = readBoardText(this.deps.boardPath);
+      return text === null ? undefined : (JSON.parse(text) as unknown);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async runChecked(argv: string[]): Promise<SysResult> {
     // A damaged board.json is never written over by a command with an empty
     // board. With the window open, the window rewrites it from its own (newest)
     // copy; without one, the command recovers it exactly as the app would
