@@ -439,6 +439,14 @@ export function installPreviewBridge(): void {
     healthGcloudSetup: async () => { await new Promise((r) => setTimeout(r, 1200)); return { ok: true, message: 'Made the project krnl0-health-3f9a and turned on the Google Health API.', project: 'krnl0-health-3f9a' }; },
     healthOpenConsole: noop,
     healthAssistantConsent: async () => true,
+    // health-server-sync F21: the server's Google Health sync (?server=off|on|needs|none in the address)
+    healthServer: async (op: 'status' | 'on' | 'off') => {
+      const mode = new URLSearchParams(location.search).get('server') ?? 'off';
+      if (mode === 'none') return { ok: true, message: '', data: { server: null } };
+      const signedIn = op === 'on' ? true : op === 'off' ? false : mode === 'on';
+      const server = { on: true, engineProblem: null, signedIn: mode === 'needs' ? false : signedIn, mode: signedIn ? 'shared' : null, needsSignIn: mode === 'needs', lastRunAt: signedIn ? new Date(Date.now() - 4 * 60_000).toISOString() : null, ok: signedIn ? true : null, message: null, sessionUntil: null, nextRunAt: null, running: false };
+      return { ok: true, message: op === 'on' ? 'Your KRNL0 server now syncs Google Health, also while this computer is off.' : op === 'off' ? 'Your KRNL0 server no longer syncs Google Health; this computer does.' : '', data: { server } };
+    },
     onHealthChanged: () => () => {},
     healthLive: async (op: string, arg?: unknown) => {
       const ctl = liveCtl();

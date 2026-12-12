@@ -822,7 +822,7 @@
 .hw-root .hw-card { justify-self: center; align-self: center; width: min(360px, 100%); max-width: 100%; max-height: 100%; min-width: 0; box-sizing: border-box; }
 .hw-card .hw-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; }
 .hw-card .hw-line > .hw-i { flex: none; width: 22px; }
-.hw-card .hw-line > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.hw-card .hw-line > span:nth-child(2) { flex: 1 1 8em; min-width: 0; } /* a long subtitle wraps beside its icon, never drops below it */
 .hw-card .hw-line > :nth-child(n + 3) { margin-left: auto; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .hw-card .hw-lv { min-width: 0; max-width: 100%; }
 .hw-mid { display: inline-flex; min-width: 0; max-width: 100%; white-space: nowrap; }
