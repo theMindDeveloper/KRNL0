@@ -183,6 +183,8 @@ export interface DataHost {
   dropBefore(at: string): string[];
   /** True while the local copy must not travel (demo data): sync leaves data documents alone. */
   paused?(): boolean;
+  /** False for a document this device does not keep (the website keeps only recent days). Default: every one. */
+  wants?(name: string): boolean;
 }
 
 /** What this device last agreed with the server about a data document: the revision and the local file's version then. */

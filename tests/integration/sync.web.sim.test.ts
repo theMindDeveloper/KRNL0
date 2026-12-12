@@ -29,6 +29,11 @@ import { WebHost } from '../../src/web/sync/host';
 import { WebSyncStore } from '../../src/web/sync/store';
 import { WebTransport } from '../../src/web/sync/transport';
 import { createWebBridge } from '../../src/web/bridge';
+import { HealthStore } from '../../src/main/health/store';
+import { CoachStore } from '../../src/main/coach/store';
+import { MINUTES_PER_DAY, type MinuteDay } from '../../src/shared/health/types';
+import type { HealthWindowData } from '../../src/shared/health/window';
+import type { CoachOutput } from '../../src/shared/coach';
 
 const SERVER_DIR = process.env.KRNL0_SERVER_DIR ?? resolve(__dirname, '..', '..', '..', 'krnl0-server');
 const SERVER_BIN = join(SERVER_DIR, 'bin', 'krnl0.js');
@@ -299,6 +304,41 @@ describe.skipIf(!available)('web app + desktop sync against the real server (NF7
     while (!done() && Date.now() < until) { await phone.engine.syncNow(); await sleep(200); }
     expect(readTimeLog(desk.dir).filter((e) => e.id === fromWeb.id)).toHaveLength(1);
     for (const b of [web, phone]) expect(b.host.timelogAll('main').filter((e) => (e as { id: string }).id === fromDesk)).toHaveLength(1);
+  }, 60_000);
+
+  it('health from the desktop shows in both browsers, read only; old days stay off the browser (Decision 77 phase B)', async () => {
+    const [desk] = desks as [Desk];
+    const [web, phone] = browsers as [Browser, Browser];
+    const hs = new HealthStore(join(desk.dir, 'health'));
+    const blank = (): Array<number | null> => new Array<number | null>(MINUTES_PER_DAY).fill(null);
+    const dayOf = (date: string): MinuteDay => { const d: MinuteDay = { v: 1, date, hr: blank(), hrMin: blank(), hrMax: blank(), hrN: blank(), steps: blank(), hrv: blank() }; d.hr[600] = 66; d.hrMin[600] = 66; d.hrMax[600] = 66; d.hrN[600] = 3; return d; };
+    const today = new Date().toISOString().slice(0, 10);
+    const old = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10);
+    hs.writeDay(dayOf(today));
+    hs.writeDay(dayOf(old));
+    hs.mergeDaily({ [today]: { restingHr: 58 } });
+    hs.patchState({ connected: true, account: 'me@example.com', lastSyncAt: new Date().toISOString(), devices: [{ id: 'd1', model: 'Fitbit Air', battery: 77 }] });
+    const coach = new CoachStore(join(desk.dir, 'coach'));
+    coach.append([{ type: 'coach', on: true }]);
+    const logLines = coach.read().length;
+    const until = Date.now() + 30_000;
+    const has = (b: Browser): boolean => b.host.data.day(today) !== null && Object.keys(b.host.data.daily().days).length === 1 && b.host.data.state().devices?.[0]?.battery === 77 && b.host.data.coachLog('main').length >= 1;
+    while (!(has(web) && has(phone)) && Date.now() < until) await sleep(150);
+    for (const b of [web, phone]) {
+      expect(has(b)).toBe(true);
+      expect(b.host.data.day(old)).toBeNull();
+      const d = await b.bridge.healthData(today, 30) as HealthWindowData;
+      expect(d.state.connected).toBe(true);
+      expect(d.state.account).toBeUndefined();
+      expect(d.storedDays).toBe(1);
+      expect(d.report.days.length).toBe(30);
+      const c = await b.bridge.coachGet('open') as CoachOutput;
+      expect(c.due).toEqual([]);
+    }
+    // The website did nothing the coach would count, and wrote nothing back.
+    await sleep(1500);
+    expect(coach.read().length).toBe(logLines);
+    expect(hs.listDays().sort()).toEqual([old, today].sort());
   }, 60_000);
 
   it('a picture added in the web app arrives on the desktop', async () => {

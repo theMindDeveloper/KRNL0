@@ -4366,3 +4366,14 @@ Typecheck clean; all tests pass (354 files).
 - Forget on one computer purges the server's copies, their history and backups (krnl0-server S16) and leaves a marker; other computers remove every minute from before it (by the minute's own time), the nights up to that day and the coach's health words, also one that was offline at the time, and keep what came after. A delete alone never removes data on a device; forgetting demo data stays local; another Google account is forgotten everywhere. Demo data never travels; a lost or damaged file is fetched back or skipped, never deleted on the server.
 - Older apps are kept out: the desktop asks for health notices at hello (`features: ["data"]`), the server announces health documents only to such apps and refuses a delete without purge, so an app before this feature can neither see nor delete them.
 - `krnl sync status` says how much of health is on the server or waiting. Tested against the real server process: a year on one laptop reaching another, a two-laptop session through a server crash, and a forget with one laptop offline.
+
+## [2026-12-12] — Health on the website (Decision 77, phase B)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; not merged yet
+**Files changed:** `src/shared/health/windowData.ts` (new, from `main/health/report.ts`), `src/shared/coach/input.ts` (new, from `main/coach/load.ts`), `src/shared/health/mirror.ts` (forget trimming helpers), `src/shared/sync/{engine,types}.ts` (`wants`), `src/web/{health.ts (new),bridge.ts}`, `src/web/sync/{data.ts (new),host,store,transport}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useCoach.ts}`, docs (health-server-sync F15–F19, Decision 77), tests (`web/healthWindow.web`, integration `sync.web.sim` health case)
+
+**Summary:**
+- The website shows Health (Now, Today, Patterns, Coach) from the data the computers synced, kept in the browser's own copy; the desktop and the website build the window with the same code, so the numbers agree.
+- Read only: no Google sign-in, sync button, device card or live heart rate on the website, and the coach does and logs nothing there. With nothing synced yet it says where the data comes from.
+- The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers.

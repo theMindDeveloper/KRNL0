@@ -6,23 +6,28 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, join } from 'path';
 import { HealthStore, healthDirOf } from './store';
 import { queryTimeLog } from '../persistence/timelog';
-import { foldTimeLog } from '../../shared/timelog';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
-import { BASELINE_DAYS, buildHealthReport, type HealthReport } from '../../shared/health/engine';
-import { workSpansOf } from '../../shared/health/spans';
-import { makeTagOrNull, tagCompletionsOf } from '../../shared/tags/resolver';
+import type { HealthReport } from '../../shared/health/engine';
 import { loadBoardFrom } from '../persistence/board';
-import { utcDateOf } from '../../shared/health/minutes';
-import { buildDayDetail } from '../../shared/health/dayDetail';
-import { pulseOf } from '../../shared/health/pulse';
-import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
-import { DAY_MS, type WorkSpan } from '../../shared/health/types';
+import { LIVE_ID } from '../../shared/health/meaning';
+import type { WorkSpan } from '../../shared/health/types';
 import type { HealthDayDetail, HealthWindowData, LiveSpanInput } from '../../shared/health/window';
+import { buildWindowData, dayDetailFrom, liveSpanOf, loadReportFrom, localStart, spansFrom, type HealthSource } from '../../shared/health/windowData';
 
-export const localStart = (ymd: string): number => {
-  const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
-  return new Date(y, m - 1, d).getTime();
-};
+export { liveSpanOf, localStart };
+
+/** The desktop's health files and time log as a source for the shared builder (Decision 77 phase B). */
+export function fileHealthSource(boardPath: string, store = new HealthStore(healthDirOf(boardPath))): HealthSource {
+  return {
+    readDays: (from, to) => store.readDays(from, to),
+    readDaily: () => store.readDaily(),
+    readState: () => store.readState(),
+    listDays: () => store.listDays(),
+    readDemoSpans: () => store.readDemoSpans(),
+    timeLog: (from, to) => queryTimeLog(dirname(boardPath), from, to),
+    board: () => { try { return loadBoardFrom(boardPath) as unknown as Record<string, unknown>; } catch { return null; } },
+  };
+}
 
 export interface LoadedReport {
   store: HealthStore;
@@ -32,26 +37,12 @@ export interface LoadedReport {
 
 /** Work spans from the time log (plus demo sessions while demo data is shown). */
 export function spansFor(boardPath: string, store: HealthStore, from: string, to: string): WorkSpan[] {
-  let spans: WorkSpan[] = [];
-  try {
-    spans = workSpansOf(foldTimeLog(queryTimeLog(dirname(boardPath), from, to), { fromYMD: from, toYMD: to }).spans);
-  } catch { /* no log yet */ }
-  // one tag rule with Analytics, the coach and the running timer (audit)
-  try {
-    const board = loadBoardFrom(boardPath) as unknown as Record<string, unknown>;
-    const tagOf = makeTagOrNull((Array.isArray(board['nodes']) ? board['nodes'] : []) as Array<Record<string, unknown>>, tagCompletionsOf(board));
-    spans = spans.map((s) => ({ ...s, tag: tagOf(s.taskId, s.label, s.tag) }));
-  } catch { /* the stored tags stay */ }
-  if (store.readState().demo) spans = [...spans, ...store.readDemoSpans()].sort((a, b) => a.start - b.start);
-  return spans;
+  return spansFrom(fileHealthSource(boardPath, store), from, to);
 }
 
 export function loadHealthReport(boardPath: string, from: string, to: string, now = Date.now(), extra: readonly WorkSpan[] = []): LoadedReport {
   const store = new HealthStore(healthDirOf(boardPath));
-  const winFrom = addDaysYMD(from, -BASELINE_DAYS - 1);
-  const days = store.readDays(utcDateOf(localStart(winFrom) - DAY_MS), utcDateOf(localStart(to) + 2 * DAY_MS));
-  const spans = [...spansFor(boardPath, store, winFrom, to), ...extra];
-  const report = buildHealthReport({ days, daily: store.readDaily(), spans, from, to, now });
+  const { report, spans } = loadReportFrom(fileHealthSource(boardPath, store), from, to, now, extra);
   return { store, report, spans };
 }
 
@@ -68,53 +59,16 @@ export function findClientFile(dir: string, sinceMs = 0): string | null {
 
 export type { HealthDayDetail, HealthWindowData };
 
-export function healthDayDetail(_boardPath: string, date: string, loaded: LoadedReport, now = Date.now()): HealthDayDetail {
-  const { store, report, spans } = loaded;
-  const a = localStart(date);
-  return buildDayDetail({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(a + 2 * DAY_MS)), daily: store.readDaily(), spans, report, date, now });
+export function healthDayDetail(boardPath: string, date: string, loaded: LoadedReport, now = Date.now()): HealthDayDetail {
+  const src = fileHealthSource(boardPath, loaded.store);
+  return dayDetailFrom(src, date, { report: loaded.report, spans: loaded.spans, daily: loaded.store.readDaily() }, now);
 }
 
-/**
- * The running timer as a span up to now. F70: it never covers work the time
- * log already has (an older window sent the whole block's start after a
- * pause, so the logged piece was counted twice): it starts after the newest
- * logged work span that ended inside it.
- */
-export function liveSpanOf(live: LiveSpanInput | null, logged: readonly WorkSpan[], now: number): WorkSpan | null {
-  // F75: a timer left running stays a running session (Now asks "Still working?"), up to a week
-  if (!live || !(live.start < now) || now - live.start >= 7 * 86_400_000) return null;
-  let start = live.start;
-  for (const s of logged) if (s.kind === 'work' && s.end > start && s.end <= now) start = s.end;
-  if (!(start < now)) return null;
-  return { id: LIVE_ID, taskId: live.taskId, label: live.label, tag: live.tag, kind: 'work', start, end: now };
-}
-
-/** Everything the Health window needs in one call. */
+/** Everything the Health window needs in one call (the shared builder, from this computer's files). */
 export function healthWindowData(boardPath: string, opts: { date: string; rangeDays: number; live?: LiveSpanInput | null }, now = Date.now()): HealthWindowData {
-  const today = localYMD(new Date(now));
-  const to = opts.date > today ? today : opts.date;
-  const from = addDaysYMD(today, -(Math.max(14, opts.rangeDays) - 1));
-  // the running timer is scored like any session, up to now (LIVE_ID marks it)
-  const loadFrom = from < addDaysYMD(to, -13) ? from : addDaysYMD(to, -13);
-  const live = liveSpanOf(opts.live ?? null, spansFor(boardPath, new HealthStore(healthDirOf(boardPath)), addDaysYMD(today, -1), today), now);
-  const loaded = loadHealthReport(boardPath, loadFrom, today, now, live ? [live] : []);
-  try { writeSummaries(boardPath, loaded.report.sessions, loadFrom, today); } catch { /* the coach does without */ }
-  const daily = loaded.store.readDaily().days;
-  const stages: HealthWindowData['stages'] = {};
-  for (const d of loaded.report.days) {
-    const sl = daily[d.date]?.sleep;
-    stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null };
-  }
-  return {
-    state: loaded.store.readState(),
-    storedDays: loaded.store.listDays().length,
-    report: loaded.report,
-    day: healthDayDetail(boardPath, to, loaded, now),
-    meaning: meaningOf(loaded.report, to, now, loaded.store.readDaily(), loaded.spans),
-    stages,
-    // the newest heart rate Google has (F51): today's and yesterday's minutes, by UTC day
-    pulse: pulseOf(loaded.store.readDays(utcDateOf(now - DAY_MS), utcDateOf(now)), loaded.report.baseline, now),
-  };
+  const { data, loaded, from, to } = buildWindowData(fileHealthSource(boardPath), opts, now);
+  try { writeSummaries(boardPath, loaded.report.sessions, from, to); } catch { /* the coach does without */ }
+  return data;
 }
 
 /**

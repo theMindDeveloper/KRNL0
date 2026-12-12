@@ -299,7 +299,7 @@ export class SyncEngine {
   private onNotice(n: Notice): void {
     if (n.by !== null && n.by === this.connectionId) return; // our own write (NF4)
     if (n.kind === 'doc' && isDataDoc(n.name)) {
-      if (!this.syncsData()) return;
+      if (!this.syncsData() || this.host.data!.wants?.(n.name) === false) return;
       const agreed = this.store.dataAgreed?.(n.name) ?? null;
       if (agreed && agreed.rev >= n.rev) return;
       void this.enqueue('data', () => this.reconcileData(n.name, { rev: n.rev, deleted: n.deleted }));
@@ -616,7 +616,7 @@ export class SyncEngine {
     };
     await this.reconcileData(HEALTH_FORGOTTEN, hintOf(HEALTH_FORGOTTEN));
     this.applyForget();
-    const names = [...new Set([...remote.keys(), ...data.list()])].filter((n) => n !== HEALTH_FORGOTTEN).sort(dataDocOrder);
+    const names = [...new Set([...remote.keys(), ...data.list()])].filter((n) => n !== HEALTH_FORGOTTEN && data.wants?.(n) !== false).sort(dataDocOrder);
     for (const name of names) {
       if (!this.connected) return;
       await this.reconcileDataSafely(name, hintOf(name));

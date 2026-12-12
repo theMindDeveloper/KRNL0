@@ -292,7 +292,8 @@ export class WebTransport implements SyncTransport {
         }
       };
       sock.onopen = () => {
-        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'web', version: this.opts.appVersion }));
+        // Decision 77 / krnl0-server S16: this website keeps health and coach documents for its Health window.
+        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'web', version: this.opts.appVersion, features: ['data'] }));
       };
       sock.onmessage = (ev: MessageEvent) => {
         let msg: Record<string, unknown>;

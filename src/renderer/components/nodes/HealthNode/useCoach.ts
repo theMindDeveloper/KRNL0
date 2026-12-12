@@ -32,7 +32,7 @@ export function useCoach(live: LiveSpanInput | null, inView = false): CoachState
     return () => { off?.(); clearInterval(t); };
   }, [api, reload]);
   const act = useCallback(async (argv: string[]) => {
-    const r = api?.sysRun ? await api.sysRun(argv).catch((e: unknown) => ({ ok: false, message: String(e) })) : { ok: false, message: 'The coach runs in the KRNL0 desktop app.' };
+    const r = api?.sysRun ? await api.sysRun(argv).catch((e: unknown) => ({ ok: false, message: String(e) })) : { ok: false, message: 'Answer the coach in the KRNL0 desktop app: it does what you choose there.' };
     reload();
     return r;
   }, [api, reload]);

@@ -278,6 +278,34 @@ export function mergeCoachMonths(a: CoachMonthDoc, b: CoachMonthDoc, forgottenAt
   return { v: 1, events };
 }
 
+// ── A forget seen from another device (F9) ────────────────────────────────
+
+/** The day without its minutes before `atMs` (by the minute's own UTC time); null when nothing is left. */
+export function trimDayBefore(day: MinuteDay, atMs: number): MinuteDay | null {
+  const dayStart = Date.parse(`${day.date}T00:00:00Z`);
+  if (!Number.isFinite(dayStart)) return null;
+  const cut = Math.floor((atMs - dayStart) / 60_000);
+  if (cut <= 0) return day;
+  if (cut >= MINUTES_PER_DAY) return null;
+  const out = JSON.parse(JSON.stringify(day)) as unknown as Obj;
+  let any = false;
+  for (const k of ARRAYS) {
+    const a = out[k];
+    if (!Array.isArray(a)) continue;
+    for (let i = 0; i < a.length; i++) {
+      if (i < cut) a[i] = null;
+      else if (k === 'hr' && a[i] !== null) any = true;
+    }
+  }
+  return any ? (out as unknown as MinuteDay) : null;
+}
+
+/** Nights after the forget's day only (the earlier ones ended before it). */
+export function trimDailyBefore(daily: DailyFile, atMs: number): DailyFile {
+  const forgetDay = new Date(atMs).toISOString().slice(0, 10);
+  return { v: 1, days: Object.fromEntries(Object.entries(isObj(daily.days) ? daily.days : {}).filter(([date]) => date > forgetDay)) };
+}
+
 // ── One entry point for the sync engine ───────────────────────────────────
 
 /** Merges two copies of a data document; null when the name is not one. */

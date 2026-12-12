@@ -37,6 +37,7 @@ import { useLiveHr } from '../../../store/healthLive';
 import type { BaselineSummary } from '../../../../shared/health/engine';
 import type { LiveSession, UsualPoint } from '../../../../shared/health/meaning';
 import { syncCost } from '../../../../shared/health/digest';
+import { IS_WEB } from '../../../platform';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onConfirmRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
@@ -285,7 +286,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const header = (
     <div className="krnl-node-header kw-head hw-head">
       {/* (the web build has no device to show: the watch is a plain mark there, F83) */}
-      {(view === 'now' && !offline) || plain || unavailable
+      {(view === 'now' && !offline) || plain || unavailable || IS_WEB
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
             title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
@@ -304,7 +305,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           ))}
         </span>
       )}
-      {connected && (
+      {connected && !IS_WEB && (
         <>
           <span className="hw-synctext" aria-live="polite">{syncWords}</span>
           <button type="button" className="kw-btn nodrag hw-syncbtn" data-sync={syncLook} title={syncTitle} aria-label={sync?.running ? 'Syncing' : 'Sync now'} aria-busy={!!sync?.running} onClick={(e) => { stop(e); startSync(); }} onMouseDown={stop}>
@@ -314,7 +315,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       )}
       {inSetup || inLiveSetup
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
-        : !plain && !unavailable && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
+        : !plain && !unavailable && !IS_WEB && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
         <HIcon name="sliders" size={15} />
       </button>}
     </div>
@@ -344,6 +345,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     body = <SetupWizard state={setup} set={setSetup} onNote={setNote} />;
   } else if (inLiveSetup && liveSetup !== null) {
     body = <LiveSetup step={liveSetup} set={setLiveSetup} onNote={setNote} baseline={baseline} />;
+  } else if (offline && IS_WEB) {
+    // Decision 77 phase B: the website shows what a computer synced; Google is connected in the desktop app.
+    body = <div className="hw-body hw-v-off" data-testid="health-web-empty"><p className="hw-empty">Your heart rate, nights and sessions show here once KRNL0 on your computer is connected to Google Health and syncs with this server.</p></div>;
   } else if (offline) {
     body = <SetupIntro stage={state.stage} />;
     foot = (

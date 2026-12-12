@@ -10,8 +10,8 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 
 | Phase | What | State |
 |---|---|---|
-| A | Health days, nights, watch status and the coach's log are mirrored through the server between desktops (this doc, F1–F14) | building |
-| B | The website shows Health (Today, Patterns, Coach) from the mirrored data | next |
+| A | Health days, nights, watch status and the coach's log are mirrored through the server between desktops (this doc, F1–F14) | built |
+| B | The website shows Health (Now, Today, Patterns, Coach) from the mirrored data (F15–F19) | built |
 | C | The server syncs Google Health by itself while every computer is off; computers send session hints so it syncs faster during a session | after B, needs krnl0-server Decision S16 part 2 |
 
 ## Functional Requirements
@@ -31,6 +31,11 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 | F11 | **Boards.** Health documents are the person's and do not change with the open board. The coach's documents follow their board id: switching boards changes nothing on the server; a board deleted elsewhere keeps its coach folder aside with the board (F7 of server-sync). |
 | F12 | **Older servers and apps.** An app before this feature never hears of health documents (the server announces them only to apps whose hello asks for `data`) and cannot delete them (a delete without purge is refused, krnl0-server S16); its catch-up syncs only `boards` and `board:` names. A server without krnl0-server S16 ignores `purge=1` and `X-KRNL0-History`: forget still deletes the documents, but its history and older backups keep them until they expire (`backupsKept` days); the owner can run `krnl0 purge health:*` on the server. |
 | F13 | **CLI.** `krnl sync status` adds a line: "health: N days, nights and coach months on the server" or "health: N changes waiting to be sent". `krnl sync retry` sends and fetches everything now, health included; every minute the app also compares its health files with what was sent, so writes from the `krnl` CLI in another process go up by themselves. |
+| F15 | **Health on the website.** The website keeps the synced health and coach documents in the browser's own copy (IndexedDB, wiped at log out) and draws the Health window from them with the desktop's own builders (`shared/health/windowData.ts`, `shared/coach/input.ts`), so both show the same numbers for the same data. Now, Today, Patterns and Coach work; the watch shows as a plain mark. |
+| F16 | **Read only on the website.** No Google sign-in, no sync button, no device card and no live heart rate there: a computer does those. The coach's answer is shown but nothing is done or logged from the website (its due work and "shown" events belong to a computer); answering a suggestion says to answer it in the desktop app. |
+| F17 | **Nothing synced yet.** With no health data on the server the website says: "Your heart rate, nights and sessions show here once KRNL0 on your computer is connected to Google Health and syncs with this server." No setup buttons. |
+| F18 | **Recent days only in the browser.** The website keeps the last 150 days of minutes (Patterns' 90 days and their baseline); older days are not fetched and are dropped from the browser's copy as they age. Nights, the status and the coach log are kept whole. |
+| F19 | **Phones too.** A phone whose live channel is blocked follows health changes by polling, like boards (server-sync F20). |
 | F14 | **Privacy.** Health documents go only to the owner's own server, over its pinned TLS connection, with this device's token; the assistant never reads them through sync. A Views API service key is refused on them (server rule). |
 
 ## Non-Functional Requirements
