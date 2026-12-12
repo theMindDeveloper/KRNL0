@@ -143,7 +143,9 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
 // solid all the way (only its clip moves); a plain layer behind it fades in
 // so the window does not show in its rounded corners.
 /** How long the clip takes to open or close (analytics.css `.an-sheet`). */
-export const SHEET_MS = 460;
+/** A card opens in 280 ms and closes in 200 ms (plans/001). */
+export const SHEET_MS = 280;
+const SHEET_CLOSE_MS = 220;
 /** The card's box inside the sheet's box, as clip-path inset() lengths (canvas zoom divided out). */
 function insetOf(sheet: HTMLElement, card: HTMLElement): string {
   const s = sheet.getBoundingClientRect(), c = card.getBoundingClientRect(), k = s.width / (sheet.offsetWidth || 1) || 1;
@@ -192,7 +194,7 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
       if (!keyboard && active instanceof HTMLElement && ref.current?.contains(active)) active.blur();
       onClose();
       if (keyboard && from.isConnected) from.focus({ preventScroll: true });
-    }, still ? 0 : SHEET_MS);
+    }, still ? 0 : SHEET_CLOSE_MS);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } };

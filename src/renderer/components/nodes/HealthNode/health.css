@@ -199,13 +199,13 @@
 .hw-fill i { display: block; height: 100%; border-radius: 3px; background: var(--hw-onbright); }
 
 /* ── a card opened over the body: it grows from where it sat, in its own colour ── */
-.hw-xo { position: absolute; z-index: 5; background: var(--c, var(--hw-c-teal)); color: var(--hw-onbright); border-radius: 14px; clip-path: inset(var(--from) round 14px); --m-fade: 0; opacity: var(--m-fade); transition: clip-path 0.46s cubic-bezier(0.23, 1, 0.32, 1), --m-fade 0.16s ease-in 0.3s; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.hw-xo { position: absolute; z-index: 5; background: var(--c, var(--hw-c-teal)); color: var(--hw-onbright); border-radius: 14px; clip-path: inset(var(--from) round 14px); --m-fade: 0; opacity: var(--m-fade); transition: clip-path 200ms cubic-bezier(0.23, 1, 0.32, 1), --m-fade 100ms cubic-bezier(0.23, 1, 0.32, 1) 120ms; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 /* the same choreography as Analytics' opened card: the words leave first, the colour closes into the card, and it
    fades in its last moment so the card shows through; at rest it has no clip (no layer of its own on a zoomed canvas) */
-.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 0.46s cubic-bezier(0.23, 1, 0.32, 1), --m-fade 0.1s linear; }
+.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 280ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }
 .hw-xo.open[data-settled] { clip-path: none; }
-.hw-xo > .hw-xh { --m-fade: 0; opacity: var(--m-fade); translate: 0 calc((1 - var(--m-fade)) * 4px); transition: --m-fade 0.1s ease-out; }
-.hw-xo.open > .hw-xh { --m-fade: 1; transition: --m-fade 0.24s cubic-bezier(0.23, 1, 0.32, 1) 0.12s; }
+.hw-xo > .hw-xh { --m-fade: 0; opacity: var(--m-fade); translate: 0 calc((1 - var(--m-fade)) * 4px); transition: --m-fade 80ms ease-out; }
+.hw-xo.open > .hw-xh { --m-fade: 1; transition: --m-fade 200ms cubic-bezier(0.23, 1, 0.32, 1) 60ms; }
 .hw-breathe { --c: var(--hw-c-teal); }
 .hw-xh { display: flex; align-items: center; gap: 10px; padding: 14px 14px 6px 16px; }
 .hw-xh h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; flex: 1; min-width: 0; }
@@ -213,10 +213,10 @@
 .hw-xclose { width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--hw-on3); color: var(--hw-onbright); display: grid; place-items: center; cursor: pointer; flex: none; }
 .hw-xclose:hover { background: rgba(18, 17, 13, 0.24); }
 .hw-xb { display: grid; align-content: start; gap: 14px; padding: 6px 16px 16px; overflow: auto; min-height: 0; }
-.hw-xb > * { --hw-a: 0; --hw-ty: 8px; opacity: var(--hw-a); transform: translateY(var(--hw-ty)); transition: --hw-a 0.1s ease-out, --hw-ty 0.1s ease-out; }
-.hw-xo.open .hw-xb > * { --hw-a: 1; --hw-ty: 0px; transition: --hw-a 0.34s cubic-bezier(0.23, 1, 0.32, 1) 0.16s, --hw-ty 0.34s cubic-bezier(0.23, 1, 0.32, 1) 0.16s; }
-.hw-xo.open .hw-xb > *:nth-child(2) { transition-delay: 0.21s; } .hw-xo.open .hw-xb > *:nth-child(3) { transition-delay: 0.26s; }
-.hw-xo.open .hw-xb > *:nth-child(4) { transition-delay: 0.31s; } .hw-xo.open .hw-xb > *:nth-child(5) { transition-delay: 0.36s; }
+.hw-xb > * { --hw-a: 0; --hw-ty: 8px; opacity: var(--hw-a); transform: translateY(var(--hw-ty)); transition: --hw-a 80ms ease-out, --hw-ty 80ms ease-out; }
+.hw-xo.open .hw-xb > * { --hw-a: 1; --hw-ty: 0px; transition: --hw-a 200ms cubic-bezier(0.23, 1, 0.32, 1) 60ms, --hw-ty 200ms cubic-bezier(0.23, 1, 0.32, 1) 60ms; }
+.hw-xo.open .hw-xb > *:nth-child(2) { transition-delay: 90ms; } .hw-xo.open .hw-xb > *:nth-child(3) { transition-delay: 120ms; }
+.hw-xo.open .hw-xb > *:nth-child(4) { transition-delay: 150ms; } .hw-xo.open .hw-xb > *:nth-child(5) { transition-delay: 180ms; }
 .hw-big { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.05; }
 .hw-big span { font-size: 18px; font-weight: 500; color: var(--hw-on2); letter-spacing: 0; }
 .hw-say { margin: 0; font-size: 14px; line-height: 1.45; max-width: 46ch; }

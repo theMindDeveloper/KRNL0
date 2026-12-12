@@ -8,7 +8,7 @@
 // measured. Watching only the first element left a header measuring 0 forever
 // (2026-12-10: the Calendar header kept its wide layout in a narrow slot).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export interface ElementSize {
   width: number;
@@ -23,6 +23,17 @@ export function useElementSize<T extends HTMLElement>(): [
   const [size, setSize] = useState<ElementSize>({ width: 0, height: 0 });
   const watched = useRef<{ el: T; ro: ResizeObserver } | null>(null);
 
+  // Before the first paint: measure at once from layout sizes, so a chart draws in the frame it
+  // mounts (a new Analytics chapter or Health view slid in empty and its chart popped in a frame
+  // later). Layout sizes, never getBoundingClientRect: the zoomed canvas scales that one.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.clientWidth === 0) return;
+    const cs = getComputedStyle(el);
+    const w = Math.round(el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+    const h = Math.round(el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0));
+    if (w > 0 && h > 0) setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+  }, []);
   // After every render: start watching the element the ref points at now, if it changed.
   useEffect(() => {
     const el = ref.current;

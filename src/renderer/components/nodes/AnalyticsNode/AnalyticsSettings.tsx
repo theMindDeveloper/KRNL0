@@ -12,6 +12,8 @@ import { SwitchVisual } from '../../ui/Switch';
 import { Icon, useInkOn, type IconName } from './kit';
 
 interface Props {
+  /** Closing: it slides away before it is removed. */
+  leaving?: boolean;
   hiddenCards: readonly AnalyticsCardId[];
   easy: boolean;
   compare: boolean;
@@ -53,7 +55,7 @@ const sheet: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 10,
 const switchColors = { offTrack: 'var(--an-line-2)', offKnob: 'var(--an-ink-3)' };
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCompare, onToggleHidden, onReset, onClose }: Props) {
+export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCompare, onToggleHidden, onReset, onClose, leaving }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useInkOn(ref, '.an-set__head');
   const chapters = chaptersFor(easy);
@@ -70,7 +72,7 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
   const order = (id: ChapterId) => chapters.findIndex((c) => c.id === id);
   const labelOf = (id: ChapterId) => chapters.find((c) => c.id === id)?.label ?? id;
   return (
-    <div ref={ref} data-testid="analytics-settings" className="an-set kw-sheet nodrag" onMouseDown={stop} style={sheet} role="dialog" aria-label="Analytics settings">
+    <div ref={ref} data-testid="analytics-settings" className="an-set kw-sheet nodrag" data-leaving={leaving || undefined} onMouseDown={stop} style={sheet} role="dialog" aria-label="Analytics settings">
       <div className="kw-sheet__head">
         <div className="kw-sheet__title"><b>Analytics settings</b><span>Choose what each chapter shows</span></div>
         <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done kw-done">Done</button>

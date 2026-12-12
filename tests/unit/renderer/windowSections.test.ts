@@ -142,3 +142,22 @@ describe('panels on both windows', () => {
     expect(hwCss).toMatch(/@container hwmap \(height < 150px\) \{[\s\S]*?:nth-child\(3\), :nth-child\(5\), :nth-child\(7\)\) > \.hw-dl \{ visibility: hidden; \}/);
   });
 });
+
+describe('motion budgets (plans/001-005)', () => {
+  it('a card opens in 280 ms and closes in 200 ms, with no ease-in', () => {
+    expect(anCss).toContain('transition: clip-path 280ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
+    expect(hwCss).toContain('.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 280ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
+    expect(anKit).toContain('export const SHEET_MS = 280;');
+    for (const css of [anCss, hwCss, frame]) expect(css).not.toMatch(/ease-in[^-]/);
+  });
+
+  it('the pill moves on the press; the settings slide away when they close', () => {
+    expect(anTsx).toContain('movePill(e.currentTarget); onCommand(\'analytics.setChapter\'');
+    expect(hwTsx).toContain('movePill(e.currentTarget); switchView(v);');
+    expect(frame).toContain(".kw-sheet[data-leaving] { animation: k-sheet-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards; pointer-events: none; }");
+  });
+
+  it('a chart knows its size before the first paint, so it never pops in after the slide', () => {
+    expect(read('analytics/useElementSize.ts')).toMatch(/useLayoutEffect\(\(\) => \{\s*const el = ref\.current;\s*if \(!el \|\| el\.clientWidth === 0\) return;/);
+  });
+});

@@ -4695,3 +4695,13 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - One rule set for both windows: cards (16px corner, the label at the top, the value at the bottom on one line across the row, the icon in a solid dark disc in the top right corner, a note only when there is one; one colour per slot), grey panels with one head standard (title, one segmented style, keys), the body inset, the tabs row (36px, Health's day and range at its right), the settings sheet (over the tabs and body; the header's controls fade in place).
 - Switching: the cards stay, their words settle, the panels slide from the side moved to, the tab pill slides; Health's Now strip sits under the cards; Coach scrolls as one page; small windows drop what does not fit rather than overlap.
 - Checked: typecheck clean, all unit tests pass; a scripted pass over every tab of both windows at six sizes (one card-row place and height per size, a 36px tabs row, no value or row cut at an edge), settings opening with the header unmoved, dark and light, in the dev preview.
+
+## [2026-12-12] — Faster, cleaner motion in Analytics and Health (plans/001-005)
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `plans/`, `analytics/useElementSize.ts`, `components/nodes/sectionMotion.ts`, `styles/window-frame.css`, `styles/chassis.css`, `Dock/index.tsx`, `AnalyticsNode/{index,kit,AnalyticsSettings}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/index.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- An animation audit (owner: "still very lacking on quality and speed") found an opened card took ~0.7 s to settle, a new section's chart popped in a frame after its slide, the tab pill waited for the render, and the settings vanished without an exit.
+- A card now opens in 280 ms (content by ~350 ms) and closes in 200 ms; charts measure before their first paint; the pill moves in the press's own frame; the settings slide away in 150 ms; no `ease-in` and no `transition: all` remain.
+- Checked in the dev preview: the chart is drawn when the section appears, a switch is done in 0.24 s, the settings exit plays; typecheck clean, all unit tests pass.

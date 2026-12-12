@@ -271,7 +271,7 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
     background: 'transparent',
     border: 'none',
     color: 'var(--ink-2)',
-    transition: 'all 0.1s',
+    transition: 'background-color 100ms ease, color 100ms ease',
     fontFamily: 'var(--font-mono)',
     fontSize: 13,
   };

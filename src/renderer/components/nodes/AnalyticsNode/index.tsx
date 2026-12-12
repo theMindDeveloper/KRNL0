@@ -15,7 +15,7 @@
 import { WindowName } from '../WindowName';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSectionDir, useTabPill } from '../sectionMotion';
+import { movePill, useLeaving, useSectionDir, useTabPill } from '../sectionMotion';
 import type { NodeProps } from '../types';
 import { useBoardStore } from '../../../store/boardStore';
 import { summarizeAnalytics } from '../../../analytics/summary';
@@ -147,6 +147,8 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   // switching chapters: the tab's pill slides, the chapter settles in from that side (sectionMotion.ts)
   const tabsRef = useTabPill();
   const secDir = useSectionDir(chapters.map((c) => c.id), chapter);
+  // the settings sheet stays a moment as it closes, to slide away (sectionMotion.ts)
+  const [settingsShown, settingsLeaving] = useLeaving(settingsOpen, 150);
 
   return (
     <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle} data-sec-dir={secDir}>
@@ -182,7 +184,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
         <div ref={tabsRef} className="an-tabs kw-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
           {chapters.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={c.id === chapter} data-testid={`analytics-chapter-${c.id}`} onMouseDown={stop}
-              onClick={(e) => { stop(e); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
+              onClick={(e) => { stop(e); movePill(e.currentTarget); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
           ))}
         </div>
         <span className="an-tot kw-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
@@ -193,8 +195,9 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
           <AnalyticsChapter ctx={ctx} />
         </div>
       </div>
-      {settingsOpen && (
+      {settingsShown && (
           <AnalyticsSettings
+            leaving={settingsLeaving}
             hiddenCards={hiddenCards}
             easy={easy}
             compare={state.compare ?? false}

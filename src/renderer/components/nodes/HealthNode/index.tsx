@@ -34,7 +34,7 @@ import { breakOf, pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing, useStretchMinutes } from './CoachParts';
-import { useSectionDir, useTabPill } from '../sectionMotion';
+import { movePill, useLeaving, useSectionDir, useTabPill } from '../sectionMotion';
 import { slotFills } from '../cardPalette';
 import { PulseNow, useLiveLoad, useLiveOn, useLiveTrace } from './LivePulse';
 import { LiveSetup } from './LiveSetup';
@@ -222,7 +222,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const g = geometry(openFrom.current && openFrom.current.isConnected ? openFrom.current : null);
       return { ...cur, from: g?.from ?? cur.from, shown: false };
     });
-    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 460);
+    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 220); // closes in 200 ms (plans/001)
   }, [geometry]);
   // two frames after it mounts at the card's place, it grows to the body (closing sets shown back to false)
   const opening = !!open && !open.shown && !closing.current;
@@ -236,7 +236,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const shownNow = !!open?.shown && !closing.current;
   useEffect(() => {
     if (!shownNow) return undefined;
-    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 520);
+    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 300); // opens in 280 ms
     return () => window.clearTimeout(t);
   }, [shownNow]);
   // the view changing closes what is open
@@ -275,6 +275,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // the tab's pill slides to the new view, the view settles in from that side (sectionMotion.ts)
   const tabsRef = useTabPill();
   const secDir = useSectionDir(VIEW_ORDER, view);
+  // the settings sheet stays a moment as it closes, to slide away
+  const [, sheetLeaving] = useLeaving(overlay === 'device', 150);
   // the tour shows the view its words are about (F83: the Coach and Now steps switch the view)
   useEffect(() => {
     const toCoach = (): void => switchView('coach'), toNow = (): void => switchView('now');
@@ -612,10 +614,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   let card: JSX.Element | null = null;
   const close = <button type="button" className="hw-x nodrag" aria-label="Close" onClick={(e) => { stop(e); setOverlay(null); }}><HIcon name="x" size={14} /></button>;
   const sessRow = sessId && m ? m.rows.find((r) => r.id === sessId) ?? null : null;
-  if (overlay === 'device' && data) {
+  if ((overlay === 'device' || sheetLeaving) && data) {
     card = (
       // The settings sheet: Analytics' standard (AnalyticsSettings.tsx), in place of the body, closed with Done or the gear.
-      <section ref={setSheetEl} className="hw-setsheet kw-sheet nodrag" role="dialog" aria-label="Health settings" data-testid="health-settings" onMouseDown={stop}>
+      <section ref={setSheetEl} data-leaving={sheetLeaving || undefined} className="hw-setsheet kw-sheet nodrag" role="dialog" aria-label="Health settings" data-testid="health-settings" onMouseDown={stop}>
         <div className="kw-sheet__head">
           <div className="kw-sheet__title"><b>Health settings</b><span>{device?.model ?? 'Fitbit Air'}, sync and the assistant</span></div>
           <button type="button" className="kw-done nodrag" data-testid="health-settings-done" onClick={(e) => { stop(e); setOverlay(null); }}>Done</button>
@@ -715,7 +717,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <div className="kw-range kw-toolbar hw-toolbar">
           <div ref={tabsRef} className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">
             {views.map(([v, label]) => (
-              <button key={v} type="button" role="tab" aria-selected={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} data-view={v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
+              <button key={v} type="button" role="tab" aria-selected={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} data-view={v} onClick={(e) => { stop(e); if (v !== view) { movePill(e.currentTarget); switchView(v); } }} onMouseDown={stop}>
                 {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}{label}
               </button>
             ))}
@@ -741,11 +743,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </div>
       )}
       {rangeRow}{body}{foot}
-      {overlay === 'device' && card}
+      {(overlay === 'device' || sheetLeaving) && card}
       </div>
       {over}
       {note && <div className="hw-note" role="status">{note}</div>}
-      {card && overlay !== 'device' && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
+      {card && overlay !== 'device' && !sheetLeaving && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
     </div>
   );
 }

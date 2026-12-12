@@ -14,6 +14,15 @@ function placePill(tabs: HTMLElement | null): void {
   tabs.setAttribute('data-pill', '');
 }
 
+/** Moves the pill to `tab` at once, in the press's own frame (the section renders after it). */
+export function movePill(tab: HTMLElement): void {
+  const tabs = tab.parentElement;
+  if (!tabs || tab.offsetWidth === 0) return;
+  tabs.style.setProperty('--pill-x', `${tab.offsetLeft}px`);
+  tabs.style.setProperty('--pill-w', `${tab.offsetWidth}px`);
+  tabs.setAttribute('data-pill', '');
+}
+
 /** Keeps the pill under the selected tab of a .kw-tabs row: after every render and when the row
  *  resizes. Returns the ref to put on the row (it may come and go, as in the settings). */
 export function useTabPill(): (el: HTMLElement | null) => void {
@@ -38,4 +47,22 @@ export function useSectionDir(order: readonly string[], current: string): 'fwd' 
     prev.current = current;
   }
   return dir.current;
+}
+
+/** Keeps something mounted `ms` after it closes, marked as leaving, so it can animate out. */
+export function useLeaving(open: boolean, ms: number): [mounted: boolean, leaving: boolean] {
+  const [leaving, setLeaving] = useState(false);
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current && !open && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setLeaving(true);
+      const t = window.setTimeout(() => setLeaving(false), ms);
+      was.current = open;
+      return () => window.clearTimeout(t);
+    }
+    was.current = open;
+    setLeaving(false);
+    return undefined;
+  }, [open, ms]);
+  return [open || leaving, leaving && !open];
 }
