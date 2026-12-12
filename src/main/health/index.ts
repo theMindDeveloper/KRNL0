@@ -5,7 +5,7 @@
 import { app, ipcMain, safeStorage, shell } from 'electron';
 import { getMainWindow } from '../mainWindow';
 import { statSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData } from './report';
 import { gcloudSetup, gcloudStatus } from './gcloud';
@@ -23,7 +23,9 @@ function liveOf(v: unknown): LiveSpanInput | null {
 /** When the board (its sessions) or the stored health data last changed: a CLI demo, forget or consent change shows at once. */
 function stampOf(boardPath: string): string {
   const dir = healthDirOf(boardPath);
-  return [boardPath, join(dir, 'state.json'), join(dir, 'daily.json'), join(dir, 'minutes'), join(dir, 'demo-spans.json')]
+  // F80: the time log too (a span logged by hand shows at once), this month's file and its folder
+  const tl = join(dirname(boardPath), 'timelog');
+  return [boardPath, join(dir, 'state.json'), join(dir, 'daily.json'), join(dir, 'minutes'), join(dir, 'demo-spans.json'), tl, join(tl, `${localYMD(new Date()).slice(0, 7)}.jsonl`)]
     .map((f) => { try { return Math.round(statSync(f).mtimeMs); } catch { return 0; } }).join('.');
 }
 import { HealthService } from './service';

@@ -13,11 +13,12 @@ import { DAY_MS } from '../../shared/health/types';
 import type { HealthPort, HealthResult, SyncSummary } from '../../shared/health/port';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 import {
-  DAILY_TYPES, GoogleHealthClient, HealthApiError, MINUTE_TYPES, NotLinkedError,
+  DAILY_TYPES, GoogleHealthClient, HealthApiError, isTruncated, MINUTE_TYPES, NotLinkedError,
   parseDaily, parseHeartRate, parseHrv, parseSleep, parseSteps,
 } from './googleHealth';
 import { parseClientJson, revoke, sharedClient, signIn, SignInExpired, TokenSource, type HealthClient } from './oauth';
 import { HealthStore, healthDirOf } from './store';
+import { forgetHealthInCoach } from '../coach/store';
 import { HEALTH_FAILED_PAGE, HEALTH_SIGNED_IN_PAGE } from './pages';
 
 /** F4 */
@@ -28,6 +29,13 @@ export const TICK_MIN_GAP_MS = 2 * 60_000;
 export const tickDue = (lastStart: number | null, now: number): boolean => lastStart === null || now - lastStart >= TICK_MIN_GAP_MS;
 export const FIRST_SYNC_DAYS = 14;
 export const MAX_SYNC_DAYS = 90;
+/** F79: a step interval may begin this long before the day (or the resume point) and still belong partly to it. */
+export const STEP_LOOKBACK_MS = 15 * 60_000;
+
+/** F80: `krnl health forget` ran while this sync was reading: it stops, and writes nothing more. */
+class ForgottenDuringSync extends Error {
+  constructor() { super('Stopped: your stored health data was forgotten while the sync ran.'); }
+}
 /** A watch that was offline syncs days late: re-read back to the last day that had heart rate, this far at most. */
 export const LATE_SYNC_DAYS = 7;
 
@@ -189,11 +197,16 @@ export class HealthService implements HealthPort {
       this.log(`identity: ${(err as Error).message}`);
     }
     const st = this.store();
-    const wasDemo = st.readState().demo === true;
-    if (wasDemo) st.forget();
+    const before = st.readState();
+    const wasDemo = before.demo === true;
+    // F80: another Google account's days are not mixed with this one's: its stored data is cleared
+    const had = before.dataAccount ?? before.account;
+    const otherAccount = !!had && !!got.email && had.toLowerCase() !== got.email.toLowerCase();
+    if (wasDemo || otherAccount) st.forget();
+    if (otherAccount) { try { forgetHealthInCoach(this.deps.boardPath(), this.now()); } catch { /* the coach forgets on its next read */ } }
     st.patchState({
       connected: true, mode, scopes: got.scopes, demo: undefined,
-      ...(got.email ? { account: got.email } : {}),
+      ...(got.email ? { account: got.email, dataAccount: got.email } : {}),
       ...(healthUserId ? { healthUserId } : {}),
       minutesThrough: undefined, dailyThrough: undefined, lastSyncError: undefined,
     });
@@ -243,7 +256,12 @@ export class HealthService implements HealthPort {
   // ── sync ──────────────────────────────────────────────────────────────────
 
   sync(opts: { days?: number; force?: boolean } = {}): Promise<HealthResult> {
-    if (this.busy) return this.busy;
+    // F80: a routine request shares a running sync; one asking for more (days, a forced read) runs after it
+    if (this.busy) {
+      if (opts.days === undefined && !opts.force) return this.busy;
+      const queued = this.busy.then(() => undefined, () => undefined).then(() => this.sync(opts));
+      return queued;
+    }
     const since = this.now();
     const t0 = Date.now();
     this.requests = 0;
@@ -286,7 +304,8 @@ export class HealthService implements HealthPort {
     let lastHr = lateFloor;
     for (let t = utcDayStart(today); t >= lateFloor; t -= DAY_MS) {
       const d = store.readDay(utcDateOf(t));
-      if (d && !d.demo && d.hr.some((x) => x !== null)) { lastHr = t; break; }
+      // F78: Bluetooth minutes are not Google's: a day the phone has not uploaded yet stays "missing"
+      if (d && !d.demo && d.hr.some((x, i) => x !== null && d.ble?.[i] !== 1)) { lastHr = t; break; }
     }
     const from = asked !== undefined || !state.minutesThrough
       ? utcDateOf(now - (days - 1) * DAY_MS)
@@ -299,6 +318,12 @@ export class HealthService implements HealthPort {
       c.raw += raw; c.parsed += parsed;
     };
     const summary: SyncSummary = { minuteDays: 0, heartRateMinutes: 0, nights: 0, devices: 0, errors, parse };
+    // F80: `forget` during the sync wins: nothing more is written once the stored data was forgotten
+    const gen0 = state.forgetGen ?? 0;
+    const alive = (): void => { if ((store.readState().forgetGen ?? 0) !== gen0) throw new ForgottenDuringSync(); };
+    // F80: a sync where no request got an answer (offline) is a failure, not a fresh sync
+    let answered = 0;
+    const incomplete = new Set<string>();
 
     try {
       // F73: days whose minute file was unreadable are read whole again (within 90 days)
@@ -308,13 +333,18 @@ export class HealthService implements HealthPort {
         const prev = store.readDay(date);
         // F59: a routine sync reads the current day from the last stored minute minus an hour, not the whole day
         const partial = asked === undefined && date === today && state.minutesThrough === today && !!prev && !prev.demo;
-        const a = partial ? resyncFrom(date, prev) : utcDayStart(date);
+        // F78: each type resumes from its own last stored minute (steps can run hours ahead of heart rate)
+        const aHr = partial ? resyncFrom(date, prev, 'hr') : utcDayStart(date);
+        const aSteps = partial ? resyncFrom(date, prev, 'steps') : utcDayStart(date);
         const b = Math.min(utcDayStart(date) + DAY_MS, now + 60_000);
         const parts: { hr?: HrSample[]; steps?: StepsInterval[]; hrv?: HrvSample[] } = {};
-        const fetchType = async <T>(kind: keyof typeof MINUTE_TYPES, parse: (x: unknown) => T | null): Promise<T[] | undefined> => {
+        const fetchType = async <T>(kind: keyof typeof MINUTE_TYPES, parse: (x: unknown) => T | null, a: number): Promise<T[] | undefined> => {
           if (!has(MINUTE_TYPES[kind].scope)) return undefined;
           try {
             const raw = await api.minuteData(kind, a, b);
+            answered++;
+            // F79: a day Google pages past the page limit is not complete: said, and read again next time
+            if (isTruncated(raw)) { errors.push(`${MINUTE_TYPES[kind].path} ${date}: more data than one read can hold; it is read again on the next sync`); incomplete.add(date); }
             const out = raw.map(parse).filter((x): x is T => x !== null);
             count(MINUTE_TYPES[kind].path, raw.length, out.length);
             return out;
@@ -324,12 +354,17 @@ export class HealthService implements HealthPort {
             return undefined;
           }
         };
-        const hr = await fetchType('heartRate', parseHeartRate); if (hr) parts.hr = hr;
-        const steps = await fetchType('steps', parseSteps); if (steps) parts.steps = steps;
-        const hrv = await fetchType('hrv', parseHrv); if (hrv) parts.hrv = hrv;
+        const hr = await fetchType('heartRate', parseHeartRate, aHr); if (hr) parts.hr = hr;
+        // F79: a step interval that began before midnight (or before the resume point) is read too,
+        // and folded by overlap, so its part in this day is not lost
+        const steps = await fetchType('steps', parseSteps, aSteps - STEP_LOOKBACK_MS); if (steps) parts.steps = steps;
+        const hrv = await fetchType('hrv', parseHrv, aHr); if (hrv) parts.hrv = hrv;
+        alive();
         // F67: read the day again, so Bluetooth minutes written while Google answered are kept
         const latest = store.readDay(date) ?? prev;
-        const day: MinuteDay = partial ? mergeDayFrom(date, parts, latest, a) : buildDay(date, parts, latest?.demo ? null : latest);
+        const day: MinuteDay = partial
+          ? mergeDayFrom(date, { ...(parts.steps ? { steps: parts.steps } : {}) }, mergeDayFrom(date, { ...(parts.hr ? { hr: parts.hr } : {}), ...(parts.hrv ? { hrv: parts.hrv } : {}) }, latest, aHr), aSteps)
+          : buildDay(date, parts, latest?.demo ? null : latest);
         if (dayHasData(day) || prev) { store.writeDay(day); summary.minuteDays++; }
         summary.heartRateMinutes += day.hr.filter((x) => x !== null).length;
       }
@@ -350,6 +385,7 @@ export class HealthService implements HealthPort {
         if (!has(DAILY_TYPES[kind].scope)) continue;
         try {
           const raw = await api.dailyData(kind, dFrom, dTo);
+          answered++;
           let ok = 0;
           for (const dp of raw) { const r = parseDaily(kind, dp); if (r) { put(r[0], r[1]); ok++; } }
           count(DAILY_TYPES[kind].path, raw.length, ok);
@@ -361,13 +397,19 @@ export class HealthService implements HealthPort {
       if (has('sleep')) {
         try {
           const raw = await api.sleepData(dFrom, dTo);
+          answered++;
+          // F79: a night already stored keeps its date (re-read after travel it would land on another
+          // local date); a new night goes by Google's civil end date, else this computer's
+          const filed = new Map<string, string>();
+          for (const [date, v] of Object.entries(store.readDaily().days)) if (v.sleep?.end) filed.set(v.sleep.end, date);
           let ok = 0;
           for (const dp of raw) {
             const r = parseSleep(dp, (ms) => localYMD(new Date(ms)));
             if (!r) continue;
             ok++;
-            const cur = nights[r[0]]?.sleep;
-            if (!cur || r[1].minutesAsleep > cur.minutesAsleep) put(r[0], { sleep: r[1] });
+            const date = filed.get(r[1].end) ?? r[0];
+            const cur = nights[date]?.sleep;
+            if (!cur || r[1].minutesAsleep > cur.minutesAsleep) put(date, { sleep: r[1] });
           }
           count('sleep', raw.length, ok);
         } catch (err) {
@@ -380,21 +422,32 @@ export class HealthService implements HealthPort {
         if (c.raw > 0 && c.parsed === 0 && type !== 'sleep') errors.push(`${type}: Google sent ${c.raw} values KRNL0 could not read (krnl health probe shows them)`);
       }
       summary.nights = Object.keys(nights).length;
+      alive();
       if (summary.nights) store.mergeDaily(nights, { replaceDemo: true });
 
       let devices = state.devices;
       if (has('settings')) {
-        try { devices = await api.devices(); summary.devices = devices.length; } catch (err) {
+        try { devices = await api.devices(); answered++; summary.devices = devices.length; } catch (err) {
           if (err instanceof SignInExpired) throw err;
           errors.push(`devices: ${(err as Error).message}`);
         }
       }
+      alive();
+      // F80: nothing answered (no network, Google down): a failure, and the last good sync time stays
+      if (answered === 0 && errors.length) {
+        const message = `Could not reach Google Health (${errors[0]}).`;
+        store.patchState({ lastSyncError: message });
+        return { ok: false, reason: 'failed', message };
+      }
+      // F80: signed out while this sync ran (disconnect): not "connected" again without a sign-in
+      const signedIn = !!this.readAuth();
       store.patchState({
-        connected: true, lastSyncAt: new Date(now).toISOString(), minutesThrough: today, dailyThrough: localToday,
-        refetchDays: undefined, backfillDaily: undefined,
+        connected: signedIn, lastSyncAt: new Date(now).toISOString(), minutesThrough: today, dailyThrough: localToday,
+        refetchDays: incomplete.size ? [...incomplete].sort() : undefined, backfillDaily: undefined,
         lastSyncError: errors.length ? errors[0] : undefined, ...(devices ? { devices } : {}), lastSyncParse: parse,
       });
     } catch (err) {
+      if (err instanceof ForgottenDuringSync) return { ok: false, reason: 'failed', message: err.message };
       const message = err instanceof SignInExpired ? err.message
         : err instanceof HealthApiError ? `Google Health: ${err.message}` : (err as Error).message;
       store.patchState({ lastSyncError: message, ...(err instanceof SignInExpired ? { connected: false } : {}) });

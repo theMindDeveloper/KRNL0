@@ -107,6 +107,10 @@ A wearable already knows your heart, your sleep and your steps. KRNL0 already kn
 | F75 | **A timer left running.** One rule (`FORGOTTEN_MIN`, 4 h, the coach's `forgottenTimerMin`): a block longer than that is "timer left running?": it counts in Focused (as Analytics counts it) but is not scored for effort, is no usual stretch, does not carry a stretch, and gets no break nudge. While it runs, Now keeps the session (it no longer vanishes after 12 h) and the coach box asks "Still working? The timer has run N h without a break." with Keep and Stop. |
 | F76 | **A pomodoro break is not "no session".** Now says "On a break · N min left" with the block before it, and Back to work. |
 | F77 | **Stopwatch (observe) mode** starts and ends sessions like pomodoro mode (the session syncs and live heart rate follow the timer's status), and switching task mid-run keeps the stretch going (each task keeps its own row). |
+| F78 | **Every minute Google has is read** (data audit 2026-12-12). The routine sync's look-back for late days ignores Bluetooth minutes (a day the phone has not uploaded stays "missing" and is read when it arrives). On the current day each type resumes from its own last stored minute minus an hour (steps can run hours ahead of heart rate), and the two are merged separately. |
+| F79 | **Numbers match the wearer's days.** The day view ends a local day at the next local date's start (23 or 25 hours on daylight-saving days) and places every point by clock time. A step interval that began before midnight (or before the resume point) is read too and folded by overlap, so both days keep their part. A night is filed by Google's civil end date when given; a night already stored keeps its date when read again after travel. Minute data may page up to 200 times (a day of per-second heart rate); a list cut short by the page limit is said in the sync's errors and its day is read again on the next sync, never marked complete. |
+| F80 | **Syncs that do not lie.** A routine request shares a running sync; one asking for more (`--days`, a forced read) runs after it. `forget` during a sync stops it: nothing more is written (`forgetGen`). `forget` keeps the Google connection, so the next sync reads the last 14 days again, and the CLI says so (disconnect first to stop that). A sync where no request was answered (no network) fails and keeps the last sync time. A network error or a 500/502 is tried once more after a short wait. "Connected" is written only while the sign-in still exists (a disconnect during a sync wins). Signing in to a different Google account clears the stored days of the first (`dataAccount`). The window's cache key includes the time log, so a span logged by hand shows at once. |
+| F81 | **The coach's log keeps every action.** Events the coach derives (shown, held back, verdict, the timer settings it saw, a scheduled switch, a revert due, a rating, a day off) have a content id and a repeat the same day is skipped; everything the person does (coach off or on, mute, unmute, nudges, reset, health forget, experiments started or stopped, crunch, revert) gets a unique id and is always kept. A line torn by a crash is closed before the next append, so the next event is never lost. |
 
 ## Non-Functional Requirements
 
@@ -435,6 +439,24 @@ Feature: The Health window
   Scenario: F76 On a break
     When I take a pomodoro break
     Then Now says "On a break" with the minutes left
+
+  Scenario: F78 The phone uploads days late
+    Given live heart rate stored minutes today and the phone uploads two missed days later
+    Then the next routine sync reads those days
+
+  Scenario: F79 Travel and daylight saving
+    When I fly from Berlin to Los Angeles
+    Then every stored night keeps its date
+    And on the day the clocks change, 12:00 is drawn at 12:00 and the day has 23 or 25 hours
+
+  Scenario: F80 A sync without network
+    Given the laptop is offline
+    When a sync runs
+    Then it fails and the last sync time stays as it was
+
+  Scenario: F81 Turning the coach off twice in a day
+    When I turn the coach off, on, and off again the same day
+    Then the coach is off
 
   Scenario: F50 The CLI follows the same steps
     When I run "krnl health setup"

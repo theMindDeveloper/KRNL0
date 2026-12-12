@@ -172,6 +172,6 @@ export class HealthStore {
     rmSync(bakOf(join(this.dir, 'daily.json')), { force: true });
     rmSync(join(this.dir, 'demo-spans.json'), { force: true });
     const st = this.readState();
-    this.writeState({ v: 1, connected: st.connected, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });
+    this.writeState({ v: 1, connected: st.connected, forgetGen: (st.forgetGen ?? 0) + 1, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });
   }
 }

@@ -157,6 +157,9 @@ export function parseDaily(kind: keyof typeof DAILY_TYPES, dp: unknown): [string
 export function parseSleep(dp: unknown, ymdOf: (ms: number) => string): [string, SleepNight] | null {
   const s = obj(pick(obj(dp), 'sleep'));
   const iv = obj(pick(s, 'interval'));
+  // F79: Google's own civil end date (the wearer's clock when the night ended) files the night, when it is there
+  const civilEnd = pick(iv, 'civilEndTime', 'civil_end_time');
+  const civilDay = typeof civilEnd === 'string' && /^\d{4}-\d{2}-\d{2}/.test(civilEnd) ? civilEnd.slice(0, 10) : civilDate(pick(obj(civilEnd), 'date'));
   const start = timeOf(pick(iv, 'startTime', 'start_time'));
   const end = timeOf(pick(iv, 'endTime', 'end_time'));
   if (start === undefined || end === undefined || end <= start) return null;
@@ -186,7 +189,7 @@ export function parseSleep(dp: unknown, ymdOf: (ms: number) => string): [string,
   if (wc !== undefined) night.wakeCount = wc;
   const fall = num(pick(sum, 'minutesToFallAsleep'));
   if (fall !== undefined) night.minutesToFallAsleep = fall;
-  return [ymdOf(end), night];
+  return [civilDay ?? ymdOf(end), night];
 }
 
 export function parseDevice(x: unknown): PairedDevice | null {
@@ -211,6 +214,9 @@ export interface HealthHttp {
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** F79: lists that stopped with pages left (never a whole day). */
+const TRUNCATED = new WeakSet<unknown[]>();
+export const isTruncated = (list: unknown[]): boolean => TRUNCATED.has(list);
 /** NF3 — at most 5 requests a second per user. */
 const MIN_GAP_MS = 200;
 
@@ -228,10 +234,22 @@ export class GoogleHealthClient {
     const q = new URLSearchParams(query).toString();
     const url = `${HEALTH_API}${path}${q ? `?${q}` : ''}`;
     let authRetry = false;
+    let flaky = 0;
     for (let attempt = 0; attempt < 5; attempt++) {
       await this.throttle();
-      const res = await this.http.fetchFn(url, { headers: { Authorization: `Bearer ${await this.http.token(authRetry)}`, Accept: 'application/json' } });
+      const token = await this.http.token(authRetry);
+      let res: Response;
+      try {
+        res = await this.http.fetchFn(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+      } catch (err) {
+        // F80: a network error (fetch rejects with a TypeError) is tried once more after a short wait
+        if (!(err instanceof TypeError) || flaky++ >= 1) throw err;
+        await (this.http.sleep ?? wait)(1000 + Math.random() * 500);
+        continue;
+      }
       if (res.status === 401 && !authRetry) { authRetry = true; continue; }
+      // F80: a server error (500, 502) is tried once more after a short wait
+      if ((res.status === 500 || res.status === 502) && flaky++ < 1) { await (this.http.sleep ?? wait)(1000 + Math.random() * 500); continue; }
       if (res.status === 429 || res.status === 503 || res.status === 504) {
         await (this.http.sleep ?? wait)(Math.min(30_000, 1000 * 2 ** attempt + Math.random() * 500));
         continue;
@@ -249,7 +267,7 @@ export class GoogleHealthClient {
     throw new HealthApiError('Google Health is busy; try again in a minute.', 429);
   }
 
-  /** Every page of a list (bounded: `maxPages`). */
+  /** Every page of a list (bounded: `maxPages`). F79: when pages remain, the list is marked truncated (`isTruncated`). */
   async listAll(type: string, filter: string, pageSize: number, maxPages = 40): Promise<unknown[]> {
     const out: unknown[] = [];
     let token: string | undefined;
@@ -259,6 +277,7 @@ export class GoogleHealthClient {
       token = str(page['nextPageToken']);
       if (!token) break;
     }
+    if (token) TRUNCATED.add(out);
     return out;
   }
 
@@ -266,7 +285,8 @@ export class GoogleHealthClient {
   minuteData(kind: keyof typeof MINUTE_TYPES, fromMs: number, toMs: number): Promise<unknown[]> {
     const t = MINUTE_TYPES[kind];
     const filter = `${t.field} >= "${new Date(fromMs).toISOString()}" AND ${t.field} < "${new Date(toMs).toISOString()}"`;
-    return this.listAll(t.path, filter, 10_000);
+    // a day of per-second samples is ~86 400 points: enough pages for it even when Google pages at 1 000
+    return this.listAll(t.path, filter, 10_000, 200);
   }
 
   private dailyCamel = false;

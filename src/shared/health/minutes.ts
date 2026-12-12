@@ -191,10 +191,19 @@ export const minuteIndex = (s: MinuteSeries, ms: number): number => Math.floor((
 /** F59: how far back a routine sync re-reads the current day: the last stored minute minus this. */
 export const RESYNC_OVERLAP_MIN = 60;
 
-/** The last minute of the day (0-1439) that has heart rate or steps from Google; null when none. Bluetooth minutes (F67) do not count: Google may still send the minutes under them. */
-export function lastStoredMinute(d: MinuteDay | null | undefined): number | null {
+/**
+ * The last minute of the day (0-1439) with data from Google: heart rate
+ * ('hr', Bluetooth minutes left out, F67: Google may still send the minutes
+ * under them), steps ('steps'), or either ('any'); null when none. F78: each
+ * type has its own, because the phone's steps can run hours ahead of the
+ * watch's heart rate.
+ */
+export function lastStoredMinute(d: MinuteDay | null | undefined, kind: 'hr' | 'steps' | 'any' = 'any'): number | null {
   if (!d) return null;
-  for (let i = MINUTES_PER_DAY - 1; i >= 0; i--) if ((d.hr[i] != null && d.ble?.[i] !== 1) || d.steps[i] != null) return i;
+  for (let i = MINUTES_PER_DAY - 1; i >= 0; i--) {
+    const hr = d.hr[i] != null && d.ble?.[i] !== 1, st = d.steps[i] != null;
+    if (kind === 'hr' ? hr : kind === 'steps' ? st : hr || st) return i;
+  }
   return null;
 }
 
@@ -203,10 +212,10 @@ export function lastStoredMinute(d: MinuteDay | null | undefined): number | null
  * stored minute minus an hour (the phone uploads late and in order), or the
  * day's start when nothing usable is stored.
  */
-export function resyncFrom(date: string, prev: MinuteDay | null | undefined): number {
+export function resyncFrom(date: string, prev: MinuteDay | null | undefined, kind: 'hr' | 'steps' | 'any' = 'any'): number {
   const start = utcDayStart(date);
   if (!prev || prev.demo || prev.date !== date) return start;
-  const last = lastStoredMinute(prev);
+  const last = lastStoredMinute(prev, kind);
   return last === null ? start : start + Math.max(0, last - RESYNC_OVERLAP_MIN) * MINUTE_MS;
 }
 

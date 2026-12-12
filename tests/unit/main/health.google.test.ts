@@ -194,6 +194,26 @@ describe('F73 unreadable health files are moved aside and filled again, never wr
   });
 });
 
+describe('F80 another Google account', () => {
+  it('signing in to a different account clears the first account\'s stored days', async () => {
+    const { svc, store, dir, userData } = service(['metrics']);
+    await svc.connect('shared', { days: 2, wait: true });
+    expect(store.listDays().length).toBeGreaterThan(0);
+    await svc.disconnect();
+    expect(store.readState().dataAccount).toBe('me@example.com');
+    const other = new HealthService({
+      boardPath: () => join(dir, 'board.json'), userDataDir: userData,
+      secrets: { available: () => true, seal: (t) => Buffer.from(t).toString('base64'), open: (s) => Buffer.from(s, 'base64').toString() },
+      openBrowser: async () => {}, fetchFn: (async () => new Response('{"dataPoints":[]}', { status: 200 })) as unknown as typeof fetch, sleep: async () => {},
+      now: () => Date.parse('2026-12-10T12:00:00Z'),
+      signInFn: async () => ({ refreshToken: 'r2', email: 'someone.else@example.com', scopes: ['metrics'], accessToken: 'a2', expiresAt: Date.now() + 3600_000 }),
+    });
+    await other.connect('shared', { days: 1, wait: true });
+    expect(store.readState().dataAccount).toBe('someone.else@example.com');
+    expect(store.listDays().filter((d) => store.readDay(d)!.hr.some((x) => x !== null))).toEqual([]);
+  });
+});
+
 describe('service', () => {
   it('F53: every sync tells the window when it begins and how it ended; one at a time', async () => {
     const seen: Array<{ running: boolean; ok?: boolean }> = [];

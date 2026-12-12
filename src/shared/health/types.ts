@@ -114,6 +114,10 @@ export interface HealthState {
   refetchDays?: string[];
   /** F73: daily.json was unreadable and had no good copy: the next sync reads 90 days of nights again. */
   backfillDaily?: boolean;
+  /** F80: the Google account whose data is stored (kept through a disconnect, cleared by forget). */
+  dataAccount?: string;
+  /** F80: counts `krnl health forget`; a sync that sees it change stops writing. */
+  forgetGen?: number;
   /** F73: this state was rebuilt from the files after state.json was unreadable; the app confirms the sign-in. */
   rebuiltAt?: string;
   /** F63: live heart rate over Bluetooth: turned on, and the watch picked in the guided setup. */

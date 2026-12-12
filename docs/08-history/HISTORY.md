@@ -4316,3 +4316,15 @@ Typecheck clean; all tests pass (354 files).
 - One 4-hour "timer left running" rule for Health and the coach: counted in Focused, not scored, no stretch, no nudge; Now asks "Still working?" (Keep / Stop) and no longer drops the session after 12 h.
 - Now shows "On a break · N min left" during a pomodoro break. Stopwatch mode tested like pomodoro mode.
 
+## [2026-12-12] — Health: the data audit, batch 1 (health-biometrics F78-F81)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{service,googleHealth,store,index}.ts`, `src/shared/health/{minutes,dayDetail,types}.ts`, `src/shared/coach/log.ts`, `src/main/coach/store.ts`, `src/sys/commands/health.ts`, tests (`health.auditData`, `health.dst`, `health.google`, `helpers/fakeGoogleHealth`)
+
+**Summary:**
+- Late days are read even when Bluetooth minutes are stored today; each data type resumes from its own last minute (heart rate behind steps was missed).
+- Daylight-saving days have 23 or 25 hours and clock-time points; steps over midnight keep both parts; nights keep their dates after travel and use Google's civil end date; a day of per-second data is read whole, and one cut short is said and read again.
+- A larger sync request queues after a running one; forget during a sync stops it (and keeps the connection, said in the CLI); an offline sync fails and keeps the last sync time; network and 500 errors are retried once; a disconnect during a sync wins; another Google account's days are cleared; the window refreshes on time-log changes.
+- The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line.
+
