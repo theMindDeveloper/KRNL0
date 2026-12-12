@@ -28,7 +28,8 @@ describe('the cards over the Health window fit inside it', () => {
 
   it('a row\'s value wraps under its label instead of overlapping it; buttons share the width or stack', () => {
     expect(css).toMatch(/\.hw-card \.hw-line \{ display: flex; flex-wrap: wrap;/);
-    expect(css).toMatch(/\.hw-card \.hw-line > span:nth-child\(2\) \{ flex: 1 1 auto; min-width: 0; \}/);
+    // a long subtitle wraps beside its icon, never drops below it (health-server-sync F21: measured at 240, 285 and 430 px)
+    expect(css).toMatch(/\.hw-card \.hw-line > span:nth-child\(2\) \{ flex: 1 1 8em; min-width: 0; \}/);
     expect(css).toMatch(/\.hw-card \.hw-line > :nth-child\(n \+ 3\) \{ margin-left: auto;/);
     expect(css).toMatch(/\.hw-card \.hw-pair \{ grid-template-columns: repeat\(auto-fit, minmax\(120px, 1fr\)\); \}/);
   });
