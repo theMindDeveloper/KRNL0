@@ -133,7 +133,8 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
 
 function send(channel: string, payload: unknown): void {
   const w = getMainWindow();
-  if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
+  // a window closing or reloading may have no frame to send to: nothing to tell it then
+  try { if (w && !w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send(channel, payload); } catch { /* frame gone */ }
 }
 
 function deviceOf(v: unknown): LiveDevice | null {
