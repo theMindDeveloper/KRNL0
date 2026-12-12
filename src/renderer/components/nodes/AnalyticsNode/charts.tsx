@@ -41,7 +41,8 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
   const { h0, h1 } = hourWindow(prev ? [...lines, ...prev] : lines);
   const band = compact ? 0 : 30, aL = 28, aB = compact ? 0 : 18, top = band + 4;
   const n = Math.max(1, cols.length), pw = Math.max(10, W - aL), ph = Math.max(10, H - aB - top), pitch = pw / n;
-  const cw = Math.max(2, Math.min(14, pitch * (n > 60 ? 0.8 : 0.58)));
+  // thin capsules, not blocks (owner, 2026-12-12: "why do these look like this")
+  const cw = Math.max(2, Math.min(8, pitch * (n > 60 ? 0.7 : 0.34)));
   const y = (h: number): number => top + ((Math.min(h1, Math.max(h0, h)) - h0) / (h1 - h0)) * ph;
   const focusFill = emphasis === 'tasks' ? 'var(--an-quiet)' : 'var(--an-focus)';
   const focusOp = emphasis === 'tasks' ? 0.45 : 1;
@@ -84,11 +85,11 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
       const joinH = (4 / ph) * (h1 - h0);
       const runs: Array<{ a: number; b: number }> = [];
       [...c[0]!.spans].sort((p, q) => p.a - q.a).forEach((s) => { const last = runs[runs.length - 1]; if (last && s.a - last.b <= joinH) last.b = Math.max(last.b, s.b); else runs.push({ a: s.a, b: s.b }); });
-      runs.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + cw * 0.6, y(s.b)); marks.push(<rect key={`s${i}-${k}`} x={f1(cx - cw / 2)} y={f1(y0)} width={f1(cw)} height={f1(y1 - y0)} rx={Math.min(cw / 2, 4)} fill={focusFill} fillOpacity={focusOp} />); });
+      runs.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + cw, y(s.b)); marks.push(<rect key={`s${i}-${k}`} x={f1(cx - cw / 2)} y={f1(y0)} width={f1(cw)} height={f1(y1 - y0)} rx={f1(cw / 2)} fill={focusFill} fillOpacity={focusOp} />); });
       // A finished task is a dot beside its day's bar, where there is room, never on top of it.
-      const r = Math.max(2, Math.min(3.4, cw * 0.32));
+      const r = Math.max(2, Math.min(3, cw * 0.38));
       const side = (pitch - cw) / 2 >= 2 * r + 4;
-      if (n <= 92) c[0]!.done.forEach((d, k) => { marks.push(<circle key={`d${i}-${k}`} cx={f1(side ? cx + cw / 2 + r + 2.5 : cx)} cy={f1(y(d.t))} r={f1(r)} fill={emphasis === 'focus' ? 'var(--an-quiet)' : 'var(--an-tasks)'} {...(side ? {} : { stroke: 'var(--an-bg)', strokeWidth: 1.5 })} />); });
+      if (n <= 92) c[0]!.done.forEach((d, k) => { marks.push(<circle key={`d${i}-${k}`} cx={f1(side ? cx + cw / 2 + r + 2 : cx)} cy={f1(y(d.t))} r={f1(r)} fill={emphasis === 'focus' ? 'var(--an-quiet)' : 'var(--an-tasks)'} {...(side ? {} : { stroke: 'var(--an-bg)', strokeWidth: 1.5 })} />); });
     } else {
       const q = (h1 - h0) * 4, bins = Array<number>(q).fill(0);
       c.forEach((l) => l.spans.forEach((s) => { for (let k = Math.max(0, Math.floor((s.a - h0) * 4)); k < Math.min(q, Math.ceil((s.b - h0) * 4)); k++) bins[k]! += 1; }));

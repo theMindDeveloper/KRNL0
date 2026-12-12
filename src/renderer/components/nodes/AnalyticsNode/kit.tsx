@@ -144,9 +144,9 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
 // solid all the way (only its clip moves); a plain layer behind it fades in
 // so the window does not show in its rounded corners.
 /** How long the clip takes to open or close (analytics.css `.an-sheet`). */
-/** A card opens in 280 ms and closes in 200 ms (plans/001). */
-export const SHEET_MS = 280;
-const SHEET_CLOSE_MS = 220;
+/** A card opens in 220 ms and closes in 150 ms (owner: "much snappier"). */
+export const SHEET_MS = 220;
+const SHEET_CLOSE_MS = 170;
 /** The card's box inside the sheet's box, as clip-path inset() lengths (canvas zoom divided out). */
 function insetOf(sheet: HTMLElement, card: HTMLElement): string {
   const s = sheet.getBoundingClientRect(), c = card.getBoundingClientRect(), k = s.width / (sheet.offsetWidth || 1) || 1;

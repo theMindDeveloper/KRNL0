@@ -106,9 +106,9 @@ describe('settings', () => {
 
 describe('switching sections', () => {
   it('the cards stay; their words settle; the panels slide from the side moved to; the pill slides', () => {
-    expect(frame).toContain('.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.24s cubic-bezier(0.23, 1, 0.32, 1); }');
+    expect(frame).toContain('.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.16s cubic-bezier(0.23, 1, 0.32, 1); }');
     expect(frame).toContain('.kw-sec .kw-stat > :not(.kw-stat__ic) { opacity: var(--m-in);');
-    expect(frame).toMatch(/\.kw-tabs\[data-pill\]::before \{[^}]*transition: --m-px \.2s/);
+    expect(frame).toMatch(/\.kw-tabs\[data-pill\]::before \{[^}]*transition: --m-px \.15s/);
     // the tabs keep one weight: picking one never moves the others
     expect(frame).not.toMatch(/\.kw-tabs button\[aria-selected='true'\] \{[^}]*font-weight/);
   });
@@ -145,20 +145,27 @@ describe('panels on both windows', () => {
 });
 
 describe('motion budgets (plans/001-005)', () => {
-  it('a card opens in 280 ms and closes in 200 ms, with no ease-in', () => {
-    expect(anCss).toContain('transition: clip-path 280ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
-    expect(hwCss).toContain('.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 280ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
-    expect(anKit).toContain('export const SHEET_MS = 280;');
+  it('a card opens in 220 ms and closes in 150 ms, with no ease-in', () => {
+    expect(anCss).toContain('transition: clip-path 220ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
+    expect(hwCss).toContain('.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 220ms cubic-bezier(0.32, 0.72, 0, 1), --m-fade 100ms linear; }');
+    expect(anKit).toContain('export const SHEET_MS = 220;');
     for (const css of [anCss, hwCss, frame]) expect(css).not.toMatch(/ease-in[^-]/);
   });
 
   it('the pill moves on the press; the settings slide away when they close', () => {
     expect(anTsx).toContain('movePill(e.currentTarget); onCommand(\'analytics.setChapter\'');
     expect(hwTsx).toContain('movePill(e.currentTarget); switchView(v);');
-    expect(frame).toContain(".kw-sheet[data-leaving] { animation: k-sheet-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards; pointer-events: none; }");
+    expect(frame).toContain(".kw-sheet[data-leaving] { animation: k-sheet-out 100ms cubic-bezier(0.23, 1, 0.32, 1) forwards; pointer-events: none; }");
   });
 
   it('a chart knows its size before the first paint, so it never pops in after the slide', () => {
     expect(read('analytics/useElementSize.ts')).toMatch(/useLayoutEffect\(\(\) => \{\s*const el = ref\.current;\s*if \(!el \|\| el\.clientWidth === 0\) return;/);
+  });
+});
+
+describe('settings close without a flicker', () => {
+  it('the sheet turns to leaving in the same render it closes in (never unmounts for a frame)', () => {
+    const sm = read('components/nodes/sectionMotion.ts');
+    expect(sm).toMatch(/if \(prev !== open\) \{\s*setPrev\(open\);\s*setLeaving\(prev && !open/);
   });
 });

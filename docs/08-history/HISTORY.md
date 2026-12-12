@@ -4705,3 +4705,13 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - An animation audit (owner: "still very lacking on quality and speed") found an opened card took ~0.7 s to settle, a new section's chart popped in a frame after its slide, the tab pill waited for the render, and the settings vanished without an exit.
 - A card now opens in 280 ms (content by ~350 ms) and closes in 200 ms; charts measure before their first paint; the pill moves in the press's own frame; the settings slide away in 150 ms; no `ease-in` and no `transition: all` remain.
 - Checked in the dev preview: the chart is drawn when the section appears, a switch is done in 0.24 s, the settings exit plays; typecheck clean, all unit tests pass.
+
+## [2026-12-12] — Snappier motion, no settings flicker, clean day bars
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `components/nodes/sectionMotion.ts`, `styles/window-frame.css`, `AnalyticsNode/{charts,index,kit}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/{index}.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- Closing the settings flickered twice: the first render after the close unmounted the sheet, the next mounted it again with its entrance before it left. The sheet now turns to leaving in the same render and fades once (checked frame by frame in both windows).
+- Every Analytics and Health animation is shorter: a section switch 0.16 s, the tab pill 0.15 s, a card opens in 220 ms and closes in 150 ms, the settings open in 120 ms and close in 100 ms.
+- "Your days" draws each focus stretch as a thin capsule (8 px at most, round ends) with small task dots beside it, not wide blocks.

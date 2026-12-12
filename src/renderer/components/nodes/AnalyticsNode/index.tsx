@@ -148,7 +148,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   const tabsRef = useTabPill();
   const secDir = useSectionDir(chapters.map((c) => c.id), chapter);
   // the settings sheet stays a moment as it closes, to slide away (sectionMotion.ts)
-  const [settingsShown, settingsLeaving] = useLeaving(settingsOpen, 150);
+  const [settingsShown, settingsLeaving] = useLeaving(settingsOpen, 100);
 
   return (
     <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle} data-sec-dir={secDir}>

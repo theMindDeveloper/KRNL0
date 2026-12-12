@@ -223,7 +223,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const g = geometry(openFrom.current && openFrom.current.isConnected ? openFrom.current : null);
       return { ...cur, from: g?.from ?? cur.from, shown: false };
     });
-    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 220); // closes in 200 ms (plans/001)
+    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 170); // closes in 150 ms
   }, [geometry]);
   // two frames after it mounts at the card's place, it grows to the body (closing sets shown back to false)
   const opening = !!open && !open.shown && !closing.current;
@@ -237,7 +237,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const shownNow = !!open?.shown && !closing.current;
   useEffect(() => {
     if (!shownNow) return undefined;
-    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 300); // opens in 280 ms
+    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 240); // opens in 220 ms
     return () => window.clearTimeout(t);
   }, [shownNow]);
   // the view changing closes what is open
@@ -277,7 +277,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const tabsRef = useTabPill();
   const secDir = useSectionDir(VIEW_ORDER, view);
   // the settings sheet stays a moment as it closes, to slide away
-  const [, sheetLeaving] = useLeaving(overlay === 'device', 150);
+  const [, sheetLeaving] = useLeaving(overlay === 'device', 100);
   // the tour shows the view its words are about (F83: the Coach and Now steps switch the view)
   useEffect(() => {
     const toCoach = (): void => switchView('coach'), toNow = (): void => switchView('now');

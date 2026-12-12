@@ -49,20 +49,20 @@ export function useSectionDir(order: readonly string[], current: string): 'fwd' 
   return dir.current;
 }
 
-/** Keeps something mounted `ms` after it closes, marked as leaving, so it can animate out. */
+/** Keeps something mounted `ms` after it closes, marked as leaving, so it can animate out. The
+ *  switch to leaving happens in the same render as the close, so the thing never unmounts and
+ *  mounts again for a frame (that showed as a double flicker of the settings sheet). */
 export function useLeaving(open: boolean, ms: number): [mounted: boolean, leaving: boolean] {
+  const [prev, setPrev] = useState(open);
   const [leaving, setLeaving] = useState(false);
-  const was = useRef(open);
+  if (prev !== open) {
+    setPrev(open);
+    setLeaving(prev && !open && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  }
   useEffect(() => {
-    if (was.current && !open && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setLeaving(true);
-      const t = window.setTimeout(() => setLeaving(false), ms);
-      was.current = open;
-      return () => window.clearTimeout(t);
-    }
-    was.current = open;
-    setLeaving(false);
-    return undefined;
-  }, [open, ms]);
+    if (!leaving) return undefined;
+    const t = window.setTimeout(() => setLeaving(false), ms);
+    return () => window.clearTimeout(t);
+  }, [leaving, ms]);
   return [open || leaving, leaving && !open];
 }
