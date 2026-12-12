@@ -352,7 +352,18 @@
 .clock-expand:hover, .clock-expand:focus-visible, .clock-expand[aria-pressed='true'] { opacity: 1; }
 .clock-list { }
 
-/* Decision 60 — the Calendar's resize grip on the Free canvas: quiet until reached for. */
+/* Decision 60 — the Calendar's resize grip on the Free canvas: quiet until reached for.
+   Windows with a 30 px corner (the default, Pro, Tonal's eased corner) get an arc 7 px
+   inside the corner's own curve (same centre: 30 px in from both edges), and a hit area
+   over the corner you can see. Two short lines in the square corner would fall outside
+   that curve (owner, 2026-12-12: on Tonal its mask cut them into a stray arc). The docks
+   with square corners keep the two lines. */
+.mother-resize--xy { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; cursor: nwse-resize; z-index: 7; }
+.mother-resize__grip { position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; color: var(--ink-4); pointer-events: none; overflow: visible; }
+.mother-resize__lines { display: none; }
+html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize--xy { width: 20px; height: 20px; }
+html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize__lines { display: inline; }
+html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize__arc { display: none; }
 .mother-resize--xy .mother-resize__grip { --m-fade: 0.7; opacity: var(--m-fade); transition: --m-fade 120ms ease, color 120ms ease; }
 .mother-resize--xy:hover .mother-resize__grip { --m-fade: 1; color: var(--ink-2); }
 

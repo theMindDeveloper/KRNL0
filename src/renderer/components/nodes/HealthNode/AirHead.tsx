@@ -18,6 +18,7 @@ import vhigh from '../../../assets/health/head/head-vhigh.webp';
 import error from '../../../assets/health/head/head-error.webp';
 import saved from '../../../assets/health/head/head-saved.webp';
 import sync from '../../../assets/health/head/head-sync.webp';
+import { warmRenders } from './airRenders';
 
 export type AirLight = 'off' | 'dim' | 'calm' | 'steady' | 'high' | 'vhigh';
 export type AirStatus = 'error' | 'sync' | 'saved' | null;
@@ -28,12 +29,15 @@ const LIT = { calm, steady, high, vhigh, error, saved, sync } as const;
 type Lit = keyof typeof LIT;
 const LIT_KEYS = Object.keys(LIT) as Lit[];
 
+// Ready before the Now view first shows the watch (airRenders.ts).
+warmRenders([off, ...LIT_KEYS.map((k) => LIT[k])]);
+
 export function AirHead({ light, status = null, breathe = false, className, label }: { light: AirLight; status?: AirStatus; breathe?: boolean; className?: string; label: string }): JSX.Element {
   const shown = status ?? light;
   return (
     <span className={`hw-head-air${className ? ` ${className}` : ''}`} data-light={shown} data-breathe={breathe ? '' : undefined} role="img" aria-label={label}>
-      <img src={off} alt="" draggable={false} />
-      {LIT_KEYS.map((k) => <img key={k} src={LIT[k]} alt="" draggable={false} className="hw-lit" data-on={k === shown ? '' : undefined} />)}
+      <img src={off} alt="" draggable={false} decoding="sync" />
+      {LIT_KEYS.map((k) => <img key={k} src={LIT[k]} alt="" draggable={false} decoding="sync" className="hw-lit" data-on={k === shown ? '' : undefined} />)}
     </span>
   );
 }

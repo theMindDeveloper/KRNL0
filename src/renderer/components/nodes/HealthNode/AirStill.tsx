@@ -4,11 +4,15 @@
 // compositor alone; still under reduced motion.
 
 import airUrl from '../../../assets/health/fitbit-air.webp';
+import { warmRenders } from './airRenders';
+
+// Ready before settings or the setup first shows it (airRenders.ts).
+warmRenders([airUrl]);
 
 export function AirStill({ className }: { className?: string }): JSX.Element {
   return (
     <div className={`hw-air${className ? ` ${className}` : ''}`}>
-      <img src={airUrl} alt="Fitbit Air in its Performance Loop band" draggable={false} decoding="async" />
+      <img src={airUrl} alt="Fitbit Air in its Performance Loop band" draggable={false} decoding="sync" />
     </div>
   );
 }

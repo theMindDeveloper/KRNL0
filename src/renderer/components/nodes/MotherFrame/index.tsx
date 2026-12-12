@@ -321,11 +321,14 @@ export function MotherFrame({
             style={{ position: 'absolute', top: 40, bottom: 14, right: -5, width: 10, cursor: 'ew-resize', zIndex: 6 }} />
           <div className="nodrag nopan mother-resize mother-resize--y" data-testid={`mother-resize-y-${nodeId}`} title="Drag to resize" onPointerDown={startResize('y')}
             style={{ position: 'absolute', left: 14, right: 14, bottom: -5, height: 10, cursor: 'ns-resize', zIndex: 6 }} />
-          <div className="nodrag nopan mother-resize mother-resize--xy" data-testid={`mother-resize-${nodeId}`} title="Drag to resize" onPointerDown={startResize('xy')}
-            style={{ position: 'absolute', right: 0, bottom: 0, width: 20, height: 20, cursor: 'nwse-resize', zIndex: 7 }}>
-            {/* The canvas's own resize grip (as on notes and images). */}
-            <svg className="mother-resize__grip" width="14" height="14" viewBox="0 0 14 14" aria-hidden style={{ position: 'absolute', right: 3, bottom: 3, color: 'var(--ink-4)', pointerEvents: 'none' }}>
-              <path d="M13 5L5 13M13 9L9 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          {/* Place and size in window-frame.css: a theme with a large rounded
+              corner draws the grip inside its curve (owner, 2026-12-12: the
+              corner cut the two lines into a stray arc on Tonal). */}
+          <div className="nodrag nopan mother-resize mother-resize--xy" data-testid={`mother-resize-${nodeId}`} title="Drag to resize" onPointerDown={startResize('xy')}>
+            {/* The canvas's own resize grip (as on notes and images); on Tonal, an arc that follows the corner. */}
+            <svg className="mother-resize__grip" width="30" height="30" viewBox="0 0 30 30" aria-hidden>
+              <path className="mother-resize__lines" d="M26 18L18 26M26 22L22 26" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+              <path className="mother-resize__arc" d="M21.61 7.87A23 23 0 0 1 7.87 21.61" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
             </svg>
           </div>
         </>

@@ -4727,3 +4727,14 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - Card values always fit: the value takes the full width and steps its size down instead of "As …"; a range's dash stays full size ("12–15"); in a narrow card the icon stands at the bottom right, opposite the number; the icon's column can no longer be pushed off the card.
 - "Kind of work" is one line per kind (name, bar, effort) and fits its panel.
 - Checked in the dev preview: every card in every tab of both windows at five widths (no value cut, no icon off the card, nothing touching); the new section shows within the click itself; typecheck clean, all unit tests pass.
+
+## [2026-12-12] — Window swap without the lag, a lifted carry, the resize grip inside the corner, the watch with the window
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `MotherFrame/{motherDrag.ts,index.tsx}`, `styles/{chassis,window-frame,themes-2026,reactflow-theme}.css`, `HealthNode/{airRenders.ts,AirHead.tsx,AirStill.tsx}`, `tests/unit/renderer/windowCarry.test.ts`
+**Summary:**
+- Swapping two windows on the Free canvas blocked the page for about 120 ms on letting go, and the first frame came after about 200 ms (a copy of the other window was built, the held copy was moved into the zoomed canvas, the board was saved). Letting go now only swaps the board (5 ms); the canvas glides the other windows itself (240 ms, eases out), the held copy flies to the window's new place on the next frame, and the save waits until the windows have landed. Measured in the dev preview: first frame after letting go 54 ms, most of it the canvas redrawing in dev mode.
+- The carried window no longer looks like a flat picture: it keeps its own corners (no square backing), rises a little on a soft shadow in its own corner shape, draws in a touch over a window it can swap with, and its slot is a quiet empty well instead of a faded window. "Swap here" is a sentence-case pill with a swap icon that eases in through `--m-in` (no layer in a window).
+- The Calendar's resize grip: on windows with a 30 px corner (default, Pro, Tonal) it is an arc inside the corner's curve with a hit area over the visible corner; Tonal's eased corner had cut the old two lines into a stray arc. Square-cornered docks keep the two lines.
+- Health: the watch renders are fetched and decoded when the window's code loads, and drawn with `decoding="sync"`, so the first time the Now view shows the watch it comes with the window, not about a second later (not yet checked in the Electron app).

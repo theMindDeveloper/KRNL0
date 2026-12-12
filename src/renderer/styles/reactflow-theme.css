@@ -199,7 +199,8 @@
    parent wrapper, NOT by changing each node's transform. Per-node transform
    only changes when the mother's position changes (= a swap). */
 .react-flow__node.krnl-mother {
-  transition: transform 280ms cubic-bezier(0.4, 0.0, 0.2, 1);
+  /* Starts at full speed and settles (owner, 2026-12-12: swaps felt laggy). */
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
   /* Negative slot badge (`top:-11px`) lives outside the wrapper's measured
      bounds. Force overflow:visible so it never gets clipped by ancestor
      overflow:hidden — see ADR 0006 / bug report from 2026-05-15. */
