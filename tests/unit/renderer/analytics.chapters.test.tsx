@@ -127,7 +127,8 @@ describe('F25 — Overview: every day a column of light', () => {
     const { onCommand } = show(board());
     fireEvent.click(screen.getByLabelText('Earlier 30 days'));
     expect(onCommand).toHaveBeenCalledWith('analytics.setOffset', { offset: 1 });
-    expect((screen.getByLabelText('Later 30 days') as HTMLButtonElement).disabled).toBe(true);
+    // the window shows the step at once (quickState.ts), so the way forward opens at once too
+    expect((screen.getByLabelText('Later 30 days') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

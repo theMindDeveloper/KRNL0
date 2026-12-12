@@ -44,7 +44,7 @@ const PATHS: Record<string, ReactNode> = {
   target: (<><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r=".8" /></>),
   plan: (<><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 9h6M9 13h6M9 17h3" /></>),
   over: (<><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17.2v.3" /></>),
-  pct: (<><path d="M18.5 5.5l-13 13" /><circle cx="7" cy="7" r="2.2" /><circle cx="17" cy="17" r="2.2" /></>),
+  pct: (<><path d="M4.5 17a8 8 0 1 1 15 0" /><path d="M12 13l3.5-4" /><circle cx="12" cy="13.5" r="1.2" /></>),
 };
 export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 12 }: { name: IconName; size?: number }) {
@@ -124,7 +124,7 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
         const inner = (
           <>
             <span className="kw-stat__ic" aria-hidden="true"><Icon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
-            <span className="kw-stat__v"><StatValue>{c.value}</StatValue></span>
+            <StatValue>{c.value}</StatValue>
             {!compact && (c.change || c.note) && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note}</span>}
           </>
         );

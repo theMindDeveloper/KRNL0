@@ -944,12 +944,13 @@
   .hw-map > .hw-mr:is(:nth-child(3), :nth-child(5), :nth-child(7)) > .hw-dl { visibility: hidden; }
   .hw-map .hw-dl { font-size: 10px; line-height: 1; }
 }
-/* "Kind of work" in a short spot: name, bar and effort on one line, so every kind shows whole */
-.hw-root .hw-body .hw-tagrows { container: hwtags / size; }
-@container hwtags (height < 120px) {
-  .hw-tagrows .hw-tr { grid-template-columns: minmax(0, 4.6em) minmax(0, 1fr) auto; column-gap: 8px; font-size: 12px; }
-  .hw-tagrows .hw-tr > :first-child { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hw-tagrows .hw-trb { grid-column: 2; grid-row: 1; height: 6px; }
-  .hw-tagrows .hw-trb i { height: 6px; }
-  .hw-tagrows .hw-trw { grid-column: 3; grid-row: 1; }
+/* "Kind of work": each kind on one line, name, its bar, its effort word, so a bar never reads as the
+   next row's; room under the last one (owner, 2026-12-12: "looks off") */
+.hw-root .hw-body .hw-tagrows { container: hwtags / size; align-content: space-evenly; gap: 2px; padding: 0 14px 10px; min-height: 0; overflow: hidden; }
+.hw-tagrows .hw-tr { grid-template-columns: minmax(0, 5.5em) minmax(0, 1fr) minmax(0, auto); column-gap: 10px; font-size: 12.5px; line-height: 16px; }
+.hw-tagrows .hw-tr > :first-child { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-tagrows .hw-trb { grid-column: 2; grid-row: 1; height: 6px; }
+.hw-tagrows .hw-trb i { height: 6px; }
+.hw-tagrows .hw-trw { grid-column: 3; grid-row: 1; color: var(--ink-3); }
+@container hwtags (height < 90px) { .hw-tagrows .hw-tr { font-size: 11.5px; line-height: 14px; } }
 }

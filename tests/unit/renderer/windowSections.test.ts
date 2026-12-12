@@ -56,8 +56,9 @@ describe('one card standard', () => {
     expect(frame).toMatch(/\.kw-stat__v \{[^}]*font-stretch: 30%;[^}]*font-variation-settings: 'wdth' 30/);
     expect(read('components/nodes/StatValue.tsx')).toContain("import '@fontsource-variable/roboto-flex/wdth.css';");
     // the icon stands large in the top right corner; the note sits under it, so no card keeps an empty line
-    expect(frame).toMatch(/\.kw-stat__ic \{ grid-area: 1 \/ 2 \/ 3 \/ 3; align-self: start; width: min\(32px, 22cqi\);/);
-    expect(frame).toMatch(/\.kw-stat__c \{ grid-area: 3 \/ 2;/);
+    expect(frame).toMatch(/\.kw-stat__ic \{ grid-area: 1 \/ 2 \/ 3 \/ 3; align-self: start; width: var\(--ic\);/);
+    expect(frame).toContain('grid-template-columns: minmax(0, 1fr) fit-content(32px);');
+    expect(frame).toMatch(/\.kw-stat__c \{ position: absolute; right: 14px; bottom: 12px;/);
     expect(anKit).toContain('{!compact && (c.change || c.note) && <span className="kw-stat__c">');
     expect(hwTsx).toContain('{c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}');
     expect(anKit).toContain('className="an-cards kw-stats"');
@@ -105,11 +106,9 @@ describe('settings', () => {
 });
 
 describe('switching sections', () => {
-  it('the cards stay; their words settle; the panels slide from the side moved to; the pill slides', () => {
-    expect(frame).toContain('.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.16s cubic-bezier(0.23, 1, 0.32, 1); }');
-    expect(frame).toContain('.kw-sec .kw-stat > :not(.kw-stat__ic) { opacity: var(--m-in);');
-    expect(frame).toMatch(/\.kw-tabs\[data-pill\]::before \{[^}]*transition: --m-px \.15s/);
-    // the tabs keep one weight: picking one never moves the others
+  it('a switch has no animation at all (owner: "at best no animation"); tabs keep one weight', () => {
+    expect(frame).not.toMatch(/\.kw-sec[^{]*\{[^}]*animation/);
+    expect(frame).not.toMatch(/\.kw-tabs\[data-pill\]::before/);
     expect(frame).not.toMatch(/\.kw-tabs button\[aria-selected='true'\] \{[^}]*font-weight/);
   });
 
@@ -153,7 +152,7 @@ describe('motion budgets (plans/001-005)', () => {
   });
 
   it('the pill moves on the press; the settings slide away when they close', () => {
-    expect(anTsx).toContain('movePill(e.currentTarget); onCommand(\'analytics.setChapter\'');
+    expect(anTsx).toContain('movePill(e.currentTarget); cmd(\'analytics.setChapter\'');
     expect(hwTsx).toContain('movePill(e.currentTarget); switchView(v);');
     expect(frame).toContain(".kw-sheet[data-leaving] { animation: k-sheet-out 100ms cubic-bezier(0.23, 1, 0.32, 1) forwards; pointer-events: none; }");
   });
@@ -167,5 +166,15 @@ describe('settings close without a flicker', () => {
   it('the sheet turns to leaving in the same render it closes in (never unmounts for a frame)', () => {
     const sm = read('components/nodes/sectionMotion.ts');
     expect(sm).toMatch(/if \(prev !== open\) \{\s*setPrev\(open\);\s*setLeaving\(prev && !open/);
+  });
+});
+
+describe('no latency on a switch', () => {
+  it('both windows show their own choices at once and let the board catch up after the frame', () => {
+    const q = read('components/nodes/quickState.ts');
+    expect(q).toContain('const r = previewCommand({ ...n, state: shownRef.current } as Node, cmd, args);');
+    expect(q).toContain('requestAnimationFrame(() => { window.setTimeout(() => onCommand(cmd, args), 0); });');
+    expect(anTsx).toContain('const [quick, cmd] = useQuickNode(node as never, onCommand as never);');
+    expect(hwTsx).toContain("const set = useCallback((patch: Partial<HealthNodeState>) => cmd('health.set', patch as Record<string, unknown>), [cmd]);");
   });
 });

@@ -264,6 +264,11 @@ interface DispatchResult {
   config?: Node['config'];
 }
 
+/** The pure part of a command, for a window that shows its own choice at once (quickState.ts). */
+export function previewCommand(node: Node, command: string, args: Args): DispatchResult | null {
+  return applyCommand(node, command, args);
+}
+
 function applyCommand(node: Node, command: string, args: Args): DispatchResult | null {
   const s = node.state as Record<string, unknown>;
   const c = node.config as Record<string, unknown>;

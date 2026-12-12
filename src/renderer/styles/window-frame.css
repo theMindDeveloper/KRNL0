@@ -573,18 +573,8 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 @property --m-dx { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --m-px { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --m-pw { syntax: '<length>'; inherits: false; initial-value: 0px; }
-/* The cards keep their places and their colours (one colour per slot); only their words settle in,
-   one card a beat after the other. The panels under them slide in from the side the tab moved to. */
-@keyframes k-sec-in { from { --m-in: 0.35; --m-dx: 10px; } }
-@keyframes k-sec-back { from { --m-in: 0.35; --m-dx: -10px; } }
-@keyframes k-word-in { from { --m-in: 0; } }
-.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
-[data-sec-dir='back'] .kw-sec > :not(.kw-stats) { animation-name: k-sec-back; }
-.kw-sec .kw-stat > :not(.kw-stat__ic) { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 5px); animation: k-word-in 0.12s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
-.kw-sec .kw-stat:nth-child(2) > :not(.kw-stat__ic) { animation-delay: 15ms; }
-.kw-sec .kw-stat:nth-child(3) > :not(.kw-stat__ic) { animation-delay: 30ms; }
-.kw-sec .kw-stat:nth-child(4) > :not(.kw-stat__ic) { animation-delay: 45ms; }
-@media (prefers-reduced-motion: reduce) { .kw-sec > :not(.kw-stats), .kw-sec .kw-stat > :not(.kw-stat__ic) { animation: none; } }
+/* Switching sections has no animation at all (owner, 2026-12-12: "at best no animation"): the new
+   section and the picked tab show at once; the layout is the same in every section, so nothing jumps. */
 
 /* ── The stat card: Analytics and Health draw their cards with these rules only ──
    KRNL0's own card (owner, 2026-12-12: "create your own"): the number is the picture. It is set in
@@ -596,16 +586,28 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
    number scales with the card, so it is never cut. Four across; two by two below 470px wide. */
 .kw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
 .kw-stats[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.kw-stat { container: kwstat / inline-size; position: relative; min-width: 0; min-height: 0; margin: 0; padding: 13px 14px 12px 16px; border: 0; border-radius: 16px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(8px, 1fr) auto; column-gap: 10px; overflow: hidden; text-align: left; font: inherit; }
-.kw-stat__ic { grid-area: 1 / 2 / 3 / 3; align-self: start; width: min(32px, 22cqi); aspect-ratio: 1; display: grid; place-items: center; }
+.kw-stat { container: kwstat / inline-size; position: relative; min-width: 0; min-height: 0; margin: 0; padding: 13px 14px 12px 16px; border: 0; border-radius: 16px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: grid; --ic: min(32px, 22cqi); grid-template-columns: minmax(0, 1fr) fit-content(32px); grid-template-rows: auto minmax(8px, 1fr) auto; column-gap: 10px; overflow: hidden; text-align: left; font: inherit; }
+.kw-stat__ic { grid-area: 1 / 2 / 3 / 3; align-self: start; width: var(--ic); aspect-ratio: 1; display: grid; place-items: center; }
 .kw-stat__ic svg { display: block; width: 100%; height: 100%; stroke: currentColor; stroke-width: 1.9; }
-.kw-stat__l { grid-area: 1 / 1; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 16px; text-wrap: balance; }
-.kw-stat__v { grid-area: 3 / 1; min-width: 0; align-self: end; font-family: 'Roboto Flex Variable', 'Roboto Flex', var(--font-sans); font-size: min(34px, 25cqi); font-weight: 760; font-stretch: 30%; font-variation-settings: 'wdth' 30, 'opsz' 36; letter-spacing: -.005em; line-height: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kw-stat__l { grid-area: 1 / 1; min-width: 0; display: flex; align-items: center; min-height: var(--ic); font-size: 12.5px; font-weight: 600; line-height: 16px; text-wrap: balance; }
+.kw-stat__v { grid-area: 3 / 1 / 4 / 3; min-width: 0; align-self: end; font-family: 'Roboto Flex Variable', 'Roboto Flex', var(--font-sans); font-size: min(34px, 25cqi); font-weight: 760; font-stretch: 30%; font-variation-settings: 'wdth' 30, 'opsz' 36; letter-spacing: -.005em; line-height: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .kw-stat__v small { font-size: .46em; font-weight: 650; font-stretch: 100%; font-variation-settings: 'wdth' 100; letter-spacing: 0; margin: 0 .14em 0 .06em; opacity: .78; }
 .kw-stat__v small:last-child { margin-right: 0; }
-.kw-stat__c { grid-area: 3 / 2; align-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; max-width: 46cqi; height: 16px; padding-bottom: 2px; font-size: 11.5px; font-weight: 550; line-height: 16px; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kw-stat__v .kw-stat__sep { margin: 0 .06em; font-weight: 600; }
+.kw-stat__c { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; max-width: 46cqi; height: 16px; padding-bottom: 2px; font-size: 11.5px; font-weight: 550; line-height: 16px; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kw-stat__c svg { flex: none; }
-@container kwstat (width < 150px) { .kw-stat__c { display: none; } }
+/* the icon's column is fixed, so a long value can never push it off the card; a note sits at the
+   bottom right and the number keeps clear of it */
+.kw-stat:has(> .kw-stat__c) > .kw-stat__v { padding-right: 44cqi; }
+.kw-stat__c { max-width: 42cqi; }
+/* a narrow card: the label has the top row to itself; the icon stands at the bottom right, opposite
+   the number, never beside the label like a superscript */
+@container kwstat (width < 150px) {
+  .kw-stat__c { display: none; }
+  .kw-stat.kw-stat > .kw-stat__v { grid-area: 3 / 1; padding-right: 0; }
+  .kw-stat > .kw-stat__l { grid-area: 1 / 1 / 2 / 3; min-height: 16px; }
+  .kw-stat > .kw-stat__ic { grid-area: 3 / 2; align-self: end; }
+}
 @container kwstat (width < 100px) { .kw-stat__l { min-height: 32px; } }
 button.kw-stat { cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
 button.kw-stat:hover { --m-lit: 1.05; }
@@ -631,18 +633,13 @@ button.kw-stat:active { --m-press: .98; }
 .kw-toolbar { container-type: inline-size; flex-wrap: nowrap !important; height: auto; min-height: 36px; gap: 6px 8px; padding: 4px 12px 5px; border-bottom: 1px solid var(--k-an-line-2, var(--paper-3)); color: var(--k-an-ink-2, var(--ink-2)); }
 /* the body under the row: the same inset in every window with sections */
 .kw-pad { padding: 12px 14px; box-sizing: border-box; }
-.kw-tabs { position: relative; isolation: isolate; display: flex; gap: 2px; min-width: 0; }
-.kw-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--k-an-ink-3, var(--ink-3)); font: 500 12.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; white-space: nowrap; }
+.kw-tabs { display: flex; gap: 2px; min-width: 0; padding: 2px; border-radius: 999px; background: var(--paper-2); }
+.kw-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; color: var(--k-an-ink-3, var(--ink-3)); font: 500 12.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; white-space: nowrap; }
 .kw-tabs button:hover { color: var(--k-an-ink, var(--ink)); }
-.kw-tabs button[aria-selected='true'] { background: var(--paper-3); color: var(--k-an-ink, var(--ink)); }
-/* the pill under the selected tab slides to the next one (sectionMotion.ts measures it); the tabs keep
-   one weight, so picking one never moves the others */
-.kw-tabs[data-pill]::before { content: ''; position: absolute; z-index: -1; left: 0; top: 50%; height: 26px; margin-top: -13px; border-radius: 6px; background: var(--paper-3); --m-px: var(--pill-x, 0px); --m-pw: var(--pill-w, 0px); width: var(--m-pw); translate: var(--m-px) 0; transition: --m-px .15s cubic-bezier(0.23, 1, 0.32, 1), --m-pw .15s cubic-bezier(0.23, 1, 0.32, 1); }
-.kw-tabs[data-pill] button[aria-selected='true'] { background: transparent; }
-@media (prefers-reduced-motion: reduce) { .kw-tabs[data-pill]::before { transition: none; } }
+.kw-tabs button[aria-selected='true'] { background: var(--k-sel, var(--paper-3)); color: var(--k-an-ink, var(--ink)); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .kw-tot { margin-left: auto; display: flex; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; font: 12.5px var(--font-read, var(--font-sans)); color: var(--k-an-ink-3, var(--ink-3)); }
 .kw-tot b { color: var(--k-an-ink, var(--ink)); font-weight: 600; }
-@container (max-width: 470px) { .kw-tabs button { padding: 0 7px; } .kw-toolbar .kw-tot { display: none; } }
+@container (max-width: 470px) { .kw-tabs button { padding: 0 8px; } .kw-toolbar .kw-tot { display: none; } }
 @container (max-width: 330px) { .kw-tabs { gap: 0; } .kw-tabs button { padding: 0 clamp(3px, calc((100cqi - 200px) / 8), 7px); } }
 @container (max-width: 290px) { .kw-tabs button { font-size: 11.5px; } }
 /* the settings sheet, in place of the toolbar and the body: a head (title, one line, Done), the

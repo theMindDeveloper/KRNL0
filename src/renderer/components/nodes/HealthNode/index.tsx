@@ -36,6 +36,7 @@ import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
 import { CoachBox, CoachView, TotRing, useStretchMinutes } from './CoachParts';
 import { movePill, useLeaving, useSectionDir, useTabPill } from '../sectionMotion';
+import { useQuickNode } from '../quickState';
 import { slotFills } from '../cardPalette';
 import { PulseNow, useLiveLoad, useLiveOn, useLiveTrace } from './LivePulse';
 import { LiveSetup } from './LiveSetup';
@@ -73,7 +74,9 @@ const fill = (f: number): JSX.Element => <span className="hw-fill" aria-hidden><
 const VIEW_ORDER: readonly HealthView[] = ['now', 'today', 'patterns', 'coach'];
 
 export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {
-  const state = { ...defaultHealthState(), ...(node.state ?? {}) };
+  // every choice here (view, day, range, stage) shows at once; the board catches up after (quickState.ts)
+  const [quick, cmd] = useQuickNode(node as never, onCommand as never);
+  const state = { ...defaultHealthState(), ...((quick as Partial<HealthNodeState> | undefined) ?? {}) };
   const view = viewOf(state.view);
   const today = localYMD(new Date());
   const [date, setDate] = useState(today);
@@ -158,7 +161,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   useEffect(() => { void window.krnl?.healthTrigger?.('open')?.catch(() => undefined); }, []);
   useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4500); return () => clearTimeout(t); }, [note]);
 
-  const set = useCallback((patch: Partial<HealthNodeState>) => onCommand('health.set', patch as Record<string, unknown>), [onCommand]);
+  const set = useCallback((patch: Partial<HealthNodeState>) => cmd('health.set', patch as Record<string, unknown>), [cmd]);
   const run = useCallback(async (p: Promise<{ ok: boolean; message: string }> | undefined) => {
     if (!p) return;
     const r = await p.catch((e: unknown) => ({ ok: false, message: String(e) }));
@@ -288,7 +291,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   useLayoutEffect(() => {
     const from = flipFrom.current; flipFrom.current = null;
     const root = rootRef.current;
-    if (!from || !root || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (!from || !root || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     return playSwitch(root, bodyRef.current, from);
   }, [view]);
   // Esc, or a click anywhere outside the open card, closes it
@@ -388,7 +391,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           <button key={c.id} type="button" className="hw-card4 kw-stat nodrag" data-card={c.id} style={{ ['--c' as string]: fills[i] }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
             onClick={(e) => { stop(e); if (open?.kind === 'card' && open.id === c.id) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
             <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
-            <span className="kw-stat__v"><StatValue>{c.value}</StatValue></span>
+            <StatValue>{c.value}</StatValue>
             {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
           </button>
         ))}

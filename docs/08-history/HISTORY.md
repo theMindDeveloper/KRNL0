@@ -4715,3 +4715,15 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - Closing the settings flickered twice: the first render after the close unmounted the sheet, the next mounted it again with its entrance before it left. The sheet now turns to leaving in the same render and fades once (checked frame by frame in both windows).
 - Every Analytics and Health animation is shorter: a section switch 0.16 s, the tab pill 0.15 s, a card opens in 220 ms and closes in 150 ms, the settings open in 120 ms and close in 100 ms.
 - "Your days" draws each focus stretch as a thin capsule (8 px at most, round ends) with small task dots beside it, not wide blocks.
+
+## [2026-12-12] — No lag on a switch; the card text always fits; no switch animation
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `components/nodes/{quickState.ts,StatValue.tsx}`, `Canvas/commandDispatch.ts` (`previewCommand`), `styles/window-frame.css`, `AnalyticsNode/{index,kit,charts}.tsx`, `HealthNode/{index,CoachParts}.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- About half a second of lag on every switch in Analytics and Health: each choice wrote a new board and the whole canvas rendered before the window could change. Each window now runs the command's pure step itself and shows the choice in the same frame; the board is written just after that frame is on screen (tabs, ranges, the day, settings, every view switch).
+- Switching sections has no animation (owner: "at best no animation at all"); the tabs are the same rounded switch as the header's range.
+- Card values always fit: the value takes the full width and steps its size down instead of "As …"; a range's dash stays full size ("12–15"); in a narrow card the icon stands at the bottom right, opposite the number; the icon's column can no longer be pushed off the card.
+- "Kind of work" is one line per kind (name, bar, effort) and fits its panel.
+- Checked in the dev preview: every card in every tab of both windows at five widths (no value cut, no icon off the card, nothing touching); the new section shows within the click itself; typecheck clean, all unit tests pass.

@@ -16,6 +16,7 @@ import { WindowName } from '../WindowName';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { movePill, useLeaving, useSectionDir, useTabPill } from '../sectionMotion';
+import { useQuickNode } from '../quickState';
 import type { NodeProps } from '../types';
 import { useBoardStore } from '../../../store/boardStore';
 import { summarizeAnalytics } from '../../../analytics/summary';
@@ -68,7 +69,9 @@ function longestRun(dates: readonly string[]): number {
 }
 
 export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, AnalyticsConfig>) {
-  const state: AnalyticsState = { ...defaultAnalyticsState(), ...(node.state ?? {}) };
+  // every choice here (chapter, range, settings, views) shows at once; the board catches up after (quickState.ts)
+  const [quick, cmd] = useQuickNode(node as never, onCommand as never);
+  const state: AnalyticsState = { ...defaultAnalyticsState(), ...((quick as Partial<AnalyticsState> | undefined) ?? {}) };
   const analytics = useAnalytics();
   const board = useBoardStore((s) => s.board);
   const easy = useEasyMode();
@@ -93,7 +96,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   const [openDay, setOpenDay] = useState<number | null>(null);
   useEffect(() => { setOpenDay(null); }, [chapter, rangeDays, offset]);
 
-  const run = useCallback((command: string, args: Record<string, unknown>) => onCommand(command, args), [onCommand]);
+  const run = useCallback((command: string, args: Record<string, unknown>) => cmd(command, args), [onCommand]);
   const hiddenCards = state.hiddenCards ?? [];
   const isHidden = useCallback((id: AnalyticsCardId) => hiddenCards.includes(id) || !isChapterCard(id) || (easy && EASY_HIDDEN_CHAPTERS.has(chapterOfCard(id) ?? 'overview')), [hiddenCards, easy]);
 
@@ -160,19 +163,19 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
         {phoneTop && (
           <PhoneTopEnd
             before={<PhoneChoiceChip label={`${rangeDays} days`} ariaLabel={`Range: the last ${rangeDays} days`} testId="analytics-range-chip"
-              items={RANGE_PRESETS.map((days) => ({ label: `The last ${days} days`, on: rangeDays === days, onSelect: () => onCommand('analytics.setRangeDays', { days }) }))} />}
-            options={{ label: 'Insights options', open: () => onCommand('analytics.setSettingsOpen', { open: true }) }}
+              items={RANGE_PRESETS.map((days) => ({ label: `The last ${days} days`, on: rangeDays === days, onSelect: () => cmd('analytics.setRangeDays', { days }) }))} />}
+            options={{ label: 'Insights options', open: () => cmd('analytics.setSettingsOpen', { open: true }) }}
           />
         )}
         {/* in the settings the range fades out in its place (the header never moves) */}
         {!phoneTop && <span className="kw-views kw-away nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch" data-away={settingsOpen || undefined} aria-hidden={settingsOpen || undefined}>
           {RANGE_PRESETS.map((days) => (
             <button key={days} type="button" data-testid={`analytics-range-${days}`} aria-pressed={rangeDays === days} title={`The last ${days} days`}
-              onClick={(e) => { stop(e); onCommand('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
+              onClick={(e) => { stop(e); cmd('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
           ))}
         </span>}
         {!phoneTop && <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn" aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
-          onClick={(e) => { stop(e); onCommand('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
+          onClick={(e) => { stop(e); cmd('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
           {settingsOpen ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>}
       </div>
@@ -184,7 +187,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
         <div ref={tabsRef} className="an-tabs kw-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
           {chapters.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={c.id === chapter} data-testid={`analytics-chapter-${c.id}`} onMouseDown={stop}
-              onClick={(e) => { stop(e); movePill(e.currentTarget); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
+              onClick={(e) => { stop(e); movePill(e.currentTarget); cmd('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
           ))}
         </div>
         <span className="an-tot kw-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
@@ -202,10 +205,10 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
             easy={easy}
             compare={state.compare ?? false}
             rangeDays={rangeDays}
-            onCompare={(on) => onCommand('analytics.setCompare', { on })}
-            onToggleHidden={(id) => onCommand('analytics.toggleCardHidden', { cardId: id })}
-            onReset={() => onCommand('analytics.resetCardLayout', {})}
-            onClose={() => onCommand('analytics.setSettingsOpen', { open: false })}
+            onCompare={(on) => cmd('analytics.setCompare', { on })}
+            onToggleHidden={(id) => cmd('analytics.toggleCardHidden', { cardId: id })}
+            onReset={() => cmd('analytics.resetCardLayout', {})}
+            onClose={() => cmd('analytics.setSettingsOpen', { open: false })}
           />
         )}
       </div>
