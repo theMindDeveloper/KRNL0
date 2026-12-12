@@ -353,7 +353,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const cur = nowLoad;
       const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
-      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse || liveOn ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={lv.stretch} due={m.breakAfter} />);
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse || liveOn ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <LiveRing from={lv.stretchFrom} minutes={lv.stretch} due={m.breakAfter} />);
       body = (
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
@@ -609,6 +609,13 @@ function Breather(): JSX.Element {
 function liveWords(status: string, on: boolean): string {
   if (!on) return 'Off';
   return status === 'live' ? 'Live now' : status === 'searching' ? 'Looking for the watch' : status === 'lost' ? 'Reconnecting' : 'Connects when a session starts';
+}
+
+/** Time on task counts on by itself between data reloads (it never waits for the next one). */
+function LiveRing({ from, minutes, due }: { from: number; minutes: number; due: number }): JSX.Element {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  return <TotRing minutes={Math.max(minutes, Math.floor((now - from) / 60_000))} due={due} />;
 }
 
 /** The live chart with the watch's per-second readings (F66); only it redraws as they come. */

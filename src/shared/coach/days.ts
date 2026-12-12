@@ -2,6 +2,7 @@
 
 import { addDaysYMD, localYMD } from '../ymd';
 import { P } from './params';
+import { runningStretchStart as sharedRunningStretchStart } from '../health/meaning';
 import type { CoachEvent, CoachLogEvent, CoachSpan } from './types';
 
 const MIN = 60_000;
@@ -133,15 +134,8 @@ export function buildDays(work: readonly CoachSpan[], blocks: readonly Block[], 
 
 export const isWorkingDay = (r: DayRow | undefined): boolean => !!r && r.workMin >= P('workingDayMin');
 
-/** The running stretch: from the running span's start, chained back over gaps under 5 minutes. */
+/** The running stretch: from the running span's start, chained back over gaps under 5 minutes (the Health window's rule). */
 export function runningStretchStart(work: readonly CoachSpan[], runningStart: number): number {
-  let start = runningStart;
-  for (let i = work.length - 1; i >= 0; i--) {
-    const s = work[i]!;
-    if (s.end > start) continue;
-    if ((start - s.end) / MIN < P('stretchGapMin') && ymdOf(s.start) === ymdOf(runningStart)) start = s.start;
-    else break;
-  }
-  return start;
+  return sharedRunningStretchStart(work, runningStart, P('stretchGapMin'));
 }
 

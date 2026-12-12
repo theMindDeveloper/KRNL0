@@ -85,7 +85,7 @@ export function healthWindowData(boardPath: string, opts: { date: string; rangeD
     storedDays: loaded.store.listDays().length,
     report: loaded.report,
     day: healthDayDetail(boardPath, to, loaded, now),
-    meaning: meaningOf(loaded.report, to, now, loaded.store.readDaily()),
+    meaning: meaningOf(loaded.report, to, now, loaded.store.readDaily(), loaded.spans),
     stages,
     // the newest heart rate Google has (F51): today's and yesterday's minutes, by UTC day
     pulse: pulseOf(loaded.store.readDays(utcDateOf(now - DAY_MS), utcDateOf(now)), loaded.report.baseline, now),

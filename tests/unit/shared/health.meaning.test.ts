@@ -1,6 +1,6 @@
 /** health-biometrics F29-F34: what the numbers mean for work, in words. */
 import { describe, it, expect } from 'vitest';
-import { LIVE_ID, hhmm, adviceOf, bestHoursOf, breakRuleOf, effortOf, meaningOf, storyOf, stretchesOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
+import { LIVE_ID, hhmm, runningStretchStart, adviceOf, bestHoursOf, breakRuleOf, effortOf, meaningOf, storyOf, stretchesOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
 import { buildHealthReport } from '../../../src/shared/health/engine';
 import { makeDemo } from '../../../src/shared/health/synthetic';
 import { briefText } from '../../../src/shared/health/digest';
@@ -237,5 +237,39 @@ describe('Now follows the running timer from its first minute (owner, 2026-12-12
     const short = { id: 'short', taskId: null, label: 'Quick', tag: 'study', kind: 'work' as const, start: now - 5 * 60_000, end: now };
     const r = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, short], from, to: today, now });
     expect(r.sessions.some((x) => x.id === 'short')).toBe(false);
+  });
+});
+
+describe('time on task comes from the time log, short blocks too (owner, 2026-12-12)', () => {
+  const now = Date.parse('2026-12-12T00:04:40Z');
+  const today = localYMD(new Date(now));
+  const from = addDaysYMD(today, -29);
+  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  const daily = { v: 1 as const, days: demo.daily };
+  const block = (gapSec: number) => {
+    const liveStart = Date.parse('2026-12-12T00:03:34Z');
+    const short = { id: 'fvl', taskId: null, label: 'Frontend VL', tag: 'study', kind: 'work' as const, start: liveStart - gapSec * 1000 - 504_000, end: liveStart - gapSec * 1000 };
+    const live = { id: LIVE_ID, taskId: null, label: 'Frontend VL', tag: 'study', kind: 'work' as const, start: liveStart, end: now };
+    const spans = [...demo.spans, short, live];
+    return meaningOf(buildHealthReport({ days: demo.days, daily, spans, from, to: today, now }), today, now, daily, spans);
+  };
+
+  it('an 8-minute block, then a new one 4 seconds later: one stretch of about 9 minutes', () => {
+    const m = block(4);
+    expect(m.live!.stretch).toBeGreaterThanOrEqual(9);
+    expect(m.live!.stretch).toBeLessThanOrEqual(10);
+    expect(m.live!.breakIn).toBe(Math.max(0, m.breakAfter - m.live!.stretch));
+    expect(Math.round((now - m.live!.stretchFrom) / 60_000)).toBe(m.live!.stretch);
+  });
+
+  it('a 6-minute gap is a real break: the stretch starts again', () => {
+    expect(block(360).live!.stretch).toBe(1);
+  });
+
+  it('the rule joins gaps under 5 minutes, across midnight, and stops at a real break', () => {
+    const t = Date.parse('2026-12-12T00:10:00Z');
+    const spans = [{ start: t - 60 * 60_000, end: t - 50 * 60_000 }, { start: t - 30 * 60_000, end: t - 12 * 60_000 }, { start: t - 11 * 60_000, end: t - 3 * 60_000 }];
+    expect(runningStretchStart(spans, t)).toBe(t - 30 * 60_000); // 20 min gap before 23:40 ends it
+    expect(runningStretchStart([], t)).toBe(t);
   });
 });

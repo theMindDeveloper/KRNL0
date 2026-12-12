@@ -303,7 +303,7 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
     storedDays: off ? 0 : demo.days.length,
     report,
     day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
-    meaning: meaningOf(report, date, now, daily),
+    meaning: meaningOf(report, date, now, daily, [...demo.spans, ...liveSpan]),
     stages,
     // F51: the newest demo minute, a few minutes old (`?pulse=none` hides it)
     pulse: off || new URLSearchParams(location.search).get('pulse') === 'none' ? null : pulseOf(demo.days, report.baseline, now),

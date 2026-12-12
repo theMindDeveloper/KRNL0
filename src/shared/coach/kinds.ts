@@ -5,7 +5,7 @@
 import { addDaysYMD } from '../ymd';
 import type { Ctx } from './context';
 import { eveningMinute } from './context';
-import { dayStartOf, minuteOfDay, ymdOf } from './days';
+import { dayStartOf, minuteOfDay, runningStretchStart, ymdOf } from './days';
 import { P } from './params';
 import { meanOf, medianOf, permutationP } from './stats';
 import type { CheckDesign, CoachKind, CoachMoment, Confidence, SilentReason } from './types';
@@ -53,13 +53,8 @@ function sc03(c: Ctx): KindResult {
   const run = c.input.running;
   if (c.state.nudgesOff) return silent(k, 'muted', 'break nudges are turned off');
   if (!run || c.input.moment !== 'in-block') return silent(k, 'moment', 'only while a block runs');
-  // the running stretch: back over gaps under 5 minutes
-  let start = run.start;
-  for (let i = c.work.length - 1; i >= 0; i--) {
-    const s = c.work[i]!;
-    if (s.end > start) continue;
-    if ((start - s.end) / MIN < P('stretchGapMin') && ymdOf(s.start) === ymdOf(run.start)) start = s.start; else break;
-  }
+  // the running stretch: back over gaps under 5 minutes (the Health window's rule, short blocks and midnight included)
+  const start = runningStretchStart(c.work, run.start);
   const minutes = (c.now - start) / MIN;
   const usual = c.usual.stretchMin;
   const threshold = c.usual.breakAfter;

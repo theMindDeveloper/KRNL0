@@ -8,7 +8,7 @@ import type { Readiness } from './readiness';
 import type { SessionScore } from './session';
 import { LIVE_SPAN_ID, loadOf } from './session';
 import { mean, median, quantile } from './stats';
-import type { DailyFile } from './types';
+import type { DailyFile, WorkSpan } from './types';
 
 export type Effort = 'calm' | 'steady' | 'high' | 'very high';
 /** The window's word for a load 0-100 (the same four words as the engine's bands). */
@@ -120,6 +120,8 @@ export interface LiveSession {
   before: number | null;
   /** Minutes of work without a real break so far, this session and any block right before it. */
   stretch: number;
+  /** When that stretch began (ms), so the ring can count on between reloads. */
+  stretchFrom: number;
   /** Minutes until a real break is due (0 = now). */
   breakIn: number;
   /** Minutes since the newest heart-rate minute. */
@@ -299,6 +301,22 @@ export function stretchesOf(sessions: readonly StretchSpan[]): { stretches: numb
   return { stretches: stretches.filter((m) => m >= 10), days: byDay.size };
 }
 
+/**
+ * Where the running stretch began: from the running span's start, back over
+ * work spans of any length (the time log, not only scored sessions) whose gap
+ * to the next is under `gapMin` minutes (no real break), across midnight too.
+ * One rule for Now's ring and cards and the coach's break nudge (SC-03).
+ */
+export function runningStretchStart(work: ReadonlyArray<{ start: number; end: number }>, runningStart: number, gapMin = BREAK_GAP): number {
+  const spans = work.filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start && s.start < runningStart).slice().sort((a, b) => b.end - a.end);
+  let start = runningStart;
+  for (const s of spans) {
+    if (s.end > start) { start = Math.min(start, s.start); continue; } // overlaps the stretch
+    if ((start - s.end) / 60_000 < gapMin) start = s.start; else break;
+  }
+  return start;
+}
+
 /** When a real break is due: by time on task, never from the heart rate. */
 export function breakRuleOf(sessions: readonly StretchSpan[]): { breakAfter: number; stretchMin: number | null } {
   const { stretches, days } = stretchesOf(sessions);
@@ -333,7 +351,7 @@ export function sleepEffectOf(report: HealthReport): { buckets: SleepBucket[]; n
 }
 
 /** Everything the window says, for one local day, from the report. */
-export function meaningOf(report: HealthReport, date: string, now = Date.now(), daily?: DailyFile): HealthMeaning {
+export function meaningOf(report: HealthReport, date: string, now = Date.now(), daily?: DailyFile, spans?: ReadonlyArray<Pick<WorkSpan, 'id' | 'kind' | 'start' | 'end'>>): HealthMeaning {
   const dayStart = localDayStart(date);
   const isToday = now >= dayStart && now < dayStart + 86_400_000;
   const nowMin = isToday ? Math.floor((now - dayStart) / 60_000) : null;
@@ -341,7 +359,9 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const climb = report.findings.find((f) => f.kind === 'climb');
   const climbAt = typeof climb?.data?.['climbAt'] === 'number' ? (climb.data['climbAt'] as number) : null;
   const { through } = throughOf(report.sessions);
-  const { breakAfter, stretchMin } = breakRuleOf(report.sessions);
+  // the time log's work spans of any length (short blocks too), when the caller has them; else the scored sessions
+  const work = spans ? spans.filter((s) => s.kind === 'work' && s.id !== LIVE_ID && s.end > s.start) : null;
+  const { breakAfter, stretchMin } = breakRuleOf(work ? work.map((s) => ({ id: s.id, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() })) : report.sessions);
   const day = report.days.find((d) => d.date === date);
   const verdict = verdictOf(day?.readiness, best, isToday);
 
@@ -373,7 +393,10 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const liveScore = report.sessions.find((s) => s.id === LIVE_ID) ?? null;
   // a block that ended under 5 minutes before the running one counts toward the stretch
   let before = 0;
-  if (liveScore) {
+  if (liveScore && work) {
+    const liveStart = Date.parse(liveScore.start);
+    before = Math.max(0, Math.round((liveStart - runningStretchStart(work, liveStart)) / 60_000));
+  } else if (liveScore) {
     let edge = minuteOfDay(liveScore.start, dayStart);
     for (const r of rows.filter((x) => x.id !== LIVE_ID).slice().reverse()) {
       if (r.to > edge || edge - r.to >= BREAK_GAP) { if (r.to <= edge) break; continue; }
@@ -418,6 +441,7 @@ export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfte
     now: last >= 0 ? trace[last]! : null,
     before: last >= 2 ? trace[last - 2] ?? null : null,
     stretch: elapsed + before,
+    stretchFrom: Date.parse(s.start) - before * 60_000,
     breakIn: Math.max(0, breakAfter - elapsed - before),
     dataAgeMin: ageMin,
   };
