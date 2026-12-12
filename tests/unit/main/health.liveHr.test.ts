@@ -135,6 +135,23 @@ describe('F63 F64 the live heart rate controller', () => {
     expect(live.view().status).toBe('waiting');
   });
 
+  it('writes one log line per change of state, never per reading', () => {
+    const store = new HealthStore(mkdtempSync(join(tmpdir(), 'krnl0-live-')));
+    store.patchState({ live: { on: true, device: AIR } });
+    const lines: string[] = [];
+    const live = new LiveHr({ store: () => store, now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>), emit: () => undefined, log: (l) => lines.push(l) });
+    live.setRadio(new TestRadio());
+    live.setSession(true);
+    live.onLink(true, AIR);
+    for (let i = 0; i < 5; i++) live.onSample(70, Date.now() + i * 1000);
+    live.setSession(false);
+    expect(lines).toEqual([
+      '[health] live heart rate: searching (attempt 1), Google Fitbit Air',
+      '[health] live heart rate: live, Google Fitbit Air',
+      '[health] live heart rate: waiting, Google Fitbit Air',
+    ]);
+  });
+
   it('closing the setup during a scan cancels it', () => {
     const { live, radio } = setup();
     live.scan();

@@ -85,16 +85,23 @@ function stillVals(s: MinuteSeries, still: Uint8Array, a: number, b: number, ski
   return out;
 }
 
-/** Score one work span. Returns null for spans shorter than MIN_SESSION_MIN or outside the series. */
+/** The running timer's span (the Health window's Now) carries this id. */
+export const LIVE_SPAN_ID = 'live';
+
+/**
+ * Score one work span. Returns null for spans shorter than MIN_SESSION_MIN or
+ * outside the series; `anyLength` keeps a short one (the running timer: Now
+ * follows it from its first minute, unscored until there is enough data).
+ */
 export function scoreSession(
   span: WorkSpan,
   s: MinuteSeries,
   still: Uint8Array,
   baseline: Baseline,
-  opts: { otherWork?: Uint8Array; hourOf?: HourOf } = {},
+  opts: { otherWork?: Uint8Array; hourOf?: HourOf; anyLength?: boolean } = {},
 ): SessionScore | null {
   const minutes = Math.round((span.end - span.start) / MINUTE_MS);
-  if (minutes < MIN_SESSION_MIN) return null;
+  if (minutes < MIN_SESSION_MIN && !opts.anyLength) return null;
   const hourOf = opts.hourOf ?? localHourOf;
   const a = minuteIndex(s, span.start);
   const b = a + minutes;

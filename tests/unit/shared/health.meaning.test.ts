@@ -1,6 +1,6 @@
 /** health-biometrics F29-F34: what the numbers mean for work, in words. */
 import { describe, it, expect } from 'vitest';
-import { LIVE_ID, adviceOf, bestHoursOf, breakRuleOf, effortOf, meaningOf, storyOf, stretchesOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
+import { LIVE_ID, hhmm, adviceOf, bestHoursOf, breakRuleOf, effortOf, meaningOf, storyOf, stretchesOf, verdictOf, type SessionRow } from '../../../src/shared/health/meaning';
 import { buildHealthReport } from '../../../src/shared/health/engine';
 import { makeDemo } from '../../../src/shared/health/synthetic';
 import { briefText } from '../../../src/shared/health/digest';
@@ -198,5 +198,44 @@ describe('research corrections (owner, 2026-12-11)', () => {
   });
   it('the engine and the window use the same four effort words', () => {
     expect([bandOf(10), bandOf(30), bandOf(60), bandOf(80)]).toEqual([10, 30, 60, 80].map(effortOf));
+  });
+});
+
+describe('Now follows the running timer from its first minute (owner, 2026-12-12)', () => {
+  const now = new Date(2026, 11, 12, 0, 56).getTime();
+  const today = localYMD(new Date(now));
+  const from = addDaysYMD(today, -29);
+  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  const daily = { v: 1 as const, days: demo.daily };
+  const run = (start: number) => {
+    const live = { id: LIVE_ID, taskId: null, label: 'Frontend VL', tag: 'study', kind: 'work' as const, start, end: now };
+    return meaningOf(buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, live], from, to: today, now }), today, now, daily);
+  };
+
+  it('a session one minute old is running: its name, its start, its row today', () => {
+    const m = run(now - 60_000);
+    expect(m.live).not.toBeNull();
+    expect(m.live!.name).toBe('Frontend VL');
+    expect(m.live!.elapsed).toBe(1);
+    expect(hhmm(m.live!.from)).toBe('00:55');
+    expect(m.rows.some((r) => r.id === LIVE_ID)).toBe(true);
+  });
+
+  it('a session that began before midnight starts at 23:50, not -1:-10', () => {
+    const m = run(now - 66 * 60_000);
+    expect(m.live).not.toBeNull();
+    expect(hhmm(m.live!.from)).toBe('23:50');
+  });
+
+  it('the clock wraps both ways and never shows :60', () => {
+    expect(hhmm(-10)).toBe('23:50');
+    expect(hhmm(1440 + 5)).toBe('00:05');
+    expect(hhmm(59.6)).toBe('01:00');
+  });
+
+  it('a stored session still needs 10 minutes', () => {
+    const short = { id: 'short', taskId: null, label: 'Quick', tag: 'study', kind: 'work' as const, start: now - 5 * 60_000, end: now };
+    const r = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, short], from, to: today, now });
+    expect(r.sessions.some((x) => x.id === 'short')).toBe(false);
   });
 });

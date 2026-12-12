@@ -6,7 +6,7 @@
 import type { HealthReport } from './engine';
 import type { Readiness } from './readiness';
 import type { SessionScore } from './session';
-import { loadOf } from './session';
+import { LIVE_SPAN_ID, loadOf } from './session';
 import { mean, median, quantile } from './stats';
 import type { DailyFile } from './types';
 
@@ -162,7 +162,8 @@ const SHORT_STRETCH = 40;
 const MIN_STRETCH_DAYS = 10;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-export const hhmm = (m: number): string => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m) % 60)}`;
+/** A minute of the day as HH:MM; a minute before midnight (negative, a session that began yesterday) or past it wraps. */
+export const hhmm = (m: number): string => { const t = ((Math.round(m) % 1440) + 1440) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
 export const hoursText = (min: number): string => {
   const h = Math.floor(min / 60), m = Math.round(min % 60);
   return h ? (m ? `${h} h ${m} m` : `${h} h`) : `${m} m`;
@@ -397,7 +398,7 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
 }
 
 /** The running timer's span carries this id; the window shows it as Now. */
-export const LIVE_ID = 'live';
+export const LIVE_ID = LIVE_SPAN_ID;
 const stepOf = (load: number): 0 | 1 | 2 | 3 => (load < 25 ? 0 : load < 50 ? 1 : load < 75 ? 2 : 3);
 
 /** Load per 5 minutes, from the session's bins. */

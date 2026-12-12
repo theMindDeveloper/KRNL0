@@ -7,7 +7,7 @@ import { buildBaseline, localHourOf, maskIntervals, stillMask, type Baseline, ty
 import { findInsights, type DayPoint, type Finding } from './insights';
 import { seriesFromDays, type MinuteSeries } from './minutes';
 import { readinessFor, type Readiness } from './readiness';
-import { scoreSession, type SessionScore } from './session';
+import { LIVE_SPAN_ID, scoreSession, type SessionScore } from './session';
 import { mean, round } from './stats';
 import { BASELINE_NIGHTS } from './readiness';
 import { DAY_MS, MINUTE_MS, type DailyFile, type MinuteDay, type WorkSpan } from './types';
@@ -138,7 +138,8 @@ export function buildHealthReport(input: HealthInput): HealthReport {
   const inRange = input.spans.filter((s) => s.kind === 'work' && s.end > rangeStart && s.start < rangeEnd);
   const sessions: SessionScore[] = [];
   for (const span of inRange) {
-    const sc = scoreSession(span, p.series, p.still, p.baseline, { otherWork: p.workMask, hourOf });
+    // the running timer is kept from its first minute (Now follows it); stored sessions need 10 minutes
+    const sc = scoreSession(span, p.series, p.still, p.baseline, { otherWork: p.workMask, hourOf, anyLength: span.id === LIVE_SPAN_ID });
     if (sc) sessions.push(sc);
   }
   sessions.sort((a, b) => b.start.localeCompare(a.start));

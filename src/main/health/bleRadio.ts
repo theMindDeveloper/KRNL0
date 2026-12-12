@@ -46,6 +46,8 @@ export class BleRadio implements Radio {
   private reaching: LiveDevice | null = null;
   private chooser: ((id: string) => void) | null = null;
   private chooserTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Watches sharing heart rate the open chooser has listed (for the log). */
+  private seen = new Set<string>();
 
   constructor(private readonly ev: RadioEvents, private readonly wc: () => WebContents | null, private readonly log: (m: string) => void = () => undefined) {}
 
@@ -73,12 +75,20 @@ export class BleRadio implements Radio {
     const first = this.chooser === null;
     this.chooser = cb;
     const devices = list.filter((d) => d && d.deviceId).map((d) => ({ id: d.deviceId, name: d.deviceName ?? '' }));
+    if (first) this.seen.clear();
+    for (const d of devices) this.seen.add(d.id);
     if (this.mode === 'scan') this.ev.onDevices(devices);
     else if (this.mode === 'auto' && this.target) {
       const m = matchDevice(devices, this.target);
       if (m) { this.reaching = m; this.answer(m.id); return; }
     } else { this.answer(''); return; } // nobody asked: no chooser
-    if (first) this.chooserTimer = setTimeout(() => this.answer(''), this.mode === 'scan' ? SCAN_WAIT_MS : AUTO_WAIT_MS);
+    if (first) {
+      const auto = this.mode === 'auto';
+      this.chooserTimer = setTimeout(() => {
+        if (auto) this.log(`[health] live heart rate: ${this.target?.name ?? 'the watch'} is not sharing heart rate nearby (${this.seen.size} other watch${this.seen.size === 1 ? '' : 'es'} sharing). On the phone: Share heart rate open, or Always visible on.`);
+        this.answer('');
+      }, auto ? AUTO_WAIT_MS : SCAN_WAIT_MS);
+    }
   }
 
   private answer(id: string): void {

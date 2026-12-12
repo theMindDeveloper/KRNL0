@@ -153,6 +153,7 @@ function initLiveHr(svc: HealthService, boardPath: () => string): void {
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     emit: (view: LiveView) => send('health:live', view),
     stored: () => windowCache.clear(),
+    log: (m) => console.log(m),
   });
   const ble = new BleRadio(live, () => getMainWindow()?.webContents ?? null, (m) => console.log(m));
   live.setRadio(fakeFlag ? new FakeRadio(live, { drop: fakeFlag === 'drop' }) : ble);

@@ -40,6 +40,8 @@ export interface LiveHrDeps {
   emit(view: LiveView): void;
   /** Tell the window that stored minutes changed. */
   stored?(): void;
+  /** One line per change of state, for the app's log (never per reading). */
+  log?(line: string): void;
 }
 
 /** Quiet retries after a failed connect or a dropped link, in ms; the last repeats. */
@@ -299,5 +301,13 @@ export class LiveHr implements RadioEvents {
     } catch { /* a full disk never stops the session */ }
   }
 
-  private emit(): void { this.deps.emit(this.view()); }
+  private loggedStatus: LiveStatus | null = null;
+  private emit(): void {
+    const v = this.view();
+    if (v.status !== this.loggedStatus) {
+      this.loggedStatus = v.status;
+      this.deps.log?.(`[health] live heart rate: ${v.status}${v.status === 'searching' || v.status === 'lost' ? ` (attempt ${this.attempt + 1})` : ''}${v.device ? `, ${v.device.name}` : ''}${v.testing ? ', setup open' : ''}`);
+    }
+    this.deps.emit(v);
+  }
 }
