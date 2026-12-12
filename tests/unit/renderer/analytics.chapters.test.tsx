@@ -92,20 +92,20 @@ describe('F23 — five chapters as worded tabs', () => {
 });
 
 describe('F24 — solid stat cards', () => {
-  it('the Overview opens with Focus, Tasks done, Check-ins and Sessions, each filled with its measure colour', () => {
+  it('the Overview opens with Focus, Tasks done, Check-ins and Sessions, each in its slot colour', () => {
     show(board());
     // 21 spans of 50 minutes, all inside the last 30 days; 12 tasks; 21 sessions.
     expect(screen.getByTestId('analytics-card-focus').textContent).toContain('17h 30m');
     expect(screen.getByTestId('analytics-card-tasks').textContent).toContain('12');
     expect(screen.getByTestId('analytics-card-sessions').textContent).toContain('21');
-    expect(screen.getByTestId('analytics-card-focus').getAttribute('style')).toContain('var(--an-card-focus)');
-    expect(screen.getByTestId('analytics-card-tasks').getAttribute('style')).toContain('var(--an-card-tasks)');
-    expect(screen.getByTestId('analytics-card-habits').getAttribute('style')).toContain('var(--an-card-habits)');
-    expect(screen.getByTestId('analytics-card-sessions').getAttribute('style')).toContain('var(--an-card-sessions)');
+    expect(screen.getByTestId('analytics-card-focus').getAttribute('style')).toContain('var(--card-lime)'); // the KRNL0 palette (cardPalette.ts)
+    expect(screen.getByTestId('analytics-card-tasks').getAttribute('style')).toContain('var(--card-cyan)');
+    expect(screen.getByTestId('analytics-card-habits').getAttribute('style')).toContain('var(--card-coral)');
+    expect(screen.getByTestId('analytics-card-sessions').getAttribute('style')).toContain('var(--card-violet)');
   });
   it('a change carries an arrow; a plain note does not', () => {
     show(board({ state: { chapter: 'rhythm' } }));
-    expect(screen.getByTestId('analytics-card-no-focus').querySelector('.an-card__c svg')).toBeNull();
+    expect(screen.getByTestId('analytics-card-no-focus').querySelector('.kw-stat__c svg')).toBeNull();
   });
 });
 

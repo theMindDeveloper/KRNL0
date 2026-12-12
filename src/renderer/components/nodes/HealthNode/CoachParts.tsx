@@ -287,9 +287,10 @@ export function CoachView(p: CoachViewProps): JSX.Element {
   const sec = p.wide && p.section === 'trying' ? 'learned' : p.section;
   const sum = o?.summary ?? { learned: 0, trying: 0, helped: 0, checked: 0, nextResultDays: null };
   const card = (c: string, icon: HealthIconName, k: string, v: JSX.Element, to: 'learned' | 'trying' | 'history', fillShare: number) => (
-    <button type="button" className="hw-card4 hw-ctab nodrag" style={{ ['--c' as string]: c }} aria-label={`${k}. Show it below`} aria-pressed={sec === to && !(p.wide && to === 'trying')} onClick={(e) => { stop(e); p.setSection(to); }} onMouseDown={stop}>
-      <span className="hw-k"><HIcon name={icon} size={14} />{k}</span><span className="hw-v">{v}</span>
-      <span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, fillShare)) * 100)}%` }} /></span>
+    // the stat card standard (window-frame.css .kw-stat); the picked one has its ring inside the card
+    <button type="button" className="hw-card4 hw-ctab kw-stat nodrag" style={{ ['--c' as string]: c }} aria-label={`${k}. Show it below`} aria-pressed={sec === to && !(p.wide && to === 'trying')} onClick={(e) => { stop(e); p.setSection(to); }} onMouseDown={stop}>
+      <span className="kw-stat__l"><span className="kw-stat__ic"><HIcon name={icon} size={12} /></span><span>{k}</span></span><span className="kw-stat__v">{v}</span>
+      <span className="kw-stat__c"><span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, fillShare)) * 100)}%` }} /></span></span>
     </button>
   );
   // the evidence dots of a block-length idea: one per recent block
@@ -316,11 +317,12 @@ export function CoachView(p: CoachViewProps): JSX.Element {
         }) : <p className="hw-empty">No ideas yet. The coach offers at most one a day.</p>);
   return (
     <>
-      <div className="hw-cards" data-testid="coach-cards">
-        {card('var(--hw-c-lime)', 'zap', 'Learned', <>{sum.learned} <small>{sum.learned === 1 ? 'rule' : 'rules'}</small></>, 'learned', sum.learned / 5)}
-        {card('var(--hw-c-teal)', 'layers', 'Trying', <>{sum.trying} <small>now</small></>, 'trying', sum.trying / 3)}
-        {card('var(--hw-c-sand)', 'check', 'Helped', <>{sum.helped} <small>of {sum.checked}</small></>, 'history', sum.checked ? sum.helped / sum.checked : 0)}
-        {card('var(--hw-c-peri)', 'timer', 'Next result', sum.nextResultDays === null ? <>–</> : <>in {sum.nextResultDays} <small>{sum.nextResultDays === 1 ? 'day' : 'days'}</small></>, 'trying', sum.nextResultDays === null ? 0 : 1 - sum.nextResultDays / 28)}
+      {/* the slot colours of every card row: lime, cyan, coral, violet (cardPalette.ts) */}
+      <div className="hw-cards kw-stats" data-testid="coach-cards">
+        {card('var(--card-lime)', 'zap', 'Learned', <>{sum.learned} <small>{sum.learned === 1 ? 'rule' : 'rules'}</small></>, 'learned', sum.learned / 5)}
+        {card('var(--card-cyan)', 'layers', 'Trying', <>{sum.trying} <small>now</small></>, 'trying', sum.trying / 3)}
+        {card('var(--card-coral)', 'check', 'Helped', <>{sum.helped} <small>of {sum.checked}</small></>, 'history', sum.checked ? sum.helped / sum.checked : 0)}
+        {card('var(--card-violet)', 'timer', 'Next result', sum.nextResultDays === null ? <>–</> : <>in {sum.nextResultDays} <small>{sum.nextResultDays === 1 ? 'day' : 'days'}</small></>, 'trying', sum.nextResultDays === null ? 0 : 1 - sum.nextResultDays / 28)}
       </div>
       <section className="hw-idea" aria-label="Today's idea" data-testid="coach-idea">
         <span className="hw-idea-eb"><i />Today's idea</span>

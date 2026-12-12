@@ -1,0 +1,139 @@
+// Analytics and Health: one layout standard (owner, 2026-12-12: "fix the gap or padding, it's
+// different from analytics"; "the outline is clipping to the edge"; "in settings you still see the
+// overview and can click it"; "a huge gap in health settings"; "the switch is harsh, the layout is
+// changing"; "two similar colours, one with black and the other with white text").
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CARD_PALETTE, distinctFills, paletteOf } from '../../../src/renderer/components/nodes/cardPalette';
+
+const root = join(__dirname, '../../../src/renderer');
+const read = (p: string): string => readFileSync(join(root, p), 'utf8');
+const frame = read('styles/window-frame.css');
+const anCss = read('components/nodes/AnalyticsNode/analytics.css');
+const hwCss = read('components/nodes/HealthNode/health.css');
+const anTsx = read('components/nodes/AnalyticsNode/index.tsx');
+const anKit = read('components/nodes/AnalyticsNode/kit.tsx');
+const anSet = read('components/nodes/AnalyticsNode/AnalyticsSettings.tsx');
+const anCh = read('components/nodes/AnalyticsNode/Chapters.tsx');
+const hwTsx = read('components/nodes/HealthNode/index.tsx');
+const hwCoach = read('components/nodes/HealthNode/CoachParts.tsx');
+
+describe('the card palette: no colour twice in a row', () => {
+  it('reads the windows’ names for palette colours', () => {
+    expect(paletteOf('var(--card-violet)')).toBe('violet');
+    expect(paletteOf('var(--an-card-break)')).toBe('cyan');
+    expect(paletteOf('var(--hw-c-peri)')).toBe('violet');
+    expect(paletteOf('#7c5cff')).toBeNull();
+    expect(paletteOf('var(--paper-3)')).toBeNull();
+  });
+
+  it('keeps distinct palette fills and gives a repeat or a foreign colour the first free one', () => {
+    // Habits before: the habit's own violet beside Check-ins' violet
+    expect(distinctFills(['#7c5cff', 'var(--an-card-habits)', 'var(--an-card-break)', 'var(--an-card-sessions)']))
+      .toEqual(['var(--card-lime)', 'var(--card-violet)', 'var(--card-cyan)', 'var(--card-cream)']);
+    // Coach before: sand and peri were both violet
+    expect(distinctFills(['var(--hw-c-lime)', 'var(--hw-c-teal)', 'var(--hw-c-sand)', 'var(--hw-c-peri)']))
+      .toEqual(['var(--card-lime)', 'var(--card-cyan)', 'var(--card-violet)', 'var(--card-coral)']);
+    const many = distinctFills(Array.from({ length: CARD_PALETTE.length }, () => 'var(--card-lime)'));
+    expect(new Set(many).size).toBe(CARD_PALETTE.length);
+  });
+
+  it('every card slot keeps one colour in every section of both windows (a switch changes words, not colours)', () => {
+    expect(anKit).toContain('const fills = slotFills(cards.length);');
+    expect(hwTsx).toContain('const fills = slotFills(cards.length);');
+    expect(anCh).not.toMatch(/fill: (top \? top\.color|tagColor\(|longest \? longest\.h\.color)/);
+    expect(anCh).not.toContain('swatch');
+    expect(hwCoach).not.toMatch(/card\('var\(--hw-c-(sand|peri)\)'/);
+  });
+});
+
+describe('one card standard', () => {
+  it('both windows draw their cards with window-frame.css .kw-stat only', () => {
+    // owner, 2026-12-12: corners concentric with the window (30px - 14px inset = 16px), even padding
+    expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative;[^}]*padding: 12px 14px;[^}]*border-radius: 16px;/);
+    expect(frame).toContain('.kw-stat__ic { order: 2;');
+    expect(frame).toContain('font-size: min(22px, 19cqi)');
+    expect(anKit).toContain('className="an-cards kw-stats"');
+    expect(hwTsx).toContain('className="hw-cards kw-stats"');
+    expect(hwCoach).toContain('className="hw-cards kw-stats"');
+    // no second copy of the numbers to drift
+    expect(anCss).not.toMatch(/^\.an-card \{/m);
+    expect(anCss).not.toMatch(/^\.an-tabs button/m);
+    expect(hwCss).not.toMatch(/^\.hw-card4 \{/m);
+    expect(hwCss).not.toMatch(/^\.hw-cards \{ display: grid/m);
+  });
+
+  it('a picked card has one clean ring in the body’s inset; focus rings sit inside', () => {
+    expect(frame).toContain(".kw-stat[aria-pressed='true'] { outline: 2px solid var(--k-an-ink, var(--ink)); outline-offset: 2px; }");
+    expect(frame).toContain('.kw-stat:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }');
+    expect(hwCss).not.toMatch(/\.hw-ctab\[aria-pressed="true"\] \{ box-shadow/);
+  });
+
+  it('the body under the tabs has one inset, and Analytics’ scrollbar never narrows its cards', () => {
+    expect(frame).toContain('.kw-pad { padding: 12px 14px; box-sizing: border-box; }');
+    expect(anTsx).toContain('<div className="kw-pad"');
+    expect(hwCss).toMatch(/\.hw-body \{ flex: 1; min-height: 0; padding: 12px 14px;/);
+    expect(anCss).toContain('.an-chapter { scrollbar-gutter: stable; margin-right: -10px; }');
+  });
+});
+
+describe('settings', () => {
+  it('the sheet comes over the tabs and the body; the header’s time fades in its place, never reflows', () => {
+    expect(frame).toContain('.kw-under > .kw-sheet { position: absolute; inset: 0; z-index: 10; }');
+    expect(frame).toMatch(/\.kw-away\[data-away\] \{ --m-fade: 0; visibility: hidden;/);
+    expect(anTsx).toContain('<span className="kw-views kw-away nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch" data-away={settingsOpen || undefined}');
+    expect(anTsx).toContain('<div className="kw-under">');
+    expect(hwTsx).toContain('<div className="kw-under">');
+  });
+
+  it('one sheet with a foot pinned to the bottom', () => {
+    expect(frame).toMatch(/\.kw-sheet__foot \{ position: sticky; bottom: 0;[^}]*margin: auto -14px 0;/);
+    expect(anSet).toContain('className="an-set kw-sheet nodrag"');
+    expect(anSet).toContain('<div className="an-set__foot kw-sheet__foot">');
+    expect(hwTsx).toContain('className="hw-setsheet kw-sheet nodrag"');
+    expect(hwTsx).toContain('<div className="kw-sheet__foot hw-setfoot">');
+    // the watch takes the height the rows leave, or stands beside them: never a hole
+    expect(hwTsx).toContain("grid.dataset['layout'] = room - rows - 12 >= 100 ? 'stack' : sheet.clientWidth >= 560 ? 'side' : 'scroll';");
+  });
+});
+
+describe('switching sections', () => {
+  it('the cards stay; their words settle; the panels slide from the side moved to; the pill slides', () => {
+    expect(frame).toContain('.kw-sec > :not(.kw-stats) { opacity: var(--m-in); translate: var(--m-dx) 0; animation: k-sec-in 0.24s cubic-bezier(0.23, 1, 0.32, 1); }');
+    expect(frame).toContain('.kw-sec .kw-stat > * { opacity: var(--m-in);');
+    expect(frame).toMatch(/\.kw-tabs\[data-pill\]::before \{[^}]*transition: --m-px \.2s/);
+    // the tabs keep one weight: picking one never moves the others
+    expect(frame).not.toMatch(/\.kw-tabs button\[aria-selected='true'\] \{[^}]*font-weight/);
+  });
+
+  it('both windows mark their section and its direction', () => {
+    expect(anCh).toContain('<section className="an-chapter kw-sec"');
+    expect(anTsx).toContain('data-sec-dir={secDir}');
+    expect(hwTsx).toContain('data-sec-dir={secDir}');
+    for (const v of ['now', 'idle', 'today', 'pat']) expect(hwTsx).toMatch(new RegExp(`key="${v}" className="hw-body hw-v-\\w+ kw-pad kw-sec"`));
+  });
+
+  it('Health starts every view with its card row; Now’s strip sits under it', () => {
+    expect(hwCss).toContain(".hw-root :is(.hw-v-now, .hw-v-idle) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'cards' 'strip' 'main' 'foot'; }");
+    expect(hwTsx).not.toMatch(/rangeRow = strip\(/);
+  });
+});
+
+describe('panels on both windows', () => {
+  it('Analytics’ picture sits in the same grey panel as Health’s, one head standard', () => {
+    expect(frame).toContain('.kw-panel, .hw-root :is(.hw-pan, .hw-idea, .hw-cb, .hw-coach) { background: var(--paper-2); border-radius: 16px; }');
+    expect(anCh).toContain('<div className="an-panel kw-panel">');
+    expect(frame).toContain(':is(.an-panel > .an-head, .hw-root .hw-pan > .hw-ph) { height: 40px; min-height: 40px; gap: 10px; }');
+    expect(hwCss).not.toMatch(/background: transparent; border-radius: 0;/);
+  });
+
+  it('the Coach view scrolls as one page, never a list in a small window of its own', () => {
+    expect(hwCss).toContain('.hw-root .hw-v-coach .hw-clist { overflow: visible; min-height: max-content; }');
+    expect(hwCss).toContain('.hw-root .hw-v-coach > :not(.kw-stats) { min-height: max-content; }');
+  });
+
+  it('the week map names every other day when its rows are short', () => {
+    expect(hwCss).toMatch(/@container hwmap \(height < 150px\) \{[\s\S]*?:nth-child\(3\), :nth-child\(5\), :nth-child\(7\)\) > \.hw-dl \{ visibility: hidden; \}/);
+  });
+});

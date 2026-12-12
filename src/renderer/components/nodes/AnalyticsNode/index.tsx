@@ -15,6 +15,7 @@
 import { WindowName } from '../WindowName';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSectionDir, useTabPill } from '../sectionMotion';
 import type { NodeProps } from '../types';
 import { useBoardStore } from '../../../store/boardStore';
 import { summarizeAnalytics } from '../../../analytics/summary';
@@ -143,9 +144,12 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   // range as one chip, the gear for these settings or the app's; the chapters
   // stay as row 2.
   const phoneTop = usePhoneTop();
+  // switching chapters: the tab's pill slides, the chapter settles in from that side (sectionMotion.ts)
+  const tabsRef = useTabPill();
+  const secDir = useSectionDir(chapters.map((c) => c.id), chapter);
 
   return (
-    <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle}>
+    <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle} data-sec-dir={secDir}>
       {/* Decision 59 — the header every window has: the dot, the name, the range at the right, settings last. */}
       <div className="krnl-node-header an-head-row kw-head" style={titlebarStyle}>
         <span className="kw-dot" style={dotStyle} aria-hidden />
@@ -158,7 +162,8 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
             options={{ label: 'Insights options', open: () => onCommand('analytics.setSettingsOpen', { open: true }) }}
           />
         )}
-        {!phoneTop && <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch">
+        {/* in the settings the range fades out in its place (the header never moves) */}
+        {!phoneTop && <span className="kw-views kw-away nodrag" role="group" aria-label="Range" data-testid="analytics-range-switch" data-away={settingsOpen || undefined} aria-hidden={settingsOpen || undefined}>
           {RANGE_PRESETS.map((days) => (
             <button key={days} type="button" data-testid={`analytics-range-${days}`} aria-pressed={rangeDays === days} title={`The last ${days} days`}
               onClick={(e) => { stop(e); onCommand('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
@@ -171,8 +176,10 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
       </div>
 
       {/* Decision 78 — the second row: the chapters, then the range's Done and Focus. */}
+      {/* the settings sheet comes over the chapters and the chapter below: nothing under it moves */}
+      <div className="kw-under">
       <div className="kw-range an-toolbar kw-toolbar" style={toolbarStyle}>
-        <div className="an-tabs kw-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
+        <div ref={tabsRef} className="an-tabs kw-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
           {chapters.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={c.id === chapter} data-testid={`analytics-chapter-${c.id}`} onMouseDown={stop}
               onClick={(e) => { stop(e); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
@@ -181,11 +188,12 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
         <span className="an-tot kw-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '12px 14px 12px', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>
+      <div className="kw-pad" style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }} data-testid="analytics-pages">
           <AnalyticsChapter ctx={ctx} />
         </div>
-        {settingsOpen && (
+      </div>
+      {settingsOpen && (
           <AnalyticsSettings
             hiddenCards={hiddenCards}
             easy={easy}

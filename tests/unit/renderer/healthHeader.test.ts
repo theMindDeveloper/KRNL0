@@ -35,12 +35,14 @@ describe('the Health header at every width', () => {
 
   it('the layout standard (owner, 2026-12-12): the time in the header, the four views as worded tabs under it, the live dot beside Now', () => {
     expect(tsx).toContain('<div className="kw-range kw-toolbar hw-toolbar">');
-    expect(tsx).toContain('<div className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">');
+    expect(tsx).toContain('<div ref={tabsRef} className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">');
     expect(tsx).toMatch(/aria-label=\{v === 'now' && liveIn \? `\$\{label\}, a session is running` : label\}/);
     expect(tsx).toMatch(/<span className="hw-livedot" aria-hidden \/> : null\}\{label\}/);
-    // the day (Today) and the range (Patterns) sit in the header, as Analytics' range does
-    expect(tsx).toMatch(/view === 'today' && \(\s*<DateNav/);
-    expect(tsx).toMatch(/view === 'patterns' && \(\s*<span className="kw-views nodrag" role="group" aria-label="Range"/);
+    // owner, 2026-12-12: the header is the same in every view; a view's own time (Today's day,
+    // Patterns' range) sits at the right of the tabs row; in the settings the sync fades in its place
+    expect(tsx).toMatch(/view === 'today' && !unavailable && !plain \? <span className="kw-tctl"><DateNav/);
+    expect(tsx).toMatch(/view === 'patterns' && !unavailable && !plain \? <span className="kw-tctl"><span className="kw-views nodrag" role="group" aria-label="Range"/);
+    expect(tsx).toContain("className=\"hw-synctext kw-away\" aria-live=\"polite\" data-away={overlay === 'device' || undefined}");
     expect(tsx).not.toMatch(/\+\{?\w*\}? more|`\+\$\{/);
   });
 });

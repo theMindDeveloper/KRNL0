@@ -1,0 +1,41 @@
+// Switching sections in a window with tabs (Analytics' chapters, Health's views):
+// the pill under the selected tab slides to the next one, and the new section
+// settles in from the side the tab moved to (window-frame.css, .kw-sec and
+// .kw-tabs[data-pill]). Both are drawn through registered properties, never a
+// compositor animation (Decision 65: no GPU layer in a window).
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+function placePill(tabs: HTMLElement | null): void {
+  if (!tabs) return;
+  const on = tabs.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (!on || on.offsetWidth === 0) { tabs.removeAttribute('data-pill'); return; }
+  tabs.style.setProperty('--pill-x', `${on.offsetLeft}px`);
+  tabs.style.setProperty('--pill-w', `${on.offsetWidth}px`);
+  tabs.setAttribute('data-pill', '');
+}
+
+/** Keeps the pill under the selected tab of a .kw-tabs row: after every render and when the row
+ *  resizes. Returns the ref to put on the row (it may come and go, as in the settings). */
+export function useTabPill(): (el: HTMLElement | null) => void {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { placePill(el); });
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => placePill(el));
+    ro.observe(el);
+    for (const b of Array.from(el.children)) ro.observe(b);
+    return () => ro.disconnect();
+  }, [el]);
+  return setEl;
+}
+
+/** 'back' when the section just picked sits left of the one before it, else 'fwd'. */
+export function useSectionDir(order: readonly string[], current: string): 'fwd' | 'back' {
+  const prev = useRef(current);
+  const dir = useRef<'fwd' | 'back'>('fwd');
+  if (prev.current !== current) {
+    dir.current = order.indexOf(current) < order.indexOf(prev.current) ? 'back' : 'fwd';
+    prev.current = current;
+  }
+  return dir.current;
+}

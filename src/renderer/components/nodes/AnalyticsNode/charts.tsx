@@ -456,7 +456,7 @@ export function HabitBeads({ habits, lines, streak, showWeek, compact, width: W,
       </div>
       {weekH > 0 && (
         <div data-testid="analytics-habit-week" style={{ display: 'grid', gridTemplateColumns: `${nameW}px repeat(7, minmax(0, 1fr)) ${endW + 12}px`, gap: 4, alignItems: 'center', fontSize: 10.5, color: 'var(--an-ink-3)', marginTop: 6 }}>
-          <span className="an-sec" style={{ margin: 0 }}>By weekday</span>{WD.map((d) => <span key={d} style={{ textAlign: 'center' }}>{d}</span>)}<span />
+          <span className="an-sec" style={{ margin: 0 }}>By weekday</span>{WD.map((d, i) => <span key={d} title={WDL[i]} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>{(W - nameW - endW - 12 - 24) / 7 < 24 ? d.slice(0, 2) : d}</span>)}<span />
           {per.map((p) => {
             const byd = Array<number>(7).fill(0), cnt = Array<number>(7).fill(0);
             lines.forEach((l, i) => { cnt[l.dow]! += 1; if (p.on[i]) byd[l.dow]! += 1; });

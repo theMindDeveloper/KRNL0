@@ -80,9 +80,7 @@
 .hw-lc-calm { --hw-lc: #2ad0c4; } .hw-lc-steady { --hw-lc: #86e02a; } .hw-lc-high { --hw-lc: #f5a321; } .hw-lc-vhigh { --hw-lc: #f2553b; }
 
 /* ── body grids ── */
-.hw-body { flex: 1; min-height: 0; padding: 2px 12px 12px; display: grid; gap: 10px; overflow: hidden; }
-/* below the time row's rule the cards keep their distance */
-.hw-range + .hw-body { padding-top: 12px; }
+.hw-body { flex: 1; min-height: 0; padding: 12px 14px; display: grid; gap: 12px; overflow: hidden; }
 /* switching views (viewMotion.ts): the old top row stays as a picture while it fades */
 .hw-ghost { position: absolute; z-index: 2; margin: 0; pointer-events: none; box-sizing: border-box; }
 .hw-v-now { grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -194,15 +192,6 @@
 .hw-idle p { margin: 0; color: var(--ink-3); font-size: 13.5px; max-width: 40ch; text-wrap: pretty; }
 
 /* ── answer cards: equal, solid, dark text, an icon, a small picture; a click opens the card ── */
-.hw-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-/* the stat card: Analytics' card (analytics.css .an-card), size for size: label with its icon tile, the value, then its picture */
-.hw-card4 { background: var(--c); color: var(--hw-onbright); border: 0; border-radius: 14px; padding: 10px 11px 9px; display: grid; grid-template-rows: auto auto 15px; gap: 1px; min-width: 0; min-height: 0; box-shadow: none; overflow: hidden; text-align: left; font: inherit; cursor: pointer; transform: translateY(var(--hw-ty)) scale(var(--hw-s)); transition: --hw-s 0.16s cubic-bezier(0.23, 1, 0.32, 1), --hw-ty 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
-.hw-card4:hover { --hw-ty: -1px; filter: brightness(1.04); }
-.hw-card4:active { --hw-s: 0.98; }
-.hw-card4:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.hw-card4 .hw-k { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--hw-onbright); opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.hw-card4 .hw-k .hw-i { color: var(--hw-onbright); width: 12px; height: 12px; padding: 3px; box-sizing: content-box; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); }
-.hw-card4 .hw-v { margin-top: 3px; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hw-pic { align-self: center; height: 8px; display: flex; gap: 2px; }
 .hw-pic i { flex: 1; border-radius: 2px; background: var(--hw-on3); }
 .hw-pic i.on { background: var(--hw-onbright); }
@@ -339,7 +328,6 @@
   .hw-line { min-height: 35px; padding: 4px 12px; }
 }
 @container hw (max-width: 470px) {
-  .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hw-lightword { display: none; }
   .hw-r3 { grid-template-columns: minmax(0, 1.25fr) minmax(32px, 1fr) max-content; gap: 8px; }
   .hw-srow { grid-template-columns: 8px minmax(0, 1fr) 56px 78px; }
@@ -354,16 +342,13 @@
 }
 @container hw (max-height: 520px) {
   .hw-strip { height: 58px; } .hw-strip-air { width: 100px; height: 55px; }
-  /* a short window keeps the cards' look and drops their pictures (Analytics drops its notes) */
-  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; } .hw-card4 { grid-template-rows: auto auto; }
   .hw-v-today { grid-template-rows: auto minmax(0, 1fr) 78px; }
   .hw-coach { padding: 7px 10px 7px 12px; } .hw-coach p { font-size: 12.5px; }
   .hw-v-pat { grid-template-rows: auto minmax(0, 1fr); } .hw-v-pat > .hw-p-small { display: none; }
   .hw-idle h2 { font-size: 17px; } .hw-idle p { display: none; }
 }
 @container hw (max-height: 360px) {
-  .hw-body { gap: 8px; padding: 0 8px 8px; }
-  .hw-range + .hw-body { padding-top: 8px; }
+  .hw-body { gap: 8px; }
   .hw-strip { height: 42px; } .hw-strip-air { width: 72px; height: 40px; } .hw-who > span { display: none; }
   .hw-chartpan, .hw-next, .hw-p-list { grid-template-rows: 28px minmax(0, 1fr); } .hw-ph { height: 28px; }
   .hw-v-now, .hw-v-idle { grid-template-rows: auto minmax(0, 1fr); } .hw-v-now > .hw-coach, .hw-v-idle > .hw-coach { display: none; }
@@ -373,7 +358,7 @@
   .hw-rows3 { gap: 2px; } .hw-r3 { line-height: 14px; font-size: 11.5px; } .hw-xb { padding-bottom: 10px; } .hw-big { font-size: 20px; }
   .hw-wk { height: 10px; }
   /* the week map keeps seven readable rows: thin gaps, small day names, the best-hours line left to its card */
-  .hw-map { gap: 1px; padding-bottom: 6px; grid-template-rows: 13px repeat(7, minmax(0, 1fr)) !important; }
+  .hw-map { gap: 2px; padding-bottom: 6px; grid-template-rows: 13px repeat(7, minmax(0, 1fr)) !important; }
   .hw-map .hw-mr { gap: 2px; }
   .hw-map > .hw-mr:has(.hw-bestmark) { display: none; }
   .hw-dl { font-size: 10px; line-height: 1; }
@@ -559,9 +544,6 @@
   .hw-root .hw-devkey .hw-hwatch { display: none; } .hw-root .hw-devkey .hw-devic { display: inline-grid; }
   .hw-root .hw-head.kw-head .kw-views button { padding-left: 7px; padding-right: 7px; }
   .hw-strip-ring .hw-who > span { display: none; }
-  .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; } .hw-card4 { grid-template-rows: auto auto; }
-  
 }
 /* rows in an open card fit it: denser steps (CardDetail Rows), then the secondary parts step aside */
 .hw-rows3.hw-d1 { gap: 3px; } .hw-d1 .hw-r3 { font-size: 12px; }
@@ -686,8 +668,6 @@
 @container hw (max-height: 360px) { .hw-strip .hw-pulse { grid-template-columns: auto auto; grid-template-rows: auto; column-gap: 6px; } .hw-strip .hw-pspark { display: none; } .hw-pnum b { font-size: 15px; } }
 
 /* card labels never cut off, under any app font (the owner's mono setting is wider): two balanced lines */
-.hw-card4 .hw-k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; text-wrap: balance; align-items: center; min-height: 18px; }
-.hw-card4 .hw-k .hw-i { flex: none; margin-top: 0; }
 @container hw (max-width: 500px) { .hw-count-x { display: none; } }
 /* a session strip also holds the ring: below the wide layout the sparkline steps aside first (number and age stay) */
 @container hw (max-width: 779px) { .hw-strip-ring .hw-pspark { display: none; } .hw-strip-ring .hw-pulse { column-gap: 0; } }
@@ -761,7 +741,6 @@
 @container (max-width: 420px) { .hw-zoom .hw-hint, .hw-zoom .hw-zr { display: none; } }
 
 /* the Coach's cards switch the list under them: the one shown wears a ring */
-.hw-ctab[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--node-bg), 0 0 0 4px var(--ink); }
 
 /* ════ live heart rate over Bluetooth (health-biometrics F63-F69) ════
    The reading says "live" with a small still dot (it is live, so no age; no
@@ -894,25 +873,83 @@
 @container hw (max-width: 330px) { .hw-lhr-acts .hw-tlw { display: none; } .hw-lhr-acts .hw-lhr-setup { padding: 0 10px; } }
 /* F83: a narrow, short Coach view scrolls as one page: the list keeps its height (every item readable)
    instead of a 69 px window under the cards and today's idea */
-@container hw (max-width: 360px) and (max-height: 520px) {
-  .hw-root .hw-v-coach { overflow-y: auto; grid-template-rows: auto auto auto; align-content: start; }
-  .hw-root .hw-v-coach > * { min-height: max-content; }
+@container hw (min-width: 0px) {
+  /* the Coach view scrolls as one page, as Analytics' chapters do: no list peeks through a small
+     window of its own; the scrollbar sits in the side inset, so the cards keep their width */
+  .hw-root .hw-v-coach { overflow-y: auto; grid-template-rows: auto auto auto; align-content: start; scrollbar-gutter: stable; padding-right: 4px; }
+  .hw-root .hw-v-coach > :not(.kw-stats) { min-height: max-content; }
   .hw-root .hw-v-coach .hw-cpan { display: block; height: auto; }
   .hw-root .hw-v-coach .hw-clist { overflow: visible; min-height: max-content; }
 }
 
 /* ── settings: Analytics' sheet (window-frame.css "layout standard"), in place of the body ── */
-.hw-setsheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; container: hwset / inline-size; opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); animation: k-rise-in 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
-.hw-sethead { display: flex; align-items: center; gap: 10px; }
-.hw-settitle { min-width: 0; flex: 1; display: grid; gap: 1px; }
-.hw-settitle b { font: 600 14px var(--font-read, var(--font-sans)); color: var(--ink); }
-.hw-settitle span { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-setgrid { display: grid; gap: 12px; align-content: start; }
-.hw-setgrid > .hw-cardart { height: 150px; border-radius: 12px; }
-@container hwset (min-width: 560px) {
-  .hw-setgrid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
-  .hw-setgrid > .hw-cardart { grid-row: 1 / span 2; height: 100%; min-height: 200px; }
-}
-@media (prefers-reduced-motion: reduce) { .hw-setsheet { animation: none; } }
+/* Health's settings are window-frame.css's sheet (.kw-sheet, Analytics' too): head, settings, foot
+   pinned to the bottom with the actions. The watch takes the height the rows leave, so a tall window
+   shows a bigger watch, never a hole. */
+.hw-setsheet { container: hwset / inline-size; }
+.hw-setgrid { display: grid; gap: 12px; grid-template-rows: minmax(100px, 1fr) auto; }
+.hw-setgrid > .hw-cardart { height: auto; min-height: 100px; border-radius: 12px; }
+.hw-setgrid > .hw-block { align-self: start; }
+.hw-setgrid[data-layout='side'] { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr); }
+.hw-setgrid[data-layout='side'] > .hw-block { align-self: stretch; align-content: stretch; }
+.hw-setfoot > .hw-pair { flex: 1; }
 .hw-toolbar .hw-demo { color: var(--ink-3); }
 .hw-toolbar .hw-livedot { margin-right: 0; }
+
+/* ── One layout standard with Analytics (owner, 2026-12-12: "the layout is changing, so the switch is harsh") ──
+   The cards are window-frame.css's stat cards (.kw-stats, .kw-stat), Analytics' rules, with Analytics'
+   breakpoints: two by two below 470px wide, the third line away below 470px wide or 380px tall. Every
+   view starts with its card row at the same place; Now's strip sits under it. */
+@container hw (width < 470px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hw-root .hw-card4 > .kw-stat__c { display: none; } }
+@container hw (height < 380px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } }
+.hw-card4 > .kw-stat__c { opacity: 1; }
+.hw-card4 > .kw-stat__c > :is(.hw-pic, .hw-fill) { flex: 1; min-width: 0; }
+.hw-card4 .kw-stat__ic .hw-i { width: 12px; height: 12px; }
+.hw-root :is(.hw-v-now, .hw-v-idle) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'cards' 'strip' 'main' 'foot'; }
+.hw-root :is(.hw-v-now, .hw-v-idle) > .hw-cards { grid-area: cards; }
+.hw-root :is(.hw-v-now, .hw-v-idle) > .hw-strip { grid-area: strip; padding-left: 0; padding-right: 4px; }
+.hw-root .hw-v-now > .hw-p-live, .hw-root .hw-v-idle > .hw-next { grid-area: main; }
+.hw-root .hw-v-now > .hw-p-day { display: none; }
+.hw-root :is(.hw-v-now, .hw-v-idle) > :last-child:not(.hw-cards, .hw-strip, .hw-pan) { grid-area: foot; }
+@container hw (min-width: 780px) {
+  .hw-root .hw-v-now { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-areas: 'cards cards' 'strip strip' 'main day' 'foot foot'; }
+  .hw-root .hw-v-now > .hw-p-day { display: grid; grid-area: day; }
+}
+/* a narrow, short window (two rows of cards): the day's chart keeps its room, the ribbon steps aside */
+@container hw (width < 470px) and (height < 470px) {
+  .hw-root .hw-v-today { grid-template-rows: auto minmax(0, 1fr); }
+  .hw-root .hw-v-today > .hw-p-ribbon { display: none; }
+}
+/* Now in a short window (under 470px, the smallest Health is 380 x 400): the cards, a slim strip, the
+   main panel; the coach's line steps aside (the Coach view has it) */
+@container hw (height < 470px) {
+  .hw-root :is(.hw-v-now, .hw-v-idle) { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'cards' 'strip' 'main'; }
+  .hw-root :is(.hw-v-now, .hw-v-idle) > :last-child:not(.hw-cards, .hw-strip, .hw-pan) { display: none; }
+  .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-strip { height: 46px; }
+  .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-strip > .hw-strip-air { width: 80px; height: 44px; }
+}
+/* "Your next block" takes the height its row gives: the line under the heading steps aside first,
+   then the panel's title, so the button always sits inside it */
+.hw-root .hw-v-idle > .hw-next { container: hwnext / size; }
+@container hwnext (height < 200px) { .hw-next .hw-idle p { display: none; } }
+@container hwnext (height < 120px) { .hw-next > .hw-ph { display: none; } .hw-next > .hw-idle { grid-row: 1 / -1; padding-top: 6px; padding-bottom: 8px; } }
+@container hw (min-width: 780px) and (height < 470px) {
+  .hw-root .hw-v-now { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'cards cards' 'strip strip' 'main day'; }
+}
+/* the week map in a small window (owner, 2026-12-12: overlaps and cut parts): rows never melt into
+   columns (2px between them), and when a row is too short for its name, every other day is named */
+.hw-root .hw-map { container: hwmap / size; }
+@container hwmap (height < 150px) {
+  .hw-map > .hw-mr { row-gap: 0; }
+  .hw-map > .hw-mr:is(:nth-child(3), :nth-child(5), :nth-child(7)) > .hw-dl { visibility: hidden; }
+  .hw-map .hw-dl { font-size: 10px; line-height: 1; }
+}
+/* "Kind of work" in a short spot: name, bar and effort on one line, so every kind shows whole */
+.hw-root .hw-body .hw-tagrows { container: hwtags / size; }
+@container hwtags (height < 120px) {
+  .hw-tagrows .hw-tr { grid-template-columns: minmax(0, 4.6em) minmax(0, 1fr) auto; column-gap: 8px; font-size: 12px; }
+  .hw-tagrows .hw-tr > :first-child { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hw-tagrows .hw-trb { grid-column: 2; grid-row: 1; height: 6px; }
+  .hw-tagrows .hw-trb i { height: 6px; }
+  .hw-tagrows .hw-trw { grid-column: 3; grid-row: 1; }
+}

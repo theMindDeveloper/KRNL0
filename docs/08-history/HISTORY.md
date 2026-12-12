@@ -4684,3 +4684,14 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - When separate boards become one plan, each merged board's coach log joins the open one (by event id), and `health forget` reaches the copies the merge sets aside.
 - On a phone the Health view's top ends in the board and the gear like every view; Health's date keeps its space ("Today, Sat, Dec 12") and a short effort chart no longer lets its zone words touch (found by the new overflow guard).
 - Checked: typecheck clean; every unit test and integration sim passes (the Health server sync against the server branch; a new two- and three-laptop sim for one plan with coach logs); production and web builds; the built app on throwaway folders merged an old two-board folder with coach logs correctly; desktop Station and the phone web app (Calendar day, month, add sheet; Health under More) looked at in the browser.
+
+## [2026-12-12] — Analytics and Health: one standard for cards, panels, settings and switching
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `styles/window-frame.css`, `components/nodes/{sectionMotion,cardPalette}.ts`, `AnalyticsNode/{index,kit,Chapters,charts,AnalyticsSettings}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/{index,CoachParts}.tsx`, `HealthNode/health.css`, `dev/SoloPreview.tsx` (`?solo=compare`), `docs/04-visual-system/window-frame.md`, tests
+**Summary:**
+- Owner's reports with screenshots: different gaps and padding, a picked card's ring cut by the window edge, tabs still clickable in the settings, a hole in Health's settings, a harsh switch that moved the layout, look-alike colours side by side, grey panels in Health only, a card composition that felt off, a settings transition like a bug, Health's header changing per view, overlaps on small windows (the week map, By weekday) and colour dots with no use.
+- One rule set for both windows: cards (16px corner, label and corner icon at the top, value on one baseline at the bottom, scaled so it is never cut; one colour per slot), grey panels with one head standard (title, one segmented style, keys), the body inset, the tabs row (36px, Health's day and range at its right), the settings sheet (over the tabs and body; the header's controls fade in place).
+- Switching: the cards stay, their words settle, the panels slide from the side moved to, the tab pill slides; Health's Now strip sits under the cards; Coach scrolls as one page; small windows drop what does not fit rather than overlap.
+- Checked: typecheck clean, all unit tests pass; a scripted pass over every tab of both windows at six sizes (one card-row place and height per size, a 36px tabs row, no value or row cut at an edge), settings opening with the header unmoved, dark and light, in the dev preview.

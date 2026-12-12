@@ -12,7 +12,34 @@ import { MomentsGallery } from './MomentsGallery';
 
 export function SoloPreview({ kind }: { kind: string }) {
   // `?solo=moments` — the day-moment popups gallery.
-  return kind === 'moments' ? <MomentsGallery /> : <SoloNode kind={kind} />;
+  if (kind === 'moments') return <MomentsGallery />;
+  // `?solo=compare&kinds=health,analytics&sizes=380x400,560x520` — windows side by side, same sizes
+  if (kind === 'compare') return <Compare />;
+  return <SoloNode kind={kind} />;
+}
+
+function Compare() {
+  const q = new URLSearchParams(location.search);
+  const kinds = (q.get('kinds') ?? 'health,analytics').split(',');
+  const sizes = (q.get('sizes') ?? '380x400,560x520').split(',').map((s) => s.split('x').map(Number));
+  const extra = q.get('extra') ? `&${q.get('extra')}` : '';
+  return (
+    <div style={{ position: 'fixed', inset: 0, overflow: 'auto', background: '#0b0c0e', padding: 8, display: 'grid', gap: 8 }}>
+      {sizes.map(([w, h]) => (
+        <div key={`${w}x${h}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          {kinds.map((k) => (
+            <iframe
+              key={k}
+              title={`${k} ${w}x${h}`}
+              data-kind={k}
+              src={`/?solo=${k}${extra}`}
+              style={{ width: w, height: h, border: 0, borderRadius: 22, flex: 'none' }}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function SoloNode({ kind }: { kind: string }) {

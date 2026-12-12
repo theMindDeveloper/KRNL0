@@ -47,22 +47,20 @@
 
 /* ── The chapter row (the frame's second row) ─────────────────────────── */
 .an-toolbar { container-type: inline-size; flex-wrap: nowrap !important; }
-.an-tabs { display: flex; gap: 2px; min-width: 0; }
-.an-tabs button { height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--an-ink-3); font: 500 12.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; white-space: nowrap; }
-.an-tabs button:hover { color: var(--an-ink); }
-.an-tabs button[aria-selected='true'] { background: var(--an-chip-on); color: var(--an-ink); font-weight: 600; }
 .an-tot { margin-left: auto; display: flex; gap: 12px; white-space: nowrap; font: 12.5px var(--font-read, var(--font-sans)); color: var(--an-ink-3); }
 .an-tot b { color: var(--an-ink); font-weight: 600; }
 /* The frame's own .kw-range > span rule is stronger than a single class: name the row too. */
 @container (max-width: 540px) { .an-toolbar .an-tot .an-tot__done { display: none; } }
-@container (max-width: 470px) { .an-tabs button { padding: 0 7px; } .an-toolbar .an-tot { display: none; } }
+/* the tabs are window-frame.css's .kw-tabs (Health's too) */
+@container (max-width: 470px) { .an-toolbar .an-tot { display: none; } }
 /* A narrow window (down to 240 px): the five chapter names always fit; the
    space around each name gives way first, then the letters a little. */
-@container (max-width: 330px) { .an-tabs { gap: 0; } .an-tabs button { padding: 0 clamp(3px, calc((100cqi - 200px) / 8), 7px); } }
-@container (max-width: 290px) { .an-tabs button { font-size: 11.5px; } }
 
 /* ── A chapter ────────────────────────────────────────────────────────── */
 .an-chapter { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* the scrollbar (10px, tokens.css) lives in the body's right inset: the cards are as wide as Health's
+   whether the chapter scrolls or not, and a scrollbar coming never moves them */
+.an-chapter { scrollbar-gutter: stable; margin-right: -10px; }
 /* Cards, head and facts keep their size; only the picture gives way, and only
    down to its readable least (minBodyOf): below that the chapter scrolls. */
 .an-chapter > :not(.an-body) { flex-shrink: 0; }
@@ -87,15 +85,6 @@
 .an-root button:focus-visible { outline: 2px solid var(--focus-ring, var(--acid)); outline-offset: -2px; }
 
 /* ── Stat cards: solid colour, dark or light text by the fill ─────────── */
-.an-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
-.an-cards[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.an-card { position: relative; min-width: 0; padding: 10px 11px 9px; border-radius: 14px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: flex; flex-direction: column; gap: 1px; overflow: hidden; }
-.an-card__l { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; opacity: .78; white-space: nowrap; min-width: 0; }
-.an-card__l span { overflow: hidden; text-overflow: ellipsis; }
-.an-card__ic { flex: none; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); }
-.an-card__v { margin-top: 3px; font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.an-card__c { display: flex; align-items: center; gap: 3px; min-height: 15px; font-size: 11px; font-weight: 450; opacity: .74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.an-card__c svg { flex: none; }
 
 /* ── Facts under a chart ───────────────────────────────────────────────── */
 .an-facts { display: grid; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--an-line); flex-shrink: 0; }
@@ -129,7 +118,7 @@
 /* An opened day, over the right of the chart. */
 .an-day { position: absolute; right: 0; top: 0; z-index: 3; width: min(240px, 64%); max-height: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border-radius: 10px; background: var(--an-raise); border: 1px solid var(--an-line-2); box-shadow: 0 14px 36px rgba(0, 0, 0, .35); animation: an-in .24s cubic-bezier(.16, 1, .3, 1); }
 @keyframes an-in { from { --m-in: 0; } }
-.an-day, .an-set { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); }
+.an-day { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); }
 .an-day h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: var(--an-ink); }
 .an-day__sum { font-size: 11.5px; color: var(--an-ink-3); margin-top: 2px; }
 .an-day__row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px; align-items: center; height: 18px; font-size: 11.5px; color: var(--an-ink); }
@@ -146,10 +135,6 @@
 .an-x:hover { background: var(--an-track); color: var(--an-ink); }
 
 /* ── A card, opened (CardSheet): the window in the card's colour ──────────── */
-.an-card--open { border: 0; font: inherit; text-align: left; cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
-.an-card--open:hover { --m-lit: 1.05; }
-.an-card--open:active { --m-press: .98; }
-.an-root .an-card--open:focus-visible { outline: 2px solid var(--on, var(--an-ink)); outline-offset: -5px; }
 /* A card opens: the sheet is solid from the first frame and only its clip
    moves, from the card's own box and corner (14 px) to the whole picture area.
    A plain layer behind it fades in, so the window does not show in its
@@ -219,7 +204,7 @@
 @media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } .an-sheet-back { transition: none; } }
 
 /* ── Settings: Compare as a tile, a card per chapter in its colour ──────── */
-.an-set { container-type: inline-size; animation: an-in .22s cubic-bezier(.16, 1, .3, 1); }
+.an-set { container-type: inline-size; }
 .an-set button { font: inherit; color: inherit; cursor: pointer; }
 .an-set__done { height: 28px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--acid); color: var(--k-an-on-accent, var(--ink-on-bright)) !important; font-weight: 600 !important; flex-shrink: 0; }
 .an-set__compare { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; background: var(--an-raise); box-shadow: inset 0 0 0 1px var(--an-line); text-align: left; }
@@ -228,7 +213,7 @@
 .an-set__compare[data-on] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--an-focus) 60%, transparent); }
 .an-set { }
 .an-set > * { flex-shrink: 0; }
-.an-set__grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; grid-auto-rows: max-content; gap: 10px; }
+.an-set__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; grid-auto-rows: max-content; gap: 10px; }
 .an-set__col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 @container (max-width: 460px) {
   .an-set__grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -248,7 +233,6 @@
 .an-set__row:not([data-on]) .an-set__glyph { background: var(--an-track); color: var(--an-ink-4); }
 .an-set__name { font-size: 12px; line-height: 1.25; color: var(--an-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .an-set__row:not([data-on]) .an-set__name { color: var(--an-ink-4); }
-.an-set__foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; margin: 0 -14px; padding: 10px 14px 12px; border-top: 1px solid var(--an-line); background: var(--k-an-bg, var(--node-bg)); }
 .an-set__quiet { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--an-chip); }
 .an-set__quiet:disabled { opacity: .45; cursor: default !important; }
 

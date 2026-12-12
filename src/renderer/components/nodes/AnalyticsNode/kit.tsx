@@ -1,6 +1,7 @@
 // The Analytics kit (Decision 78): formatters, icons, the stat cards, the facts
 // row, the tooltip and the small switches every chapter shares.
 
+import { slotFills } from '../cardPalette';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useElementSize } from '../../../analytics/useElementSize';
 
@@ -73,7 +74,8 @@ export interface StatCard {
   /** A change gets an arrow; a plain note gets none. */
   change?: Change | null | undefined;
   note?: string | undefined;
-  /** The card's fill: a theme colour (`var(--an-card-focus)`) or a tag's or habit's own. */
+  /** The card's fill, a KRNL0 palette colour (`var(--an-card-focus)`), never a tag's or habit's own:
+   *  a row never shows a colour twice (cardPalette.ts distinctFills). */
   fill: string;
   icon: IconName;
   title?: string | undefined;
@@ -114,20 +116,21 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
   const ref = useRef<HTMLDivElement>(null);
   // The fill is a theme colour: when the theme changes, pick the text colour again.
   useInkOn(ref, '.an-card');
+  const fills = slotFills(cards.length);
   return (
-    <div ref={ref} className="an-cards" data-cols={twoRows ? 2 : 4} data-testid="analytics-cards">
-      {cards.map((c) => {
+    <div ref={ref} className="an-cards kw-stats" data-cols={twoRows ? 2 : 4} data-testid="analytics-cards">
+      {cards.map((c, i) => {
         const inner = (
           <>
-            <span className="an-card__l"><span className="an-card__ic"><Icon name={c.icon} /></span><span>{c.label}</span></span>
-            <span className="an-card__v">{c.value}</span>
-            {!compact && <span className="an-card__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note ?? ' '}</span>}
+            <span className="kw-stat__l"><span className="kw-stat__ic"><Icon name={c.icon} /></span><span>{c.label}</span></span>
+            <span className="kw-stat__v">{c.value}</span>
+            {!compact && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note ?? ' '}</span>}
           </>
         );
-        const style = { ['--c' as string]: c.fill } as React.CSSProperties;
+        const style = { ['--c' as string]: fills[i] } as React.CSSProperties;
         return c.detail && onOpen
-          ? <button key={c.id} type="button" className="an-card an-card--open nodrag" data-testid={`analytics-card-${c.id}`} title={c.title} style={style} aria-haspopup="dialog" onMouseDown={stop} onClick={(e) => { e.stopPropagation(); onOpen(c, e.currentTarget); }}>{inner}</button>
-          : <div key={c.id} className="an-card" data-testid={`analytics-card-${c.id}`} title={c.title} style={style}>{inner}</div>;
+          ? <button key={c.id} type="button" className="an-card kw-stat nodrag" data-testid={`analytics-card-${c.id}`} title={c.title} style={style} aria-haspopup="dialog" onMouseDown={stop} onClick={(e) => { e.stopPropagation(); onOpen(c, e.currentTarget); }}>{inner}</button>
+          : <div key={c.id} className="an-card kw-stat" data-testid={`analytics-card-${c.id}`} title={c.title} style={style}>{inner}</div>;
       })}
     </div>
   );
@@ -200,7 +203,7 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
   return (
     <>
     <div className="an-sheet-back" data-open={open || undefined} aria-hidden="true" />
-    <section ref={ref} className="an-sheet nodrag" data-open={open || undefined} role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
+    <section ref={ref} className="an-sheet nodrag" data-open={open || undefined} role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: from.style.getPropertyValue('--c') || card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
       <div className="an-sheet__h">
         <span className="an-sheet__ic"><Icon name={card.icon} size={18} /></span>
         <h3>{d.title}<small>{d.sub}</small></h3>

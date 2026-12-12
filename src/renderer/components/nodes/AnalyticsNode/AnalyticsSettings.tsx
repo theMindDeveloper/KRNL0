@@ -48,11 +48,8 @@ const GLYPH: Partial<Record<AnalyticsCardId, ReactNode>> = {
   'sources.streaks': (<>{[3, 7, 11, 15, 19, 23].map((x, i) => <rect key={x} x={x} y={6} width={3} height={7} rx={1} opacity={[1, 0.4, 0.8, 0.25, 0.9, 0.55][i]} />)}</>),
 };
 
-const sheet: React.CSSProperties = {
-  position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 12,
-  padding: '12px 14px 0', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden', background: 'var(--k-an-bg, var(--node-bg))',
-  font: '12px var(--font-read, var(--font-sans))', color: 'var(--an-ink)',
-};
+// window-frame.css .kw-sheet, Health's settings too; here it lies over the chapter
+const sheet: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 10, color: 'var(--an-ink)' };
 const switchColors = { offTrack: 'var(--an-line-2)', offKnob: 'var(--an-ink-3)' };
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
@@ -73,13 +70,9 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
   const order = (id: ChapterId) => chapters.findIndex((c) => c.id === id);
   const labelOf = (id: ChapterId) => chapters.find((c) => c.id === id)?.label ?? id;
   return (
-    <div ref={ref} data-testid="analytics-settings" className="an-set nodrag" onMouseDown={stop} style={sheet} role="dialog" aria-label="Analytics settings">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ font: '600 14px var(--font-read, var(--font-sans))' }}>Analytics settings</div>
-          <div style={{ fontSize: 12, color: 'var(--an-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Choose what each chapter shows</div>
-        </div>
-        <span style={{ flex: 1 }} />
+    <div ref={ref} data-testid="analytics-settings" className="an-set kw-sheet nodrag" onMouseDown={stop} style={sheet} role="dialog" aria-label="Analytics settings">
+      <div className="kw-sheet__head">
+        <div className="kw-sheet__title"><b>Analytics settings</b><span>Choose what each chapter shows</span></div>
         <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done kw-done">Done</button>
       </div>
 
@@ -99,7 +92,7 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
         <SwitchVisual on={compare} {...switchColors} />
       </button>
 
-      <div className="an-set__grid">
+      <div className="an-set__grid kw-sheet__body">
         {cols.map((col, ci) => (
           <div key={ci} className="an-set__col">
         {col.map((cid) => {
@@ -133,7 +126,7 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
         ))}
       </div>
 
-      <div className="an-set__foot">
+      <div className="an-set__foot kw-sheet__foot">
         <button type="button" data-testid="analytics-reset-layout" onClick={onReset} disabled={!anyHidden} className="an-set__quiet">Show all charts</button>
         <span style={{ flex: 1 }} />
         <span title="Erases finished-task records and Timer sessions. Habits are kept." style={{ display: 'inline-flex' }}>

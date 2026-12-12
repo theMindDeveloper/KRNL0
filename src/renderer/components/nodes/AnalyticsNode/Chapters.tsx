@@ -103,16 +103,19 @@ function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx
   const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; setReading(null); } };
   return (
     <>
-    <section className="an-chapter" data-testid={testId} data-chapter={ctx.chapter}>
+    <section className="an-chapter kw-sec" data-testid={testId} data-chapter={ctx.chapter}>
       <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} onOpen={(card, el) => setSheet({ card, el })} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
-      <div className="an-head" style={ctx.short ? { margin: '8px 0 6px' } : undefined}>
+      {/* the picture sits in a panel, as Health's do (window-frame.css .kw-panel) */}
+      <div className="an-panel kw-panel">
+      <div className="an-head">
         {reading !== null ? <span className="an-read" data-testid="analytics-readout" aria-hidden="true">{reading}</span> : <span className="an-head__t">{title}</span>}
         <span className="an-head__sp" />{controls}
       </div>
       <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }} onPointerOver={onOver} onPointerLeave={onOut}>{size.width > 0 && size.height > 0 ? children(size, read) : null}</div>
       {!ctx.short && facts}
+      </div>
     </section>
     {sheet && <CardSheet card={cards.find((c) => c.id === sheet.card.id) ?? sheet.card} from={sheet.el} onClose={() => setSheet(null)} />}
     </>
@@ -208,13 +211,12 @@ function Time({ ctx }: { ctx: ChapterCtx }) {
   const top = named[0];
   const tasks = (t?.items ?? []).filter((it) => it.key !== 'none' && !it.key.startsWith('label:'));
   const topTask = tasks[0];
-  const tagColor = (id: string | undefined): string => (id ? tags.find((x) => x.id === id)?.color ?? CARD.plain : CARD.plain);
   const det = timeDetails(ctx);
   const cards: StatCard[] = [
     { id: 'tagged', detail: det['tagged'], label: 'Tagged time', value: hm(tagged), note: total > 0 ? `${Math.round((tagged / total) * 100)}% of focus` : undefined, fill: CARD.focus, icon: 'focus' },
-    { id: 'top-tag', detail: det['top-tag'], label: 'Top tag', value: top ? top.label : '–', note: top && tagged > 0 ? `${Math.round((top.minutes / tagged) * 100)}% of tagged` : undefined, fill: top ? top.color : CARD.plain, icon: 'tag' },
+    { id: 'top-tag', detail: det['top-tag'], label: 'Top tag', value: top ? top.label : '–', note: top && tagged > 0 ? `${Math.round((top.minutes / tagged) * 100)}% of tagged` : undefined, fill: CARD.over, icon: 'tag' },
     { id: 'tasks-worked', detail: det['tasks-worked'], label: 'Tasks worked', value: fmtN(tasks.length), note: `in ${named.length} ${named.length === 1 ? 'tag' : 'tags'}`, fill: CARD.tasks, icon: 'list' },
-    { id: 'top-task', detail: det['top-task'], label: 'Top task', value: topTask ? hm(topTask.minutes) : '–', note: topTask?.label, fill: tagColor(topTask?.tagId), icon: 'star', title: topTask?.label },
+    { id: 'top-task', detail: det['top-task'], label: 'Top task', value: topTask ? hm(topTask.minutes) : '–', note: topTask?.label, fill: CARD.habits, icon: 'star', title: topTask?.label },
   ];
   const view = ctx.short ? 'river' : ctx.timeView;
   const controls = (
@@ -268,7 +270,7 @@ function Habits({ ctx }: { ctx: ChapterCtx }) {
   const checks = ctx.tot.habitCheckins;
   const det = habitsDetails(ctx);
   const cards: StatCard[] = [
-    { id: 'best-streak', detail: det['best-streak'], label: 'Best streak', value: longest && longest.s.best > 0 ? `${longest.s.best} days` : '–', note: longest && longest.s.best > 0 ? longest.h.name : undefined, fill: longest ? longest.h.color : CARD.habits, icon: 'habits' },
+    { id: 'best-streak', detail: det['best-streak'], label: 'Best streak', value: longest && longest.s.best > 0 ? `${longest.s.best} days` : '–', note: longest && longest.s.best > 0 ? longest.h.name : undefined, fill: CARD.focus, icon: 'habits' },
     { id: 'checkins', detail: det['checkins'], label: 'Check-ins', value: fmtN(checks), note: H > 0 ? `of ${fmtN(n * H)} possible` : undefined, fill: CARD.habits, icon: 'tasks' },
     { id: 'ticked', detail: det['ticked'], label: 'Habits ticked', value: `${per.filter((p) => p.cnt > 0).length} of ${H}`, fill: CARD.brk, icon: 'list' },
     { id: 'consistency', detail: det['consistency'], label: 'Consistency', value: H > 0 && n > 0 ? `${Math.round((checks / (n * H)) * 100)}%` : '–', fill: CARD.sessions, icon: 'pct' },
