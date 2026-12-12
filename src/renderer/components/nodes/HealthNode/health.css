@@ -515,8 +515,6 @@
   .hw-dots2 { grid-auto-columns: 10px; gap: 3px; } .hw-dots2 i { width: 10px; height: 10px; } .hw-leg span:last-child { display: none; }
   .hw-rule-bar { grid-template-columns: 72px minmax(30px, 1fr) 56px; }
   .hw-root .hw-head.kw-head .kw-views button { padding-left: 8px; padding-right: 8px; }
-  /* four views fit: Sync now stays in the device card */
-  .hw-root .hw-head .hw-syncbtn { display: none; }
   .hw-offctx { display: none; }
 }
 @container hw (max-height: 520px) {
@@ -790,3 +788,25 @@
   .hw-card .hw-line-stage, .hw-card .hw-line-synced, .hw-card .hw-line-account { display: none; }
   .hw-card .hw-line { min-height: 32px; }
 }
+
+/* The header at every width (owner, 2026-12-12: a narrow window showed an empty pill with only the live dot).
+   The four views keep their size and never shrink; in a narrow window each shows its icon, with the name in
+   its tooltip and label; the live dot sits beside it. The sync and settings buttons always stay; the name
+   gives way first (window-frame.md). */
+.hw-head .kw-views > button { flex: none; gap: 0; }
+.hw-head .kw-views > button > .hw-i { display: none; }
+@container hw (max-width: 460px) {
+  .hw-head .kw-views > button > .hw-vt { display: none; }
+  .hw-head .kw-views > button > .hw-i { display: block; }
+  .hw-root .hw-head.kw-head .kw-views button { padding-left: 8px; padding-right: 8px; }
+  .hw-head .hw-livedot { margin-right: 4px; }
+}
+/* the name gives way first; under 300 px the tabs and buttons tighten so all four views, sync and settings stay */
+.hw-head .kw-title { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+@container hw (max-width: 300px) {
+  .hw-root .hw-head.kw-head { gap: 4px; }
+  .hw-root .hw-head.kw-head .kw-views button { padding-left: 6px; padding-right: 6px; }
+  .hw-root .hw-head .kw-btn { width: 28px; min-width: 28px; }
+}
+/* under 285 px the name would be a sliver ("He…"): it gives way whole (the window's place says what it is) */
+@container hw (max-width: 285px) { .hw-head .kw-title { display: none; } }

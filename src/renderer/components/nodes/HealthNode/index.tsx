@@ -50,6 +50,8 @@ const agoText = (m: number | null): string => (m === null ? 'not synced yet' : m
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 type Overlay = null | 'device' | 'session' | 'ai';
+/** Each view's icon, shown in place of its name when the window is narrow. */
+const VIEW_ICON: Record<HealthView, HealthIconName> = { now: 'activity', today: 'sun', patterns: 'layers', coach: 'bulb' };
 type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
 type Open = { kind: 'card'; id: CardId; color: string } | { kind: 'breathe' };
 type Box = { left: number; top: number; width: number; height: number };
@@ -269,8 +271,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {!unavailable && !plain && (
         <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
           {views.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
-              {v === 'now' && liveIn ? <span className="hw-livedot" aria-label="a session is running" /> : null}{label}
+            // narrow windows show the view's icon (its name in the tooltip and the label); the live dot sits beside it
+            <button key={v} type="button" aria-pressed={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} title={label} data-view={v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
+              {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}<HIcon name={VIEW_ICON[v]} size={14} /><span className="hw-vt">{label}</span>
             </button>
           ))}
         </span>
