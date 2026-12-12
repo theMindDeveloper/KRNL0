@@ -606,6 +606,11 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
   .kw-stat__c { display: none; }
   .kw-stat.kw-stat > .kw-stat__v { padding-right: 0; }
 }
+/* four narrow cards across (owner, 2026-12-12: "fix it at that size"): a long word breaks with a
+   proper hyphen ("Consis-tency") rather than running into the icon, and every narrow card keeps
+   room for two label lines, so a section whose labels wrap is as tall as one whose labels don't */
+.kw-stat__l { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+@container kwstat (width < 110px) { .kw-stat > .kw-stat__l { min-height: 32px; font-size: 12px; line-height: 15px; } }
 }
 button.kw-stat { cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
 button.kw-stat:hover { --m-lit: 1.05; }
@@ -668,8 +673,8 @@ button.kw-stat:active { --m-press: .98; }
 :is(.an-panel > .an-head, .hw-root .hw-pan > .hw-ph) { height: 40px; min-height: 40px; gap: 10px; }
 .hw-root .hw-pan > .hw-ph { padding: 0 14px; }
 :is(.an-head__t, .hw-root .hw-ph b) { font: 600 13px/1.2 var(--font-read, var(--font-sans)); color: var(--k-an-ink, var(--ink)); }
-:is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) { display: inline-flex; flex-shrink: 0; gap: 0; padding: 2px; border-radius: 8px; background: var(--paper-3); }
-:is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) button { height: 22px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--k-an-ink-3, var(--ink-3)); font: 500 11.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; }
+:is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) { display: inline-flex; flex-shrink: 0; gap: 0; padding: 2px; border-radius: 999px; background: var(--paper-3); }
+:is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) button { height: 22px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--k-an-ink-3, var(--ink-3)); font: 500 11.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; }
 :is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) button[aria-pressed='true'] { background: var(--k-an-bg, var(--node-bg)); color: var(--k-an-ink, var(--ink)); font-weight: 500; }
 :is(.an-legend, .hw-root .hw-keys) { font: 11.5px var(--font-read, var(--font-sans)); color: var(--k-an-ink-3, var(--ink-3)); gap: 12px; }
 :is(.an-empty, .hw-root .hw-empty) { font: 12.5px/1.45 var(--font-read, var(--font-sans)); color: var(--k-an-ink-3, var(--ink-3)); }
@@ -698,3 +703,16 @@ button.kw-stat:active { --m-press: .98; }
    rows of cards still leave room for what is under them */
 @container hw (height < 470px) { .kw-stat { --ic: min(24px, 20cqi); padding: 10px 12px 10px 14px; grid-template-rows: auto minmax(4px, 1fr) auto; } .kw-stat__v { font-size: min(26px, 22cqi); } }
 @container anw (height < 470px) { .kw-stat { --ic: min(24px, 20cqi); padding: 10px 12px 10px 14px; grid-template-rows: auto minmax(4px, 1fr) auto; } .kw-stat__v { font-size: min(26px, 22cqi); } }
+/* every small switch in the two windows has round ends, as the Todo and Timer controls and the tabs
+   (owner, 2026-12-12: "use the same corners") */
+.an-root .an-key, .hw-root .hw-line .hw-seg, .hw-root .hw-line .hw-seg button { border-radius: 999px; }
+/* a switch in a panel's head sits as far from the panel's side as from its top (7px), nested in the
+   panel's round corner; a title keeps its 14px (owner, 2026-12-12: "it's in the wrong place") */
+.hw-root .hw-pan > .hw-ph:has(> :first-child:is(.hw-psw, .hw-sw)) { padding-left: 7px; }
+.hw-root .hw-pan > .hw-ph:has(> :last-child:is(.hw-psw, .hw-sw)) { padding-right: 7px; }
+.an-panel > .an-head:has(> .an-seg:last-child) { margin-right: -7px; }
+.an-panel > .an-head:has(> .an-seg:first-child) { margin-left: -7px; }
+/* in the settings the header's gear is a green check, the one way out (owner, 2026-12-12: "keep the top
+   corner one, make it green to pop") */
+html .kw-head .kw-btn.kw-gear[data-on] { background: var(--acid); color: var(--ink-on-bright); border-color: transparent; }
+html .kw-head .kw-btn.kw-gear[data-on]:hover { background: color-mix(in srgb, var(--acid) 88%, #fff); }

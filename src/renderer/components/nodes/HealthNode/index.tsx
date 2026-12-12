@@ -9,7 +9,7 @@
  * one-minute breather. Heart rate, HRV and sleep only feed these answers.
  */
 
-import { StatValue } from '../StatValue';
+import { StatValue, statLabel } from '../StatValue';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
@@ -373,7 +373,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
         : !plain && !unavailable && !IS_WEB && (
           // The device key: the settings mark in every view (owner, 2026-12-12); the watch is shown in Now only.
-          <button type="button" className="kw-btn nodrag" data-testid="health-device" title={overlay === 'device' ? 'Done' : 'Device and settings'} aria-label={overlay === 'device' ? 'Close settings' : 'Device and settings'} aria-expanded={overlay === 'device'} onClick={(e) => { stop(e); setOverlay(overlay === 'device' ? null : 'device'); }} onMouseDown={stop}>
+          <button type="button" className="kw-btn kw-gear nodrag" data-on={overlay === 'device' || undefined} data-testid="health-device" title={overlay === 'device' ? 'Done' : 'Device and settings'} aria-label={overlay === 'device' ? 'Close settings' : 'Device and settings'} aria-expanded={overlay === 'device'} onClick={(e) => { stop(e); setOverlay(overlay === 'device' ? null : 'device'); }} onMouseDown={stop}>
             {overlay === 'device' ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
           </button>
         )}
@@ -390,7 +390,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         {cards.map((c, i) => (
           <button key={c.id} type="button" className="hw-card4 kw-stat nodrag" data-card={c.id} style={{ ['--c' as string]: fills[i] }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
             onClick={(e) => { stop(e); if (open?.kind === 'card' && open.id === c.id) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
-            <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
+            <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{statLabel(c.label)}</span>
             <StatValue>{c.value}</StatValue>
             {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
           </button>
@@ -624,7 +624,6 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <section ref={setSheetEl} data-leaving={sheetLeaving || undefined} className="hw-setsheet kw-sheet nodrag" role="dialog" aria-label="Health settings" data-testid="health-settings" onMouseDown={stop}>
         <div className="kw-sheet__head">
           <div className="kw-sheet__title"><b>Health settings</b><span>{device?.model ?? 'Fitbit Air'}, sync and the assistant</span></div>
-          <button type="button" className="kw-done nodrag" data-testid="health-settings-done" onClick={(e) => { stop(e); setOverlay(null); }}>Done</button>
         </div>
         <div className="hw-setgrid kw-sheet__body">
         <div className={`hw-cardart hw-stage-${state.stage}`} data-cut-ok>{/* the render is scaled past its own transparent margin on purpose */}<AirStill /></div>

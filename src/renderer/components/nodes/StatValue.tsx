@@ -39,3 +39,14 @@ export function StatValue({ children }: { children: ReactNode }): JSX.Element {
   }, []);
   return <span ref={ref} className="kw-stat__v">{parts(children)}</span>;
 }
+
+/** A card label, with a break point (a soft hyphen) in the middle of each long word: in a narrow
+ *  card "Consistency" breaks as "Consis-" / "tency" instead of running into the icon; where it
+ *  fits, it stays whole and no hyphen shows. */
+export function statLabel(label: string): string {
+  return label.replace(/[A-Za-z]{9,}/g, (w) => {
+    const v = w.slice(3, -3).search(/[aeiouy][^aeiouy]/i);
+    const at = v >= 0 ? v + 5 : Math.ceil(w.length / 2);
+    return `${w.slice(0, at)}\u00AD${w.slice(at)}`;
+  });
+}

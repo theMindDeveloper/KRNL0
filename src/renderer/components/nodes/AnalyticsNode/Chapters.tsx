@@ -51,7 +51,7 @@ export interface ChapterCtx {
   short: boolean;
   /** The window is narrow: the cards go two by two. */
   narrow: boolean;
-  /** The cards two by two (below 560px wide, as Health's): each keeps room for its label and its icon. */
+  /** The cards two by two (below 470px wide, as Health's). */
   cardsTwo: boolean;
 }
 

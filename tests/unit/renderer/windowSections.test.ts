@@ -180,10 +180,24 @@ describe('no latency on a switch', () => {
 });
 
 describe('the icon stays in the top right corner', () => {
-  it('no narrow rule moves it; narrow windows show the cards two by two; short windows compact them', () => {
+  it('no narrow rule moves it; four across stay at the old sizes; a long label word breaks with a hyphen; short windows compact them', () => {
     expect(frame).not.toMatch(/\.kw-stat > \.kw-stat__ic \{ grid-area: 3 \/ 2;/);
-    expect(anTsx).toContain('cardsTwo: rootSize.width > 0 && rootSize.width < 560,');
-    expect(hwCss).toContain('@container hw (width < 560px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }');
+    expect(anTsx).toContain('cardsTwo: rootSize.width > 0 && rootSize.width < 470,');
+    expect(read('components/nodes/StatValue.tsx')).toContain('export function statLabel(label: string): string {');
+    expect(frame).toContain(":is(.an-seg, .hw-root .hw-sw, .hw-root .hw-psw) { display: inline-flex; flex-shrink: 0; gap: 0; padding: 2px; border-radius: 999px;");
     expect(frame).toMatch(/@container anw \(height < 470px\) \{ \.kw-stat \{ --ic: min\(24px, 20cqi\);/);
+  });
+});
+
+describe('one way out of the settings', () => {
+  it('the header gear turns into a green check; the sheet has no second Done (a phone keeps one)', () => {
+    expect(frame).toContain('html .kw-head .kw-btn.kw-gear[data-on] { background: var(--acid); color: var(--ink-on-bright);');
+    expect(hwTsx).not.toContain('health-settings-done');
+    expect(anSet).toContain('{done && <button type="button" data-testid="analytics-settings-done"');
+    expect(anTsx).toContain('done={!!phoneTop}');
+  });
+  it('a switch in a panel head sits as far from the side as from the top', () => {
+    expect(frame).toContain('.hw-root .hw-pan > .hw-ph:has(> :first-child:is(.hw-psw, .hw-sw)) { padding-left: 7px; }');
+    expect(frame).toContain('.an-panel > .an-head:has(> .an-seg:last-child) { margin-right: -7px; }');
   });
 });

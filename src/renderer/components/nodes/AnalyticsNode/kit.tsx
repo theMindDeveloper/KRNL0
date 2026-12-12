@@ -1,7 +1,7 @@
 // The Analytics kit (Decision 78): formatters, icons, the stat cards, the facts
 // row, the tooltip and the small switches every chapter shares.
 
-import { StatValue } from '../StatValue';
+import { StatValue, statLabel } from '../StatValue';
 import { slotFills } from '../cardPalette';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useElementSize } from '../../../analytics/useElementSize';
@@ -123,7 +123,7 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
       {cards.map((c, i) => {
         const inner = (
           <>
-            <span className="kw-stat__ic" aria-hidden="true"><Icon name={c.icon} size={24} /></span><span className="kw-stat__l">{c.label}</span>
+            <span className="kw-stat__ic" aria-hidden="true"><Icon name={c.icon} size={24} /></span><span className="kw-stat__l">{statLabel(c.label)}</span>
             <StatValue>{c.value}</StatValue>
             {!compact && (c.change || c.note) && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note}</span>}
           </>

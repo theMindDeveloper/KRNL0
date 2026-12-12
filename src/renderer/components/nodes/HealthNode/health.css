@@ -900,8 +900,7 @@
    The cards are window-frame.css's stat cards (.kw-stats, .kw-stat), Analytics' rules, with Analytics'
    breakpoints: two by two below 470px wide, the third line away below 470px wide or 380px tall. Every
    view starts with its card row at the same place; Now's strip sits under it. */
-@container hw (width < 560px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container hw (width < 470px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } }
+@container hw (width < 470px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hw-root .hw-card4 > .kw-stat__c { display: none; } }
 @container hw (height < 380px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } }
 .hw-card4 > .kw-stat__c { opacity: 1; }
 .hw-card4 > .kw-stat__c > :is(.hw-pic, .hw-fill) { flex: none; width: 40px; }
@@ -917,7 +916,7 @@
   .hw-root .hw-v-now > .hw-p-day { display: grid; grid-area: day; }
 }
 /* a narrow, short window (two rows of cards): the day's chart keeps its room, the ribbon steps aside */
-@container hw (width < 560px) and (height < 470px) {
+@container hw (width < 470px) and (height < 470px) {
   .hw-root .hw-v-today { grid-template-rows: auto minmax(0, 1fr); }
   .hw-root .hw-v-today > .hw-p-ribbon { display: none; }
 }

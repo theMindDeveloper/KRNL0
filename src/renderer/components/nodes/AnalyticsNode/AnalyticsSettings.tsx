@@ -14,6 +14,8 @@ import { Icon, useInkOn, type IconName } from './kit';
 interface Props {
   /** Closing: it slides away before it is removed. */
   leaving?: boolean;
+  /** A Done button in the sheet (a phone: no header gear to close it). */
+  done?: boolean;
   hiddenCards: readonly AnalyticsCardId[];
   easy: boolean;
   compare: boolean;
@@ -55,7 +57,7 @@ const sheet: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 10,
 const switchColors = { offTrack: 'var(--an-line-2)', offKnob: 'var(--an-ink-3)' };
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCompare, onToggleHidden, onReset, onClose, leaving }: Props) {
+export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCompare, onToggleHidden, onReset, onClose, leaving, done }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useInkOn(ref, '.an-set__head');
   const chapters = chaptersFor(easy);
@@ -75,7 +77,8 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
     <div ref={ref} data-testid="analytics-settings" className="an-set kw-sheet nodrag" data-leaving={leaving || undefined} onMouseDown={stop} style={sheet} role="dialog" aria-label="Analytics settings">
       <div className="kw-sheet__head">
         <div className="kw-sheet__title"><b>Analytics settings</b><span>Choose what each chapter shows</span></div>
-        <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done kw-done">Done</button>
+        {/* the header's green check closes the sheet; a phone, which has no header gear, keeps Done */}
+        {done && <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done kw-done">Done</button>}
       </div>
 
       <button type="button" role="switch" aria-checked={compare} data-testid="analytics-setting-compare" onClick={() => onCompare(!compare)} className="an-set__compare" data-on={compare || undefined}>

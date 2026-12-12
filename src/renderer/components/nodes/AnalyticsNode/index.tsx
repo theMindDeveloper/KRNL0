@@ -141,7 +141,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
     openDay, setOpenDay, isHidden, run,
     short: rootSize.height > 0 && rootSize.height < 380,
     narrow: rootSize.width > 0 && rootSize.width < 470,
-    cardsTwo: rootSize.width > 0 && rootSize.width < 560,
+    cardsTwo: rootSize.width > 0 && rootSize.width < 470,
   };
   const settingsOpen = state.settingsOpen ?? false;
   // phone-web F3c — on a phone: "Insights" and its period in the title row, the
@@ -175,7 +175,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
               onClick={(e) => { stop(e); cmd('analytics.setRangeDays', { days }); }} onMouseDown={stop}>{days}d</button>
           ))}
         </span>}
-        {!phoneTop && <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn" aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
+        {!phoneTop && <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn kw-gear" data-on={settingsOpen || undefined} aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
           onClick={(e) => { stop(e); cmd('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
           {settingsOpen ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>}
@@ -202,6 +202,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
       {settingsShown && (
           <AnalyticsSettings
             leaving={settingsLeaving}
+            done={!!phoneTop}
             hiddenCards={hiddenCards}
             easy={easy}
             compare={state.compare ?? false}
