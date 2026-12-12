@@ -4644,3 +4644,43 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - After a forget, no syncer reads anything from before it (no more 14-day re-read).
 - Health opens from More on a phone and sits in the iPad's rail.
 - Tested with a fake Google, end to end against the real server code; never yet against the real Google.
+
+---
+
+## [2026-12-12] — One plan, many boards (Decision 80); the Tonal selection ring follows the window's curve
+
+**Type:** Feature (board model) + Bug Fix
+**PRs/Commits:** the canvas and layout session's work (`feat/clock-plan-views` worktree), merged through `feat/release-integration`
+**Files changed:** `src/main/persistence/boards.ts`, `src/main/ipc/handlers.ts`, `src/shared/canvas.ts`, `src/shared/boardMigrate.ts`, `src/shared/schemas/board.schema.ts`, `src/shared/sync/shape.ts`, `src/shared/types/{node,edge}.ts`, `src/sys/commands/{boards,edge}.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `Canvas/{CanvasFlow,cardBoards,commandDispatch,rfAdapters}.ts(x)`, `TopBar/BoardSwitcher.tsx`, `nodes/{TaskNode,TodoNode,TextNode,FrameNode,HabitLaneNode}`, `Tour/tours.ts`, `styles/{window-frame,themes-2026,reactflow-theme,chassis}.css`, `docs/06-requirements/{boards,canvases,ai-full-visibility-cli}.md`, tests (`boardsMerge`, `canvasCards`, `boardCards`, `BoardSwitcher.everywhere`, `canvases`, `boards`)
+**Summary:**
+- The plan is shared, a board holds what you put on it (Decision 80, supersedes Decision 49's separate boards). Shared by every board: the Todo list, habits, Calendar, Clock, Timer and Analytics. On one board only: notes, images, shapes, frames, drawings and the wires drawn there.
+- A task or habit card shows where it was made; right-click, Boards, Show on another board puts it there too with a spot of its own; ticking or renaming changes the one task everywhere; Remove from this board takes it off one board only; Todo's More, Show card here puts it on the open board.
+- The board menu opens a board at once; New board only asks for a name. Deleting a board removes its notes and drawings; its tasks move to another board.
+- Older versions with separate boards are combined once on first start (boards.md F10): each old board stays a board, tasks join the one list, habits of the same name become one with the ticks of both, recorded time from both is kept, copies are saved first and a second run changes nothing.
+- `krnl board list|new|switch|rename|delete` work on these boards; `krnl card show|hide <task> <board>` are new.
+- Tonal: the green ring of a selected window, and the drop ring while dragging, are drawn along the window's continuous corner (a mask had thinned the square ring at the curves).
+- The boards tour is rewritten (its voice is still to record); the "When plans change" tour no longer says every board has its own plans.
+
+## [2026-12-12] — Painted arts for the day moments, rotating by date
+
+**Type:** Feature (polish)
+**PRs/Commits:** the Analytics session's `feat/day-moments-art` work, merged through `feat/release-integration`
+**Files changed:** `src/renderer/components/DayMoments/{arts,cards,scenes,grain,index}.tsx`, `DayMoments/dayMoments.css`, `Launch/MilestoneNotice.tsx`, `store/dayRecap.ts`, `styles/launch.css`, `dev/{MomentsGallery,SoloPreview}.tsx`, tests (`dayMomentScenes`, `engagement`)
+**Summary:**
+- Every moment card is painted: end of day (night sky, lantern lake, city windows; the moon fills with the time you recorded), the Monday look-back (ridge, skyline with a lit window per task, garden), the morning (sunrise, mist) and the milestone (a sunburst).
+- The real popups rotate through all the arts, picked from the date, so two days in a row never repeat and a card reopened the same day shows the same picture. The morning line reads "Yesterday: 4 done, 3h 10m recorded."
+- New in the gallery only (nothing shows them yet): the month in moons and "every habit done".
+- A dev gallery (`?solo=moments`) shows every card and art side by side.
+
+## [2026-12-12] — Release integration: Analytics chapters, My layout, one plan many boards, day moments and Health in one branch
+
+**Type:** Integration (merge)
+**PRs/Commits:** `feat/release-integration`, which merges PR #342 (`TMD/kernel-zero-analytics-redesign-ad0779`), `TMD/canvas-form-clipping-fix-137162`, `feat/clock-plan-views` and its uncommitted boards work, `feat/day-moments-art`, and PR #345 (`feat/health-server-sync`) onto main (which already holds #340, Google Calendar privacy). Supersedes #342 and #345.
+**Files changed:** conflict resolutions in `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `PomoNode/index.tsx`, `TopBar/BoardSwitcher.tsx`, `Mobile/MobileShell.tsx`, `shared/splitLayout.ts`, `styles/window-frame.css`, `dev/SoloPreview.tsx`; then `shared/{windowSizes,layoutPresets}.ts`, `Station/arrange/ArrangeLayer.tsx`, `HealthNode/{index,V4Charts}.tsx`, `main/coach/store.ts`, `main/persistence/boards.ts`, `docs/03-architecture/decisions.md`, tests
+**Summary:**
+- The Calendar keeps both new tops: on a phone the approved phone top (title row, the view switch between the arrows, adding behind the green +); on the desktop, the iPad and in Station the one-line header with search-or-add, ‹ date › and the view menu.
+- Decision numbers are unique again: Google Calendar privacy 73, Health and the coach 74-77, Analytics in five chapters 78, My layout 79, one plan many boards 80 (113 references renumbered by the branch that wrote each).
+- The layout maker knows the Health window (a good minimum of 420 x 460, a place beside the Calendar in every preset, its name in Arrange); the board switcher keeps the phone's round board button on the new board model.
+- When separate boards become one plan, each merged board's coach log joins the open one (by event id), and `health forget` reaches the copies the merge sets aside.
+- On a phone the Health view's top ends in the board and the gear like every view; Health's date keeps its space ("Today, Sat, Dec 12") and a short effort chart no longer lets its zone words touch (found by the new overflow guard).
+- Checked: typecheck clean; 3,966 unit tests and 103 integration sims pass (the Health server sync against the server branch); production and web builds; the built app on throwaway folders merged an old two-board folder with coach logs correctly; desktop Station and the phone web app (Calendar day, month, add sheet; Health under More) looked at in the browser.
