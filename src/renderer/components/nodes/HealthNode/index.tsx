@@ -485,7 +485,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
             { id: 'focused', color: 'var(--hw-c-sand)', icon: 'target', label: 'Focused', value: hoursText(m.soFar.workedMin), pic: fill(m.soFar.workedMin / 300) },
             { id: 'blocks', color: 'var(--hw-c-lime)', icon: 'coffee', label: 'Since last block', value: since === null ? '–' : hoursText(since), pic: fill(since === null ? 0 : Math.min(1, since / 30)) },
             { id: 'best', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Calmest hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(0) },
-            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
+            { id: 'climb', color: 'var(--hw-c-teal)', icon: 'timer', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
           ])}
           {idleStrip}
           <div className="hw-pan hw-next">
@@ -562,7 +562,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <div key="pat" className="hw-body hw-v-pat kw-pad kw-sec" ref={bodyRef}>
         {cardRow([
           { id: 'bestweek', color: 'var(--hw-c-yellow)', icon: 'sun', label: 'Calmest hours', value: m.best ? `${hhmm(m.best.from).slice(0, 2)}–${hhmm(m.best.to).slice(0, 2)}` : '–', pic: fill(m.best ? (m.best.to - m.best.from) / 720 : 0) },
-          { id: 'climb', color: 'var(--hw-c-teal)', icon: 'coffee', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
+          { id: 'climb', color: 'var(--hw-c-teal)', icon: 'timer', label: 'Usual stretch', value: m.stretchMin !== null ? `${m.stretchMin} min` : '–', pic: fill(m.stretchMin !== null ? m.stretchMin / m.breakAfter : 0) },
           { id: 'tags', color: 'var(--hw-c-coral)', icon: 'flame', label: 'Most effort', value: top ? cap(top.tag) : '–', pic: meter(top?.load ?? null) },
           { id: 'sleep', color: 'var(--hw-c-peri)', icon: 'moon', label: 'Sleep', value: `${m.sleepNeedH ?? 7} h+`, pic: fill((m.sleepNeedH ?? 7) / 9) },
         ])}

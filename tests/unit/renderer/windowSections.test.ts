@@ -52,8 +52,8 @@ describe('one card standard', () => {
   it('both windows draw their cards with window-frame.css .kw-stat only', () => {
     // owner, 2026-12-12: corners concentric with the window (30px - 14px inset = 16px), even padding
     expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative; isolation: isolate;[^}]*padding: 14px 16px;[^}]*border-radius: 16px;/);
-    // the icon is set into the card: a large glyph in the bottom right corner, behind the words
-    expect(frame).toMatch(/\.kw-stat__ic \{ position: absolute; z-index: -1; right: -9px; bottom: -11px;[^}]*opacity: \.16;/);
+    // the icon: a solid disc of the card's ink in the top right corner, the glyph in the card's colour
+    expect(frame).toMatch(/\.kw-stat__ic \{ position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%;[^}]*color: var\(--c\);/);
     expect(frame).toContain('font-size: min(24px, 20cqi)');
     // a note shows only when there is one; the others in its row keep its room
     expect(frame).toContain('.kw-stats:has(.kw-stat__c) > .kw-stat:not(:has(.kw-stat__c)) { padding-bottom: 34px; }');

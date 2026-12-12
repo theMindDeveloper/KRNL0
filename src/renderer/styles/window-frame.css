@@ -588,8 +588,8 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 
 /* ── The stat card: Analytics and Health draw their cards with these rules only ──
    (owner, 2026-12-12: "embed the icon into the card"; "the space left for things that are not always
-   showing reads as huge gaps"). The icon is set into the card: a large glyph in the bottom right
-   corner, cut by the card's edge, printed in the card's own ink at 16%, behind the words. The label
+   showing reads as huge gaps"; the faint set-in glyph was "ugly"). The icon sits in a solid disc of
+   the card's ink in the top right corner, drawn in the card's own colour: bold and quick to read. The label
    reads at the top; the value sits large at the bottom; a note shows only when there is one. In a
    row where some card has a note, the others keep its room, so every value sits on one line. The
    corner is 16px (concentric with the window), 14px above and below, 16px at the sides; the value
@@ -600,8 +600,9 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 .kw-stat { container: kwstat / inline-size; position: relative; isolation: isolate; min-width: 0; min-height: 0; margin: 0; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: flex; flex-direction: column; overflow: hidden; text-align: left; font: inherit; }
 .kw-stat > * { flex-shrink: 0; }
 .kw-stat__l { display: block; min-width: 0; min-height: 16px; font-size: 12.5px; font-weight: 550; line-height: 16px; letter-spacing: -.005em; opacity: .8; text-wrap: balance; }
-.kw-stat__ic { position: absolute; z-index: -1; right: -9px; bottom: -11px; width: min(66px, 42cqi); aspect-ratio: 1; display: block; opacity: .16; pointer-events: none; }
-.kw-stat__ic svg { display: block; width: 100%; height: 100%; stroke-width: 1.6; }
+.kw-stat__ic { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--on, var(--ink-on-bright)); color: var(--c); pointer-events: none; }
+.kw-stat__ic svg { display: block; width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; }
+.kw-stat__l { padding-right: 36px; }
 .kw-stat__v { margin-top: auto; padding-top: 12px; font-size: min(24px, 20cqi); font-weight: 680; letter-spacing: -.025em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .kw-stat__v small { font-size: .56em; font-weight: 550; letter-spacing: 0; opacity: .75; }
 .kw-stat__c { display: flex; align-items: center; gap: 3px; height: 16px; margin-top: 4px; font-size: 11.5px; font-weight: 500; line-height: 16px; opacity: .74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
