@@ -1,4 +1,4 @@
-// Decision 73 (owner, 2026-12-11) — arranging in place: Arrange empties the
+// Decision 79 (owner, 2026-12-11) — arranging in place: Arrange empties the
 // Station into a draft (nothing saved), changes go to the draft sized for the
 // screen, Done saves once, Cancel puts everything back.
 import { describe, it, expect, beforeEach } from 'vitest';

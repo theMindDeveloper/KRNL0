@@ -150,10 +150,10 @@ export function windowMove(ctx: WindowCtx, name: string | undefined, side: strin
   return { ok: true, message: `${label(w)} ${side === 'top' ? 'above' : side === 'bottom' ? 'below' : `on the ${side} of`} the ${label(t)} — layout: ${printTree(next.tree)}`, data: { layout: printTree(next.tree) } };
 }
 
-/** Decision 73 — what `move` / `show` say when the change would need a third row or a deeper nesting. */
+/** Decision 79 — what `move` / `show` say when the change would need a third row or a deeper nesting. */
 const TWO_ROWS = 'My layout has two rows at most, and a place in a row holds one window or a stack: put it beside a window in a row, or above / below one.';
 
-/** `krnl window preset <laptop|calendar-first>` — a ready-made layout (Decision 73, layout-maker F4, F10). */
+/** `krnl window preset <laptop|calendar-first>` — a ready-made layout (Decision 79, layout-maker F4, F10). */
 export function windowPreset(ctx: WindowCtx, name: string | undefined): SysResult {
   const names = LAYOUT_PRESETS.map((p) => p.id).join('|');
   const p = presetOf(name);
@@ -223,7 +223,7 @@ export function pomoLabel(ctx: WindowCtx, text: string | undefined, tag: string 
 
 /** `krnl analytics set [--view v] [--range 7|30|90|365] [--metric m] [--year YYYY]` — the Analytics window's page and range. */
 export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: number; metric?: string; year?: number; chapter?: string; chart?: string; compare?: string; offset?: number; emphasis?: string }): SysResult {
-  // Decision 73 — the chapter, its chart view, Compare, the period and the measure brought forward.
+  // Decision 78 — the chapter, its chart view, Compare, the period and the measure brought forward.
   if (opts.chapter !== undefined && !(CHAPTER_IDS as readonly string[]).includes(opts.chapter)) return { ok: false, message: `--chapter must be one of ${CHAPTER_IDS.join(', ')}` };
   const chartChapter = opts.chapter ?? undefined;
   if (opts.chart !== undefined) {

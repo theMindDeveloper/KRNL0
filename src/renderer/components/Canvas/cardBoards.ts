@@ -1,4 +1,4 @@
-// Decision 74 — a task or habit card can be on several boards. The menu rows
+// Decision 80 — a task or habit card can be on several boards. The menu rows
 // for that: "Show on <board>" for each board it is not on, and "Remove from
 // this board" while it is on another board too. Shared by the task card and
 // the habit card menus, and by the Todo list's "Show card here".

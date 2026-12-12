@@ -26,7 +26,7 @@ export const ANALYTICS_VIEWS: readonly AnalyticsView[] = [
 
 export type AnalyticsMetric = 'taskCount' | 'habitCount' | 'focusMin' | 'sessions';
 
-// Decision 74 — five chapters, each one question with one picture.
+// Decision 78 — five chapters, each one question with one picture.
 export type ChapterId = 'overview' | 'rhythm' | 'time' | 'plans' | 'habits';
 export const CHAPTER_IDS: readonly ChapterId[] = ['overview', 'rhythm', 'time', 'plans', 'habits'] as const;
 /** Each chapter's own views (the switch in its title row). */
@@ -135,7 +135,7 @@ export interface AnalyticsState {
   /** When true, every ChartCard reveals its hide/pin toggles in-place so the
    *  user can curate without a separate modal. */
   settingsOpen?: boolean;
-  /** Decision 74 — the chapter shown. Absent: the one `view` maps to. */
+  /** Decision 78 — the chapter shown. Absent: the one `view` maps to. */
   chapter?: ChapterId;
   rhythmView?: RhythmView;
   timeView?: TimeView;

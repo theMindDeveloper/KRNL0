@@ -1,6 +1,6 @@
 # Canvases (free content per canvas, shared mother data)
 
-> **Decision 74 (2026-12-12):** in the app a canvas is called a **board** ([boards.md](boards.md)). The storage below is current, with one change to F2: task and habit cards (`todo.task`, `habit.lane`) are no longer on every canvas. A card has a home canvas (`canvasId`) and may be shown on others (`shownOn`); the data stays shared. Wires carry the canvas they were drawn on.
+> **Decision 80 (2026-12-12):** in the app a canvas is called a **board** ([boards.md](boards.md)). The storage below is current, with one change to F2: task and habit cards (`todo.task`, `habit.lane`) are no longer on every canvas. A card has a home canvas (`canvasId`) and may be shown on others (`shownOn`); the data stays shared. Wires carry the canvas they were drawn on.
 
 *ADR: [Decision 33](../03-architecture/decisions.md)*
 

@@ -58,7 +58,7 @@ describe('Easy mode UI rules', () => {
   });
 
   it('D12: Easy drops the chapters built on linking time to tasks (Time, Plans)', () => {
-    // Decision 73: Time holds time by tag and time per task; Plans holds planned
+    // Decision 78: Time holds time by tag and time per task; Plans holds planned
     // against spent. Easy's Record never links time to a task, so both go.
     const ids = chaptersFor(true).map((c) => c.id);
     expect(ids).toEqual(['overview', 'rhythm', 'habits']);

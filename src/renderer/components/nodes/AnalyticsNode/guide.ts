@@ -1,4 +1,4 @@
-// Analytics chapters (Decision 74). Five chapters, each answering one question
+// Analytics chapters (Decision 78). Five chapters, each answering one question
 // with one picture that fills the window: Overview (your days), Rhythm (when),
 // Time (where it went), Plans (planned against spent), Habits. Every chart
 // keeps a card id from before, so a board's hidden charts still apply.

@@ -18,7 +18,7 @@ function fresh(): { boardPath: string } {
 const layoutOf = (ctx: { boardPath: string }): string => (windowList(ctx, true).data as { layout: string }).layout;
 
 describe('krnl window on the split tree', () => {
-  it('a new board is the default (Decision 73): Laptop, zoomed in', () => {
+  it('a new board is the default (Decision 79): Laptop, zoomed in', () => {
     const ctx = fresh();
     expect(layoutOf(ctx)).toBe('column 45/55 [ row 35/33/31 [ timer, clock, todos ], calendar ]');
     const board = JSON.parse(readFileSync(ctx.boardPath, 'utf8')) as { nodes: Array<{ kind: string; isMother?: boolean; state?: { zoom?: number } }> };

@@ -143,7 +143,7 @@ function ToolbarBtn({
   label: string;
   onClick: () => void;
   children: React.ReactNode;
-  /** Arranging (Decision 73): this button can be carried down into the Station. */
+  /** Arranging (Decision 79): this button can be carried down into the Station. */
   window?: LayoutWindow;
 }) {
   const arranging = useArrange((s) => s.active);

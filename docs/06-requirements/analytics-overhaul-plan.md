@@ -1,6 +1,6 @@
 # Analytics overhaul — working plan
 
-> **Built (2026-12-10):** the design below shipped as Decision 74, analytics-window F23–F31, with solid vibrant stat cards (owner's second round).
+> **Built (2026-12-10):** the design below shipped as Decision 78, analytics-window F23–F31, with solid vibrant stat cards (owner's second round).
 >
 > **Design v1 (2026-12-10), supersedes the drafts below where they differ.** One design, built as a working HTML page at the real window sizes (540 × 540 Free, about 700 × 700 Station, 540 × 300 short): [`docs/design/analytics/index.html`](../design/analytics/index.html), published at https://claude.ai/artifact/Mwiao2DLyf9dz7NFTnEggm. Budget raised to **$20,000** (owner, 2026-12-10).
 > - **Overview:** every day as a column of light (focus drawn at the hour it happened, task dots, the hour axis fitted to the hours used), a daily-totals band on top, the fact row under it. The ribbons idea, turned upright so 30 days fit a 540 px window. A radial "growth ring" clock was tried and rejected as unreadable.
@@ -296,7 +296,7 @@ The navigation becomes **five labelled tabs** (standard tabs, a word each, with 
 
 ## 6. Chart kit
 
-HTML for grids and bands, plus a small SVG layer for spans in time, ghosts and overlays. Each chart is sized once by `useElementSize`, with no sizing loops. This needs Decision 74.
+HTML for grids and bands, plus a small SVG layer for spans in time, ghosts and overlays. Each chart is sized once by `useElementSize`, with no sizing loops. This needs Decision 78.
 
 | Component | Kind | Used on | Data |
 |---|---|---|---|
@@ -459,7 +459,7 @@ No chart library is added.
 
 ## 13. Process and budget
 
-Workflow A: a GitHub issue, then F23+ in `analytics-window.md`, then **Decision 74** (supersedes Decision 72's composition; Decision 59's frame stands), then drafts, then the owner's pick, then the build, then tests once at the end, then the tour, HISTORY and release notes.
+Workflow A: a GitHub issue, then F23+ in `analytics-window.md`, then **Decision 78** (supersedes Decision 72's composition; Decision 59's frame stands), then drafts, then the owner's pick, then the build, then tests once at the end, then the tour, HISTORY and release notes.
 
 | Phase | Work | ≈ € |
 |---|---|---|

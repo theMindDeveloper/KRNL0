@@ -1,4 +1,4 @@
-// Decision 73 — the ready-made layouts the maker and `krnl window preset` offer.
+// Decision 79 — the ready-made layouts the maker and `krnl window preset` offer.
 // Each is built for a Station area: the sizes come from the windows' good
 // minimums, so a preset that fits is never squeezed. Pure.
 //

@@ -1,4 +1,4 @@
-// Decision 74, boards.md F11 — `krnl board …` and `krnl card show|hide`.
+// Decision 80, boards.md F11 — `krnl board …` and `krnl card show|hide`.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-describe('krnl board / card (Decision 74)', () => {
+describe('krnl board / card (Decision 80)', () => {
   it('board new opens a new board; board list shows both, one plan', () => {
     expect(boardNew(ctx(), 'Uni').ok).toBe(true);
     const b = read();

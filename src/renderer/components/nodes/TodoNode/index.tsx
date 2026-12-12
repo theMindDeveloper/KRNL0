@@ -482,7 +482,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         ...(hasTaskNode ? [timer] : []),
       ]),
       ...(taskId ? [{ label: 'Show', icon: <MenuIcon name="show" />, hint: w.day ? 'card + Calendar' : 'card', onSelect: () => { void showTask(taskId); } }] : []),
-      // Decision 74 — its card is on another board: put it on this one too,
+      // Decision 80 — its card is on another board: put it on this one too,
       // in the middle of the view.
       ...(taskId && !cardIsHere(taskId) ? [{ label: 'Show card here', icon: <MenuIcon name="plus" />, onSelect: () => {
         const v = useBoardStore.getState().viewport;

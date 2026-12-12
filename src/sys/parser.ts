@@ -359,7 +359,7 @@ export class SysParser {
       if (sub === 'list' || sub === undefined) return { kind: 'window', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'show' || sub === 'hide') return { kind: 'window', sub, name: rest[0] };
       if (sub === 'swap') return { kind: 'window', sub: 'swap', a: rest[0], b: rest[1] };
-      // Decision 73 — a ready-made layout.
+      // Decision 79 — a ready-made layout.
       if (sub === 'preset') return { kind: 'window', sub: 'preset', name: rest.join(' ') || undefined };
       // Decision 70 — beside another window, or along the screen's edge.
       if (sub === 'move') return { kind: 'window', sub: 'move', name: rest[0], side: rest[1]?.toLowerCase(), target: rest[2]?.toLowerCase() };
@@ -386,7 +386,7 @@ export class SysParser {
       if (sub === 'save' || sub === 'load') {
         return { kind: 'board', sub, path: rest[0] };
       }
-      // Boards of the one plan (Decision 74). Names may contain spaces.
+      // Boards of the one plan (Decision 80). Names may contain spaces.
       const bWords = rest.filter((w) => !w.startsWith('--'));
       const bJoin = (ws: string[]): string | undefined => (ws.length ? ws.join(' ') : undefined);
       if (sub === 'list') return { kind: 'boards', sub: 'list', json: hasFlag(rest, 'json') };
@@ -395,7 +395,7 @@ export class SysParser {
       if (sub === 'rename') return { kind: 'boards', sub: 'rename', ref: bWords[0], name: bJoin(bWords.slice(1)) };
     }
 
-    // Decision 74 — a card on several boards: card show|hide <task|habit> [board].
+    // Decision 80 — a card on several boards: card show|hide <task|habit> [board].
     if (cmd === 'card' && (sub === 'show' || sub === 'hide')) {
       const cWords = rest.filter((w) => !w.startsWith('--'));
       return { kind: 'card', sub, ref: cWords[0], board: cWords.length > 1 ? cWords.slice(1).join(' ') : undefined };

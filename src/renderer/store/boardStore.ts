@@ -175,9 +175,9 @@ interface BoardStore {
   renameCanvas: (id: string, name: string) => void;
   deleteCanvas: (id: string) => boolean;
   switchCanvas: (id: string) => void;
-  /** Decision 74 — show a card on another board too, at `pos` (flow coords there). */
+  /** Decision 80 — show a card on another board too, at `pos` (flow coords there). */
   showCardOn: (nodeId: string, canvasId: string, pos: { x: number; y: number }) => void;
-  /** Decision 74 — take a card off a board; false when it is on that board only. */
+  /** Decision 80 — take a card off a board; false when it is on that board only. */
   hideCardFrom: (nodeId: string, canvasId: string) => boolean;
 }
 
@@ -266,7 +266,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
       const existing = s.board.nodes.find((n) => n.id === id);
       // No-op guard: a click without an actual drag can emit a position commit
       // whose value equals the existing position. Don't waste a history slot.
-      // A position is the node's spot on the open board (Decision 74: a card
+      // A position is the node's spot on the open board (Decision 80: a card
       // shown on several boards has a spot on each).
       const active = activeCanvasOf(s.board);
       const here = existing ? positionOn(existing, active) : null;
@@ -299,7 +299,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
   addNode: (node, opts) =>
     set((s) => {
       if (!s.board) return s;
-      // A new card's home is the open board (Decision 74); a copied card
+      // A new card's home is the open board (Decision 80); a copied card
       // brings no spots on other boards.
       const { shownOn: _drop, ...fresh } = node; void _drop;
       const onCanvas = isEverywhere(node) ? node : { ...fresh, canvasId: activeCanvasOf(s.board) };
@@ -332,7 +332,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
       };
     }),
 
-  // A wire belongs to the board it is drawn on (Decision 74).
+  // A wire belongs to the board it is drawn on (Decision 80).
   addEdge: (edge) =>
     set((s) => {
       if (!s.board) return s;
@@ -902,7 +902,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
           ...s.board,
           nodes: finalNodes,
           // Additive: keep all existing edges, append the new fork edges
-          // (drawn on the open board, Decision 74).
+          // (drawn on the open board, Decision 80).
           edges: [...s.board.edges, ...newEdges.map((e) => ({ ...e, canvasId: e.canvasId ?? activeCanvasOf(s.board!) }))],
         },
       };

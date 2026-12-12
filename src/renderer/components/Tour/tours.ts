@@ -453,7 +453,7 @@ export const TOURS: readonly Tour[] = [
   },
   {
     id: 'analytics',
-    // Decision 74 — five chapters; the new lines wait for the owner's check
+    // Decision 78 — five chapters; the new lines wait for the owner's check
     // before their voice is recorded.
     voicePending: true,
     examples: ['plan', 'recorded'],
@@ -481,7 +481,7 @@ export const TOURS: readonly Tour[] = [
   {
     id: 'modes',
     // Easy is retired (2026-11-25): no board is Easy, so this tour is never listed.
-    // Decision 74 rewrote its three Analytics lines (chapters, not pages): voice pending.
+    // Decision 78 rewrote its three Analytics lines (chapters, not pages): voice pending.
     voicePending: true,
     onlyIn: 'easy',
     examples: ['plan', 'recorded'],
@@ -524,7 +524,7 @@ export const TOURS: readonly Tour[] = [
       { say: "That's the board! Ask me to show something, add a note, or tidy up. I can change it for you.", target: ORB, badge: 'ASK ME', text: 'That’s the board. **Ask me** to show something, add a note or tidy up: I can change it for you.' },
     ],
   },
-  // boards.md (Decision 74) — one plan, many boards: the menu, New board, and
+  // boards.md (Decision 80) — one plan, many boards: the menu, New board, and
   // a card on several boards. New lines: the voice waits for the owner's check.
   {
     id: 'boards',

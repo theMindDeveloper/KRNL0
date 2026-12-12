@@ -1141,7 +1141,7 @@ export class SysFacade {
       }
     }
 
-    // Decision 74 — the boards of the one plan, and cards on several boards.
+    // Decision 80 — the boards of the one plan, and cards on several boards.
     if (command.kind === 'boards' || command.kind === 'card') {
       const bsCtx = {
         boardPath: this.deps.boardPath,

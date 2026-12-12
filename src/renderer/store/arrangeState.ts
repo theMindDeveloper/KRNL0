@@ -1,4 +1,4 @@
-// Decision 73 (owner, 2026-12-11) — arranging My layout in place: press
+// Decision 79 (owner, 2026-12-11) — arranging My layout in place: press
 // Arrange, the Station empties, you drag windows down from the bar above.
 // While arranging, the layout is a DRAFT held here (never saved, no undo
 // steps); Done saves it once, Cancel / Escape restores the layout as it was.

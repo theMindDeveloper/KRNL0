@@ -91,7 +91,7 @@ export function changeSplit(fn: (l: SplitLayout) => SplitLayout, opts?: { force?
   const before = currentLayout(board);
   const after = fn(before);
   if (after === before) return false;
-  // Decision 73 — one gate for every change: two rows at most, then room on this screen.
+  // Decision 79 — one gate for every change: two rows at most, then room on this screen.
   if (!opts?.force && !layoutGate(drawnTree(before), drawnTree(after), splitAreaSize()).ok) return false;
   // Arranging: the draft changes (sized for this screen); nothing is saved until Done.
   if (useArrange.getState().active) { setDraft(after); return true; }
@@ -145,7 +145,7 @@ export function showWindowFitting(layout: SplitLayout, w: LayoutWindow): SplitLa
   return pool.reduce((best, c) => (shortfallOf(c.tree, area) < shortfallOf(best.tree, area) ? c : best), pool[0]!);
 }
 
-// ── Arranging in place (Decision 73) ─────────────────────────────────────────
+// ── Arranging in place (Decision 79) ─────────────────────────────────────────
 
 /** The draft becomes `next`, every part sized to at least its minimum for this screen (layoutFit.ts). */
 export function setDraft(next: SplitLayout): void {

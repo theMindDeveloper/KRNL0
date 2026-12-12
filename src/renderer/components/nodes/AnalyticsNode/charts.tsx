@@ -1,4 +1,4 @@
-// The Analytics pictures (Decision 74). Each draws at its real pixel size
+// The Analytics pictures (Decision 78). Each draws at its real pixel size
 // (measured by the chapter), answers the pointer in the chapter's title row
 // (a mark under the pointer carries `data-read`, or the picture sends a
 // richer line itself), and keeps

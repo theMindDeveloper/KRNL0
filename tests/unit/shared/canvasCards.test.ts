@@ -1,4 +1,4 @@
-// Decision 74 — one plan, many boards: the card rules (boards.md F4–F9).
+// Decision 80 — one plan, many boards: the card rules (boards.md F4–F9).
 import { describe, expect, it } from 'vitest';
 import {
   boardsOfCard,
@@ -27,7 +27,7 @@ function board(nodes: N[], edges: E[] = []) {
 }
 const task = (id: string, canvasId?: string, extra: Partial<N> = {}): N => ({ id, kind: 'todo.task', position: { x: 10, y: 20 }, ...(canvasId ? { canvasId } : {}), ...extra });
 
-describe('cards on boards (Decision 74)', () => {
+describe('cards on boards (Decision 80)', () => {
   it('F4 — a card is on its home board only; mothers are on every board', () => {
     const b = board([task('t1', 'uni'), { id: 'mother-todo', kind: 'todo', isMother: true, position: { x: 0, y: 0 } }]);
     expect(isOnCanvas(b.nodes[0]!, 'uni')).toBe(true);

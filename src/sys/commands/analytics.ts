@@ -299,7 +299,7 @@ export function analyticsCards(
   const mother = nodes.find((n) => n['kind'] === 'analytics' && n['isMother'] === true);
   if (!mother) return { ok: false, message: 'No analytics window on the board' };
   const state = { ...defaultAnalyticsState(), ...((mother['state'] ?? {}) as object) };
-  // Decision 73 — the charts the five chapters draw.
+  // Decision 78 — the charts the five chapters draw.
   const ids = [...ALL_CHAPTER_CARDS] as AnalyticsCardId[];
   const hidden = new Set(state.hiddenCards ?? []);
 

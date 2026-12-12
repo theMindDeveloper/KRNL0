@@ -75,7 +75,7 @@ describe('dock snapping', () => {
   });
 });
 
-describe('analytics chapters (Decision 73)', () => {
+describe('analytics chapters (Decision 78)', () => {
   it('every chapter has charts, every chart one chapter, and old view names land on a chapter', () => {
     for (const c of CHAPTERS) expect(CHAPTER_CARDS[c.id].length).toBeGreaterThan(0);
     expect(chapterOfCard('calendar.heatmap')).toBe('rhythm');

@@ -1,4 +1,4 @@
-// Carrying a window while arranging (Decision 73): from its button in the bar
+// Carrying a window while arranging (Decision 79): from its button in the bar
 // above, or its card on the board. One pointer gesture for mouse, touch and pen.
 //
 //   press ─(4 px)→ lift: a circle in the window's colour, its icon inside,

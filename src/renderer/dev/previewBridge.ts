@@ -250,7 +250,7 @@ function freshBoard(): Json {
 }
 
 /** `?fixture=analytics` — the rich board plus two months of a student's days
- *  (Decision 74 render checks): sessions at real hours, tasks ticked, habits. */
+ *  (Decision 78 render checks): sessions at real hours, tasks ticked, habits. */
 function analyticsBoard(): Json {
   const b = richBoard();
   const nodes = b['nodes'] as Json[];

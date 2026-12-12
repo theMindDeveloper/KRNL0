@@ -220,7 +220,7 @@ import {
 import { isValidYMD } from '../../../shared/ymd';
 import { activeCanvasOf, positionOn } from '../../../shared/canvas';
 
-/** Where a card sits on the open board (a card shown here: its spot here, Decision 74). */
+/** Where a card sits on the open board (a card shown here: its spot here, Decision 80). */
 function spotHere(n: Node): { x: number; y: number } {
   const b = useBoardStore.getState().board;
   return b ? positionOn(n, activeCanvasOf(b)) : n.position;

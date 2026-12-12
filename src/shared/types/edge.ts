@@ -4,5 +4,5 @@ export interface Edge {
   to:   { nodeId: string; command: string };
   args?: Record<string, unknown>;
   enabled: boolean;
-  canvasId?: string; // Decision 74 — the board it was drawn on
+  canvasId?: string; // Decision 80 — the board it was drawn on
 }

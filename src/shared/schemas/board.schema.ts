@@ -9,7 +9,7 @@ export const NodeSchema = z.object({
   isMother: z.boolean(),
   slot: z.number().optional(),
   canvasId: z.string().optional(),
-  // Decision 74 — a card's spots on boards other than its home.
+  // Decision 80 — a card's spots on boards other than its home.
   shownOn: z.record(z.object({ x: z.number(), y: z.number() })).optional(),
 });
 
@@ -19,7 +19,7 @@ export const EdgeSchema = z.object({
   to: z.object({ nodeId: z.string(), command: z.string() }),
   args: z.record(z.unknown()).optional(),
   enabled: z.boolean(),
-  // Decision 74 — the board a wire was drawn on (absent: older wires).
+  // Decision 80 — the board a wire was drawn on (absent: older wires).
   canvasId: z.string().optional(),
 });
 

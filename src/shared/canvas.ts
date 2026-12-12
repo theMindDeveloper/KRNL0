@@ -1,6 +1,6 @@
 // ADR Decision 33 / 74 — boards (canvases) in one board.json.
 //
-// Decision 74: the plan is shared, a board holds what you put on it.
+// Decision 80: the plan is shared, a board holds what you put on it.
 // - Mothers and their pure data (habit.day, pomo.session) are on every board.
 // - Cards (todo.task, habit.lane) are shared DATA, but a card is PLACED: it
 //   shows on its home board (`canvasId`, at `position`) and on any board in
@@ -24,7 +24,7 @@ export interface CanvasMeta {
 
 /** Child kinds that are mother-node data: never deleted with a board. */
 export const SHARED_KINDS: ReadonlySet<string> = new Set(['todo.task', 'habit.lane', 'habit.day', 'pomo.session']);
-/** Shared data drawn as a card: placed on boards one by one (Decision 74). */
+/** Shared data drawn as a card: placed on boards one by one (Decision 80). */
 export const CARD_KINDS: ReadonlySet<string> = new Set(['todo.task', 'habit.lane']);
 
 export type Spot = { x: number; y: number };

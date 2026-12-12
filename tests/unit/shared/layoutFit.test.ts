@@ -1,4 +1,4 @@
-// Decision 73 — after any drop, every window gets at least its minimum and the
+// Decision 79 — after any drop, every window gets at least its minimum and the
 // Calendar gets the room that is left; checked on the boxes the Station draws.
 import { describe, it, expect } from 'vitest';
 import { fitShares } from '../../../src/shared/layoutFit';

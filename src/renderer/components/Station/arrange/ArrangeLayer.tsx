@@ -1,5 +1,5 @@
 /**
- * Arranging My layout in place (Decision 73, layout-maker.md; owner 2026-12-11).
+ * Arranging My layout in place (Decision 79, layout-maker.md; owner 2026-12-11).
  *
  * One rule: two rows, windows side by side. While arranging, the Station shows
  * the layout as cards; with one row, the second row is an empty lane under it.

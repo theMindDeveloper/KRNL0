@@ -2,7 +2,7 @@
  * canvases.test.ts — Decision 33 / docs/06-requirements/canvases.md.
  * Migration, visibility filtering, store actions, CLI round trip and the
  * delete-keeps-mother-data guarantee.
- * Decision 74 changed F2: task and habit cards are placed per canvas (a home
+ * Decision 80 changed F2: task and habit cards are placed per canvas (a home
  * canvas, optional spots on others); their data stays shared.
  */
 
@@ -94,7 +94,7 @@ describe('F4 — migration', () => {
     expect(loaded.activeCanvasId).toBe(DEFAULT_CANVAS_ID);
     const byId = new Map(loaded.nodes.map((n) => [n.id, n]));
     expect(byId.get('t1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
-    // Decision 74: a card has a home canvas (an unknown one becomes the open canvas).
+    // Decision 80: a card has a home canvas (an unknown one becomes the open canvas).
     expect(byId.get('task-1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
     expect(byId.get('lane-1')!.canvasId).toBe(DEFAULT_CANVAS_ID);
     expect(byId.get('mother-analytics')!.canvasId).toBeUndefined();
@@ -117,7 +117,7 @@ describe('F4 — migration', () => {
 // ── F3 filtering ─────────────────────────────────────────────────────────────
 
 describe('F3 — visibility', () => {
-  it('mothers everywhere; cards, free nodes and edges only on their canvas (Decision 74)', () => {
+  it('mothers everywhere; cards, free nodes and edges only on their canvas (Decision 80)', () => {
     const b = twoCanvasBoard();
     const main = visibleNodeIds(b.nodes, 'canvas-main');
     // The unstamped task and habit cards were made on the open canvas (Scratch).
@@ -153,7 +153,7 @@ describe('F6 — delete keeps mother data', () => {
     for (const id of ['mother-pomo', 'mother-todo']) {
       expect(after.nodes.find((n) => n.id === id)).toEqual(before.nodes.find((n) => n.id === id));
     }
-    // Decision 74: the cards stay, their home moves to the canvas that is left.
+    // Decision 80: the cards stay, their home moves to the canvas that is left.
     for (const id of ['task-1', 'lane-1']) {
       expect(after.nodes.find((n) => n.id === id)).toEqual({ ...before.nodes.find((n) => n.id === id)!, canvasId: 'canvas-main' });
     }
@@ -171,7 +171,7 @@ describe('F6 — delete keeps mother data', () => {
 describe('store canvas actions', () => {
   beforeEach(() => useBoardStore.getState().setBoard(twoCanvasBoard()));
 
-  it('addNode stamps the active canvas (overwriting a copied canvasId), cards too (Decision 74)', () => {
+  it('addNode stamps the active canvas (overwriting a copied canvasId), cards too (Decision 80)', () => {
     const s = useBoardStore.getState();
     s.switchCanvas('canvas-main');
     s.addNode(free('pasted', 'text', 'c-scratch'));

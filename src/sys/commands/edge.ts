@@ -61,7 +61,7 @@ export async function edgeAdd(
     from: { nodeId: fromR.id, event: fromEp.name },
     to: { nodeId: toR.id, command: toEp.name },
     enabled: true,
-    // Drawn on the open board (Decision 74).
+    // Drawn on the open board (Decision 80).
     ...(typeof board['activeCanvasId'] === 'string' ? { canvasId: board['activeCanvasId'] } : {}),
   };
   board.edges = [...board.edges, edge];

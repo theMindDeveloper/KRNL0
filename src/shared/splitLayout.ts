@@ -51,7 +51,7 @@ export function parseWindow(word: string | undefined): LayoutWindow | null {
 // ── The default (F8) ─────────────────────────────────────────────────────────
 
 /**
- * Decision 73 — the default and Reset are "Laptop" (the owner's own laptop
+ * Decision 79 — the default and Reset are "Laptop" (the owner's own laptop
  * layout): Timer, Clock and Todos side by side on top, the Calendar across the
  * whole bottom. These are its shares with no screen known; the app builds it
  * for the real screen with `layoutPresets.ts` (same arrangement).

@@ -22,6 +22,7 @@ import { parseTimeLogText, serializeEntry, sortEntries, type TimeLogEntry } from
 import { randomUUID } from 'crypto';
 import { readBoardText, saveBoardTo, seedBoard, sleepSync, writeFileAtomic } from './board';
 import { TIMELOG_DIRNAME } from './timelog';
+import { mergeCoachLogInto } from '../coach/store';
 
 /** The coach's log folder beside a board (study-coach F28): parked and brought back with it. */
 const COACH_DIRNAME = 'coach';
@@ -40,7 +41,7 @@ export interface BoardsIndex {
   recording?: BoardRecording | null;
   /** Set once by a migration (now: separate boards → one plan); cleared when the owner has read it. */
   notice?: { kept: string; others: string[] } | null;
-  /** Decision 74: the one-time move to one plan has run (boards.md F10). */
+  /** Decision 80: the one-time move to one plan has run (boards.md F10). */
   onePlan?: true;
 }
 export interface BoardRow extends BoardMeta { active: boolean; plans: number; habits: number }
@@ -94,7 +95,7 @@ function recordingOf(board: Raw | null, boardId: string): BoardRecording | null 
 }
 
 /**
- * The list for a folder that has none yet. Decision 74: boards are the
+ * The list for a folder that has none yet. Decision 80: boards are the
  * canvases of the one board.json, so the list always has the one entry
  * (Decision 49 split canvases into separate boards here; that is over).
  */
@@ -332,7 +333,7 @@ export function switchBoard(dir: string, ref: string | undefined): BoardMeta | s
 }
 
 
-// ── Decision 74: separate boards become one plan (boards.md F10) ───────────
+// ── Decision 80: separate boards become one plan (boards.md F10) ───────────
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -537,6 +538,8 @@ export function mergeSeparateBoards(dir: string): { merged: string[] } {
     saveBoardTo(path, { ...into, savedAt: new Date().toISOString() });
     for (const b of done) {
       mergeTimeLog(parkedDir(dir, b.id), dir);
+      // The coach's memory (study-coach F28) is one plan's too: it joins the open board's.
+      mergeCoachLogInto(join(parkedDir(dir, b.id), COACH_DIRNAME), join(dir, COACH_DIRNAME));
       const bin = join(dir, BOARDS_DIRNAME, `.merged-${day}`);
       mkdirSync(bin, { recursive: true });
       try { moveInto(parkedDir(dir, b.id), join(bin, b.id)); } catch { /* left in place: merging it again adds nothing */ }

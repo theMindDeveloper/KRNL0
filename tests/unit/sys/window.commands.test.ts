@@ -64,7 +64,7 @@ describe('labels and settings', () => {
     expect((await f.run(['analytics', 'set', '--range', '12'])).ok).toBe(false);
   });
 
-  it('Decision 73 — analytics set picks a chapter, its chart, Compare, the period and the measure brought forward', async () => {
+  it('Decision 78 — analytics set picks a chapter, its chart, Compare, the period and the measure brought forward', async () => {
     expect((await f.run(['analytics', 'set', '--chapter', 'rhythm', '--chart', 'year', '--compare', 'on', '--offset', '2', '--emphasis', 'tasks'])).ok).toBe(true);
     const a = nodes().find((n) => n.kind === 'analytics')!;
     expect(a.state).toMatchObject({ chapter: 'rhythm', rhythmView: 'year', compare: true, offset: 2, emphasis: 'tasks' });

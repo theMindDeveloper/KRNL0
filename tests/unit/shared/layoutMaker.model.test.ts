@@ -1,4 +1,4 @@
-// Decision 73 / layout-maker.md — the pure model: minimums with the Calendar's
+// Decision 79 / layout-maker.md — the pure model: minimums with the Calendar's
 // two shapes, two rows at most, one gate, presets built per screen.
 import { describe, it, expect } from 'vitest';
 import { needsOf, fitsArea, minAlong, shortfallOf } from '../../../src/shared/windowSizes';

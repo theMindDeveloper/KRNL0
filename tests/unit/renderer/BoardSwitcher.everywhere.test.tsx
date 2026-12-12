@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The board menu in every mode (boards.md F1), on the boards of the one plan
-// (Decision 74): it reads the board's canvases, switches at once, and a board
+// (Decision 80): it reads the board's canvases, switches at once, and a board
 // that arrives with a reloaded board (sync, the CLI) appears by itself.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';

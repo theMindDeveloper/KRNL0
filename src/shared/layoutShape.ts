@@ -1,4 +1,4 @@
-// Decision 73 — My layout is one row or two rows; a place in a row is a window
+// Decision 79 — My layout is one row or two rows; a place in a row is a window
 // or a stack of windows. One gate decides every change to the layout (the
 // maker, a drag in the Station, the keyboard, showing a window, `krnl window`):
 // the shape first, then room on this screen (windowSizes.ts). Pure.
@@ -42,7 +42,7 @@ export interface Gate { ok: boolean; reason: GateReason | null }
 /**
  * May the layout change from `before` to `after` on a Station `area` big?
  * Allowed when the new one has the allowed shape (or is no further from it, for
- * a layout saved before Decision 73) and fits the area (or fits it no worse,
+ * a layout saved before Decision 79) and fits the area (or fits it no worse,
  * on a screen that never fitted). `area` null (the CLI): the shape only.
  */
 export function layoutGate(before: Item | null, after: Item | null, area: Size | null): Gate {

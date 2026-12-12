@@ -1,4 +1,4 @@
-// Arranging My layout, as numbers (Decision 73, layout-maker F5–F6).
+// Arranging My layout, as numbers (Decision 79, layout-maker F5–F6).
 //
 // One rule (owner, 2026-12-11): TWO ROWS, windows side by side. Arranging is
 // re-ordering, the way apps are moved on a phone's home screen:

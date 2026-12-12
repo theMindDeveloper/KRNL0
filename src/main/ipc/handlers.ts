@@ -232,7 +232,7 @@ export async function runSys(argv: string[]): Promise<{ ok: boolean; message: st
 export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('board:load', async (event) => {
     // The list of boards exists before the first load, and separate boards
-    // from an older version join the one plan, once (Decision 74, boards.md F10).
+    // from an older version join the one plan, once (Decision 80, boards.md F10).
     try {
       readBoardsIndex(BOARD_DIR);
       const { merged } = mergeSeparateBoards(BOARD_DIR);

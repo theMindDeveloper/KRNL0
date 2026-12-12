@@ -1,6 +1,6 @@
 # Arranging My layout (two rows, in place)
 
-*Issue [#343](https://github.com/theMindDeveloper/KRNL0/issues/343). Decision 73. Narrows Decision 70 / [split-layout.md](split-layout.md): My layout keeps its split tree, but at most two rows, and a new default.*
+*Issue [#343](https://github.com/theMindDeveloper/KRNL0/issues/343). Decision 79. Narrows Decision 70 / [split-layout.md](split-layout.md): My layout keeps its split tree, but at most two rows, and a new default.*
 
 The owner (2026-12-11): "when the user clicks on My layout … a [place] to appear where you drag and drop the nodes and create your own layout … adjustable after it has been created … you can put it on the top, on the bottom. You have maximum 2 rows … the default preset … another default preset that I actually really liked [on my laptop]: the clock in the middle, the to-do on the right, timer on the left, and at the bottom the calendar … the calendar should be big enough … either the length is big or the width … the minimum should be much bigger." And: "really smooth animations of dragging, dropping, leaving it … the backend should be dynamic enough to work on phone, on iPad, on the app, on multiple screen sizes … modular … new themes should also apply."
 

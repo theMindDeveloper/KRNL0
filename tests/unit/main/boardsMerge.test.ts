@@ -1,5 +1,5 @@
 /**
- * Decision 74, boards.md F10 — the separate boards of the Decision 49 version
+ * Decision 80, boards.md F10 — the separate boards of the Decision 49 version
  * become one plan on first start. Fixtures are real separate-board folders
  * made with the old storage functions (createBoard / switchBoard).
  */
@@ -145,5 +145,33 @@ describe('F10 — separate boards become one plan', () => {
     readBoardsIndex(dir);
     expect(mergeSeparateBoards(dir).merged).toEqual([]);
     expect(read()).toEqual(before);
+  });
+});
+
+describe('F10 × study-coach F28 — the coach memory joins the one plan', () => {
+  const coachLine = (id: string, at: string) => JSON.stringify({ v: 1, id, at, type: 'coach', on: false });
+  const coachLog = (d: string) => join(d, 'coach', 'log.jsonl');
+  const ids = (): string[] => readFileSync(coachLog(dir), 'utf8').split('\n').filter(Boolean).map((l) => (JSON.parse(l) as { id: string }).id).sort();
+
+  it('a parked board\'s coach log joins the open one, once, and its archive stays reachable for health forget', async () => {
+    separateBoards();
+    // Main is open: its coach log beside board.json; Uni's sits in its parked folder.
+    mkdirSync(join(dir, 'coach'), { recursive: true });
+    writeFileSync(coachLog(dir), coachLine('main-c1', '2026-12-01T08:00:00.000Z') + '\n');
+    const uniId = readBoardsIndex(dir).boards.find((b) => b.name === 'Uni')!.id;
+    mkdirSync(join(dir, 'boards', uniId, 'coach'), { recursive: true });
+    writeFileSync(coachLog(join(dir, 'boards', uniId)), coachLine('uni-c1', '2026-12-02T08:00:00.000Z') + '\n' + coachLine('main-c1', '2026-12-01T08:00:00.000Z') + '\n');
+
+    mergeSeparateBoards(dir);
+    expect(ids()).toEqual(['main-c1', 'uni-c1']);
+    // A second run adds nothing.
+    mergeSeparateBoards(dir);
+    expect(ids()).toEqual(['main-c1', 'uni-c1']);
+
+    // The merged folder is set aside, not deleted, and `health forget` still reaches its log.
+    const { allCoachStores } = await import('../../../src/main/coach/store');
+    const dirs = allCoachStores(boardPath()).map((s) => s.dir.replace(/\\/g, '/'));
+    expect(dirs.some((d) => /\/boards\/\.merged-[^/]+\/[^/]+\/coach$/.test(d))).toBe(true);
+    expect(readdirSync(join(dir, 'boards')).some((n) => n.startsWith('.merged-'))).toBe(true);
   });
 });

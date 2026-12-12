@@ -394,7 +394,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
     ...(plan ? [{ label: 'When…', icon: <MenuIcon name="when" />, onSelect: () => setWhenAt(ctxMenu ? { x: ctxMenu.x, y: ctxMenu.y } : { x: 200, y: 200 }) }] : []),
     { label: 'Rename', icon: <MenuIcon name="rename" />, onSelect: startEdit },
     { label: 'More', icon: <MenuIcon name="more" />, children: moreItems, onSelect: () => {} },
-    // Decision 74 — this card on other boards.
+    // Decision 80 — this card on other boards.
     ...(boardRows.length > 0
       ? [{ label: 'Boards', icon: <MenuIcon name="canvas" />, children: boardRows.map((r) => ({ label: r.label, ...(r.hint ? { hint: r.hint } : {}), icon: <MenuIcon name={r.kind === 'show' ? 'plus' : 'hide'} />, onSelect: r.onSelect })), onSelect: () => {} }]
       : []),

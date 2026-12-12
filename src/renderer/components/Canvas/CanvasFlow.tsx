@@ -98,7 +98,7 @@ import { findAnalyticsMother, toggleAnalyticsShown } from '../../store/analytics
 import { FIT_NODES_EVENT, FOCUS_NODE_EVENT, REVEAL_ELEMENT_EVENT } from '../../store/scheduleActions';
 import { activeCanvasOf, edgesOnCanvas, isOnCanvas, isStrokeOnCanvas, nodesOn, positionOn, visibleNodeIds } from '../../../shared/canvas';
 
-/** Where the store has a node on the open board (a card shown here: its spot here, Decision 74). */
+/** Where the store has a node on the open board (a card shown here: its spot here, Decision 80). */
 function storedSpot(id: string): { x: number; y: number } | undefined {
   const b = useBoardStore.getState().board;
   const n = b?.nodes.find((x) => x.id === id);
@@ -1620,7 +1620,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
 
     // Source nodes for RF derivation — drop mothers entirely in station mode,
     // and nodes that are not on the open board (Decision 33); a card shown
-    // on this board sits at its spot here (Decision 74).
+    // on this board sits at its spot here (Decision 80).
     const canvasId = activeCanvasOf(board);
     const sourceNodes = nodesOn(isStation
       ? board.nodes.filter((n) => !n.isMother)

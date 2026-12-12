@@ -10,7 +10,7 @@ export interface Node<TState = unknown, TConfig = unknown> {
   isMother: boolean;
   slot?: number;                       // optional ordering slot for mother nodes
   canvasId?: string;                   // Decision 33/74 — free nodes and cards (home board); mothers carry none
-  shownOn?: Record<string, { x: number; y: number }>; // Decision 74 — a card's spots on other boards
+  shownOn?: Record<string, { x: number; y: number }>; // Decision 80 — a card's spots on other boards
 }
 
 export interface RenderProps<TState, TConfig> {

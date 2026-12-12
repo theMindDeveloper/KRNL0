@@ -72,7 +72,7 @@ describe('The layout menu (Decision 60, F11)', () => {
     expect(station().bottomFractions).toEqual({ 'station-bottom-canvas': 0.55 });
   });
 
-  it('My layout has Arrange: the Station empties for arranging in place (Decision 73)', () => {
+  it('My layout has Arrange: the Station empties for arranging in place (Decision 79)', () => {
     render(<LayoutMenu />);
     fireEvent.click(screen.getByTestId('layout-menu'));
     fireEvent.click(screen.getByTestId('layout-arrange'));

@@ -1,4 +1,4 @@
-// What each stat card opens to (Decision 74, owner 2026-12-11: "when you click
+// What each stat card opens to (Decision 78, owner 2026-12-11: "when you click
 // them, the colour becomes the full node and you see more information").
 // Every detail has the same shape: the big figure and one sentence, a chart
 // that grows to fill the window, a row of figures, small charts side by side,

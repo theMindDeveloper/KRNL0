@@ -127,7 +127,7 @@ describe('One name per window; no second summary rows (window-frame.md)', () => 
   it('the Timer shows one progress row (the session dots), not two counters', () => {
     expect(src('PomoNode/index.tsx')).not.toContain('CycleCounter');
   });
-  it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 73)', () => {
+  it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 78)', () => {
     const s = src('AnalyticsNode/index.tsx');
     expect(s).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
     expect(s).toContain('role="tablist" aria-label="Chapters"');
@@ -331,7 +331,7 @@ describe('Two styles, one clock, no small extras (owner, 2026-11-20)', () => {
   });
 });
 
-describe('Boards of one plan (Decision 74, boards.md)', () => {
+describe('Boards of one plan (Decision 80, boards.md)', () => {
   const root = join(process.cwd(), 'src');
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
   it('the top bar shows the board menu, not the canvas menu', () => {

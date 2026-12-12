@@ -51,7 +51,7 @@ export function applyLayoutChoice(choice: LayoutChoice): void {
   if (board.layoutMode !== 'station') useBoardStore.getState().setLayoutMode('station');
 }
 
-/** Decision 73 — Reset: Laptop (Timer, Clock, Todos on top; the Calendar across the bottom), built for this screen, the Calendar zoomed in. */
+/** Decision 79 — Reset: Laptop (Timer, Clock, Todos on top; the Calendar across the bottom), built for this screen, the Calendar zoomed in. */
 export function resetMyLayout(): void {
   const { board, setLayoutGeometry, updateNode } = useBoardStore.getState();
   if (!board) return;

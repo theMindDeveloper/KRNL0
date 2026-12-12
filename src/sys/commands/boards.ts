@@ -1,5 +1,5 @@
 // sys board / card — CLI twin of the top-bar board menu and the card menus
-// (Decision 74, boards.md F11). One plan, many boards: the boards are the
+// (Decision 80, boards.md F11). One plan, many boards: the boards are the
 // canvases of the one board.json.
 //   board list [--json]              list boards (* = the open one) with their cards and notes
 //   board new <name>                 create a board and open it

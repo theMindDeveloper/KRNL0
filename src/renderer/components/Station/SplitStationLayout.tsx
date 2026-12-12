@@ -61,7 +61,7 @@ export function SplitStationLayout() {
   const tree = drawnTree(layout);
   // A reset bumps `rev`: everything lays out afresh from the saved sizes.
   const rev = useBoardStore((s) => s.board?.layoutGeometry?.station?.rev ?? 0);
-  // Arranging (Decision 73): the draft is drawn, laid out afresh on every change.
+  // Arranging (Decision 79): the draft is drawn, laid out afresh on every change.
   const arranging = useArrange((s) => s.active);
 
   return (

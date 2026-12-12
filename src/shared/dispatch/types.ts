@@ -25,7 +25,7 @@ export interface AnyEdge {
   to: { nodeId: string; command: string };
   args?: Record<string, unknown>;
   enabled: boolean;
-  /** Decision 74 — the board it was drawn on. */
+  /** Decision 80 — the board it was drawn on. */
   canvasId?: string;
 }
 

@@ -1,4 +1,4 @@
-// The board menu in the top bar (Decision 74, docs/06-requirements/boards.md).
+// The board menu in the top bar (Decision 80, docs/06-requirements/boards.md).
 //
 // One plan, many boards: every board shows the same todo list, habits,
 // calendar, timer and analytics. A board holds what you put on it: cards,

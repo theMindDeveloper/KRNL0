@@ -1,6 +1,6 @@
 # Boards (one plan, a board per place you think)
 
-*ADR: [Decision 74](../03-architecture/decisions.md), which supersedes Decision 49 (separate boards).*
+*ADR: [Decision 80](../03-architecture/decisions.md), which supersedes Decision 49 (separate boards).*
 
 Your day is one thing, so the plan is shared: every board shows the same todo list, habits, calendar, timer, time log and analytics. A board is a place to work and think: its cards, notes, images, shapes, drawings and wires are its own.
 

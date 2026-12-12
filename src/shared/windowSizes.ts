@@ -1,4 +1,4 @@
-// Decision 73 — each window's good minimum: the smallest size at which its whole
+// Decision 79 — each window's good minimum: the smallest size at which its whole
 // design still shows (checked window by window in the preview, 2026-12-11).
 // The Calendar has two: a full-width strip or a large window (owner: "either
 // the length is big or the width"). Pure; shared by the app and `krnl`.

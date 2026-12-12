@@ -44,15 +44,53 @@ export class CoachStore {
   }
 }
 
-/** Every board's coach store in this folder: the open board and the parked ones (for `health forget`). */
+/** Every board's coach store in this folder: the open board, the parked ones, and the
+ *  folders Decision 80's one-time merge put aside in `boards/.merged-<day>/` (for `health forget`). */
 export function allCoachStores(boardPath: string): CoachStore[] {
   const root = dirname(boardPath);
   const out = [new CoachStore(coachDirOf(boardPath))];
   const parked = join(root, 'boards');
   if (existsSync(parked)) {
-    for (const d of readdirSync(parked, { withFileTypes: true })) if (d.isDirectory()) out.push(new CoachStore(join(parked, d.name, 'coach')));
+    for (const d of readdirSync(parked, { withFileTypes: true })) {
+      if (!d.isDirectory()) continue;
+      if (d.name.startsWith('.merged-')) {
+        for (const m of readdirSync(join(parked, d.name), { withFileTypes: true })) if (m.isDirectory()) out.push(new CoachStore(join(parked, d.name, m.name, 'coach')));
+      } else out.push(new CoachStore(join(parked, d.name, 'coach')));
+    }
   }
   return out;
+}
+
+/**
+ * Decision 80 (boards.md F10): when the separate boards become one plan, a
+ * merged board's coach memory joins the open board's. Lines are copied as
+ * they are, skipping any whose id the open log has, so a second run adds
+ * nothing; the log is read sorted by time, so the order of lines is free.
+ * Returns how many events were added.
+ */
+export function mergeCoachLogInto(fromDir: string, intoDir: string): number {
+  const src = logPathOf(fromDir);
+  if (!existsSync(src)) return 0;
+  const idOf = (line: string): string | null => {
+    try { const id = (JSON.parse(line) as { id?: unknown }).id; return typeof id === 'string' ? id : null; } catch { return null; }
+  };
+  const lines = (p: string): string[] => (existsSync(p) ? readFileSync(p, 'utf8').split(/\r?\n/).filter((l) => l.trim() !== '') : []);
+  // Every id the open log holds, also lines this version cannot read (a newer event kind).
+  const have = new Set(lines(logPathOf(intoDir)).map(idOf).filter((x): x is string => x !== null));
+  const add: string[] = [];
+  for (const line of lines(src)) {
+    const id = idOf(line);
+    if (id === null || have.has(id)) continue;
+    have.add(id);
+    add.push(line);
+  }
+  if (!add.length) return 0;
+  mkdirSync(intoDir, { recursive: true });
+  const path = logPathOf(intoDir);
+  const torn = endsTorn(path);
+  appendFileSync(path, (torn ? '\n' : '') + add.join('\n') + '\n', 'utf8');
+  fileWritten(path); // Decision 77: the merged memory travels like any other
+  return add.length;
 }
 
 /** `krnl health forget` reaches the coach too (F28): health-fed words and numbers are dropped from then on. */

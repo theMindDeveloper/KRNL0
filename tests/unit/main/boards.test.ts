@@ -1,5 +1,5 @@
 /**
- * The storage of separate boards (Decision 49). Decision 74 merges them into
+ * The storage of separate boards (Decision 49). Decision 80 merges them into
  * one plan on start (boardsMerge.test.ts); these primitives still make the
  * fixtures for that, and keep older folders readable.
  * Storage: the open board keeps board.json and timelog/ where they always
@@ -172,9 +172,9 @@ describe('F5 / F6 — rename and delete', () => {
   });
 });
 
-// Decision 74 supersedes F8: boards are the canvases of the one board.json,
+// Decision 80 supersedes F8: boards are the canvases of the one board.json,
 // so a file with several canvases is never split into separate boards again.
-describe('Decision 74 — several canvases stay one plan', () => {
+describe('Decision 80 — several canvases stay one plan', () => {
   function threeCanvases(): Raw {
     const b = seeded();
     b.canvases = [{ id: 'canvas-main', name: 'Main' }, { id: 'c-research', name: 'Research' }, { id: 'c-ideas', name: 'Ideas' }];

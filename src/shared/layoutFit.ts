@@ -1,4 +1,4 @@
-// Decision 73 — sizes that honour the minimums. A drop gives the new window an
+// Decision 79 — sizes that honour the minimums. A drop gives the new window an
 // even share (or half its neighbour), which can leave it, or a neighbour, under
 // its minimum: a Calendar dropped beside the Timer got 50 %, under its 720 px.
 // `fitShares` re-divides every split for a Station `area` big: each part gets at

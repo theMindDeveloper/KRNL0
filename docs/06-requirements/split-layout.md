@@ -1,6 +1,6 @@
 # My layout, any way you like (split layout)
 
-> **Narrowed by Decision 73 ([layout-maker.md](layout-maker.md), 2026-12-11):** two rows at most (a place in a row may be a stack), good per-window minimums instead of the 240 px floor (F6), the screen's edge adds a row only while a second row is free (F4), and the default and Reset are *Laptop* (F8). Everything else here stands.
+> **Narrowed by Decision 79 ([layout-maker.md](layout-maker.md), 2026-12-11):** two rows at most (a place in a row may be a stack), good per-window minimums instead of the 240 px floor (F6), the screen's edge adds a row only while a second row is free (F4), and the default and Reset are *Laptop* (F8). Everything else here stands.
 
 *Issue [#317](https://github.com/theMindDeveloper/KRNL0/issues/317). Decision 70. Replaces the two-row My layout of [station-layouts.md](station-layouts.md) (Decisions 54, 58–60); Free canvas is unchanged.*
 
