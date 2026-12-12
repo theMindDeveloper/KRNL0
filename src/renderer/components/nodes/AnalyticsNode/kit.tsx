@@ -164,8 +164,11 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     // The start (the card's box) is painted, then it opens: a short timer, not a
     // frame callback, so it also opens in a page the browser is not painting.
     const t = window.setTimeout(() => setOpen(true), 30);
+    // At rest the sheet has no clip (its rounded corners are plain): a clipped picture inside the
+    // zoomed canvas can be drawn on a layer of its own and go soft after a zoom.
+    const s = window.setTimeout(() => el.setAttribute('data-settled', ''), 30 + SHEET_MS + 40);
     el.querySelector<HTMLButtonElement>('.an-sheet__close')?.focus({ preventScroll: true });
-    return () => window.clearTimeout(t);
+    return () => { window.clearTimeout(t); window.clearTimeout(s); };
   }, [from]);
   const closeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
@@ -175,6 +178,8 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     if (closing.current) return; closing.current = true;
     // It closes into the card where the card is now (the chapter may have scrolled).
     if (ref.current && from.isConnected) ref.current.style.setProperty('--from', insetOf(ref.current, from));
+    // The clip comes back (full size, so nothing shows) before it closes into the card.
+    if (ref.current?.hasAttribute('data-settled')) { ref.current.style.transition = 'none'; ref.current.removeAttribute('data-settled'); void ref.current.offsetWidth; ref.current.style.transition = ''; }
     setOpen(false);
     // With reduced motion nothing moves, so it goes at once (no sheet held in the card's box).
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;

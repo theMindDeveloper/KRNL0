@@ -207,6 +207,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   }, [geometry]);
   const closeOver = useCallback(() => {
     closing.current = true;
+    // the clip comes back (full size, so nothing shows) before it closes into the card
+    const ov = overRef.current;
+    if (ov?.hasAttribute('data-settled')) { ov.style.transition = 'none'; ov.removeAttribute('data-settled'); void ov.offsetWidth; ov.style.transition = ''; }
     setOpen((cur) => {
       if (!cur) return null;
       const g = geometry(openFrom.current && openFrom.current.isConnected ? openFrom.current : null);
@@ -222,6 +225,13 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const raf = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setOpen((c) => (c && !c.shown ? { ...c, shown: true } : c))); });
     return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
   }, [opening]);
+  // at rest an opened card has no clip: a clipped picture on a zoomed canvas can go soft (see health.css)
+  const shownNow = !!open?.shown && !closing.current;
+  useEffect(() => {
+    if (!shownNow) return undefined;
+    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 520);
+    return () => window.clearTimeout(t);
+  }, [shownNow]);
   // the view changing closes what is open
   useEffect(() => { setOpen(null); }, [view]);
 
@@ -331,13 +341,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {inSetup || inLiveSetup
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
         : !plain && !unavailable && !IS_WEB && (
-          // The device key: the small watch, its light showing what the watch is doing (F56); in Now the watch
-          // is in the strip, so the key shows the settings mark. One width either way: nothing moves when you switch.
-          <button type="button" className="kw-btn nodrag hw-devkey" data-testid="health-device" title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}. Device and settings`} aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
-            <span className="hw-devic"><HIcon name="sliders" size={15} /></span>
-            {view === 'now' && !offline
-              ? null
-              : <span className="hw-hwatch" data-testid="health-watch"><AirHead light={liveNow ? lightOf(nowLoad) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}`} /></span>}
+          // The device key: the settings mark in every view (owner, 2026-12-12); the watch is shown in Now only.
+          <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
+            <HIcon name="sliders" size={15} />
           </button>
         )}
       {/* phone-web F3c — the phone's top ends in the board and the gear, as every view's does. */}

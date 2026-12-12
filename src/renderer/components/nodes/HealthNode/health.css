@@ -24,7 +24,8 @@
   --hw-heart: #cf6440; --hw-trace: #b0700f; --hw-wash: rgba(176, 112, 15, 0.12);
   --hw-usual-fill: rgba(60, 45, 10, 0.1); --hw-usual-line: rgba(60, 45, 10, 0.35);
   --hw-t-study: #5a7d12; --hw-t-writing: #b8476a; --hw-t-code: #2f7fb0; --hw-t-reading: #9a6a18;
-  --hw-c-coral: #f3a07f; --hw-c-lime: #c9f158; --hw-c-teal: #7fd6d0; --hw-c-yellow: #e6d3a3; --hw-c-sand: #e6d3a3; --hw-c-peri: #b9c3f5;
+  /* the cards' colours are Analytics' (analytics.css --an-card-*): the theme's own, one standard for both windows */
+  --hw-c-coral: var(--rust, #f3a07f); --hw-c-lime: var(--acid, #c9f158); --hw-c-teal: var(--cyan, #7fd6d0); --hw-c-yellow: var(--amber, #e6d3a3); --hw-c-sand: var(--amber, #e6d3a3); --hw-c-peri: var(--purple, #b9c3f5);
   --hw-sleep: #b9c3f5;
   --hw-lime: #c9f158; --hw-onbright: #12110d; --hw-on2: rgba(18, 17, 13, 0.68); --hw-on3: rgba(18, 17, 13, 0.16);
   position: relative;
@@ -195,22 +196,27 @@
 /* ── answer cards: equal, solid, dark text, an icon, a small picture; a click opens the card ── */
 .hw-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 /* the stat card: Analytics' card (analytics.css .an-card), size for size: label with its icon tile, the value, then its picture */
-.hw-card4 { background: var(--c); color: var(--hw-onbright); border: 0; border-radius: 14px; padding: 10px 11px 9px; display: grid; grid-template-rows: auto auto 1fr; gap: 1px; min-width: 0; min-height: 0; box-shadow: none; overflow: hidden; text-align: left; font: inherit; cursor: pointer; transform: translateY(var(--hw-ty)) scale(var(--hw-s)); transition: --hw-s 0.16s cubic-bezier(0.23, 1, 0.32, 1), --hw-ty 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
+.hw-card4 { background: var(--c); color: var(--hw-onbright); border: 0; border-radius: 14px; padding: 10px 11px 9px; display: grid; grid-template-rows: auto auto 15px; gap: 1px; min-width: 0; min-height: 0; box-shadow: none; overflow: hidden; text-align: left; font: inherit; cursor: pointer; transform: translateY(var(--hw-ty)) scale(var(--hw-s)); transition: --hw-s 0.16s cubic-bezier(0.23, 1, 0.32, 1), --hw-ty 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
 .hw-card4:hover { --hw-ty: -1px; filter: brightness(1.04); }
 .hw-card4:active { --hw-s: 0.98; }
 .hw-card4:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .hw-card4 .hw-k { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--hw-onbright); opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hw-card4 .hw-k .hw-i { color: var(--hw-onbright); width: 12px; height: 12px; padding: 3px; box-sizing: content-box; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .hw-card4 .hw-v { margin-top: 3px; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-pic { align-self: end; height: 8px; display: flex; gap: 2px; }
+.hw-pic { align-self: center; height: 8px; display: flex; gap: 2px; }
 .hw-pic i { flex: 1; border-radius: 2px; background: var(--hw-on3); }
 .hw-pic i.on { background: var(--hw-onbright); }
-.hw-fill { align-self: end; height: 6px; border-radius: 3px; background: var(--hw-on3); overflow: hidden; }
+.hw-fill { align-self: center; height: 6px; border-radius: 3px; background: var(--hw-on3); overflow: hidden; }
 .hw-fill i { display: block; height: 100%; border-radius: 3px; background: var(--hw-onbright); }
 
 /* ── a card opened over the body: it grows from where it sat, in its own colour ── */
-.hw-xo { position: absolute; z-index: 5; background: var(--c, var(--hw-c-teal)); color: var(--hw-onbright); border-radius: 14px; clip-path: inset(var(--from) round 14px); transition: clip-path 0.46s cubic-bezier(0.23, 1, 0.32, 1); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-.hw-xo.open { clip-path: inset(0 round 14px); }
+.hw-xo { position: absolute; z-index: 5; background: var(--c, var(--hw-c-teal)); color: var(--hw-onbright); border-radius: 14px; clip-path: inset(var(--from) round 14px); --m-fade: 0; opacity: var(--m-fade); transition: clip-path 0.46s cubic-bezier(0.23, 1, 0.32, 1), --m-fade 0.16s ease-in 0.3s; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+/* the same choreography as Analytics' opened card: the words leave first, the colour closes into the card, and it
+   fades in its last moment so the card shows through; at rest it has no clip (no layer of its own on a zoomed canvas) */
+.hw-xo.open { clip-path: inset(0 round 14px); --m-fade: 1; transition: clip-path 0.46s cubic-bezier(0.23, 1, 0.32, 1), --m-fade 0.1s linear; }
+.hw-xo.open[data-settled] { clip-path: none; }
+.hw-xo > .hw-xh { --m-fade: 0; opacity: var(--m-fade); translate: 0 calc((1 - var(--m-fade)) * 4px); transition: --m-fade 0.1s ease-out; }
+.hw-xo.open > .hw-xh { --m-fade: 1; transition: --m-fade 0.24s cubic-bezier(0.23, 1, 0.32, 1) 0.12s; }
 .hw-breathe { --c: var(--hw-c-teal); }
 .hw-xh { display: flex; align-items: center; gap: 10px; padding: 14px 14px 6px 16px; }
 .hw-xh h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; flex: 1; min-width: 0; }
@@ -218,10 +224,10 @@
 .hw-xclose { width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--hw-on3); color: var(--hw-onbright); display: grid; place-items: center; cursor: pointer; flex: none; }
 .hw-xclose:hover { background: rgba(18, 17, 13, 0.24); }
 .hw-xb { display: grid; align-content: start; gap: 14px; padding: 6px 16px 16px; overflow: auto; min-height: 0; }
-.hw-xb > * { --hw-a: 0; --hw-ty: 6px; opacity: var(--hw-a); transform: translateY(var(--hw-ty)); transition: --hw-a 0.3s, --hw-ty 0.3s cubic-bezier(0.23, 1, 0.32, 1); }
-.hw-xo.open .hw-xb > * { --hw-a: 1; --hw-ty: 0px; }
-.hw-xo.open .hw-xb > *:nth-child(2) { transition-delay: 0.05s; } .hw-xo.open .hw-xb > *:nth-child(3) { transition-delay: 0.1s; }
-.hw-xo.open .hw-xb > *:nth-child(4) { transition-delay: 0.15s; } .hw-xo.open .hw-xb > *:nth-child(5) { transition-delay: 0.2s; }
+.hw-xb > * { --hw-a: 0; --hw-ty: 8px; opacity: var(--hw-a); transform: translateY(var(--hw-ty)); transition: --hw-a 0.1s ease-out, --hw-ty 0.1s ease-out; }
+.hw-xo.open .hw-xb > * { --hw-a: 1; --hw-ty: 0px; transition: --hw-a 0.34s cubic-bezier(0.23, 1, 0.32, 1) 0.16s, --hw-ty 0.34s cubic-bezier(0.23, 1, 0.32, 1) 0.16s; }
+.hw-xo.open .hw-xb > *:nth-child(2) { transition-delay: 0.21s; } .hw-xo.open .hw-xb > *:nth-child(3) { transition-delay: 0.26s; }
+.hw-xo.open .hw-xb > *:nth-child(4) { transition-delay: 0.31s; } .hw-xo.open .hw-xb > *:nth-child(5) { transition-delay: 0.36s; }
 .hw-big { font-size: 30px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.05; }
 .hw-big span { font-size: 18px; font-weight: 500; color: var(--hw-on2); letter-spacing: 0; }
 .hw-say { margin: 0; font-size: 14px; line-height: 1.45; max-width: 46ch; }
@@ -349,7 +355,7 @@
 @container hw (max-height: 520px) {
   .hw-strip { height: 58px; } .hw-strip-air { width: 100px; height: 55px; }
   /* a short window keeps the cards' look and drops their pictures (Analytics drops its notes) */
-  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
+  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; } .hw-card4 { grid-template-rows: auto auto; }
   .hw-v-today { grid-template-rows: auto minmax(0, 1fr) 78px; }
   .hw-coach { padding: 7px 10px 7px 12px; } .hw-coach p { font-size: 12.5px; }
   .hw-v-pat { grid-template-rows: auto minmax(0, 1fr); } .hw-v-pat > .hw-p-small { display: none; }
@@ -554,7 +560,7 @@
   .hw-root .hw-head.kw-head .kw-views button { padding-left: 7px; padding-right: 7px; }
   .hw-strip-ring .hw-who > span { display: none; }
   .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
+  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; } .hw-card4 { grid-template-rows: auto auto; }
   
 }
 /* rows in an open card fit it: denser steps (CardDetail Rows), then the secondary parts step aside */
@@ -680,8 +686,8 @@
 @container hw (max-height: 360px) { .hw-strip .hw-pulse { grid-template-columns: auto auto; grid-template-rows: auto; column-gap: 6px; } .hw-strip .hw-pspark { display: none; } .hw-pnum b { font-size: 15px; } }
 
 /* card labels never cut off, under any app font (the owner's mono setting is wider): two balanced lines */
-.hw-card4 .hw-k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; text-wrap: balance; align-items: flex-start; }
-.hw-card4 .hw-k .hw-i { flex: none; margin-top: 1px; }
+.hw-card4 .hw-k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; text-wrap: balance; align-items: center; min-height: 18px; }
+.hw-card4 .hw-k .hw-i { flex: none; margin-top: 0; }
 @container hw (max-width: 500px) { .hw-count-x { display: none; } }
 /* a session strip also holds the ring: below the wide layout the sparkline steps aside first (number and age stay) */
 @container hw (max-width: 779px) { .hw-strip-ring .hw-pspark { display: none; } .hw-strip-ring .hw-pulse { column-gap: 0; } }

@@ -18,7 +18,7 @@
 
 export type FlipSnap = { watch: DOMRect | null };
 
-const WATCH = '.hw-strip-air, .hw-hwatch .hw-head-air';
+const WATCH = '.hw-strip-air';
 /** Movement on screen: eases out, so it neither jumps off nor snaps in. */
 const MOVE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 /** Quick (owner, 2026-12-11: the slower switch felt too slow). */

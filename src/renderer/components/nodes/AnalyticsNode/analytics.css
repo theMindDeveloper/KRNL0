@@ -159,9 +159,16 @@
 .an-sheet {
   position: absolute; inset: 0; z-index: 7; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
   background: var(--c); color: var(--on, var(--ink-on-bright)); border-radius: 16px;
-  clip-path: inset(var(--from, 0) round 14px); transition: clip-path .46s cubic-bezier(.23, 1, .32, 1);
+  clip-path: inset(var(--from, 0) round 14px);
+  /* Closing: the words leave first, the colour closes into the card, and in its last moment the
+     sheet fades so the real card shows through (no half-cut header). Opening is the same, reversed. */
+  --m-fade: 0; opacity: var(--m-fade);
+  transition: clip-path .46s cubic-bezier(.23, 1, .32, 1), --m-fade .16s ease-in .3s;
 }
-.an-sheet[data-open] { clip-path: inset(0 round 16px); }
+.an-sheet[data-open][data-settled] { clip-path: none; }
+.an-sheet[data-open] { clip-path: inset(0 round 16px); --m-fade: 1; transition: clip-path .46s cubic-bezier(.23, 1, .32, 1), --m-fade .1s linear; }
+.an-sheet__h { --m-fade: 0; opacity: var(--m-fade); translate: 0 calc((1 - var(--m-fade)) * 4px); transition: --m-fade .1s ease-out; }
+.an-sheet[data-open] .an-sheet__h { --m-fade: 1; transition: --m-fade .24s cubic-bezier(.23, 1, .32, 1) .12s; }
 .an-sheet__h { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px 20px; }
 .an-sheet__ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 13%, transparent); }
 .an-sheet__h h3 { margin: 0; flex: 1; min-width: 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
@@ -174,9 +181,9 @@
 .an-sheet__b > .an-sheet__blk.an-sheet__blk--grow { display: flex; flex-direction: column; gap: 6px; }
 .an-sheet__blk--grow > .an-sheet__cols { flex: 1 1 auto; min-height: 90px; }
 .an-sheet__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-.an-sheet__b > * { --m-in: 0; opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); transition: --m-in .3s cubic-bezier(.23, 1, .32, 1); }
-.an-sheet[data-open] .an-sheet__b > * { --m-in: 1; }
-.an-sheet[data-open] .an-sheet__b > :nth-child(2) { transition-delay: .05s; } .an-sheet[data-open] .an-sheet__b > :nth-child(3) { transition-delay: .1s; } .an-sheet[data-open] .an-sheet__b > :nth-child(4) { transition-delay: .15s; } .an-sheet[data-open] .an-sheet__b > :nth-child(5) { transition-delay: .2s; }
+.an-sheet__b > * { --m-in: 0; opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 8px); transition: --m-in .1s ease-out; }
+.an-sheet[data-open] .an-sheet__b > * { --m-in: 1; transition: --m-in .34s cubic-bezier(.23, 1, .32, 1) .16s; }
+.an-sheet[data-open] .an-sheet__b > :nth-child(2) { transition-delay: .21s; } .an-sheet[data-open] .an-sheet__b > :nth-child(3) { transition-delay: .26s; } .an-sheet[data-open] .an-sheet__b > :nth-child(4) { transition-delay: .31s; } .an-sheet[data-open] .an-sheet__b > :nth-child(5) { transition-delay: .36s; }
 .an-sheet__lead { display: grid; gap: 6px; }
 .an-sheet__big { font-size: 32px; font-weight: 650; letter-spacing: -.025em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .an-sheet__say { margin: 0; font-size: 14px; line-height: 1.45; max-width: 48ch; }
