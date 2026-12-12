@@ -55,8 +55,9 @@ describe('one card standard', () => {
     expect(frame).toMatch(/\.kw-stat \{ container: kwstat \/ inline-size; position: relative;[^}]*border-radius: 16px;[^}]*display: grid;/);
     expect(frame).toMatch(/\.kw-stat__v \{[^}]*font-stretch: 30%;[^}]*font-variation-settings: 'wdth' 30/);
     expect(read('components/nodes/StatValue.tsx')).toContain("import '@fontsource-variable/roboto-flex/wdth.css';");
-    // the note sits beside the number, so no card keeps an empty line
-    expect(frame).toMatch(/\.kw-stat__c \{ grid-area: 3 \/ 3;/);
+    // the icon stands large in the top right corner; the note sits under it, so no card keeps an empty line
+    expect(frame).toMatch(/\.kw-stat__ic \{ grid-area: 1 \/ 2 \/ 3 \/ 3; align-self: start; width: min\(32px, 22cqi\);/);
+    expect(frame).toMatch(/\.kw-stat__c \{ grid-area: 3 \/ 2;/);
     expect(anKit).toContain('{!compact && (c.change || c.note) && <span className="kw-stat__c">');
     expect(hwTsx).toContain('{c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}');
     expect(anKit).toContain('className="an-cards kw-stats"');
