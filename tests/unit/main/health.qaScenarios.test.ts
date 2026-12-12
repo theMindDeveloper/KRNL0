@@ -68,7 +68,7 @@ describe('QA scenarios: Focused is the time log, blocks are what you worked', ()
     expect(d.soFar.workedMin).toBe(30);
     expect(d.live!.stretch).toBe(30);
     const d2 = read(board([[T('13:00'), T('13:08:30')]]), T('13:30'), T('13:14:30'));
-    expect(d2.live!.stretch).toBe(16);
+    expect(d2.live!.stretch).toBe(15); // 15.5 minutes since 13:14:30: whole minutes
   });
 
   it('G: a block split by two short pauses is one row of 57 minutes', () => {

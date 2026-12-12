@@ -410,9 +410,11 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const liveScore = report.sessions.find((s) => s.id === LIVE_ID) ?? null;
   // a block that ended under 5 minutes before the running one counts toward the stretch
   let before = 0;
+  let stretchStart: number | undefined;
   if (liveScore && work) {
     const liveStart = Date.parse(liveScore.start);
-    before = Math.max(0, Math.round((liveStart - runningStretchStart(work, liveStart)) / 60_000));
+    stretchStart = runningStretchStart(work, liveStart);
+    before = Math.max(0, Math.round((liveStart - stretchStart) / 60_000));
   } else if (liveScore) {
     let edge = minuteOfDay(liveScore.start, dayStart);
     for (const r of rows.filter((x) => x.id !== LIVE_ID).slice().reverse()) {
@@ -420,7 +422,7 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
       before += r.to - r.from; edge = r.from;
     }
   }
-  const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, breakAfter, before) : null;
+  const live = liveScore && isToday ? liveOf(liveScore, dayStart, now, breakAfter, before, stretchStart) : null;
   const effortMinutes: [number, number, number, number] = [0, 0, 0, 0];
   // a bin counts the minutes of it the session really had (the last one is often short)
   for (const s of daySessions) for (const b of s.bins) if (b.elevation !== null) effortMinutes[stepOf(loadOf(b.elevation))] += Math.max(0, Math.min(5, s.minutes - b.at));
@@ -447,7 +449,7 @@ export function traceOf(s: SessionScore): Array<number | null> {
   return Array.from({ length: n }, (_, k) => { const b = s.bins.find((x) => x.at === k * 5); return b && b.elevation !== null ? loadOf(b.elevation) : null; });
 }
 
-export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfter = BREAK_DEFAULT, before = 0): LiveSession {
+export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfter = BREAK_DEFAULT, before = 0, stretchStart?: number): LiveSession {
   const trace = traceOf(s);
   let last = -1;
   for (let i = trace.length - 1; i >= 0; i--) if (trace[i] !== null) { last = i; break; }
@@ -457,11 +459,35 @@ export function liveOf(s: SessionScore, dayStart: number, now: number, breakAfte
     name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), elapsed, trace,
     now: last >= 0 ? trace[last]! : null,
     before: last >= 2 ? trace[last - 2] ?? null : null,
-    stretch: elapsed + before,
-    stretchFrom: Date.parse(s.start) - before * 60_000,
-    breakIn: Math.max(0, breakAfter - elapsed - before),
+    ...stretchOf(stretchStart ?? Date.parse(s.start) - before * 60_000, now, breakAfter),
     dataAgeMin: ageMin,
   };
+}
+
+/**
+ * Time on task from one stretch start (ms): whole minutes since it, and the
+ * minutes until a real break is due. Every place in Now shows these numbers.
+ */
+export function stretchOf(stretchFrom: number, now: number, breakAfter: number): { stretch: number; stretchFrom: number; breakIn: number } {
+  const stretch = Math.max(0, Math.floor((now - stretchFrom) / 60_000));
+  return { stretch, stretchFrom, breakIn: Math.max(0, breakAfter - stretch) };
+}
+
+/** A start this close to the last one is the same stretch (a reload, rounding); further on, a new stretch. */
+const SAME_STRETCH_MS = 5 * 60_000;
+
+/**
+ * Time on task never steps back while one stretch runs: a reload whose start
+ * is a little later keeps the higher count; a start more than 5 minutes away
+ * (a real break, a new session) starts over.
+ */
+export function steadyStretch(prev: { from: number; value: number } | null, from: number, now: number): { from: number; value: number } {
+  const at = (f: number): number => (Number.isFinite(f) ? Math.max(0, Math.floor((now - f) / 60_000)) : 0);
+  if (prev && Number.isFinite(from) && Math.abs(from - prev.from) < SAME_STRETCH_MS) {
+    const f = Math.min(from, prev.from);
+    return { from: f, value: Math.max(at(f), prev.value) };
+  }
+  return { from, value: at(from) };
 }
 
 /** A count of minutes that is safe to show: a missing, NaN or negative value is 0. */

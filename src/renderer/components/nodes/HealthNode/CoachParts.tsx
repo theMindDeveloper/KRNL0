@@ -8,22 +8,46 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CoachCheckView, CoachOutput, CoachRule, CoachSuggestion } from '../../../../shared/coach';
+import { steadyStretch } from '../../../../shared/health/meaning';
 import { HIcon, type HealthIconName } from './icons';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 /** Whole minutes, never NaN or negative (a missing value is 0). */
 const whole = (m: number): number => (Number.isFinite(m) && m > 0 ? Math.round(m) : 0);
-const hm = (m: number): string => { const t = whole(m); return t >= 60 ? `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, '0')}` : `${t} min`; };
-const clock = (m: number): string => { const t = whole(m); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+/** Minutes in words, never a clock ("1:04" read as a timer): "45 min", "1 h 5 m", "2 h". */
+export const hm = (m: number): string => { const t = whole(m); if (t < 60) return `${t} min`; const h = Math.floor(t / 60), r = t % 60; return r ? `${h} h ${r} m` : `${h} h`; };
 
 // ── the time-on-task ring: minutes since your last real break, against when a break is due ──
 
-/** The ring in Now: counts on by itself between data reloads; a missing start falls back to the minutes given. */
-export function LiveRing({ from, minutes, due }: { from: number; minutes: number; due: number }): JSX.Element {
+/**
+ * Time on task as Now shows it, everywhere at once (the ring, the cards, the
+ * coach box): whole minutes from one stretch start, ticking on each minute
+ * boundary of that start, never stepping back while the stretch runs (a
+ * reload with a slightly later start keeps the count). No start: the minutes
+ * the data gave.
+ */
+export function useStretchMinutes(from: number, fallback: number): number {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
-  const since = Number.isFinite(from) ? Math.floor((now - from) / 60_000) : 0;
-  return <TotRing minutes={Math.max(whole(minutes), whole(since))} due={due} />;
+  const last = useRef<{ from: number; value: number } | null>(null);
+  // the stretch's own start (the earliest of this stretch's reloads): the minute boundaries follow it
+  const prev = last.current;
+  const eff = Number.isFinite(from) && prev && Math.abs(from - prev.from) < 5 * 60_000 ? Math.min(from, prev.from) : from;
+  useEffect(() => {
+    if (!Number.isFinite(eff)) return undefined;
+    let t = 0;
+    const arm = (): void => { const wait = 60_000 - ((Date.now() - eff) % 60_000) + 50; t = window.setTimeout(() => { setNow(Date.now()); arm(); }, Math.max(50, wait)); };
+    arm();
+    return () => window.clearTimeout(t);
+  }, [eff]);
+  if (!Number.isFinite(from)) { last.current = null; return whole(fallback); }
+  const next = steadyStretch(last.current, from, Math.max(now, Date.now()));
+  last.current = next;
+  return next.value;
+}
+
+/** The ring in Now (time on task); `minutes` only when there is no start. */
+export function LiveRing({ from, minutes, due }: { from: number; minutes: number; due: number }): JSX.Element {
+  return <TotRing minutes={useStretchMinutes(from, minutes)} due={due} />;
 }
 export function TotRing({ minutes: rawMin, due: rawDue }: { minutes: number; due: number }): JSX.Element {
   const minutes = whole(rawMin), due = Number.isFinite(rawDue) && rawDue > 0 ? rawDue : 90;
@@ -36,7 +60,7 @@ export function TotRing({ minutes: rawMin, due: rawDue }: { minutes: number; due
         <circle className="hw-tot-pr" cx="31" cy="31" r={r} strokeDasharray={`${(p * C).toFixed(1)} ${C.toFixed(1)}`} />
         {over > 0 && <circle className="hw-tot-ov" cx="31" cy="31" r={r} strokeDasharray={`${Math.max(2, over * C).toFixed(1)} ${C.toFixed(1)}`} />}
       </svg>
-      <span className="hw-tot-lb"><b>{clock(minutes)}</b><span>{minutes >= due ? 'break due' : 'on task'}</span></span>
+      <span className="hw-tot-lb"><b>{hm(minutes)}</b><span>{minutes >= due ? 'break due' : 'on task'}</span></span>
     </span>
   );
 }

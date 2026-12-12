@@ -30,7 +30,7 @@ import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
 import { useCoach } from './useCoach';
-import { CoachBox, CoachView, LiveRing } from './CoachParts';
+import { CoachBox, CoachView, TotRing, useStretchMinutes } from './CoachParts';
 import { PulseNow, useLiveLoad, useLiveOn, useLiveTrace } from './LivePulse';
 import { LiveSetup } from './LiveSetup';
 import { useLiveHr } from '../../../store/healthLive';
@@ -232,6 +232,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const liveNow = view === 'now' ? m?.live ?? null : m?.live ?? null;
   // F66: while the watch sends over Bluetooth, the effort now comes from its last 30 seconds
   const nowLoad = liveLoad ?? liveNow?.now ?? null;
+  // time on task: one number for the ring, the cards, the coach box and the detail card, from one stretch start
+  const stretchNow = useStretchMinutes(liveNow ? safeLive(liveNow).stretchFrom : NaN, liveNow?.stretch ?? 0);
+  const breakAfterNow = m?.breakAfter ?? 90;
+  const breakInNow = Math.max(0, breakAfterNow - stretchNow);
   // the setup shows until the first sync has stored something (then the views take over)
   // (also when signed out with stored days or demo data: the device card's Own project opens it)
   const inSetup = !!setup && (!connected || (setup.step === SYNC_STEP && !hasData));
@@ -339,7 +343,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     body = <div className="hw-body" ref={bodyRef} />;
   } else if (view === 'now') {
     // every number checked: never NaN on screen (an older main process may not send a field yet)
-    const lv = liveNow ? safeLive(liveNow) : null;
+    const lv = liveNow ? { ...safeLive(liveNow), stretch: stretchNow, breakIn: breakInNow } : null;
     // breaks come from time on task (research A1): a real break by m.breakAfter minutes in a row
     // F51: the newest heart rate, its last hour and its age, beside the watch (Google has it after the phone syncs)
     const pulse = data.pulse ?? null;
@@ -357,7 +361,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       const cur = nowLoad;
       const usualNow = m.usual.find((u) => u.at === Math.min(90, Math.floor(lv.elapsed / 5) * 5))?.mid ?? null;
       const compare = cur === null || usualNow === null ? '' : cur < usualNow - 6 ? 'calmer than usual' : cur > usualNow + 6 ? 'higher than usual' : 'about as usual';
-      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse || liveOn ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <LiveRing from={lv.stretchFrom} minutes={lv.stretch} due={m.breakAfter} />);
+      rangeRow = strip(lightOf(cur), <><span className="hw-tagdot" style={{ background: color(lv.tag) }} />{lv.name}</>, pulse || liveOn ? `Started ${hhmm(lv.from)}` : `Started ${hhmm(lv.from)} · ${lv.dataAgeMin === null ? 'waiting for the first sync' : agoText(lv.dataAgeMin)}`, cur === null ? null : effortOf(cur), <TotRing minutes={stretchNow} due={m.breakAfter} />);
       body = (
         <div key="now" className="hw-body hw-v-now" ref={bodyRef}>
           {cardRow([
@@ -515,7 +519,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </section>
       );
     } else {
-      const d = cardDetail(open.id, m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
+      const d = cardDetail(open.id, m.live ? { ...m, live: { ...safeLive(m.live), stretch: stretchNow, breakIn: breakInNow } } : m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
       if (d) {
         over = (
           <section ref={overRef} className={`hw-xo${open.shown ? ' open' : ''}`} style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>

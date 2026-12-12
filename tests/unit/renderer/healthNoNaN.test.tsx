@@ -20,7 +20,7 @@ describe('Now never shows NaN', () => {
   it('the ring with a running session and no stretch data reads a real number', () => {
     const { container } = render(<LiveRing from={(old as Partial<LiveSession>).stretchFrom as number} minutes={old.stretch} due={90} />);
     expect(container.textContent).not.toMatch(/NaN/);
-    expect(container.textContent).toMatch(/0:0\d\s*on task/);
+    expect(container.textContent).toMatch(/0 min\s*on task/);
     expect(container.innerHTML).not.toMatch(/NaN/);
   });
 

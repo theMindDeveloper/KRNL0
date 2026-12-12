@@ -259,7 +259,7 @@ describe('time on task comes from the time log, short blocks too (owner, 2026-12
     expect(m.live!.stretch).toBeGreaterThanOrEqual(9);
     expect(m.live!.stretch).toBeLessThanOrEqual(10);
     expect(m.live!.breakIn).toBe(Math.max(0, m.breakAfter - m.live!.stretch));
-    expect(Math.round((now - m.live!.stretchFrom) / 60_000)).toBe(m.live!.stretch);
+    expect(Math.floor((now - m.live!.stretchFrom) / 60_000)).toBe(m.live!.stretch); // whole minutes
   });
 
   it('a 6-minute gap is a real break: the stretch starts again', () => {
