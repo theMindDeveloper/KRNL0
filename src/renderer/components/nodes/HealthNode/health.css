@@ -810,3 +810,28 @@
 }
 /* under 285 px the name would be a sliver ("He…"): it gives way whole (the window's place says what it is) */
 @container hw (max-width: 285px) { .hw-head .kw-title { display: none; } }
+
+/* The cards over the window fit inside it at every size (owner, 2026-12-12: the device card ran past the right
+   edge of a narrow window and the email sat on top of its label). The scrim's one track never grows past the
+   window body; the card is at most its width and height and scrolls inside only when it cannot fit. A row's
+   value sits right of its label, and wraps under it (right-aligned) when there is no room; long text is cut,
+   an email in the middle. The two footer buttons share the width, or stack when narrow. */
+.hw-root .hw-scrim { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 10px 12px; box-sizing: border-box; }
+.hw-root .hw-card { justify-self: center; align-self: center; width: min(360px, 100%); max-width: 100%; max-height: 100%; min-width: 0; box-sizing: border-box; }
+.hw-card .hw-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; }
+.hw-card .hw-line > .hw-i { flex: none; width: 22px; }
+.hw-card .hw-line > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.hw-card .hw-line > :nth-child(n + 3) { margin-left: auto; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.hw-card .hw-lv { min-width: 0; max-width: 100%; }
+.hw-mid { display: inline-flex; min-width: 0; max-width: 100%; white-space: nowrap; }
+.hw-mid-a { min-width: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+.hw-mid-b { flex: none; }
+.hw-card .hw-pair { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.hw-card .hw-pair > button { min-width: 0; }
+.hw-root .hw-card, .hw-card .hw-block { grid-template-columns: minmax(0, 1fr); }
+.hw-card .hw-line > * { max-width: 100%; }
+.hw-card .hw-line .hw-seg { flex-wrap: wrap; }
+/* (F72 again, after the row layout above: in a short window these rows stay hidden) */
+@container hw (max-height: 360px) {
+  .hw-root .hw-card .hw-line-stage, .hw-root .hw-card .hw-line-synced, .hw-root .hw-card .hw-line-account { display: none; }
+}

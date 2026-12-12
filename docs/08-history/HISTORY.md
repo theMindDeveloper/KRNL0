@@ -4290,3 +4290,16 @@ Typecheck clean; all tests pass (354 files).
 - The 5-minute session sync runs from AutoSync whatever window is open; the 15-minute tick skips within 2 minutes of another sync.
 - The device card fits at 430 × 300 (drops Stage, sync time and account there); the Coach list scrolls by design with its last item reachable.
 
+
+## [2026-12-12] — Health: the ring as one figure, instant view switch, a header and cards that fit any width (owner fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (ac97daaf, f5fa3a05, 056641e8 and the card fix); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{CoachParts.tsx,viewMotion.ts,index.tsx,health.css}`, tests (`healthStretch`, `healthNoLayers`, `healthHeader`, `healthCards`)
+
+**Summary:**
+- Time on task in the ring is one figure: whole minutes in tabular figures with "min / on task" under them, sized from the ring (measured 3.6 px or more inside the stroke at every ring size, 5 to 145 minutes).
+- Views switch at once like the other windows' tabs; only the watch flies between the Now strip and the header.
+- The header keeps four readable views (icons with names in tooltip and label at 460 px and under), sync and settings at every width down to the 240 px minimum; the name gives way first.
+- The device card and the other cards over the window stay inside it at every size: bounded track, values wrap under their labels, the email is cut in the middle, the buttons stack when narrow, the card scrolls only when it cannot fit (last row reachable).
+- Not fixed here: at 240 px the day row's right arrow and the Today chart's legend are still cut (follow-up).

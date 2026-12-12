@@ -552,7 +552,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
               : <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-setup-open" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Set up</button>}
           </div>
           <div className="hw-line hw-line-synced"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
-          {data.state.account && <div className="hw-line hw-line-account"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw">{data.state.account}</span></div>}
+          {data.state.account && <div className="hw-line hw-line-account"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw" title={data.state.account}><MidEllipsis text={data.state.account} /></span></div>}
           <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>
           <div className="hw-line hw-line-stage"><HIcon name="layers" /><span>Stage</span><span className="hw-seg">{(['lime', 'dark'] as const).map((s) => <button key={s} type="button" aria-pressed={state.stage === s} onClick={(e) => { stop(e); set({ stage: s }); }}>{cap(s)}</button>)}</span></div>
         </div>
@@ -620,6 +620,13 @@ function Breather(): JSX.Element {
       <p className="hw-say">{done ? 'Your next reading shows whether it helped.' : 'Four seconds in, six out. Six breaths.'}</p>
     </div>
   );
+}
+
+/** An email (or any text) cut in the middle when it does not fit: the start shortens, the end ("@gmail.com") stays. */
+export function MidEllipsis({ text }: { text: string }): JSX.Element {
+  const at = text.lastIndexOf('@');
+  const cut = at > 0 ? at : Math.max(0, text.length - 8);
+  return <span className="hw-mid"><span className="hw-mid-a">{text.slice(0, cut)}</span><span className="hw-mid-b">{text.slice(cut)}</span></span>;
 }
 
 /** F66: the device card's word for live heart rate. */
