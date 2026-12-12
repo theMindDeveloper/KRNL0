@@ -12,7 +12,7 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 |---|---|---|
 | A | Health days, nights, watch status and the coach's log are mirrored through the server between desktops (this doc, F1–F14) | built |
 | B | The website shows Health (Now, Today, Patterns, Coach) from the mirrored data (F15–F19) | built |
-| C | The server syncs Google Health by itself while every computer is off; computers send session hints so it syncs faster during a session | after B, needs krnl0-server Decision S16 part 2 |
+| C | The server syncs Google Health by itself while every computer is off; computers send session hints so it syncs faster during a session (F20–F27, krnl0-server S17) | building |
 
 ## Functional Requirements
 
@@ -36,6 +36,14 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 | F17 | **Nothing synced yet.** With no health data on the server the website says: "Your heart rate, nights and sessions show here once KRNL0 on your computer is connected to Google Health and syncs with this server." No setup buttons. |
 | F18 | **Recent days only in the browser.** The website keeps the last 150 days of minutes (Patterns' 90 days and their baseline); older days are not fetched and are dropped from the browser's copy as they age. Nights, the status and the coach log are kept whole. |
 | F19 | **Phones too.** A phone whose live channel is blocked follows health changes by polling, like boards (server-sync F20). |
+| F20 | **One sync core.** The Google sync (`shared/health/syncCore.ts`) is pure: a store, a fetch, a token source, a clock and the owner's time zone are handed in. The desktop runs it over its files; the server runs the same code from the web bundle (`engine/health.mjs`) over its documents. |
+| F21 | **Hand the sign-in to the server, on purpose.** When the connected server can sync health (`features` has `healthSync`), the device card has one row: "Sync on my KRNL0 server", with a switch. Turning it on sends this computer's Google sign-in to the server (never automatic); off takes it back. CLI: `krnl health server [status|on|off]`. |
+| F22 | **The computer steps back, not out.** While the server holds the sign-in and its last sync is under 30 minutes old, this computer skips its own timed Google sync (it still syncs on Sync now and when the server is unreachable or stale). Both syncing at once is harmless (F2). |
+| F23 | **Sessions.** A session's start tells the server (`hint`), so it syncs every 5 minutes; its end tells it to stop. A hint lapses by itself after 3 hours. |
+| F24 | **Disconnect and expiry.** `krnl health disconnect` also takes the sign-in back from the server. A sign-in Google ends (`invalid_grant`, a "Testing" project after 7 days) is dropped by the server, whose status says it needs a new sign-in; the app shows the same words. |
+| F25 | **Forget reads nothing older.** After the owner's forget, no syncer (computer or server) reads from Google what came before it: earlier days are not read, the forget's day only from its moment on, nights up to that day not at all. |
+| F26 | **Older parts.** An older server, a server with the switch off, or a web bundle without `engine/health.mjs`: the row is not shown and the computer syncs as before. |
+| F27 | **Status.** `krnl health status` and `krnl sync status` say whether the server syncs health, when it last did and whether it needs a sign-in. |
 | F14 | **Privacy.** Health documents go only to the owner's own server, over its pinned TLS connection, with this device's token; the assistant never reads them through sync. A Views API service key is refused on them (server rule). |
 
 ## Non-Functional Requirements
