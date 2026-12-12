@@ -23,6 +23,7 @@ export const SLOT_CHOICES: ReadonlyArray<{ kind: MotherKind; label: string; d: s
   { kind: 'calendar', label: 'Calendar', d: 'M4 5h16v15H4zM4 9h16M9.5 9v11M14.5 9v11' },
   { kind: 'habit', label: 'Habits', d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17l2 2 4-4' },
   { kind: 'analytics', label: 'Insights', d: 'M5 20V10M10 20V4M15 20v-7M20 20v-4' },
+  { kind: 'health', label: 'Health', d: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z' },
 ];
 const KINDS = new Set<MotherKind>(SLOT_CHOICES.map((c) => c.kind));
 const labelOf = (k: MotherKind): string => SLOT_CHOICES.find((c) => c.kind === k)?.label ?? k;

@@ -64,6 +64,19 @@ describe('labels and settings', () => {
     expect((await f.run(['analytics', 'set', '--range', '12'])).ok).toBe(false);
   });
 
+  it('health window sets the view, range and stage, and refuses nonsense (Decision 76)', async () => {
+    expect((await f.run(['health', 'window', '--view', 'patterns', '--range', '90', '--stage', 'dark'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'patterns', rangeDays: 90, stage: 'dark' });
+    expect((await f.run(['health', 'window', '--view', 'week'])).ok).toBe(false);
+    expect((await f.run(['health', 'window', '--range', '7'])).ok).toBe(false);
+    expect((await f.run(['health', 'window'])).ok).toBe(false);
+    expect((await f.run(['health', 'window', '--view', 'now'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'now' });
+    // Decision 75: the Coach view
+    expect((await f.run(['health', 'window', '--view', 'coach'])).ok).toBe(true);
+    expect(mother('health').state).toMatchObject({ view: 'coach' });
+  });
+
   it('media title and image alt', async () => {
     expect((await f.run(['media', 'title', 'media-12', 'Lecture 3'])).ok).toBe(true);
     expect(nodes().find((n) => n.id === 'media-1234abcd')!.state['title']).toBe('Lecture 3');

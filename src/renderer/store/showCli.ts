@@ -29,6 +29,7 @@ const WINDOWS: Record<string, string> = {
   calendar: 'calendar', cal: 'calendar',
   clock: 'clock',
   analytics: 'analytics', stats: 'analytics',
+  health: 'health', watch: 'health', fitbit: 'health',
   terminal: 'term', term: 'term',
 };
 

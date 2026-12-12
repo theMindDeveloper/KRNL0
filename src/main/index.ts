@@ -4,7 +4,7 @@ import { mkdirSync, copyFileSync, existsSync, chmodSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
 import { tmpdir } from 'os';
 import { createServer, type Server } from 'http';
-import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload } from './ipc/handlers';
+import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload, runSys } from './ipc/handlers';
 import { initAppState, registerAppStateHandlers, trackActivity } from './appState';
 import { initTaskbar } from './taskbar';
 import {
@@ -17,6 +17,8 @@ import { initUpdater } from './updater';
 import { initSync } from './sync';
 import { notifyBoardChanged, BOARD_PATH } from './boardIo';
 import { initCalendars } from './calendars';
+import { initHealth, liveEffortNow } from './health';
+import { initCoach } from './coach';
 import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import { attachMainWindow, initPocket, registerPocketSettings, setPocketPort } from './pocket';
 import { startReminders } from './reminders';
@@ -328,6 +330,10 @@ app.whenReady().then(async () => {
   initSync({ boardDir: getBoardDir(), notifyBoardChanged, switchToBoard: (id) => switchBoardAndReload(id).ok });
   // Decision 64: calendar links of the open board, checked every 15 minutes.
   initCalendars({ boardPath: () => BOARD_PATH, boardDir: getBoardDir, notifyBoardChanged });
+  // Decision 76: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
+  initHealth({ boardPath: () => BOARD_PATH, runSys });
+  // Decision 75: the study coach for the Health window (the CLI is `krnl coach`).
+  initCoach({ boardPath: () => BOARD_PATH, runSys, liveEffort: () => liveEffortNow() });
 
   // Only the packaged path needs the local renderer server; dev uses Vite.
   if (process.env['NODE_ENV'] !== 'development') {

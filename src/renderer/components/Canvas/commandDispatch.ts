@@ -25,6 +25,7 @@
  * per-task session checkpoint, extended task.toggle and task.delete cascades.
  */
 
+import { healthSet } from '../nodes/HealthNode/types';
 import { useBoardStore, pushHistory } from '../../store/boardStore';
 import { isBlockColor } from '../../utils/taskColor';
 import { blockedByOtherBoard } from '../../store/boardsInfo';
@@ -539,6 +540,11 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         case 'media.setTitle': return { state: mediaSetTitle(s as never, args as never) };
         case 'media.setAspect': return { state: mediaSetAspect(s as never, args as never) };
       }
+      break;
+    }
+    // Decision 76 — the Health window keeps only its view, range and stage.
+    case 'health': {
+      if (command === 'health.set') return { state: healthSet(s as never, (args ?? {}) as Record<string, unknown>) as never };
       break;
     }
     // Issue #134 — AnalyticsNode commands. Pure FSM, no side effects.

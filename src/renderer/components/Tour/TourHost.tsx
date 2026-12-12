@@ -18,6 +18,8 @@ import { CALENDAR_LAYOUT_EVENT, CALENDAR_REVEAL_EVENT, focusNode, revealElement 
 import { beginPractice, keepPractice, practiceActive, practiceSummary, removePractice, type PracticeSummary } from '../../store/tourPractice';
 import { addExamples, removeExamples } from '../../store/tourExamples';
 import { isStationHidden } from '../Station/stationVisibility';
+import { changeSplit, splitOf } from '../../store/splitLayout';
+import { contains, isWindow, showWindow } from '../../../shared/splitLayout';
 import { Z } from '../ui/layers';
 import { stepsFor, tourById, type Tour } from './tours';
 import { setGuideSpeaking, setTourActive, setTourAnchor } from './tourAnchor';
@@ -59,7 +61,12 @@ function bringIntoView(nodeId: string, focus = true): void {
   const board = st.board;
   const node = board?.nodes.find((n) => n.id === nodeId);
   if (!board || !node) return;
-  if (isStationHidden(node)) {
+  if (board.layoutMode === 'station' && node.isMother && isWindow(node.kind) && !contains(splitOf(board).tree, node.kind)) {
+    // My layout: the split tree decides what is shown (Decision 70), so the
+    // window is put back the way the toolbar does it (Health, the Terminal).
+    const kind = node.kind;
+    changeSplit((l) => showWindow(l, kind));
+  } else if (isStationHidden(node)) {
     const cfg = (node.config ?? {}) as MotherNodeConfig & Record<string, unknown>;
     st.updateNode(node.id, { config: { ...cfg, stationHidden: false } });
     const b = useBoardStore.getState().board;

@@ -13,7 +13,7 @@
     "dev:shared": "electron-vite dev",
     "seed:preview": "vite-node scripts/seed-observe-preview.ts",
     "build": "electron-vite build",
-    "build:web": "vite build --config vite.web.config.ts && vite build --config vite.views.config.ts",
+    "build:web": "vite build --config vite.web.config.ts && vite build --config vite.views.config.ts && vite build --config vite.health.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p tsconfig.renderer.json",
     "reset": "node scripts/reset-board.mjs",

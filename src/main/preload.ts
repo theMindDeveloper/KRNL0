@@ -86,6 +86,65 @@ contextBridge.exposeInMainWorld('krnl', {
   sysRun: (argv: string[]): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('sys:run', argv),
   clipboardWriteText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:writeText', text),
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
+  // Decision 76 F17: the one-time "may the assistant read your health data?" question.
+  healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
+  /** health-server-sync F21: the KRNL0 server's Google Health sync (status, on = hand the sign-in over, off). */
+  healthServer: (op: 'status' | 'on' | 'off'): Promise<{ ok: boolean; message: string; data?: unknown }> => ipcRenderer.invoke('health:server', op),
+  /** F82: the user's answer to an assistant's forget / demo / disconnect / coach reset. */
+  healthConfirm: (id: string, yes: boolean): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:confirm', id, yes),
+  onHealthConfirmRequested: (cb: (req: { id: string; what: string }) => void): (() => void) => {
+    const h = (_e: unknown, req: { id: string; what: string }) => cb(req);
+    ipcRenderer.on('health:confirmRequested', h);
+    return () => { ipcRenderer.removeListener('health:confirmRequested', h); };
+  },
+  healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
+  // Decision 75: the study coach's answer for the Health window (answers go through sysRun: `krnl coach …`).
+  coachGet: (moment: string, live?: unknown): Promise<unknown> => ipcRenderer.invoke('coach:get', moment, live ?? null),
+  healthConnect: (mode: 'shared' | 'own'): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:connect', mode),
+  healthSync: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:sync'),
+  healthDisconnect: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:disconnect'),
+  healthClients: (): Promise<{ shared: boolean; own: string | null }> => ipcRenderer.invoke('health:clients'),
+  healthFindClient: (sinceMs?: number): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:findClient', sinceMs ?? 0),
+  healthGcloud: (): Promise<{ installed: boolean; account: string | null }> => ipcRenderer.invoke('health:gcloud'),
+  healthGcloudSetup: (): Promise<{ ok: boolean; message: string; project?: string }> => ipcRenderer.invoke('health:gcloudSetup'),
+  healthOpenConsole: (url: string): Promise<void> => ipcRenderer.invoke('health:openConsole', url),
+  healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
+  /** health-biometrics F57: a session started or ended, or the Health window opened (the main process decides whether to sync). */
+  healthTrigger: (reason: 'start' | 'end' | 'open'): Promise<unknown> => ipcRenderer.invoke('health:trigger', reason),
+  /** health-biometrics F63-F69: live heart rate over Bluetooth (view, samples, found, on, off, scan, choose, endTest). */
+  healthLive: (op: string, arg?: unknown): Promise<unknown> => ipcRenderer.invoke('health:live', op, arg ?? null),
+  healthLiveReport: (msg: unknown): void => { ipcRenderer.send('health:liveReport', msg); },
+  healthLiveSession: (running: boolean): void => { ipcRenderer.send('health:liveSession', running); },
+  onHealthLive: (cb: (v: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:live', h);
+    return () => { ipcRenderer.removeListener('health:live', h); };
+  },
+  onHealthLiveSample: (cb: (s: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:liveSample', h);
+    return () => { ipcRenderer.removeListener('health:liveSample', h); };
+  },
+  onHealthLiveFound: (cb: (l: unknown) => void): (() => void) => {
+    const h = (_e: unknown, v: unknown) => cb(v);
+    ipcRenderer.on('health:liveFound', h);
+    return () => { ipcRenderer.removeListener('health:liveFound', h); };
+  },
+  onHealthSyncState: (cb: (s: unknown) => void): (() => void) => {
+    const h = (_e: unknown, s: unknown) => cb(s);
+    ipcRenderer.on('health:syncState', h);
+    return () => { ipcRenderer.removeListener('health:syncState', h); };
+  },
+  onHealthChanged: (cb: () => void): (() => void) => {
+    const h = () => cb();
+    ipcRenderer.on('health:changed', h);
+    return () => { ipcRenderer.removeListener('health:changed', h); };
+  },
+  onHealthAssistantConsentRequested: (cb: () => void): (() => void) => {
+    const h = () => cb();
+    ipcRenderer.on('health:assistantConsentRequested', h);
+    return () => { ipcRenderer.removeListener('health:assistantConsentRequested', h); };
+  },
   calPickIcs: (): Promise<string | null> => ipcRenderer.invoke('cal:pickIcs'),
   calSaveIcs: (): Promise<string | null> => ipcRenderer.invoke('cal:saveIcs'),
   // Decision 64 P2/P4 — sign in to iCloud / CalDAV / Google, pick calendars.

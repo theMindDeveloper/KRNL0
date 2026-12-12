@@ -34,6 +34,8 @@ export class FakeServer {
   puts = 0;
   /** Network delay range in ms, to shuffle the order of concurrent requests. */
   delay: [number, number] = [0, 3];
+  /** What the server says it offers (krnl0-server S16). */
+  features: string[] = ['data'];
   /** The server's clock (hello and pong carry it). */
   clock: () => number = () => Date.now();
 
@@ -106,7 +108,7 @@ export class FakeTransport implements SyncTransport {
     if (!this.handlers) return;
     if (on) {
       this.server.clients.add(this);
-      this.handlers.onOpen({ connectionId: this.id, serverTime: this.server.clock(), receivedAt: Date.now() });
+      this.handlers.onOpen({ connectionId: this.id, serverTime: this.server.clock(), receivedAt: Date.now(), features: this.server.features });
     } else {
       this.server.clients.delete(this);
       this.handlers.onClose({ retrying: true, kind: 'network', message: 'offline' });
@@ -152,7 +154,7 @@ export class FakeTransport implements SyncTransport {
     this.handlers = handlers;
     if (this.online) {
       this.server.clients.add(this);
-      setTimeout(() => handlers.onOpen({ connectionId: this.id, serverTime: this.server.clock(), receivedAt: Date.now() }), 0);
+      setTimeout(() => handlers.onOpen({ connectionId: this.id, serverTime: this.server.clock(), receivedAt: Date.now(), features: this.server.features }), 0);
     }
     return () => { this.server.clients.delete(this); this.handlers = null; };
   }

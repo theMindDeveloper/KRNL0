@@ -39,6 +39,8 @@ export type NodeKind =
   | 'clock'
   | 'frame'
   | 'analytics'
+  // Decision 76 — the Health window (Google Health beside study sessions)
+  | 'health'
   | 'media';
 
 // Spec a node-kind module exports to the kernel (commands, events, schema).

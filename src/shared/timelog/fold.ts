@@ -35,6 +35,8 @@ export interface FoldedSpan {
   startedAt: string;
   endedAt: string;
   manual: boolean;
+  /** The timer's length when it ran (pomodoro work spans; study-coach F4). */
+  targetMin?: number;
   /** Whole minutes of the span (all of it, also the part outside the range). */
   minutes: number;
 }
@@ -125,7 +127,12 @@ const rowKey = (taskId: string | null, text: string): string =>
  * Fold `entries` for the local days `fromYMD`..`toYMD`. Pass every entry that
  * may touch the range (see `queryTimeLog`): later corrections included.
  */
-export function foldTimeLog(entries: readonly TimeLogEntry[], range: FoldRange): TimeLogFold {
+export function foldTimeLog(
+  entries: readonly TimeLogEntry[],
+  range: FoldRange,
+  /** Decision 74 §2.6 rule 8: the one tag rule; without it a span's stored tag (else its task's) is used. */
+  tagOf?: (span: FoldedSpan) => string | null,
+): TimeLogFold {
   const { fromYMD, toYMD } = range;
   const days = daysInRange(fromYMD, toYMD);
   const inRange = (ymd: string): boolean => ymd >= fromYMD && ymd <= toYMD;
@@ -155,6 +162,7 @@ export function foldTimeLog(entries: readonly TimeLogEntry[], range: FoldRange):
         spans.set(e.spanId, {
           spanId: e.spanId, taskId: e.taskId, taskText: e.taskText, tag: e.tag, kind: e.kind,
           startedAt: e.startedAt, endedAt: e.endedAt, manual: e.manual === true,
+          ...(typeof e.targetMin === 'number' ? { targetMin: e.targetMin } : {}),
           minutes: Math.max(0, Math.round((endMs - startMs) / 60_000)),
           deleted: false,
         });
@@ -273,7 +281,7 @@ export function foldTimeLog(entries: readonly TimeLogEntry[], range: FoldRange):
       row.byDay[p.date] = (row.byDay[p.date] ?? 0) + p.min;
       byDay[p.date] = (byDay[p.date] ?? 0) + p.min;
       totalMin += p.min;
-      const tagKey = s.tag ?? (s.taskId ? taskInfo.get(s.taskId)?.tag ?? null : null) ?? UNTAGGED;
+      const tagKey = (tagOf ? tagOf(s) : s.tag ?? (s.taskId ? taskInfo.get(s.taskId)?.tag ?? null : null)) ?? UNTAGGED;
       const t = (byTag[tagKey] ??= { totalMin: 0, byDay: {} });
       t.totalMin += p.min;
       t.byDay[p.date] = (t.byDay[p.date] ?? 0) + p.min;

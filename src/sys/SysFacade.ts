@@ -66,6 +66,11 @@ import {
 import type { AnalyticsCtx } from './commands/analytics';
 import { logTail, logStats, requiresRenderer as logRequiresRenderer } from './commands/log';
 import { themeShow, themeFrames } from './commands/theme';
+import { runHealth } from './commands/health';
+import { isAnalyticsRead, runAnalyticsRead } from './commands/analyticsReads';
+import { recapFromFile } from './commands/recap';
+import { runCoach } from './commands/coach';
+import type { HealthPort } from '../shared/health/port';
 import { resolveFrameStyleId } from '../shared/frameStyles';
 import type { ThemeCtx } from './commands/theme';
 import {
@@ -102,6 +107,10 @@ export interface SysFacadeDeps {
   sync?: SyncPort;
   /** Decision 64: calendar links (main only). */
   calendars?: CalendarLinksPort;
+  /** Decision 76: Google Health (main only; absent in tests / headless: reads still work from files). */
+  health?: HealthPort;
+  /** The command came from an AI assistant (bin/krnl.js caller); health reads need the user's OK. */
+  byAssistant?: boolean;
   /**
    * Decision 73: Google Calendar data is left out of what commands print,
    * because a terminal or an assistant may pass it to an AI service. Only the
@@ -166,6 +175,8 @@ export class SysFacade {
       // Decision 73: outside the window, the Google calendar names a sign-in lists are noted (and hidden).
       ...(deps?.calendars ? { calendars: deps.showGoogleData ? deps.calendars : noteGoogleCalendarNames(deps.calendars, this.listedGoogleNames) } : {}),
       ...(deps?.showGoogleData ? { showGoogleData: true } : {}),
+      ...(deps?.health ? { health: deps.health } : {}),
+      ...(deps?.byAssistant ? { byAssistant: true } : {}),
       ...(deps?.pocket ? { pocket: deps.pocket } : {}),
       ...(deps?.appState ? { appState: deps.appState } : {}),
     };
@@ -711,9 +722,22 @@ export class SysFacade {
       }
     }
 
+    if (command.kind === 'health' && command.sub === 'window') {
+      return windowCmd.healthWindowSet({ boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) }, command.args);
+    }
+    if (command.kind === 'coach') {
+      return runCoach({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), exec: (argv) => this.run(argv), ...(this.deps.health?.requestUserConfirm ? { confirmByUser: (argv: readonly string[], what: string) => this.deps.health?.requestUserConfirm?.(argv, what) } : {}) }, command.sub, command.args);
+    }
+    if (command.kind === 'health') {
+      return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}), ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.sub, command.args);
+    }
+
     if (command.kind === 'analytics') {
       const aCtx: AnalyticsCtx = { boardPath: this.deps.boardPath };
       switch (command.sub) {
+        case 'read':
+          if (!isAnalyticsRead(command.read)) return { ok: false, message: `unknown: analytics ${command.read}` };
+          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), ...(this.deps.showGoogleData ? {} : { hideGoogle: true }), ...(this.deps.health ? { requestHealthConsent: () => this.deps.health?.requestAssistantConsent() } : {}) }, command.read, command.args);
         case 'show': {
           const showOpts: Parameters<typeof analyticsShow>[1] = {};
           if (command.view !== undefined) showOpts.view = command.view;
@@ -793,6 +817,10 @@ export class SysFacade {
       if (command.sub === 'list') return this.deps.cliDispatch('sfx.list', {});
     }
 
+    // Decision 74 F22 — the recap reads stored data; only `recap show` needs the window.
+    if (command.kind === 'recap' && command.sub !== 'show' && (!this.deps.cliDispatch || !this.deps.hasOpenRenderer())) {
+      return recapFromFile(this.deps.boardPath, command.sub);
+    }
     if (command.kind === 'finished' || command.kind === 'recap') {
       if (!this.deps.cliDispatch) {
         return { ok: false, message: `${command.kind} requires an open renderer window`, data: { exitCode: 2 } };

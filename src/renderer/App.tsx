@@ -31,6 +31,8 @@ import { DayMoments } from './components/DayMoments';
 import { PlanGuide } from './components/PlanGuide';
 import { useCliDispatch } from './store/useCliDispatch';
 import { installTimeLogWriter } from './store/timeLog';
+import { installHealthAutoSync } from './store/healthAutoSync';
+import { installHealthLive } from './store/healthLive';
 import { UndoNoticeBar } from './components/ui/UndoNoticeBar';
 import { UpdateNoticeBar } from './components/ui/UpdateNoticeBar';
 import { useUpdateBridge } from './store/updateStore';
@@ -262,6 +264,10 @@ export function App() {
   usePocketBridge();
   // Decision 35 — log every board change of this window to the time log.
   useEffect(() => installTimeLogWriter(), []);
+  // health-biometrics F57: a session starting or ending asks the main process for a Google Health sync
+  useEffect(() => installHealthAutoSync(), []);
+  // health-biometrics F63-F69: live heart rate over Bluetooth while a session runs
+  useEffect(() => installHealthLive(), []);
 
   useEffect(() => {
     // window.krnl?.boardLoad() returns undefined when krnl bridge is absent;

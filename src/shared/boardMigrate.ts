@@ -139,6 +139,8 @@ export function seedBoard(): PartialBoard {
       // mode.
       // #207 — on a new board Analytics sits after Habits (bottom row, right).
       { ...analyticsMotherSeed(), position: { x: 1400, y: 0 }, config: { stationSlot: 'top-right-lower' } },
+      // Decision 76 — the Health window, hidden until the owner shows it.
+      healthMotherSeed(),
     ],
     edges: [],
   });
@@ -157,6 +159,7 @@ const NEW_MOTHER_POSITIONS: Record<string, { x: number; y: number }> = {
   'mother-clock':    { x:   840, y: 0 }, // Wave-D — moved up to slot 5
   'mother-term':     { x:  1400, y: 0 }, // Wave-D — terminal pinned rightmost
   'mother-analytics': { x: 1960, y: 0 }, // Decision 32 — right of the terminal
+  'mother-health': { x: 2520, y: 0 }, // Decision 76 — right of Analytics
 };
 
 // Decision 32 — the analytics mother as seeded / injected by migration. State
@@ -406,6 +409,28 @@ function migrateAddClockMother(board: Record<string, unknown>): Record<string, u
       config: {},
     },
   ];
+  return board;
+}
+
+// Decision 76 — the Health window as seeded / injected by migration (state
+// mirrors defaultHealthState() in HealthNode/types.ts). Hidden by default.
+function healthMotherSeed(): Record<string, unknown> {
+  return {
+    id: 'mother-health',
+    kind: 'health',
+    position: { x: 2520, y: 0 },
+    isMother: true,
+    state: { view: 'today', rangeDays: 30, stage: 'lime' },
+    config: { stationSlot: 'bottom-right-pre', stationHidden: true },
+  };
+}
+
+// Decision 76 — older boards get the Health window (hidden). Idempotent.
+function migrateAddHealthMother(board: Record<string, unknown>): Record<string, unknown> {
+  const nodes = board['nodes'];
+  if (!Array.isArray(nodes)) return board;
+  if (nodes.some((n) => typeof n === 'object' && n !== null && (n as Record<string, unknown>)['id'] === 'mother-health')) return board;
+  board['nodes'] = [...nodes, healthMotherSeed()];
   return board;
 }
 
@@ -837,6 +862,7 @@ export function migrateBoard(parsed: unknown): unknown {
                 // migrateAddCalendarMother (same reason — before migrateNodeStates).
                 // Decision 32: analytics mother injected/adopted alongside the
                 // other mother injections, before migrateNodeStates.
+                migrateAddHealthMother(
                 migrateAddAnalyticsMother(
                 migrateAddClockMother(
                   migrateAddCalendarMother(
@@ -850,6 +876,7 @@ export function migrateBoard(parsed: unknown): unknown {
                       ),
                     ),
                   ),
+                ),
                 ),
                 ),
               ),

@@ -11,7 +11,8 @@ import {
   queryTimeLog,
   readTimeLog,
 } from '../../main/persistence/timelog';
-import { foldTimeLog, UNTAGGED, type TimeLogEntry, type TimeLogFold } from '../../shared/timelog';
+import { foldTimeLog, UNTAGGED, type FoldedSpan, type TimeLogEntry, type TimeLogFold } from '../../shared/timelog';
+import { completionsOf, makeTagResolver } from '../insight/data';
 import { isValidYMD, localYMD } from '../../shared/ymd';
 
 export interface TimeCtx {
@@ -159,7 +160,16 @@ export function timeReport(ctx: TimeCtx, opts: { month?: string | undefined; by?
   const by = opts.by ?? 'task';
   if (by !== 'task' && by !== 'tag' && by !== 'day') return { ok: false, message: `bad --by "${by}" (want task, tag or day)` };
   backfillLazily(ctx);
-  const fold = foldTimeLog(queryTimeLog(boardDirOf(ctx), range.from, range.to), { fromYMD: range.from, toYMD: range.to });
+  // Decision 74: time per tag follows the one tag rule every read uses.
+  let tagOf: ((s: FoldedSpan) => string | null) | undefined;
+  if (by === 'tag') {
+    const raw = loadBoardFrom(ctx.boardPath);
+    const board = (typeof raw === 'object' && raw !== null ? raw : { nodes: [] }) as Record<string, unknown>;
+    const nodes = (Array.isArray(board['nodes']) ? board['nodes'] : []) as Array<Record<string, unknown>>;
+    const resolve = makeTagResolver(nodes, completionsOf(board));
+    tagOf = (s) => resolve(s.taskId, s.taskText, s.tag);
+  }
+  const fold = foldTimeLog(queryTimeLog(boardDirOf(ctx), range.from, range.to), { fromYMD: range.from, toYMD: range.to }, tagOf);
   if (opts.json) {
     const data = by === 'task'
       ? { month, by, totalMin: fold.totalMin, rows: fold.tasks.map((t) => ({ taskId: t.taskId, taskText: t.taskText, tag: t.tag, totalMin: t.totalMin, plannedMin: t.plannedMin, byDay: t.byDay, completions: t.completions, done: t.done })) }
