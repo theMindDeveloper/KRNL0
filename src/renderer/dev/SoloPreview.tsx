@@ -8,8 +8,14 @@ import { MotherFrameStationContext, MOTHER_TOTAL } from '../components/nodes/Mot
 import { makeCommandHandler } from '../components/Canvas/commandDispatch';
 import type { Board } from '../../shared/types';
 import { installHealthLive } from '../store/healthLive';
+import { MomentsGallery } from './MomentsGallery';
 
 export function SoloPreview({ kind }: { kind: string }) {
+  // `?solo=moments` — the day-moment popups gallery.
+  return kind === 'moments' ? <MomentsGallery /> : <SoloNode kind={kind} />;
+}
+
+function SoloNode({ kind }: { kind: string }) {
   const setBoard = useBoardStore((s) => s.setBoard);
   const node = useBoardStore(
     (s) => s.board?.nodes.find((n) => n.isMother && n.kind === kind) ?? s.board?.nodes.find((n) => n.kind === kind) ?? null,
