@@ -56,10 +56,22 @@ export function parseCoachLog(text: string): CoachLogEvent[] {
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** A stored event. Its id is a hash of its content and day, so writing the same derived event twice is harmless. */
+/**
+ * Events the coach derives from the data (what it showed or held back, a
+ * verdict, the timer settings it saw, a scheduled switch...). Writing one of
+ * these twice the same day is harmless, so its id is a hash of its content
+ * and day and a repeat is skipped. Everything else is something the person
+ * did (coach off, mute, reset, forget...): each one is kept, so its id is
+ * unique (F81: a second "coach off" the same day was dropped).
+ */
+export const DERIVED_COACH_EVENTS: ReadonlySet<CoachLogPayload['type']> = new Set(['shown', 'heldBack', 'verdict', 'config.seen', 'experiment.switch', 'revertDue', 'rated', 'dayOff']);
+
+/** A stored event: derived events get a content id (idempotent), the person's actions a unique one. */
 export function makeCoachEvent(payload: CoachLogPayload, at: number): CoachLogEvent {
   const day = new Date(at).toISOString().slice(0, 10);
-  const id = `c${hashString(`${day}|${JSON.stringify(payload)}`).toString(36)}`;
+  const id = DERIVED_COACH_EVENTS.has(payload.type)
+    ? `c${hashString(`${day}|${JSON.stringify(payload)}`).toString(36)}`
+    : `u${at.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   return { ...payload, v: 1, id, at: new Date(at).toISOString() } as CoachLogEvent;
 }
 

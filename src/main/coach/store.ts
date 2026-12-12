@@ -2,9 +2,18 @@
 // append-only. Parked boards keep theirs in `boards/<id>/coach/` (Decision 49).
 // Each worktree has its own board dir (KRNL0_BOARD_DIR), so its own log.
 
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'fs';
 import { dirname, join } from 'path';
 import { makeCoachEvent, parseCoachLog, serializeCoachEvent, type CoachLogEvent, type CoachLogPayload } from '../../shared/coach';
+
+/** The file's last byte is not a newline (a write cut short). */
+function endsTorn(path: string): boolean {
+  if (!existsSync(path)) return false;
+  const size = statSync(path).size;
+  if (size === 0) return false;
+  const fd = openSync(path, 'r');
+  try { const b = Buffer.alloc(1); readSync(fd, b, 0, 1, size - 1); return b[0] !== 0x0a; } finally { closeSync(fd); }
+}
 
 export const coachDirOf = (boardPath: string): string => join(dirname(boardPath), 'coach');
 const logPathOf = (dir: string): string => join(dir, 'log.jsonl');
@@ -25,7 +34,10 @@ export class CoachStore {
     const out = payloads.map((p) => makeCoachEvent(p, at)).filter((e) => !have.has(e.id));
     if (!out.length) return [];
     mkdirSync(this.dir, { recursive: true });
-    appendFileSync(logPathOf(this.dir), out.map(serializeCoachEvent).join('\n') + '\n', 'utf8');
+    // F81: a line cut short by a crash is closed first, so the next event starts on its own line (the torn one is skipped on read)
+    const path = logPathOf(this.dir);
+    const torn = endsTorn(path);
+    appendFileSync(path, (torn ? '\n' : '') + out.map(serializeCoachEvent).join('\n') + '\n', 'utf8');
     return out;
   }
 }
