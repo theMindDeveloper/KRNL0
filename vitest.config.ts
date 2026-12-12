@@ -26,6 +26,9 @@ export default defineConfig({
       'src/**/__tests__/*.test.{ts,tsx}',
     ],
     environment: 'node',
+    // Tests that change the time zone run in their own process: a worker thread ignores a change to TZ.
+    // The glob is anchored to this folder: `**` alone skips dot folders (a worktree under .claude/).
+    poolMatchGlobs: [[`${__dirname.split('\\').join('/')}/tests/**/*.tz.test.ts`, 'forks']],
     // Some render tests cold-import large component trees (the whole station);
     // under a full parallel run on Windows, with the dev app running, that
     // alone took 15–18 s. They are slow to load, not hanging.

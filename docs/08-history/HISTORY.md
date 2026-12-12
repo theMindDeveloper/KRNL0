@@ -4326,5 +4326,6 @@ Typecheck clean; all tests pass (354 files).
 - Late days are read even when Bluetooth minutes are stored today; each data type resumes from its own last minute (heart rate behind steps was missed).
 - Daylight-saving days have 23 or 25 hours and clock-time points; steps over midnight keep both parts; nights keep their dates after travel and use Google's civil end date; a day of per-second data is read whole, and one cut short is said and read again.
 - A larger sync request queues after a running one; forget during a sync stops it (and keeps the connection, said in the CLI); an offline sync fails and keeps the last sync time; network and 500 errors are retried once; a disconnect during a sync wins; another Google account's days are cleared; the window refreshes on time-log changes.
-- The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line.
+- The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line; a timer length or rating changed back the same day counts.
+- Time-zone tests (`*.tz.test.ts`) run in their own process (vitest `poolMatchGlobs`, anchored to the repo folder), so a TZ change takes effect; each asserts the offset first.
 

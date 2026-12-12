@@ -58,13 +58,14 @@ export function parseCoachLog(text: string): CoachLogEvent[] {
 
 /**
  * Events the coach derives from the data (what it showed or held back, a
- * verdict, the timer settings it saw, a scheduled switch...). Writing one of
- * these twice the same day is harmless, so its id is a hash of its content
- * and day and a repeat is skipped. Everything else is something the person
- * did (coach off, mute, reset, forget...): each one is kept, so its id is
- * unique (F81: a second "coach off" the same day was dropped).
+ * verdict, a scheduled switch, a revert due, a day off). Writing one of these
+ * twice the same day is harmless, so its id is a hash of its content and day
+ * and a repeat is skipped. Everything else is kept every time, so its id is
+ * unique (F81): what the person did (coach off, mute, reset, forget, a
+ * rating...), and the timer settings the coach saw, which the engine writes
+ * only when they changed (25, 30, then 25 again the same day must end at 25).
  */
-export const DERIVED_COACH_EVENTS: ReadonlySet<CoachLogPayload['type']> = new Set(['shown', 'heldBack', 'verdict', 'config.seen', 'experiment.switch', 'revertDue', 'rated', 'dayOff']);
+export const DERIVED_COACH_EVENTS: ReadonlySet<CoachLogPayload['type']> = new Set(['shown', 'heldBack', 'verdict', 'experiment.switch', 'revertDue', 'dayOff']);
 
 /** A stored event: derived events get a content id (idempotent), the person's actions a unique one. */
 export function makeCoachEvent(payload: CoachLogPayload, at: number): CoachLogEvent {

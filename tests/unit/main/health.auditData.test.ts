@@ -2,7 +2,7 @@
  * Data-layer audit (2026-12-12), kept as tests: a temp board, the real
  * HealthService and a fake Google. health-biometrics F78-F81.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -13,8 +13,6 @@ import { foldCoachLog } from '../../../src/shared/coach/log';
 
 const TODAY = '2026-12-12';
 const d = (n: number): string => new Date(utcStart(TODAY) - n * DAY).toISOString().slice(0, 10);
-const TZ0 = process.env.TZ;
-afterEach(() => { if (TZ0 === undefined) delete process.env.TZ; else process.env.TZ = TZ0; });
 
 describe('F78 late days and Bluetooth minutes', () => {
   it('Bluetooth minutes today do not hide the days the phone uploads late', async () => {
@@ -80,34 +78,6 @@ describe('F79 numbers that match the wearer\'s days', () => {
     expect(st.refetchDays).toContain('2026-12-11');
   });
 
-  it('after a time-zone change, nights already stored keep their dates', async () => {
-    process.env.TZ = 'Europe/Berlin';
-    const b = makeBoard(); const cloud = new Cloud();
-    const base = cloud.fetch;
-    const fetchFn = async (input: unknown): Promise<Response> => {
-      const u = String(input);
-      if (/dataTypes\/sleep\/dataPoints/.test(u)) {
-        const f = decodeURIComponent(new URL(u).searchParams.get('filter') ?? '');
-        const [lo, hi] = [...f.matchAll(/"([^"]+)"/g)].map((x) => x[1]!);
-        const civil = (ms: number): string => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ms)).replace(' ', 'T');
-        const nights = [];
-        for (let n = 0; n < 12; n++) {
-          const end = utcStart(TODAY) - n * DAY + 6 * 60 * MIN;
-          const ce = civil(end); if (ce < lo! || ce >= hi!) continue;
-          nights.push({ sleep: { interval: { startTime: new Date(end - 8 * 60 * MIN).toISOString(), endTime: new Date(end).toISOString() }, metadata: { main: true }, summary: { minutesInSleepPeriod: 480, minutesAsleep: 400 + new Date(end).getUTCDate() } } });
-        }
-        return new Response(JSON.stringify({ dataPoints: nights }), { status: 200 });
-      }
-      return base(input);
-    };
-    const svc = makeService(b, fetchFn, () => utcStart(TODAY) + 12 * 60 * MIN);
-    await svc.sync({ days: 7 });
-    const before = Object.fromEntries(Object.entries(b.store.readDaily().days).map(([k, v]) => [k, v.sleep?.minutesAsleep]));
-    process.env.TZ = 'America/Los_Angeles';
-    await svc.sync();
-    const after = Object.fromEntries(Object.entries(b.store.readDaily().days).map(([k, v]) => [k, v.sleep?.minutesAsleep]));
-    expect(after).toEqual(before);
-  });
 });
 
 describe('F80 sync reliability', () => {
@@ -194,9 +164,20 @@ describe('F81 the coach\'s log keeps every action', () => {
     s.append([{ type: 'verdict', checkId: 'k1', kind: 'SC-02', subject: 'x', result: 'helped', words: 'Your heart rate was 8 bpm calmer', effect: 8, interval: [2, 12], unit: 'bpm', usesHealth: true }], at(12));
     expect(s.append([{ type: 'healthForgotten' }], at(15))).toHaveLength(1);
     expect(foldCoachLog(s.read()).verdicts[0]?.words).not.toMatch(/bpm/);
+    const shown = { type: 'shown', suggestionId: 's1', kind: 'SC-02', subject: 'x', usesHealth: false, text: 'Try 30 minutes', proactive: true } as const;
     const t = store();
-    t.append([{ type: 'config.seen', sessionMin: 25, shortBreakMin: 5, mode: 'pomodoro' }], at(9));
-    expect(t.append([{ type: 'config.seen', sessionMin: 25, shortBreakMin: 5, mode: 'pomodoro' }], at(10))).toHaveLength(0);
+    t.append([shown], at(9));
+    expect(t.append([shown], at(10))).toHaveLength(0);
+  });
+
+  it('a timer set to 25, 30, then 25 again the same day ends at 25; a rating changed back counts', () => {
+    const s = store();
+    for (const [h, m] of [[9, 25], [10, 30], [11, 25]] as const) s.append([{ type: 'config.seen', sessionMin: m, shortBreakMin: 5, mode: 'pomodoro' }], at(h));
+    const last = [...s.read()].reverse().find((e) => e.type === 'config.seen');
+    expect(last?.type === 'config.seen' && last.sessionMin).toBe(25);
+    for (const [h, r] of [[12, 'hard'], [13, 'good'], [14, 'hard']] as const) s.append([{ type: 'rated', rating: r, blockEnd: '2026-12-12T08:00:00Z' }], at(h));
+    const rated = s.read().filter((e) => e.type === 'rated');
+    expect(rated).toHaveLength(3);
   });
 
   it('a line torn by a crash does not eat the next event', () => {

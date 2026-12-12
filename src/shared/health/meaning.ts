@@ -385,7 +385,8 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
     // a span ending in the future (a clock change) ends now, one starting after now is no row
     ? joinBlocks(spans).filter((b) => b.kind === 'work' && b.end > dayStart && b.start < dayEnd && b.start < now && Math.min(b.end, now) - b.start >= 60_000).map((b) => {
       const sc = report.sessions.find((s) => s.id === b.id);
-      const from = Math.max(0, Math.round((b.start - dayStart) / 60_000)), to = Math.min(1440, Math.round((Math.min(b.end, now) - dayStart) / 60_000));
+      // F79: by clock time, so a block after a clock change sits at the hour the clock showed
+      const from = clockMinOf(b.start, dayStart, dayEnd), to = Math.max(from, clockMinOf(Math.min(b.end, now), dayStart, dayEnd));
       if (sc) return { ...rowOf(sc), from, to };
       const short = (b.end - b.start) / 60_000 < MIN_SESSION_MIN;
       return { id: b.id, name: b.label || 'Work', tag: b.tag, from, to, efforts: [], load: null, story: short ? 'too short to score' : 'not enough heart rate', trace: [] };
@@ -542,16 +543,29 @@ export function lastNightOf(r: Readiness | undefined, sleep: { minutesAsleep?: n
   return { word, sleptMin: slept, usualMin: r?.sleep.median ?? null, stages };
 }
 
+/**
+ * F79: the minute of the local day (0-1440) a moment sits at on the clock:
+ * 0 before the day, 1440 after it. A day with a clock change has 23 or 25
+ * hours; its points still sit where the clock showed them.
+ */
+export function clockMinOf(t: number, dayStart: number, dayEnd: number): number {
+  if (t <= dayStart) return 0;
+  if (t >= dayEnd) return 1440;
+  const d = new Date(t);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
 export function sleepSpansOf(daily: DailyFile | undefined, date: string, dayStart: number): Array<[number, number]> {
   if (!daily) return [];
+  const dayEnd = localDayStart(addDaysYMD(date, 1));
   const out: Array<[number, number]> = [];
   for (const d of Object.values(daily.days)) {
     const sl = d.sleep; if (!sl) continue;
-    const a = (Date.parse(sl.start) - dayStart) / 60_000, b = (Date.parse(sl.end) - dayStart) / 60_000;
-    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= 0 || a >= 1440) continue;
-    out.push([Math.max(0, Math.round(a)), Math.min(1440, Math.round(b))]);
+    const a = Date.parse(sl.start), b = Date.parse(sl.end);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= dayStart || a >= dayEnd) continue;
+    const from = clockMinOf(a, dayStart, dayEnd);
+    out.push([from, Math.max(from, clockMinOf(b, dayStart, dayEnd))]);
   }
-  void date;
   return out.sort((x, y) => x[0] - y[0]);
 }
 
