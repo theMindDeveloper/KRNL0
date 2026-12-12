@@ -184,9 +184,9 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // the view changing closes what is open
   useEffect(() => { setOpen(null); }, [view]);
 
-  // Switching views: only the watch travels (between the Now strip and the
-  // header); everything else fades in place (viewMotion.ts). Nothing moves
-  // under reduced motion.
+  // Switching views: the content switches at once; only the watch travels
+  // (between the Now strip and the header, viewMotion.ts). Nothing moves under
+  // reduced motion.
   const flipFrom = useRef<FlipSnap | null>(null);
   const switchView = useCallback((v: HealthView) => { flipFrom.current = rootRef.current ? snapOf(rootRef.current) : null; set({ view: v }); }, [set]);
   useLayoutEffect(() => {
