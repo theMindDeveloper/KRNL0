@@ -51,6 +51,8 @@ export interface ChapterCtx {
   short: boolean;
   /** The window is narrow: the cards go two by two. */
   narrow: boolean;
+  /** The cards two by two (below 560px wide, as Health's): each keeps room for its label and its icon. */
+  cardsTwo: boolean;
 }
 
 const CARD = {
@@ -104,7 +106,7 @@ function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx
   return (
     <>
     <section className="an-chapter kw-sec" data-testid={testId} data-chapter={ctx.chapter}>
-      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.narrow} onOpen={(card, el) => setSheet({ card, el })} />
+      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.cardsTwo} onOpen={(card, el) => setSheet({ card, el })} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
       {/* the picture sits in a panel, as Health's do (window-frame.css .kw-panel) */}

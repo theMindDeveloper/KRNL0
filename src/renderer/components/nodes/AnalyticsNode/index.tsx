@@ -141,6 +141,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
     openDay, setOpenDay, isHidden, run,
     short: rootSize.height > 0 && rootSize.height < 380,
     narrow: rootSize.width > 0 && rootSize.width < 470,
+    cardsTwo: rootSize.width > 0 && rootSize.width < 560,
   };
   const settingsOpen = state.settingsOpen ?? false;
   // phone-web F3c — on a phone: "Insights" and its period in the title row, the

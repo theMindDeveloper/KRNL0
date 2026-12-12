@@ -240,3 +240,5 @@
 .an-log { flex: 1 1 0; min-height: 0; display: flex; }
 
 @media (prefers-reduced-motion: reduce) { .an-root *, .an-root *::before { animation: none !important; transition: none !important; } }
+/* the window is a size container, as Health's (hw), so its cards follow the same height rules */
+.an-root { container: anw / size; }

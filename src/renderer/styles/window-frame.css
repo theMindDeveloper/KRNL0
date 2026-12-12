@@ -600,15 +600,13 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
    bottom right and the number keeps clear of it */
 .kw-stat:has(> .kw-stat__c) > .kw-stat__v { padding-right: 44cqi; }
 .kw-stat__c { max-width: 42cqi; }
-/* a narrow card: the label has the top row to itself; the icon stands at the bottom right, opposite
-   the number, never beside the label like a superscript */
+/* a narrow card: the icon stays in the top right corner (owner, 2026-12-12); the label centres on it
+   and may take two lines; the number keeps the whole bottom row */
 @container kwstat (width < 150px) {
   .kw-stat__c { display: none; }
-  .kw-stat.kw-stat > .kw-stat__v { grid-area: 3 / 1; padding-right: 0; }
-  .kw-stat > .kw-stat__l { grid-area: 1 / 1 / 2 / 3; min-height: 16px; }
-  .kw-stat > .kw-stat__ic { grid-area: 3 / 2; align-self: end; }
+  .kw-stat.kw-stat > .kw-stat__v { padding-right: 0; }
 }
-@container kwstat (width < 100px) { .kw-stat__l { min-height: 32px; } }
+}
 button.kw-stat { cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
 button.kw-stat:hover { --m-lit: 1.05; }
 button.kw-stat:active { --m-press: .98; }
@@ -696,3 +694,7 @@ button.kw-stat:active { --m-press: .98; }
 /* closing: the sheet slides away (150 ms, faster than it came) before it is removed (sectionMotion.ts useLeaving) */
 @keyframes k-sheet-out { from { --m-in: 1; } to { --m-in: 0; } }
 .kw-sheet[data-leaving] { animation: k-sheet-out 100ms cubic-bezier(0.23, 1, 0.32, 1) forwards; pointer-events: none; }
+/* a short window (under 470px, both windows): compact cards, a 24px icon and a 26px number, so two
+   rows of cards still leave room for what is under them */
+@container hw (height < 470px) { .kw-stat { --ic: min(24px, 20cqi); padding: 10px 12px 10px 14px; grid-template-rows: auto minmax(4px, 1fr) auto; } .kw-stat__v { font-size: min(26px, 22cqi); } }
+@container anw (height < 470px) { .kw-stat { --ic: min(24px, 20cqi); padding: 10px 12px 10px 14px; grid-template-rows: auto minmax(4px, 1fr) auto; } .kw-stat__v { font-size: min(26px, 22cqi); } }

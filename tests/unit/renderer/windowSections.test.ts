@@ -178,3 +178,12 @@ describe('no latency on a switch', () => {
     expect(hwTsx).toContain("const set = useCallback((patch: Partial<HealthNodeState>) => cmd('health.set', patch as Record<string, unknown>), [cmd]);");
   });
 });
+
+describe('the icon stays in the top right corner', () => {
+  it('no narrow rule moves it; narrow windows show the cards two by two; short windows compact them', () => {
+    expect(frame).not.toMatch(/\.kw-stat > \.kw-stat__ic \{ grid-area: 3 \/ 2;/);
+    expect(anTsx).toContain('cardsTwo: rootSize.width > 0 && rootSize.width < 560,');
+    expect(hwCss).toContain('@container hw (width < 560px) { .hw-root .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }');
+    expect(frame).toMatch(/@container anw \(height < 470px\) \{ \.kw-stat \{ --ic: min\(24px, 20cqi\);/);
+  });
+});
