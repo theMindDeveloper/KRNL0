@@ -3007,26 +3007,31 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // on it), at the right of the day: the box in the habit's colour,
             // filled with a check when done; its name beside it when there is
             // room. No ring with a dot inside.
+            // Owner, 2026-12-11 ("they look really bad", "text not centred"): a
+            // round pill on its time line, a round tick in the habit's colour and
+            // the name centred beside it (line-height 1, so the text sits in the
+            // middle whatever the font). Quieter once ticked.
             position: 'absolute',
-            top: rh(hoursFromStart, -10),
+            top: rh(hoursFromStart, -11),
             right: 4,
             left: 'auto',
-            height: 20,
+            height: 22,
             maxWidth: singleDay ? 180 : 'calc(100% - 10px)',
-            padding: iconOnly ? 2 : '0 7px 0 4px',
+            padding: iconOnly ? 2 : '0 10px 0 4px',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 5,
-            borderRadius: 6,
-            border: iconOnly ? '0' : '1px solid color-mix(in srgb, var(--ink) 12%, transparent)',
-            background: iconOnly ? 'transparent' : 'var(--node-bg, var(--paper))',
+            gap: 6,
+            borderRadius: 999,
+            lineHeight: 1,
+            border: 0,
+            background: iconOnly ? 'transparent' : `color-mix(in srgb, ${colour} ${done ? 9 : 18}%, var(--node-bg, var(--paper)))`,
             color: 'var(--ink)',
-            boxShadow: iconOnly ? 'none' : '0 1px 2px rgba(0,0,0,0.22), 0 3px 8px -3px rgba(0,0,0,0.3)',
+            boxShadow: 'none',
             zIndex: 3,
             cursor: isFuture ? 'default' : 'pointer',
             font: 'inherit',
             fontFamily: 'var(--font-read, var(--font-sans))',
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: 600,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
@@ -3037,19 +3042,19 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           {/* Decision 59 — a narrow day has no room for the name, so the box
               carries the habit's own icon (or its first letter) in its colour. */}
           <span aria-hidden className="cal-habit__box" style={{
-            width: iconOnly ? 18 : 14, height: iconOnly ? 18 : 14, flexShrink: 0, boxSizing: 'border-box', borderRadius: iconOnly ? 5 : 4,
+            width: iconOnly ? 18 : 14, height: iconOnly ? 18 : 14, flexShrink: 0, boxSizing: 'border-box', borderRadius: 999,
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             border: done ? '0' : `1.5px ${isFuture ? 'dashed' : 'solid'} ${colour}`,
             background: done ? colour : (iconOnly ? 'var(--node-bg, var(--paper))' : 'transparent'),
             color: done ? 'var(--ink-on-bright)' : colour,
-            boxShadow: iconOnly ? '0 1px 2px rgba(0,0,0,0.3)' : 'none',
+            boxShadow: 'none',
             fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 10, fontWeight: 700, lineHeight: 1,
           }}>
             {done
               ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
               : iconOnly ? (habitIconId(habit.icon) ? <HabitIcon icon={habit.icon} size={11} /> : (habit.name.trim()[0] ?? '').toUpperCase()) : null}
           </span>
-          {!iconOnly && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, color: done ? 'var(--ink-3)' : 'var(--ink)' }}>{habit.name}</span>}
+          {!iconOnly && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1, paddingBlock: 1, color: done ? 'var(--ink-3)' : 'var(--ink)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'color-mix(in srgb, var(--ink) 35%, transparent)' }}>{habit.name}</span>}
           {habit.amount && !done && !iconOnly && (
             <span data-testid={`calendar-habit-count-${habit.id}`} style={{ flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--ink-3)' }}>
               {countOn({ amount: habit.amount, ...(habit.counts ? { counts: habit.counts } : {}), log: [...habit.log] }, dayYMD)}/{habit.amount.target}
@@ -3246,14 +3251,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 flex: 1,
                 minWidth: 0,
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 1,
+                gap: 7,
                 // The first and last day make room for the week's arrows.
                 padding: `5px ${navSlot && !tinyDays && dayIdx === weekDays.length - 1 ? 28 : 0}px 5px ${navSlot && !tinyDays && dayIdx === 0 ? 28 : 0}px`,
-                // One calm line per day, the tracked time quietly under it (owner,
-                // 2026-12-11: the numbers at the top were "a bit cluttered").
+                // One line per day: MON 7, then the tracked time small and quiet
+                // beside it (owner, 2026-12-11: a second line under the day "takes
+                // two layers" and touched today's circle).
                 fontFamily: 'var(--font-read, var(--font-sans))',
                 fontSize: 10.5,
                 fontWeight: 600,
@@ -3301,8 +3306,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 if (colPxH < 110) return null;
                 const min = Math.round((realityByDay.get(dayYMD) ?? []).filter((s) => s.kind === 'work').reduce((a, s) => a + (s.endMin - s.startMin), 0));
                 // ^ this day's piece only: a span over midnight counts on each day for its own part
-                // Every day keeps the line (empty when nothing was tracked), so the dates stay level.
-                return <span data-testid={min > 0 ? `week-col-tracked-${dayYMD}` : undefined} title={min > 0 ? 'Tracked this day' : undefined} style={{ letterSpacing: 0, textTransform: 'none', fontWeight: 500, fontSize: 10, lineHeight: '12px', height: 12, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }}>{min > 0 ? fmtDur(min) : ''}</span>;
+                if (min <= 0) return null;
+                return <span data-testid={`week-col-tracked-${dayYMD}`} title="Tracked this day" style={{ letterSpacing: 0, textTransform: 'none', fontWeight: 500, fontSize: 10.5, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }}>{fmtDur(min)}</span>;
               })()}
             </div>
           );
@@ -3314,7 +3319,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           with no time; a chip dragged into the hours gets that time. Plans
           are solid chips, deadlines dashed flags. It grows with its content. */}
       {!useAgenda && (
-        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: anyItems ? 26 : 12, paddingRight: sbW }}>
+        <div data-testid="calendar-day-only-row" style={{ position: 'relative', display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--paper-3)', minHeight: anyItems ? 26 : 8, paddingRight: sbW }}>
           <div title="Any time that day: drop a plan here to put it on a day with no hour; drag it into the hours to give it a time" style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: win.pages > 1 ? 4 : 7, boxSizing: 'border-box', color: 'var(--ink-3)' }} aria-label="Any time">{win.pages > 1 ? (
             // Zoomed week: the hour pager sits here (the day row's corner holds the week's arrows).
             <span data-testid="calendar-hour-pager" style={{ display: 'inline-flex', gap: 0 }}>

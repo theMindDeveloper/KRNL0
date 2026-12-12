@@ -217,6 +217,13 @@ import {
   analyticsResetCardLayout,
 } from '../nodes/AnalyticsNode/commands';
 import { isValidYMD } from '../../../shared/ymd';
+import { activeCanvasOf, positionOn } from '../../../shared/canvas';
+
+/** Where a card sits on the open board (a card shown here: its spot here, Decision 74). */
+function spotHere(n: Node): { x: number; y: number } {
+  const b = useBoardStore.getState().board;
+  return b ? positionOn(n, activeCanvasOf(b)) : n.position;
+}
 
 // ── dispatch ──────────────────────────────────────────────────────────
 
@@ -1042,8 +1049,8 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
         // TASK_H + GAP_Y ≈ 200 for layer-down). Previously 252 / 160 which
         // produced visibly cramped chains.
         position: {
-          x: node.position.x + (seq - 1) * 300,
-          y: node.position.y + 200,
+          x: spotHere(node).x + (seq - 1) * 300,
+          y: spotHere(node).y + 200,
         },
         isMother: false,
         state: childState,
@@ -1142,7 +1149,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
         id: newNodeId,
         kind: 'todo.task',
         // ADR 0004 §2 — one card width to the right, same y.
-        position: { x: node.position.x + 252, y: node.position.y },
+        position: { x: spotHere(node).x + 252, y: spotHere(node).y },
         isMother: false,
         state: newState,
         config: { showDuration: true },

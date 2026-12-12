@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { cardIsHere, showCardHere } from '../../Canvas/cardBoards';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { beginCalendarDrag } from '../CalendarNode/calendarDrag';
 import { useDismissOutside } from '../../ui/useDismissOutside';
@@ -481,6 +482,12 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         ...(hasTaskNode ? [timer] : []),
       ]),
       ...(taskId ? [{ label: 'Show', icon: <MenuIcon name="show" />, hint: w.day ? 'card + Calendar' : 'card', onSelect: () => { void showTask(taskId); } }] : []),
+      // Decision 74 — its card is on another board: put it on this one too,
+      // in the middle of the view.
+      ...(taskId && !cardIsHere(taskId) ? [{ label: 'Show card here', icon: <MenuIcon name="plus" />, onSelect: () => {
+        const v = useBoardStore.getState().viewport;
+        showCardHere(taskId, { x: (window.innerWidth / 2 - v.x) / v.zoom - 120, y: (window.innerHeight / 2 - v.y) / v.zoom - 60 });
+      } }] : []),
     ];
     return [
       // A plan whose time has passed counts on that day ("Done on Mon 16").
@@ -601,7 +608,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         title={archived ? 'Restore to list' : undefined}
       >
         {item.done && (
-          <span className="task-check__mark"><LineGlyph name="check" size={12} weight={3} /></span>
+          <span className="task-check__mark"><LineGlyph name="check" size={9} weight={3.4} /></span>
         )}
       </button>
 

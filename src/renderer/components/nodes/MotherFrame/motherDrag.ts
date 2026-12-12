@@ -17,6 +17,7 @@ import { saveBoard } from '../../../store/eventLog';
 import { changeSplit, changeFits } from '../../../store/splitLayout';
 import { dropAt, type Drop, type Rect } from '../../Station/dropZones';
 import { previewEl, showPreview } from '../../Station/dropPreview';
+import { startWindowCarry } from '../../Station/arrange/ArrangeLayer';
 import { isWindow, moveBeside, moveToEdge, swapWindows, type LayoutWindow } from '../../../../shared/splitLayout';
 
 /** Kept for code that still recognises the old native drag payload. */
@@ -211,6 +212,16 @@ export function beginCanvasHold(e: React.PointerEvent): void {
 
 function holdWindow(e: React.PointerEvent, nodeId: string): void {
   if (e.button !== 0 || holding) return;
+  // My layout: one way of moving a window everywhere (owner, 2026-12-11), the
+  // carry of Arrange as a quick move: the circle with its icon, the two rows,
+  // the gap that parts; no halves, no swap, no zones that flip.
+  const pressed = e.currentTarget as HTMLElement | null;
+  const inSplit = (typeof pressed?.closest === 'function' ? pressed.closest<HTMLElement>('[data-split-window]')?.dataset.splitWindow : undefined)
+    ?? (nodeId ? frameOf(nodeId)?.closest<HTMLElement>('[data-split-window]')?.dataset.splitWindow : undefined);
+  if (isWindow(inSplit) && document.querySelector('[data-split-area]')) {
+    startWindowCarry(e as React.PointerEvent<HTMLElement>, inSplit);
+    return;
+  }
   e.preventDefault();
   e.stopPropagation(); // the canvas must not start a pan
   const startX = e.clientX;

@@ -1,94 +1,162 @@
-/* Arranging My layout in place (Decision 73). Theme tokens only. Motion:
-   the preview boxes glide (plain boxes, their names never scale); the carried
-   button only moves. Reduced motion: no glide. */
+/* Arranging My layout in place (Decision 73). Theme tokens only.
+   Each window has its colour (the theme's header dot colours). Motion: the
+   carried circle follows the pointer with no easing at all; the board makes
+   room with a short glide; the place the window would land on fills with its
+   colour from the middle out (a new fill for each place); a drop settles the
+   colour into the card. */
+
+/* The windows' colours: the same dots their headers use. */
+[data-window="clock"]     { --ar-tone: var(--k-dot-1, #8cb8ff); }
+[data-window="pomo"]      { --ar-tone: var(--k-dot-2, #f29a84); }
+[data-window="todo"]      { --ar-tone: var(--k-dot-3, #7fd3a8); }
+[data-window="calendar"]  { --ar-tone: var(--k-dot-4, #c2acf5); }
+[data-window="habit"]     { --ar-tone: var(--k-dot-5, #f1cd73); }
+[data-window="analytics"] { --ar-tone: var(--acid); }
+[data-window="term"]      { --ar-tone: color-mix(in srgb, var(--k-dot-1, #8cb8ff) 45%, var(--ink-3)); }
+[data-window="canvas"]    { --ar-tone: color-mix(in srgb, var(--k-dot-3, #7fd3a8) 50%, var(--k-dot-1, #8cb8ff)); }
 
 .ar-layer {
   --ar-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  --ar-accent: var(--acid-ink, var(--acid));
+  position: absolute; inset: 0; z-index: 5;
   font-family: var(--font-read, system-ui);
+  background: var(--paper, transparent);
 }
 
-/* The Station's windows step back while a place is previewed. */
-[data-split-area].is-previewing [data-split-window] { opacity: 0.18; transition: opacity 180ms var(--ar-ease); }
-[data-split-area] [data-split-window] { transition: opacity 220ms var(--ar-ease); }
-/* A window that just arrived fades in where its preview box was. */
-[data-split-area].is-arranging [data-split-window] { animation: ar-arrive 260ms var(--ar-ease) both; }
-@keyframes ar-arrive { from { opacity: 0; } }
-
-/* Empty: what to do. */
-.ar-empty {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  border-radius: var(--k-mother-radius, 12px); margin: 6px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 16%, transparent);
-  color: var(--ink-3); text-align: center;
-  animation: ar-in 260ms var(--ar-ease) both;
-}
-.ar-empty__arrow { color: var(--acid-ink, var(--acid)); animation: ar-nudge 1.6s var(--ar-ease) 2; }
-.ar-empty__title { font-size: 20px; font-weight: 650; color: var(--ink); letter-spacing: -0.01em; }
-.ar-empty__hint { font-size: 13.5px; max-width: 360px; line-height: 1.45; }
-@keyframes ar-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes ar-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-
-/* Where everything would be. */
-.ar-preview { position: absolute; inset: 0; animation: ar-fade 140ms ease-out both; }
-@keyframes ar-fade { from { opacity: 0; } }
-.ar-box {
+/* A placed window: a calm card with its name. */
+.ar-card {
   position: absolute; left: 0; top: 0; box-sizing: border-box;
   display: grid; place-items: center;
   border-radius: var(--k-mother-radius, 12px);
-  background: color-mix(in srgb, var(--node-bg, var(--paper-2)) 92%, transparent);
+  background: var(--node-bg, var(--paper-2));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
-  transition: transform 300ms var(--ar-ease), width 300ms var(--ar-ease), height 300ms var(--ar-ease), background 200ms, box-shadow 200ms;
+  cursor: grab; touch-action: none; user-select: none;
+  transition: transform 240ms var(--ar-ease), width 240ms var(--ar-ease), height 240ms var(--ar-ease), box-shadow 160ms;
 }
-.ar-box__name { font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.ar-box.is-carried {
-  background: color-mix(in srgb, var(--acid-ink, var(--acid)) 14%, var(--node-bg, var(--paper-2)));
-  box-shadow: inset 0 0 0 2px var(--acid-ink, var(--acid));
+.ar-card:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent); }
+.ar-card__name { font-size: 17px; font-weight: 650; color: var(--ink); letter-spacing: -0.01em; white-space: nowrap; }
+.ar-card { overflow: hidden; align-content: center; justify-items: center; gap: 10px; }
+.ar-card__icon {
+  width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ar-tone, var(--acid)) 18%, transparent); color: var(--ar-tone, var(--acid));
+  position: relative; z-index: 1;
 }
-.ar-box.is-carried .ar-box__name { color: var(--ink); font-size: 16px; }
+.ar-card__icon svg { width: 22px; height: 22px; opacity: 1 !important; }
+.ar-card__body { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; }
+/* Just dropped: the window's colour spreads from where it was let go, then settles. */
+.ar-card__fill {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--ar-tone, var(--acid)) 42%, var(--node-bg, var(--paper-2)));
+  animation: ar-splash 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ar-splash {
+  0% { clip-path: circle(0 at var(--fx, 50%) var(--fy, 50%)); opacity: 1; }
+  55% { clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%)); opacity: 1; }
+  100% { clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%)); opacity: 0; }
+}
+.ar-card:has(.ar-card__fill) .ar-card__icon { animation: ar-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ar-pop { 0% { scale: 0.5; } 60% { scale: 1.12; } 100% { scale: 1; } }
+.ar-card__x {
+  position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: var(--paper-2); color: var(--ink-3); cursor: pointer;
+  opacity: 0; transition: opacity 120ms, background 120ms, color 120ms;
+}
+.ar-card:hover .ar-card__x, .ar-card__x:focus-visible { opacity: 1; }
+.ar-card__x:hover { background: var(--paper-3); color: var(--ink); }
+.ar-layer.is-carrying .ar-card__x { display: none; }
 
-/* The bar: presets, Cancel, Done. */
+/* The empty place for the next window. */
+.ar-slot {
+  position: absolute; left: 0; top: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px;
+  border-radius: var(--k-mother-radius, 12px);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--ink-3); text-align: center;
+  transition: transform 280ms var(--ar-ease), width 280ms var(--ar-ease), height 280ms var(--ar-ease);
+}
+.ar-slot svg { color: var(--ar-accent); }
+.ar-slot__title { font-size: 15px; font-weight: 650; color: var(--ink-2); }
+.ar-slot.is-first .ar-slot__title { font-size: 20px; color: var(--ink); }
+.ar-slot__hint { font-size: 13.5px; max-width: 360px; line-height: 1.45; }
+
+/* The gap where the carried window would go: its outline in its colour, nothing filled. */
+.ar-card.is-gap {
+  background: color-mix(in srgb, var(--ar-tone, var(--acid)) 10%, transparent);
+  box-shadow: none; outline: 2px dashed var(--ar-tone, var(--acid)); outline-offset: -2px;
+  animation: ar-gap-in 160ms ease-out both;
+}
+.ar-card.is-gap .ar-card__icon { background: color-mix(in srgb, var(--ar-tone, var(--acid)) 26%, transparent); }
+@keyframes ar-gap-in { from { opacity: 0; } }
+.ar-slot--lane { flex-direction: row; gap: 10px; }
+.ar-slot--lane .ar-slot__hint { max-width: none; }
+
+/* No room in this row. */
+.ar-note {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; pointer-events: none; z-index: 2;
+  display: grid; place-items: center;
+}
+.ar-note span {
+  padding: 9px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 650;
+  background: var(--k-pop-bg, var(--node-bg, var(--paper))); color: var(--ink);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), inset 0 0 0 1px var(--paper-3);
+}
+
+/* The carried circle: under the pointer, moved with it, never eased. */
+.ar-ghost {
+  position: fixed; left: 0; top: 0; z-index: 6000; pointer-events: none;
+  width: 46px; height: 46px; transition: none !important; will-change: transform;
+}
+.ar-ghost__disc {
+  width: 100%; height: 100%; border-radius: 999px; display: grid; place-items: center;
+  background: var(--ar-tone, var(--acid)); color: var(--ink-on-bright, #10130a);
+  font: 700 18px var(--font-read, system-ui);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38), 0 0 0 3px color-mix(in srgb, var(--ar-tone, var(--acid)) 30%, transparent);
+  transition: box-shadow 160ms;
+}
+.ar-ghost__disc svg { width: 22px; height: 22px; opacity: 1 !important; }
+.ar-ghost.is-over .ar-ghost__disc { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), 0 0 0 6px color-mix(in srgb, var(--ar-tone, var(--acid)) 35%, transparent); }
+body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; user-select: none; }
+
+/* The bar: filled with the theme's accent so it is seen at once. */
 .ar-bar {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 6px; padding: 6px; pointer-events: auto;
-  border-radius: 999px; background: var(--k-pop-bg, var(--node-bg, var(--paper)));
-  box-shadow: var(--k-pop-shadow, 0 14px 40px rgba(0, 0, 0, 0.45)), inset 0 0 0 1px var(--k-pop-line, var(--paper-3));
-  animation: ar-bar-in 280ms var(--ar-ease) both;
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 6px; z-index: 2;
+  border-radius: 999px;
+  background: var(--acid);
+  color: var(--ink-on-bright, #10130a);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px color-mix(in srgb, #000 12%, transparent);
+  animation: ar-bar-in 260ms var(--ar-ease) both;
 }
-@keyframes ar-bar-in { from { opacity: 0; transform: translate(-50%, 12px); } }
-.ar-bar__title { padding: 0 8px 0 12px; font-size: 13px; font-weight: 650; color: var(--ink); }
-.ar-bar__sep { width: 1px; height: 20px; background: var(--paper-3); margin: 0 2px; }
-.ar-bar__preset, .ar-bar__btn {
-  height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--ink-2); font: 600 13px var(--font-read, system-ui); cursor: pointer;
-  transition: background 120ms, color 120ms, transform 120ms var(--ar-ease);
+/* While a window is carried the bar steps away: the whole Station is for placing. */
+.ar-bar { transition: opacity 140ms ease-out; }
+.ar-layer.is-carrying .ar-bar { opacity: 0; pointer-events: none; }
+@keyframes ar-bar-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+.ar-bar__title { padding: 0 8px 0 12px; font-size: 13.5px; font-weight: 750; }
+.ar-bar__sep { width: 1px; height: 20px; background: color-mix(in srgb, currentColor 25%, transparent); margin: 0 4px; }
+.ar-bar__opt, .ar-bar__done {
+  height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 999px;
+  font: 650 13px var(--font-read, system-ui); cursor: pointer;
+  transition: background 120ms, transform 120ms var(--ar-ease), opacity 120ms;
 }
-.ar-bar__preset { padding: 0 12px 0 8px; }
-.ar-bar__preset:hover, .ar-bar__btn:hover { background: var(--paper-2); color: var(--ink); }
-.ar-bar__preset:active, .ar-bar__btn:active { transform: scale(0.97); }
-.ar-bar__btn { background: var(--paper-2); color: var(--ink); }
-.ar-bar__btn:hover { background: var(--paper-3); }
-.ar-bar__btn--primary { background: var(--btn-primary-bg, var(--acid)); color: var(--btn-primary-fg, var(--ink-on-bright, #10130a)); }
-.ar-bar__btn--primary:hover { background: var(--btn-primary-bg-hover, var(--acid)); color: var(--btn-primary-fg, var(--ink-on-bright, #10130a)); }
-.ar-bar__btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.ar-bar__opt { background: transparent; color: inherit; }
+.ar-bar__opt:has(svg) { padding-left: 9px; }
+.ar-bar__opt:hover { background: color-mix(in srgb, #000 12%, transparent); }
+.ar-bar__done { background: var(--ink-on-bright, #10130a); color: var(--acid); padding: 0 20px; }
+.ar-bar__done:hover { background: color-mix(in srgb, var(--ink-on-bright, #10130a) 85%, var(--acid)); }
+.ar-bar__opt:active, .ar-bar__done:active { transform: scale(0.97); }
+.ar-bar__opt:disabled, .ar-bar__done:disabled { opacity: 0.45; cursor: default; transform: none; background: transparent; }
+.ar-bar__done:disabled { background: color-mix(in srgb, var(--ink-on-bright, #10130a) 60%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-card, .ar-slot { transition: none; }
+  .ar-card__fill, .ar-card.is-gap, .ar-card:has(.ar-card__fill) .ar-card__icon { animation: none; }
+  .ar-card__fill { display: none; }
+  .ar-bar { animation: none; }
+}
 
 /* The bar's window buttons while arranging: picked up and carried down. */
 .krnl-panel-toggle.is-arrangeable { cursor: grab; touch-action: none; }
-
 .krnl-panel-toggle.is-carried { opacity: 0.35; }
-.ar-ghost {
-  cursor: grabbing; opacity: 1 !important; color: var(--ink) !important;
-  background: var(--k-pop-bg, var(--node-bg, var(--paper))) !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px var(--paper-3) !important;
-  transition: box-shadow 160ms;
-}
-.ar-ghost.is-over { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px var(--acid-ink, var(--acid)) !important; }
-body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  .ar-box, [data-split-area] [data-split-window] { transition: none; }
-  .ar-empty, .ar-empty__arrow, .ar-bar, .ar-preview, [data-split-area].is-arranging [data-split-window] { animation: none; }
-}
 
 /* While arranging, the bar's window buttons are clear chips with their names
    (the top bar folds them to dim icons otherwise): a window not placed yet is
@@ -100,13 +168,26 @@ body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; }
   height: 28px !important; padding: 0 11px 0 9px !important; border-radius: 999px !important;
   font-family: var(--font-read, system-ui) !important; font-size: 12.5px !important; font-weight: 600 !important;
   letter-spacing: 0 !important; text-transform: none !important; gap: 6px !important;
-  transition: background 140ms, color 140ms, opacity 160ms, transform 140ms var(--ar-ease, ease) !important;
+  transition: background 140ms, color 140ms, opacity 160ms !important;
 }
 [data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false'],
 .krnl-panel-toggle.is-arrangeable[aria-pressed='false'] {
   background: var(--paper-3) !important; color: var(--ink) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acid-ink, var(--acid)) 55%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ar-tone, var(--acid)) 60%, transparent) !important;
 }
-[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false'] svg { color: var(--acid-ink, var(--acid)); opacity: 1 !important; }
-[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false']:hover { transform: translateY(1px); }
+[data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='false'] svg,
+.krnl-panel-toggle.is-arrangeable[aria-pressed='false'] svg { color: var(--ar-tone, var(--acid)); opacity: 1 !important; }
 [data-testid="topbar-panel-toggles"] .krnl-panel-toggle.is-arrangeable[aria-pressed='true'] { background: transparent !important; color: var(--ink-4) !important; }
+
+/* A quick move (a window carried by its grip or its button in the bar, outside
+   Arrange): the same board over the live windows for the length of the carry.
+   It comes in fast, and after the drop fades away to the real windows in
+   their new places. */
+.ar-layer.is-quick { animation: ar-quick-in 140ms ease-out; }
+.ar-layer.is-quick .ar-card__x { display: none; }
+.ar-layer.is-leaving { opacity: 0; transition: opacity 200ms ease-out; pointer-events: none; }
+@keyframes ar-quick-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ar-layer.is-quick { animation: none; }
+  .ar-layer.is-leaving { transition: none; }
+}

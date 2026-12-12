@@ -7,12 +7,14 @@
 
 import { create } from 'zustand';
 import type { LayoutWindow, SplitLayout } from '../../shared/splitLayout';
-import type { Target } from '../components/Station/arrange/boardGeometry';
+import type { DropPlan, DropTarget } from '../components/Station/arrange/boardGeometry';
 
 export interface ArrangeCarry {
   carried: LayoutWindow;
-  /** The place under the pointer (null: none), shown as a preview over the Station. */
-  over: Target | null;
+  /** The place under the pointer (null: none), shown as one highlight. */
+  over: DropTarget | null;
+  /** The board and its places, as they stand for the whole carry. */
+  plan: DropPlan;
 }
 
 export interface ArrangeState {
@@ -24,6 +26,15 @@ export interface ArrangeState {
   /** Bumped on every draft change: the Station lays out afresh (no stale divider sizes). */
   version: number;
   carry: ArrangeCarry | null;
+  /** The window just let go, and where (Station coordinates): its colour spreads from there. */
+  landed: { window: LayoutWindow; x: number; y: number } | null;
+  /**
+   * A quick move (owner, 2026-12-11): a window carried by its grip or its
+   * button in the bar, outside Arrange. The Station shows the same card board
+   * for the length of the carry (the live windows stay mounted under it); the
+   * drop is saved at once. 'leaving': the board fades to the real windows.
+   */
+  quick: false | 'carrying' | 'leaving';
 }
 
-export const useArrange = create<ArrangeState>(() => ({ active: false, draft: null, before: null, version: 0, carry: null }));
+export const useArrange = create<ArrangeState>(() => ({ active: false, draft: null, before: null, version: 0, carry: null, landed: null, quick: false }));

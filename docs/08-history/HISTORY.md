@@ -4349,3 +4349,22 @@ Typecheck clean; all tests pass. Owed: the guided tour for the maker.
 - Checked in the browser preview: Tonal 1440 × 900 (empty, carry, frozen glide, drop, preset, Done, Calendar first, Cancel, miss), Pro 1280 × 800.
 
 Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
+
+---
+
+## [2026-12-11] — Arrange rebuilt on how docking tools work
+
+**Type:** Redesign (owner: the drag "is so slow … not even following my cursor"; dropping the first window "takes all the place"; two windows one above the other made the preview flicker; the bottom bar was not noticed; the highlight overlapped the cards; wanted a coloured circle with the window's icon and a filling colour on landing)
+**PRs/Commits:** `feat/clock-plan-views` (issue #343)
+**Files changed:** `Station/arrange/{ArrangeLayer,carry,boardGeometry}.ts(x)`, `Station/SplitStationLayout.tsx`, `store/arrangeState.ts`, `styles/arrange.css`, `tests/unit/renderer/layoutMakerBoard.test.ts`
+
+**Summary:**
+- The lag: the carried thing was a clone of the bar button and kept its 140 ms transform transition, so every move restarted an ease. The carried thing is now a fresh circle in the window's colour with its icon, moved in the pointer event itself (no transition, no frame of delay; checked: on the pointer to the pixel).
+- While arranging the Station shows light cards (icon and name), never the live windows, so a drop no longer re-mounts every window.
+- The board makes room live where the window would land (the other cards glide aside, nothing overlaps); the place fills with the window's colour from the middle out, a fresh fill for each place; a drop settles the colour into the card. Each window has the colour its header dot already uses, in the theme.
+- No flicker: places are measured once on the board as it was (five per card: the four edges add a place, the middle takes it; edges the rules refuse fall back to the middle); drops that make the same layout share one key; the place under the pointer is held until the pointer is 10 px into another one; the gaps between cards keep what you had. A test sweeps the owner's case and counts the changes.
+- The first window shares the Station with an empty "next window here" place (only while one window is placed).
+- Drag a card up out of the Station, or press its ×, to send it back to the bar.
+- The bottom bar is filled with the theme's accent; Done is the dark button in it.
+
+Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.

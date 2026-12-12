@@ -447,7 +447,6 @@ export const TOURS: readonly Tour[] = [
       { say: "A done card stays on the board until tomorrow morning, so you can see your day. Want it gone now? Press \"Archive\". It leaves the board and the done list, and Analytics keeps it.", target: '[data-testid="done-card-archive"]', badge: 'PRESS', text: 'A done card stays on the board **until tomorrow morning**, so you see your day. Want it gone now? Press **Archive**: it leaves the board and **Done today**, and Analytics keeps it.', waitFor: { board: archived }, hint: 'Waiting for Archive… (or Skip)' },
       { onlyIn: 'advanced', say: "When done cards leave is up to you. Settings, then Finished cards: overnight, after an hour, or keep them.", press: GEAR, target: '[data-testid="settings-finished"]', badge: 'WHEN THEY GO', text: 'When done cards leave is up to you: **Settings → Finished cards** — overnight, after an hour, or keep them.' },
       { say: "Away for a day or more? \"Welcome back\" opens with the plans you missed. Tick what you did, and it counts on its own day. Then move the rest, or choose \"Won't do\". Close moves nothing.", text: "Away for a day or more? **Welcome back** opens with the plans you missed. **Tick** what you did (it counts on its own day), then **Move** or **Won't do** the rest. **Close** moves nothing." },
-      { onlyIn: 'advanced', say: "One more thing. You can keep separate boards, one for each part of your life. Every board has its own plans, calendar, habits and timer. Open this to see them.", target: '[data-testid="topbar-canvas-switcher"]', badge: 'BOARDS', text: "One more: you can keep **separate boards**, one for each part of your life. Every board has its own **plans, Calendar, habits and timer**. Open this to see them." },
       { say: "That's how your days stay true. Done on its day, won't do, and archive. Every tour is in my menu.", target: ORB, badge: 'ASK ME', text: "That's how your days stay true: **done on its day**, **won't do**, **archive**. Every tour is in my menu." },
     ],
   },
@@ -524,22 +523,23 @@ export const TOURS: readonly Tour[] = [
       { say: "That's the board! Ask me to show something, add a note, or tidy up. I can change it for you.", target: ORB, badge: 'ASK ME', text: 'That’s the board. **Ask me** to show something, add a note or tidy up: I can change it for you.' },
     ],
   },
-  // boards.md F12 — separate boards, by opening the menu and the New board form.
-  // Advanced only: in Easy the menu appears once a second board exists.
+  // boards.md (Decision 74) — one plan, many boards: the menu, New board, and
+  // a card on several boards. New lines: the voice waits for the owner's check.
   {
     id: 'boards',
     onlyIn: 'advanced',
-    title: 'Separate boards',
-    summary: 'One board per project, each with its own plans, habits and time',
+    voicePending: true,
+    title: 'Boards',
+    summary: 'One plan for your day, a board for each course or project',
     steps: [
-      { say: "Up here is the name of your board. A board is a whole space of its own, with its own to-dos, habits, calendar, timer history and analytics. Nothing is shared between boards.", target: BOARDS, badge: 'YOUR BOARD', text: 'Up here is the name of your **board**. A board is a whole space of its own: its own **todos, habits, calendar, timer history and analytics**. Nothing is shared between boards.' },
+      { say: "Up here is the name of your board. Your plan is the same on every board: to-dos, habits, calendar, timer and analytics. A board holds what you put on it: cards, notes and drawings.", target: BOARDS, badge: 'YOUR BOARD', text: 'Up here is the name of your **board**. Your **plan** is the same on every board: todos, habits, calendar, timer and analytics. A board holds **what you put on it**: cards, notes and drawings.' },
       { say: "Press the name to open your boards.", target: BOARDS, badge: 'PRESS', text: 'Press the **name** to open your boards.', waitFor: { click: BOARDS }, hint: 'Waiting for a press on the name…' },
-      { say: "Every line is one board, with how many plans and habits it holds. The tick marks the one you're in. Press another one, and the whole app moves there.", target: '[data-testid="board-menu"]', badge: 'YOUR BOARDS', text: 'Every line is one board, with how many **plans and habits** it holds. The **tick** marks the one you are in. Press another and the whole app moves there.' },
-      { say: "The two small buttons on a line rename a board, or delete it. The board you're in can't be deleted, and neither can your last one.", target: '[data-testid="board-menu"]', badge: 'RENAME · DELETE', text: 'The two small buttons on a line **rename** a board or **delete** it. The board you are in cannot be deleted, and neither can your last one.' },
+      { say: "Every line is one board, with what's on it. The tick marks the one you're in. Press another one, and you're there at once.", target: '[data-testid="board-menu"]', badge: 'YOUR BOARDS', text: 'Every line is one board, with **what is on it**. The **tick** marks the one you are in. Press another and you are there at once.' },
+      { say: "The two small buttons on a line rename a board, or delete it. Deleting a board takes its notes and drawings with it. Your tasks stay.", target: '[data-testid="board-menu"]', badge: 'RENAME · DELETE', text: 'The two small buttons on a line **rename** a board or **delete** it. Deleting takes its **notes and drawings**; your **tasks stay**.' },
       { say: "Now press \"New board\".", target: '[data-testid="board-new"]', badge: 'PRESS', text: 'Now press **New board**.', waitFor: { click: '[data-testid="board-new"]' }, hint: 'Waiting for New board…' },
-      { say: "Give it a name, then choose. \"Start empty\" gives you a clean space. \"Copy my habits\" brings your habits along, starting from zero. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.", target: '[data-testid="board-new-form"]', badge: 'TWO WAYS', text: 'Name it, then choose: **Start empty**, or **Copy my habits** (the same habits, starting from zero). Creating it takes you straight there and ends this tour. Or press **Next** to keep looking.' },
-      { say: "One timer runs at a time. If it's still running in another board, a note appears up here, and one press takes you back to it. Reminders reach you from every board, with the board's name.", target: BOARDS, badge: 'ONE TIMER', text: '**One timer at a time.** If it is still running in another board, a note appears up here; one press takes you back. **Reminders** reach you from every board, with the board’s name.' },
-      { say: "That's boards! One per project, or one for work and one for home. You can also ask me to make one.", target: ORB, badge: 'ASK ME', text: 'That’s boards: one per project, or one for work and one for home. You can also **ask me** to make one.' },
+      { say: "Give it a name. It starts with no cards or notes, and your plan is already there. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.", target: '[data-testid="board-new-form"]', badge: 'NAME IT', text: 'Give it a **name**. It starts with no cards or notes, and your **plan is already there**. Creating it takes you straight there and ends this tour. Or press **Next** to keep looking.' },
+      { say: "A card can be on more than one board. Right-click a task card, then Boards, to show it on another board too. Each board has its own spot for it, and its own wires.", target: BOARDS, badge: 'ONE CARD, MORE BOARDS', text: 'A card can be on **more than one board**. Right-click a task card, then **Boards**, to show it on another board too. Each board has **its own spot** for it, and its own wires.' },
+      { say: "That's boards! One per course or project, and one plan for your whole day. You can also ask me to make one.", target: ORB, badge: 'ASK ME', text: 'That’s boards: one per **course or project**, and **one plan** for your whole day. You can also **ask me** to make one.' },
     ],
   },
   // Decision 51 — your own KRNL0 server: saved here, synced, on your phone.

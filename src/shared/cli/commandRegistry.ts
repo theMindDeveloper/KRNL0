@@ -192,6 +192,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'remove', usage: 'edge remove <ref>', summary: 'Remove an edge (ref accepts id-prefix)' },
       { name: 'enable', usage: 'edge enable <ref>', summary: 'Enable a disabled edge' },
       { name: 'disable', usage: 'edge disable <ref>', summary: 'Disable an edge without removing it' },
+      { name: 'label', usage: 'edge label <ref> [name]', summary: 'Name a connection (shown on the wire); no name clears it' },
       { name: 'list', usage: 'edge list [--json]', summary: 'List all edges' },
     ],
   },
@@ -208,16 +209,24 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'board',
-    summary: 'The open board, and your separate boards (each has its own todos, habits, calendar, timer history, analytics and notes)',
+    summary: 'Your boards: one plan (todos, habits, calendar, timer, analytics) on every board; each board holds its own cards, notes and drawings',
     subcommands: [
       { name: 'show', usage: 'board show [--json]', summary: 'Print board: --json emits bare JSON; default is a human summary' },
       { name: 'summary', usage: 'board summary [--json]', summary: 'One-line counts of nodes + edges' },
       { name: 'stats', usage: 'board stats [--json]', summary: 'Per-kind node counts + per-event edge counts' },
-      { name: 'list', usage: 'board list [--json]', summary: 'List your boards (* = the open one) with their open plans and habits' },
-      { name: 'new', usage: 'board new <name> [--copy-habits]', summary: 'Create a separate board: empty, or with the habits of the open board (their history starts at zero)' },
-      { name: 'switch', usage: 'board switch <id|name>', summary: 'Open a board (the window reloads onto it)' },
+      { name: 'list', usage: 'board list [--json]', summary: 'List your boards (* = the open one) with their cards and other items' },
+      { name: 'new', usage: 'board new <name>', summary: 'Create a board and open it (the plan is shared; the board starts with no cards or notes)' },
+      { name: 'switch', usage: 'board switch <id|name>', summary: 'Open a board' },
       { name: 'rename', usage: 'board rename <id|name> <new name>', summary: 'Rename a board' },
-      { name: 'delete', usage: 'board delete <id|name>', summary: 'Delete a board (not the open one, not the last one); its files are kept in boards/.deleted' },
+      { name: 'delete', usage: 'board delete <id|name>', summary: 'Delete a board with its notes, drawings and wires (tasks and habits stay; not the last board)' },
+    ],
+  },
+  {
+    group: 'card',
+    summary: 'A task or habit card on several boards (each board has its own spot for it)',
+    subcommands: [
+      { name: 'show', usage: 'card show <task|habit> [board]', summary: 'Show the card on a board too (default: the open board)' },
+      { name: 'hide', usage: 'card hide <task|habit> [board]', summary: 'Take the card off a board; it stays on its other boards' },
     ],
   },
   {
@@ -243,7 +252,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'canvas',
-    summary: 'The drawing areas inside the open board (kept for older boards; the app uses separate boards, see `board list`)',
+    summary: 'The boards, by their storage name (same as `board …`; kept for scripts)',
     subcommands: [
       { name: 'list', usage: 'canvas list [--json]', summary: 'List canvases (* = active) with free-node counts' },
       { name: 'add', usage: 'canvas add <name>', summary: 'Create a canvas and switch to it' },

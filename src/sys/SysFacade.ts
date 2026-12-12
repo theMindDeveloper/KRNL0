@@ -35,7 +35,7 @@ import * as viewsCmd from './commands/views';
 import { textAdd, textSet, textResize, textLook } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
 import { canvasList, canvasAdd, canvasSwitch, canvasRename, canvasDelete } from './commands/canvas';
-import { boardList, boardNew, boardSwitch, boardRename, boardDelete } from './commands/boards';
+import { boardList, boardNew, boardSwitch, boardRename, boardDelete, cardShow, cardHide } from './commands/boards';
 import { mediaAdd, mediaList, mediaResize, mediaPage } from './commands/media';
 import { pomoStart, pomoStop, pomoStatus, pomoBreak, pomoExtend, pomoConfig, pomoPause, pomoResume, pomoDiscard, pomoTag, pomoRetag, pomoDeleteSegmentCmd, pomoSegments, pomoEditSegmentCmd, pomoAddSegmentCmd, pomoRenameNameCmd } from './commands/pomo';
 import {
@@ -421,6 +421,7 @@ export class SysFacade {
         case 'remove':  return edgeCmd.edgeRemove(eCtx, command.id);
         case 'enable':  return edgeCmd.edgeEnable(eCtx, command.id, true);
         case 'disable': return edgeCmd.edgeEnable(eCtx, command.id, false);
+        case 'label':   return edgeCmd.edgeLabel(eCtx, command.id, command.label);
       }
     }
 
@@ -1112,14 +1113,18 @@ export class SysFacade {
       }
     }
 
-    if (command.kind === 'boards') {
+    // Decision 74 — the boards of the one plan, and cards on several boards.
+    if (command.kind === 'boards' || command.kind === 'card') {
       const bsCtx = {
-        boardDir: dirname(this.deps.boardPath),
-        ...(this.deps.onBoardSwitch ? { onBoardSwitch: this.deps.onBoardSwitch } : {}),
+        boardPath: this.deps.boardPath,
+        ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}),
       };
+      if (command.kind === 'card') {
+        return command.sub === 'show' ? cardShow(bsCtx, command.ref, command.board) : cardHide(bsCtx, command.ref, command.board);
+      }
       switch (command.sub) {
         case 'list':   return boardList(bsCtx, command.json);
-        case 'new':    return boardNew(bsCtx, command.name, command.copyHabits);
+        case 'new':    return boardNew(bsCtx, command.name);
         case 'switch': return boardSwitch(bsCtx, command.ref);
         case 'rename': return boardRename(bsCtx, command.ref, command.name);
         case 'delete': return boardDelete(bsCtx, command.ref);

@@ -61,6 +61,8 @@ export async function edgeAdd(
     from: { nodeId: fromR.id, event: fromEp.name },
     to: { nodeId: toR.id, command: toEp.name },
     enabled: true,
+    // Drawn on the open board (Decision 74).
+    ...(typeof board['activeCanvasId'] === 'string' ? { canvasId: board['activeCanvasId'] } : {}),
   };
   board.edges = [...board.edges, edge];
   saveBoard(ctx, board);
@@ -114,5 +116,26 @@ export async function edgeEnable(
     ok: true,
     message: `${enabled ? 'Enabled' : 'Disabled'} edge ${r.id.slice(0, 13)}….`,
     data: { id: r.id, enabled },
+  };
+}
+
+/** Name a connection (the text shown on the wire); empty text removes the name. */
+export async function edgeLabel(ctx: EdgeCtx, ref: string | undefined, label: string): Promise<SysResult> {
+  if (!ref) return { ok: false, message: 'edge label requires an <id> and the name (no name clears it)' };
+  const board = loadBoard(ctx);
+  const r = resolveEdgeRef(board, ref);
+  if (!r.ok) return { ok: false, message: resolutionError('edge', ref, r) };
+  const idx = board.edges.findIndex((e) => e.id === r.id);
+  if (idx === -1) return { ok: false, message: `edge "${r.id}" not found.` };
+  const e = board.edges[idx]!;
+  const name = label.trim().slice(0, 80);
+  const args: Record<string, unknown> = { ...(e.args ?? {}) };
+  if (name) args['label'] = name; else delete args['label'];
+  board.edges[idx] = { ...e, args };
+  saveBoard(ctx, board);
+  return {
+    ok: true,
+    message: name ? `Named edge ${r.id.slice(0, 13)}… "${name}".` : `Removed the name of edge ${r.id.slice(0, 13)}….`,
+    data: { id: r.id, label: name || null },
   };
 }

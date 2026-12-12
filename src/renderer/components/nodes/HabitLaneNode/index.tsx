@@ -17,6 +17,7 @@
 // shows the next date it happens; Skip skips that one, Show finds it on the
 // Calendar; while it happens, how much is left.
 
+import { cardBoardRows } from '../../Canvas/cardBoards';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import type { NodeProps } from '../types';
@@ -179,6 +180,7 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
         if (next) void saveBoard(next);
       }}
       onClose={() => setMenuOpen(null)}
+      extraItems={cardBoardRows(node.id).map((r) => ({ label: r.label, onClick: () => { r.onSelect(); setMenuOpen(null); }, testId: r.testId, icon: r.kind === 'show' ? 'plus' as const : 'hide' as const, ...(r.hint ? { hint: r.hint } : {}) }))}
     />
   );
 

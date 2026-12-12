@@ -289,9 +289,9 @@ describe('Task arcs reflect past / future state', () => {
       const arcs = getTaskArcPaths();
     expect(arcs.length).toBeGreaterThan(0);
     
-      // Ended plan arcs fade to 40% of the normal 0.7.
+      // Ended plan arcs fade to 40% of the solid colour.
       const opacities = arcs.map((a) => parseFloat(a.getAttribute('opacity') ?? '1'));
-      for (const o of opacities) expect(o).toBeCloseTo(0.28, 5);
+      for (const o of opacities) expect(o).toBeCloseTo(0.4, 5);
     } finally {
       vi.useRealTimers();
     }
@@ -302,11 +302,20 @@ describe('Task arcs reflect past / future state', () => {
 
 describe('Header', () => {
   it('the Big Clock is a quiet icon beside the views, not a third view (Decision 58)', () => {
-    seedBoard([]);
+    // A plan due that day makes the list under the dial, so there is something to hide.
+    seedBoard([{ ...makeTodoNode('todo-1'), state: { items: [{ id: 'due-1', text: 'Essay', dueOn: ANCHOR_DATE }] } }]);
     renderClockNode(makeClockState());
     const btn = screen.getByTestId('clock-dial-only');
     expect(btn.getAttribute('aria-label')).toMatch(/Big clock/);
     expect(btn.closest('[data-testid="clock-view-switch"]')).toBeNull();
+  });
+
+  it('shows no Big Clock key when the day has nothing for it to hide (owner, 2026-12-11)', () => {
+    seedBoard([]);
+    renderClockNode(makeClockState({ dialOnly: true }));
+    expect(screen.queryByTestId('clock-dial-only')).toBeNull();
+    // Off with nothing to hide: the header keeps the date.
+    expect(screen.getByTestId('clock-day-bar')).toBeTruthy();
   });
 
   it('is named Clock, like its toggle in the top bar (window-frame.md)', () => {
@@ -348,8 +357,8 @@ describe('Removed elements are absent', () => {
     // Owner, 2026-12-11: no separate Today key; the date label brings you back,
     // and morning / afternoon is chosen on the dial.
     expect(document.querySelector('[data-testid="clock-day-today"]')).toBeNull();
-    expect(document.querySelector('[data-testid="clock-window-am"]')).not.toBeNull();
-    expect(document.querySelector('[data-testid="clock-window-pm"]')).not.toBeNull();
+    // One small AM/PM label on the dial; a click switches halves.
+    expect(document.querySelector('[data-testid="clock-window-toggle"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="clock-day-label"]')).not.toBeNull();
     // No competing in-clock date picker — the calendar node is the picker.
     expect(document.querySelector('[data-testid="clock-day-input"]')).toBeNull();

@@ -4013,3 +4013,18 @@ body { counter-reset: krnl-mother; }
 .station-splitter[data-split-dir="column"]::after { left: 50%; right: auto; top: 3px; height: 4px; width: 40px; transform: translateX(-50%); border-radius: 2px; }
 .station-splitter::after { background: color-mix(in srgb, var(--ink) 30%, transparent); }
 .station-splitter[data-separator="active"]::after { background: var(--acid-ink, var(--acid)); }
+
+
+/* The time picker's columns (TimeField.tsx). No scroll bar: a column of
+   numbers is plainly a thing that scrolls. It scrolls freely (no snapping). */
+.tf-wheel-wrap { position: relative; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.tf-wheel {
+  scrollbar-width: none; box-sizing: border-box; overscroll-behavior: contain;
+}
+.tf-wheel::-webkit-scrollbar { display: none; }
+.tf-wheel__item { margin: 0 4px; transition: background 70ms; }
+.tf-wheel__item:active { background: color-mix(in srgb, var(--ink) 16%, transparent) !important; }
+.tf-wheel__item:not([data-on]):hover { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+/* The drum effect is set per number in TimeField.tsx (it knows when the list is
+   at its start or end, which CSS alone cannot). */
+.tf-wheel { padding-block: 6px; }

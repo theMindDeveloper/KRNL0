@@ -21,7 +21,7 @@ import type { NodeKind, Node } from '../../../shared/types/node';
 import { useEasyMode } from '../../store/uiMode';
 import { changeSplit, showWindowFitting, useSplit } from '../../store/splitLayout';
 import { useArrange } from '../../store/arrangeState';
-import { startArrangeCarry } from './arrange/ArrangeLayer';
+import { justCarried, startArrangeCarry } from './arrange/ArrangeLayer';
 import type { LayoutWindow } from '../../../shared/splitLayout';
 import { contains, hideWindow, isWindow } from '../../../shared/splitLayout';
 
@@ -138,17 +138,20 @@ function ToolbarBtn({
   window?: LayoutWindow;
 }) {
   const arranging = useArrange((s) => s.active);
-  const carryable = arranging && !!win;
+  // A window's button can always be carried into My layout (owner, 2026-12-11):
+  // drop it where you want it, no Arrange needed. A click still shows / hides.
+  const carryable = !!win;
   return (
     <button
       type="button"
-      className={`krnl-panel-toggle${carryable ? ' is-arrangeable' : ''}`}
-      title={carryable ? (active ? `${label}: drag it to move, click to take it out` : `Drag ${label} down into the Station`) : `${active ? 'Hide' : 'Show'} ${label}`}
+      className={`krnl-panel-toggle${arranging && carryable ? ' is-arrangeable' : ''}`}
+      title={arranging && carryable ? (active ? `${label}: drag it to move, click to take it out` : `Drag ${label} down into the Station`) : carryable ? `${active ? 'Hide' : 'Show'} ${label}, or drag it to where you want it` : `${active ? 'Hide' : 'Show'} ${label}`}
       aria-pressed={active}
       data-window={win}
       // Arranging: a press that moves 4 px carries the window; a click still shows / hides it.
-      onPointerDown={carryable ? (e) => startArrangeCarry(e, win!, onClick) : undefined}
-      onClick={carryable ? undefined : onClick}
+      onPointerDown={carryable ? (e) => startArrangeCarry(e, win!) : undefined}
+      // A click (mouse, Enter, a screen reader) shows / hides; not the one that ends a drag.
+      onClick={() => { if (!justCarried()) onClick(); }}
       style={{
         display: 'flex',
         alignItems: 'center',

@@ -1,5 +1,7 @@
 /**
- * Separate boards (Decision 49, docs/06-requirements/boards.md).
+ * The storage of separate boards (Decision 49). Decision 74 merges them into
+ * one plan on start (boardsMerge.test.ts); these primitives still make the
+ * fixtures for that, and keep older folders readable.
  * Storage: the open board keeps board.json and timelog/ where they always
  * were; every other board is parked in boards/<id>/ and swapped in on switch.
  */
@@ -170,7 +172,9 @@ describe('F5 / F6 — rename and delete', () => {
   });
 });
 
-describe('F8 — canvases become boards, once', () => {
+// Decision 74 supersedes F8: boards are the canvases of the one board.json,
+// so a file with several canvases is never split into separate boards again.
+describe('Decision 74 — several canvases stay one plan', () => {
   function threeCanvases(): Raw {
     const b = seeded();
     b.canvases = [{ id: 'canvas-main', name: 'Main' }, { id: 'c-research', name: 'Research' }, { id: 'c-ideas', name: 'Ideas' }];
@@ -188,60 +192,14 @@ describe('F8 — canvases become boards, once', () => {
     return b;
   }
 
-  it('the first canvas keeps every plan and habit; the others keep their own notes and start with empty lists', () => {
-    write(threeCanvases());
-    const index = readBoardsIndex(dir);
-    expect(index.boards.map((b) => b.name)).toEqual(['Main', 'Research', 'Ideas']);
-    expect(index.activeId).toBe('canvas-main');
-    expect(index.notice).toEqual({ kept: 'Main', others: ['Research', 'Ideas'] });
-
-    const main = read();
-    expect(main.canvases).toEqual([{ id: 'canvas-main', name: 'Main' }]);
-    expect((mother(main, 'todo').state as { items: unknown[] }).items).toHaveLength(3);
-    expect((mother(main, 'habit').state as { habits: unknown[] }).habits).toHaveLength(2);
-    expect(main.nodes.map((n) => n.id)).toContain('note-main');
-    expect(main.nodes.map((n) => n.id)).not.toContain('note-r1');
-    expect(main.edges.map((e) => e.id)).toEqual([]);
-    expect((main.drawings as Array<{ id: string }>).map((s) => s.id)).toEqual(['s-main']);
-
-    const research = read(join(dir, 'boards', 'c-research', 'board.json'));
-    expect(research.nodes.filter((n) => n.kind === 'text').map((n) => n.id)).toEqual(['note-r1', 'note-r2']);
-    expect(research.edges.map((e) => e.id)).toEqual(['e-rr']);
-    expect((research.drawings as Array<{ id: string }>).map((s) => s.id)).toEqual(['s-r']);
-    expect((mother(research, 'todo').state as { items?: unknown[] }).items ?? []).toHaveLength(0);
-    expect(research.nodes.filter((n) => n.isMother === true).length).toBe(main.nodes.filter((n) => n.isMother === true).length);
-
-    const ideas = read(join(dir, 'boards', 'c-ideas', 'board.json'));
-    expect(ideas.nodes.filter((n) => n.kind === 'text').map((n) => n.id)).toEqual(['note-i1']);
-  });
-
-  it('keeps a copy of the board as it was, and runs only once', () => {
+  it('the list has the one entry, and board.json is left as it is', () => {
     const before = threeCanvases();
     write(before);
-    readBoardsIndex(dir);
-    const copy = readdirSync(dir).find((n) => n.startsWith('board.json.before-boards-'));
-    expect(copy).toBeTruthy();
-    expect(read(join(dir, copy!))).toEqual(before);
-    const after = read();
-    readBoardsIndex(dir);
-    expect(read()).toEqual(after);
-    expect(readdirSync(dir).filter((n) => n.startsWith('board.json.before-boards-'))).toHaveLength(1);
-  });
-
-  it('the notice is shown until it is acknowledged', () => {
-    write(threeCanvases());
-    expect(listBoards(dir).notice).not.toBeNull();
-    ackBoardsNotice(dir);
-    expect(listBoards(dir).notice).toBeNull();
-  });
-
-  it('a moved board opens: switching to it gives a board with every window', () => {
-    write(threeCanvases());
-    readBoardsIndex(dir);
-    expect(switchBoard(dir, 'Research')).toMatchObject({ id: 'c-research' });
-    const now = read();
-    for (const kind of ['pomo', 'todo', 'habit']) expect(mother(now, kind)).toBeTruthy();
-    expect(now.nodes.map((n) => n.id)).toContain('note-r1');
+    const index = readBoardsIndex(dir);
+    expect(index.boards).toEqual([{ id: 'canvas-main', name: 'Main' }]);
+    expect(index.notice ?? null).toBeNull();
+    expect(existsSync(join(dir, 'boards'))).toBe(false);
+    expect(read()).toEqual(before);
   });
 });
 
@@ -317,21 +275,6 @@ describe('F2 — copied habits start today', () => {
 });
 
 describe('second review: nothing is misplaced, nothing is left without a copy', () => {
-  it('content with no canvas stamp goes with the canvas that was open, not the first', () => {
-    const b = seeded();
-    b.canvases = [{ id: 'canvas-main', name: 'Main' }, { id: 'c-research', name: 'Research' }];
-    b.activeCanvasId = 'c-research';
-    b.nodes.push({ id: 'note-loose', kind: 'text', position: { x: 1, y: 1 }, state: { text: 'pushed by the CLI' } });
-    b.drawings = [{ id: 's-loose' }];
-    write(b);
-    readBoardsIndex(dir);
-    const research = read(join(dir, 'boards', 'c-research', 'board.json'));
-    expect(research.nodes.map((n) => n.id)).toContain('note-loose');
-    expect((research.drawings as Array<{ id: string }>).map((s) => s.id)).toEqual(['s-loose']);
-    expect(read().nodes.map((n) => n.id)).not.toContain('note-loose');
-    expect(read().drawings).toEqual([]);
-  });
-
   it('a copied habit is a new habit, with its own id', () => {
     write(seeded());
     const id = (createBoard(dir, 'Uni', { copyHabits: true }) as { id: string }).id;

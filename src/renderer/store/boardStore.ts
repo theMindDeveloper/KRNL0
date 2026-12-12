@@ -13,8 +13,13 @@ import { recordCompletion as recordCompletionLedger, clearCompletion as clearCom
 import { withoutTimeLog } from './timeLogPause';
 import {
   activeCanvasOf,
-  isSharedNode,
+  isEverywhere,
   isStrokeOnCanvas,
+  nodesOn,
+  positionOn,
+  withPositionOn,
+  showCardOn as showCardOnIn,
+  hideCardFrom as hideCardFromIn,
   newCanvasId,
   addCanvas as addCanvasTo,
   renameCanvas as renameCanvasIn,
@@ -117,6 +122,8 @@ interface BoardStore {
   removeNode: (id: string) => void;
   addEdge: (edge: Edge) => void;
   removeEdge: (id: string) => void;
+  /** The name shown on a connection (`args.label`); empty text removes it. */
+  setEdgeLabel: (id: string, label: string) => void;
   swapMotherSlots: (idA: string, idB: string) => void;
   /** Decision 60 — resize a window on the Free canvas (the Calendar); the row makes room. */
   resizeMother: (id: string, width: number, height: number, opts?: { skipHistory?: boolean }) => void;
@@ -168,6 +175,10 @@ interface BoardStore {
   renameCanvas: (id: string, name: string) => void;
   deleteCanvas: (id: string) => boolean;
   switchCanvas: (id: string) => void;
+  /** Decision 74 — show a card on another board too, at `pos` (flow coords there). */
+  showCardOn: (nodeId: string, canvasId: string, pos: { x: number; y: number }) => void;
+  /** Decision 74 — take a card off a board; false when it is on that board only. */
+  hideCardFrom: (nodeId: string, canvasId: string) => boolean;
 }
 
 const HISTORY_CAP = 50;
@@ -255,21 +266,30 @@ export const useBoardStore = create<BoardStore>((set) => ({
       const existing = s.board.nodes.find((n) => n.id === id);
       // No-op guard: a click without an actual drag can emit a position commit
       // whose value equals the existing position. Don't waste a history slot.
+      // A position is the node's spot on the open board (Decision 74: a card
+      // shown on several boards has a spot on each).
+      const active = activeCanvasOf(s.board);
+      const here = existing ? positionOn(existing, active) : null;
       if (
-        existing &&
+        here &&
         patch.position !== undefined &&
         Object.keys(patch).length === 1 &&
-        existing.position.x === patch.position.x &&
-        existing.position.y === patch.position.y
+        here.x === patch.position.x &&
+        here.y === patch.position.y
       ) {
         return s;
       }
       const historyPatch = opts?.skipHistory ? {} : pushHistory(s);
+      const apply = (n: Node): Node => {
+        const { position, ...rest } = patch;
+        const merged = { ...n, ...rest };
+        return position ? withPositionOn(merged, active, position) : merged;
+      };
       return {
         ...historyPatch,
         board: {
           ...s.board,
-          nodes: s.board.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+          nodes: s.board.nodes.map((n) => (n.id === id ? apply(n) : n)),
         },
       };
     }),
@@ -279,8 +299,11 @@ export const useBoardStore = create<BoardStore>((set) => ({
   addNode: (node, opts) =>
     set((s) => {
       if (!s.board) return s;
-      const onCanvas = isSharedNode(node) ? node : { ...node, canvasId: activeCanvasOf(s.board) };
-      const placed = opts?.clear ? placeClear(s.board.nodes, onCanvas, isStationHidden as (n: PlaceNode) => boolean) : onCanvas;
+      // A new card's home is the open board (Decision 74); a copied card
+      // brings no spots on other boards.
+      const { shownOn: _drop, ...fresh } = node; void _drop;
+      const onCanvas = isEverywhere(node) ? node : { ...fresh, canvasId: activeCanvasOf(s.board) };
+      const placed = opts?.clear ? placeClear(nodesOn(s.board.nodes, activeCanvasOf(s.board)), onCanvas, isStationHidden as (n: PlaceNode) => boolean) : onCanvas;
       return {
         ...pushHistory(s),
         board: { ...s.board, nodes: [...s.board.nodes, placed] },
@@ -309,12 +332,29 @@ export const useBoardStore = create<BoardStore>((set) => ({
       };
     }),
 
+  // A wire belongs to the board it is drawn on (Decision 74).
   addEdge: (edge) =>
     set((s) => {
       if (!s.board) return s;
       return {
         ...pushHistory(s),
-        board: { ...s.board, edges: [...s.board.edges, edge] },
+        board: { ...s.board, edges: [...s.board.edges, { ...edge, canvasId: edge.canvasId ?? activeCanvasOf(s.board) }] },
+      };
+    }),
+
+  setEdgeLabel: (id, label) =>
+    set((s) => {
+      if (!s.board) return s;
+      const name = label.trim().slice(0, 80);
+      const edge = s.board.edges.find((e) => e.id === id);
+      if (!edge) return s;
+      const had = typeof edge.args?.['label'] === 'string' ? (edge.args['label'] as string) : '';
+      if (had === name) return s;
+      const args: Record<string, unknown> = { ...(edge.args ?? {}) };
+      if (name) args['label'] = name; else delete args['label'];
+      return {
+        ...pushHistory(s),
+        board: { ...s.board, edges: s.board.edges.map((e) => (e.id === id ? { ...e, args } : e)) },
       };
     }),
 
@@ -574,7 +614,8 @@ export const useBoardStore = create<BoardStore>((set) => ({
     set((s) => {
       if (!s.board || moves.length === 0) return s;
       const by = new Map(moves.map((m) => [m.id, m]));
-      const board = { ...s.board, nodes: s.board.nodes.map((n) => { const m = by.get(n.id); return m ? { ...n, position: { x: m.x, y: m.y } } : n; }) };
+      const active = activeCanvasOf(s.board);
+      const board = { ...s.board, nodes: s.board.nodes.map((n) => { const m = by.get(n.id); return m ? withPositionOn(n, active, m) : n; }) };
       void saveBoard(board);
       return { ...pushHistory(s), board };
     }),
@@ -636,6 +677,25 @@ export const useBoardStore = create<BoardStore>((set) => ({
     const board = deleteCanvasFrom(s.board, id);
     if (!board) return false;
     useBoardStore.setState({ ...pushHistory(s), board, selectedNodeId: null });
+    void saveBoard(board);
+    return true;
+  },
+
+  showCardOn: (nodeId, canvasId, pos) => {
+    const s = useBoardStore.getState();
+    if (!s.board) return;
+    const board = showCardOnIn(s.board, nodeId, canvasId, pos);
+    if (board === s.board) return;
+    useBoardStore.setState({ ...pushHistory(s), board });
+    void saveBoard(board);
+  },
+
+  hideCardFrom: (nodeId, canvasId) => {
+    const s = useBoardStore.getState();
+    if (!s.board) return false;
+    const board = hideCardFromIn(s.board, nodeId, canvasId);
+    if (!board) return false;
+    useBoardStore.setState({ ...pushHistory(s), board, selectedNodeId: s.selectedNodeId === nodeId ? null : s.selectedNodeId });
     void saveBoard(board);
     return true;
   },
@@ -750,7 +810,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
         id: newNodeId,
         kind: 'todo.task',
         // Bug 2: position parallel to source (Y offset), not inserted in the chain
-        position: { x: sourceNode.position.x, y: sourceNode.position.y + 240 },
+        position: { x: positionOn(sourceNode, activeCanvasOf(s.board)).x, y: positionOn(sourceNode, activeCanvasOf(s.board)).y + 240 },
         isMother: false,
         state: newTaskState,
         config: { showDuration: true },
@@ -842,7 +902,8 @@ export const useBoardStore = create<BoardStore>((set) => ({
           ...s.board,
           nodes: finalNodes,
           // Additive: keep all existing edges, append the new fork edges
-          edges: [...s.board.edges, ...newEdges],
+          // (drawn on the open board, Decision 74).
+          edges: [...s.board.edges, ...newEdges.map((e) => ({ ...e, canvasId: e.canvasId ?? activeCanvasOf(s.board!) }))],
         },
       };
     });

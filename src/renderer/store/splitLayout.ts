@@ -99,6 +99,23 @@ export function changeSplit(fn: (l: SplitLayout) => SplitLayout, opts?: { force?
   return true;
 }
 
+/** The layout as drawn now (a quick move starts from it). */
+export function liveLayout(): SplitLayout | null {
+  const board = useBoardStore.getState().board;
+  if (!board) return null;
+  const l = splitOf(board);
+  return { ...l, tree: drawnTree(l) };
+}
+
+/**
+ * A quick move's drop (already checked by its gate): saved at once, one undo
+ * step, with the sizes as drawn. The other windows keep theirs: moving one
+ * window never resizes a row it did not touch.
+ */
+export function commitQuickMove(next: SplitLayout): void {
+  saveSplit(next);
+}
+
 /** Would this change keep every window at its minimum (or no worse than now)? For drop previews. */
 export function changeFits(fn: (l: SplitLayout) => SplitLayout): boolean {
   const board = useBoardStore.getState().board;

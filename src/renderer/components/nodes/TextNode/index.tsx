@@ -14,6 +14,7 @@ import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import type { TextState, TextConfig } from './types';
 import { useCornerProximity } from '../../../hooks/useCornerProximity';
+import { useShiftHeld } from '../../../hooks/useShiftHeld';
 import { LookBar } from './LookBar';
 import { STICKY_COLORS, type TextLook } from './types';
 import { TEXT_EDIT_EVENT } from './editEvent';
@@ -149,6 +150,7 @@ export function TextNode({
   const showHandle = corner.near || selected === true;
   // Kept mounted for a whole resize, even when the pointer leaves the corner.
   const [resizing, setResizing] = useState(false);
+  const shiftHeld = useShiftHeld(showHandle || resizing);
 
   return (
     <div
@@ -223,6 +225,8 @@ export function TextNode({
           minHeight={80}
           maxWidth={1200}
           maxHeight={2000}
+          // Shift keeps the proportions while resizing (a square stays square).
+          keepAspectRatio={shiftHeld}
           onResizeStart={() => setResizing(true)}
           onResizeEnd={(e, params) => { setResizing(false); onResizeEnd(e, params); }}
           style={{

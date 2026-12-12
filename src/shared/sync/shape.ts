@@ -14,7 +14,7 @@ export const BOARD_DEVICE_KEYS = ['viewport', 'savedAt', 'layoutMode', 'layoutGe
  */
 export const NODE_CONFIG_DEVICE_KEYS = ['stationSlot', 'stationHidden', 'canvasSize'] as const;
 /** Keys of boards.json that belong to one device. */
-export const BOARDS_DEVICE_KEYS = ['activeId', 'recording', 'notice'] as const;
+export const BOARDS_DEVICE_KEYS = ['activeId', 'recording', 'notice', 'onePlan'] as const;
 
 export function deviceKeysOf(name: string): readonly string[] {
   if (name === 'boards') return BOARDS_DEVICE_KEYS;
