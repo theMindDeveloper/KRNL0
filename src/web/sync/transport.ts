@@ -61,6 +61,15 @@ export class WebTransport implements SyncTransport {
   setConnectionId(id: string | null): void { this.connectionId = id; }
 
   /** The server's time now, from the last Date header; NaN before any answer. */
+  /** krnl0-server S16: what the server offers (its /api/v1/health), for polling, which has no hello. */
+  private async serverFeatures(): Promise<string[]> {
+    try {
+      const r = await this.call('GET', '/api/v1/health');
+      const j = (await r.json()) as { features?: unknown };
+      return Array.isArray(j.features) ? j.features.filter((f): f is string => typeof f === 'string') : [];
+    } catch { return []; }
+  }
+
   private serverTimeNow(): number {
     return this.serverClock ? this.serverClock.serverMs + (Date.now() - this.serverClock.at) : Number.NaN;
   }
@@ -235,10 +244,10 @@ export class WebTransport implements SyncTransport {
           const docs = await this.listDocs();
           if (first) {
             first = false;
-            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now() });
+            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now(), features: await this.serverFeatures() });
           } else if (++ticks % 15 === 0) {
             // Every minute: a full catch-up (time log, pictures).
-            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now() });
+            handlers.onOpen({ connectionId: `poll-${Math.random().toString(36).slice(2, 10)}`, serverTime: this.serverTimeNow(), receivedAt: Date.now(), features: await this.serverFeatures() });
           } else {
             for (const d of docs) if (known.get(d.name) !== d.rev) handlers.onNotice({ kind: 'doc', name: d.name, rev: d.rev, deleted: !!d.deleted, by: null } as Notice);
           }
@@ -302,7 +311,7 @@ export class WebTransport implements SyncTransport {
           opened = true;
           failedOpens = 0;
           delay = 1000;
-          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now() });
+          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now(), features: Array.isArray(msg.features) ? (msg.features as unknown[]).filter((f): f is string => typeof f === 'string') : [] });
           pingTimer = setInterval(() => {
             lastPing = Date.now();
             if (sock.readyState === 1) sock.send(JSON.stringify({ type: 'ping' }));

@@ -10,6 +10,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CoachCheckView, CoachOutput, CoachRule, CoachSuggestion } from '../../../../shared/coach';
 import { steadyStretch } from '../../../../shared/health/meaning';
 import { HIcon, type HealthIconName } from './icons';
+import { IS_WEB } from '../../../platform';
+
+/** Decision 77 phase B: the website shows the coach but cannot act on an answer (a computer does): the answers say where to give them. */
+const ANSWER_ON_DESKTOP = 'Answer in the KRNL0 app on your computer.';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 /** Whole minutes, never NaN or negative (a missing value is 0). */
@@ -145,7 +149,7 @@ export function CoachBox(p: BoxProps): JSX.Element {
     ];
     acts = (
       <>
-        <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-teal)' }} disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'try', s.id]); }} onMouseDown={stop}><HIcon name="coffee" size={15} />{s.actions?.[0]?.label ?? 'Take a break'}</button>
+        {!IS_WEB && <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-teal)' }} disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'try', s.id]); }} onMouseDown={stop}><HIcon name="coffee" size={15} />{s.actions?.[0]?.label ?? 'Take a break'}</button>}
         <button type="button" className="hw-b2 hw-io nodrag" aria-label="Breathe" onClick={(e) => { stop(e); p.onBreathe(e.currentTarget.closest('.hw-cb') as HTMLElement); }} onMouseDown={stop}><HIcon name="wind" size={15} /><span className="hw-tl">Breathe</span></button>
       </>
     );
@@ -155,7 +159,8 @@ export function CoachBox(p: BoxProps): JSX.Element {
     tiers = rated
       ? [{ lead: 'Thanks', sub: 'The coach counts it when it checks its ideas.' }, { lead: 'Thanks' }]
       : [{ lead: 'How did that block go?', sub: `Your ${rb.minutes}-minute block. One tap helps the coach check its ideas.` }, { lead: 'How did that block go?', sub: 'One tap.' }, { lead: 'How did that block go?' }, { lead: 'That block?' }];
-    acts = (
+    // the small box has no room for a note: on the website it only shows the question (F16)
+    acts = IS_WEB ? null : (
       <span className="hw-rate" role="group" aria-label="How did that block go?">
         {([['hard', 'Hard', 'down'], ['ok', 'Okay', 'minus'], ['good', 'Good', 'up']] as const).map(([v, l, ic]) => (
           <button key={v} type="button" className="nodrag" data-r={v} aria-pressed={rated === v} aria-label={l} disabled={!!rated}
@@ -169,8 +174,10 @@ export function CoachBox(p: BoxProps): JSX.Element {
     const primary = s.actions?.[0];
     acts = (
       <>
+        {IS_WEB ? null : <>
         {primary && <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-lime)' }} disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'try', s.id]); }} onMouseDown={stop}><HIcon name="check" size={15} />{primary.label.length > 18 ? 'Try it' : primary.label}</button>}
         <button type="button" className="hw-b2 hw-io nodrag" aria-label="Not now" disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'dismiss', s.id]); }} onMouseDown={stop}><HIcon name="x" size={15} /><span className="hw-tl">Not now</span></button>
+        </>}
       </>
     );
   } else if (state === 'exp' && exp) {
@@ -328,8 +335,9 @@ export function CoachView(p: CoachViewProps): JSX.Element {
               </span>
             )}
             <span className="hw-idea-acts">
-              {idea.actions?.[0] && <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-lime)' }} disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'try', idea.id]); }} onMouseDown={stop}><HIcon name="play" size={14} />{idea.kind === 'SC-02' ? 'Start the experiment' : idea.actions[0].label}</button>}
-              <button type="button" className="hw-b2 nodrag" disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'dismiss', idea.id]); }} onMouseDown={stop}>Not now</button>
+              {!IS_WEB && idea.actions?.[0] && <button type="button" className="hw-b1 nodrag" style={{ ['--c' as string]: 'var(--hw-c-lime)' }} disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'try', idea.id]); }} onMouseDown={stop}><HIcon name="play" size={14} />{idea.kind === 'SC-02' ? 'Start the experiment' : idea.actions[0].label}</button>}
+              {!IS_WEB && <button type="button" className="hw-b2 nodrag" disabled={busy} onClick={(e) => { stop(e); void go(['coach', 'dismiss', idea.id]); }} onMouseDown={stop}>Not now</button>}
+              {IS_WEB && <span className="hw-muted">{ANSWER_ON_DESKTOP}</span>}
               <button type="button" className="hw-b2 nodrag" aria-pressed={why} onClick={(e) => { stop(e); setWhy((w) => !w); }} onMouseDown={stop}><HIcon name="info" size={14} />Why?</button>
             </span>
           </>

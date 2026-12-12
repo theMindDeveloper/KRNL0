@@ -86,8 +86,9 @@ export class SyncService implements SyncPort {
   }
 
   /** Decision 77 F13: what of health and the coach's log is on the server, and what still waits. */
-  healthSync(): { stored: number; waiting: number } {
+  healthSync(): { stored: number; waiting: number; serverOld?: boolean } {
     const data = this.host.data;
+    if (this.engine?.serverKeepsData() === false) return { stored: 0, waiting: data.list().length, serverOld: true };
     let stored = 0;
     let waiting = 0;
     for (const name of data.list()) {

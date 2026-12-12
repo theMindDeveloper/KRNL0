@@ -64,6 +64,8 @@ export class SyncEngine {
   private refusedAssets = new Set<string>();
   private readOnly = new Set<string>();
   private connected = false;
+  /** krnl0-server S16: the server keeps health and coach documents (null until it said). */
+  private serverData: boolean | null = null;
   private running = false;
   private connectionId: string | null = null;
   private closeLive: (() => void) | null = null;
@@ -89,10 +91,11 @@ export class SyncEngine {
     this.running = true;
     this.setState('connecting');
     this.closeLive = this.t.connect({
-      onOpen: ({ connectionId, serverTime }) => {
+      onOpen: ({ connectionId, serverTime, features }) => {
         this.connectionId = connectionId;
         this.t.setConnectionId(connectionId);
         this.connected = true;
+        this.serverData = features?.includes('data') === true;
         this.retryDelay = 1000;
         // The engine's own clock, the one its stamps use (F10, F21).
         if (Number.isFinite(serverTime)) this.measured(serverTime - this.now());
@@ -542,8 +545,12 @@ export class SyncEngine {
   // goes up in the background without crowding the boards.
 
   private syncsData(): boolean {
-    return !!this.host.data && !!this.store.dataAgreed && !!this.store.setDataAgreed && !this.host.data.paused?.();
+    // F12: only with a server that keeps health (an older one would hand it to older apps); else it stays here
+    return this.serverData === true && !!this.host.data && !!this.store.dataAgreed && !!this.store.setDataAgreed && !this.host.data.paused?.();
   }
+
+  /** F12: whether the server keeps health and coach documents; null until it said. */
+  serverKeepsData(): boolean | null { return this.serverData; }
 
   /**
    * F5: compares every local data document with what was last agreed and

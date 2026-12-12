@@ -236,7 +236,7 @@ export class NodeTransport implements SyncTransport {
         try { msg = JSON.parse(String(data)) as Record<string, unknown>; } catch { return; }
         if (msg.type === 'hello') {
           delay = 1000;
-          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now() });
+          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now(), features: Array.isArray(msg.features) ? (msg.features as unknown[]).filter((f): f is string => typeof f === 'string') : [] });
           pingTimer = setInterval(() => { lastPing = Date.now(); if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: 'ping' })); }, 25_000);
         } else if (msg.type === 'change') {
           handlers.onNotice(msg as unknown as Notice);

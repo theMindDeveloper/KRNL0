@@ -321,6 +321,14 @@ describe.skipIf(!available)('web app + desktop sync against the real server (NF7
     const coach = new CoachStore(join(desk.dir, 'coach'));
     coach.append([{ type: 'coach', on: true }]);
     const logLines = coach.read().length;
+    // health-server-sync F12: a server before krnl0-server S16 never gets health, so no browser does either
+    const feats = ((await (await caFetch(`${origin()}/api/v1/health`)).json()) as { features?: string[] }).features ?? [];
+    if (!feats.includes('data')) {
+      await sleep(3000);
+      for (const b of [web, phone]) expect(b.host.data.list()).toEqual([]);
+      expect(desk.svc.healthSync().serverOld).toBe(true);
+      return;
+    }
     const until = Date.now() + 30_000;
     const has = (b: Browser): boolean => b.host.data.day(today) !== null && Object.keys(b.host.data.daily().days).length === 1 && b.host.data.state().devices?.[0]?.battery === 77 && b.host.data.coachLog('main').length >= 1;
     while (!(has(web) && has(phone)) && Date.now() < until) await sleep(150);

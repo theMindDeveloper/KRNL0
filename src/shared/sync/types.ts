@@ -111,7 +111,8 @@ export interface SyncTransport {
 
 export interface ConnectHandlers {
   /** `serverTime` is NaN when the transport could not learn it. */
-  onOpen(info: { connectionId: string; serverTime: number; receivedAt: number }): void;
+  /** `features`: what the server offers beyond protocol 1 (krnl0-server S16: 'data' = it keeps health and coach documents). */
+  onOpen(info: { connectionId: string; serverTime: number; receivedAt: number; features?: readonly string[] }): void;
   onNotice(n: Notice): void;
   onPong?(info: { serverTime: number; sentAt: number; receivedAt: number }): void;
   /** `retrying`: the transport tries again by itself. Otherwise sync must stop (auth, protocol). */

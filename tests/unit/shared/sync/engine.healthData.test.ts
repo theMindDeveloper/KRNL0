@@ -263,6 +263,24 @@ describe('health through the server (Decision 77)', () => {
     expect(hrAt(server.docs.get(D)?.body, 5)).toBe(65);
   });
 
+  it('F12 a server that does not keep health gets none of it; boards still sync', async () => {
+    const server = new FakeServer();
+    server.features = [];
+    const a = device(server);
+    const D = healthDayDoc('2026-12-10');
+    a.data.put(D, day('2026-12-10', { 5: { hr: 65 } }));
+    a.host.docs.set('boards', { activeId: 'b1', boards: [{ id: 'b1', name: 'Home' }] });
+    a.engine.start();
+    await settle();
+    a.data.put(D, day('2026-12-10', { 6: { hr: 66 } }));
+    a.engine.changed(D);
+    a.engine.scanData();
+    await settle();
+    expect(server.docs.has(D)).toBe(false);
+    expect(server.docs.has('boards')).toBe(true);
+    expect(a.engine.serverKeepsData()).toBe(false);
+  });
+
   it('demo data never travels, and the server copy is left alone', async () => {
     const server = new FakeServer();
     const a = device(server);

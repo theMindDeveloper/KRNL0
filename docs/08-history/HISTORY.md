@@ -4376,4 +4376,5 @@ Typecheck clean; all tests pass (354 files).
 **Summary:**
 - The website shows Health (Now, Today, Patterns, Coach) from the data the computers synced, kept in the browser's own copy; the desktop and the website build the window with the same code, so the numbers agree.
 - Read only: no Google sign-in, sync button, device card or live heart rate on the website, and the coach does and logs nothing there. With nothing synced yet it says where the data comes from.
-- The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers.
+- The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers, and by eye in the real web build (every view, a running session, no console errors; 40–110 ms per window build).
+- Health syncs only with a server that says `features: ["data"]` (krnl0-server S16); with an older server it stays on the computer and `krnl sync status` says so. The phone and iPad layouts do not show Health yet.
