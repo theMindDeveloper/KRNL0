@@ -10,6 +10,8 @@ import { closeMilestone, openShare, useLaunchStore } from '../../launch/launchSt
 import { milestoneLine } from '../../launch/milestones';
 import { cardFileName, drawMilestoneCard } from '../../launch/milestoneCard';
 import { copyCard, saveCard } from './ShareDialog';
+import { Burst } from '../DayMoments/scenes';
+import '../DayMoments/dayMoments.css';
 
 export function MilestoneNotice() {
   const m = useLaunchStore((s) => s.milestone);
@@ -35,8 +37,9 @@ export function MilestoneNotice() {
   return (
     <div className="ln-toast dm-mile" role="status" data-testid="milestone-notice" style={{ zIndex: Z.notice }}>
       <div className="dm-mile__top">
-        <button type="button" className={streak ? 'dm-mile__badge is-streak' : 'dm-mile__badge'} onClick={() => openShare(m)} title="See the card" aria-label={`See the ${title} card`}>
-          {m.value}
+        <button type="button" className={streak ? 'dm-burst is-streak' : 'dm-burst'} onClick={() => openShare(m)} title="See the card" aria-label={`See the ${title} card`}>
+          <Burst m={m} />
+          <span className="dm-burst__n">{m.value}</span>
         </button>
         <div className="dm-mile__text">
           <div className="dm-mile__title">{title}</div>

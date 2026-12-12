@@ -101,10 +101,9 @@ export function shouldShowRecap(day: DaySummary, nowMs: number, seen: Seen): boo
 /** Morning line text, once a day. Null when already seen or there is no history at all. */
 export function morningLine(yesterday: DaySummary, today: string, seen: Seen, hasHistory: boolean): string | null {
   if (seen.morning === today || !hasHistory) return null;
-  if (yesterday.done === 0 && yesterday.focusMin === 0) return "new day, let's go";
-  const parts = [`${yesterday.done} done`];
-  if (yesterday.focusMin > 0) parts.push(fmtMinutes(yesterday.focusMin));
-  return `yesterday: ${parts.join(' · ')}`;
+  if (yesterday.done === 0 && yesterday.focusMin === 0) return "A new day. Let's go.";
+  if (yesterday.focusMin === 0) return `Yesterday: ${yesterday.done} done.`;
+  return `Yesterday: ${yesterday.done} done, ${fmtMinutes(yesterday.focusMin)} recorded.`;
 }
 
 /** Monday look-back: the first open on a Monday, for last week, if last week had anything. */

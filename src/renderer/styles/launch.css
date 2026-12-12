@@ -239,56 +239,7 @@ html.krnl-pocket, html.krnl-pocket body, html.krnl-pocket #root { background: tr
 .cs-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3); flex-shrink: 0; }
 .cs-dot--on { background: var(--acid); box-shadow: 0 0 0 1.5px var(--acid-ink, var(--acid)); }
 
-/* Close the day (DayMoments): the recap, last week, and the morning line —
-   the same paper dialog, serif headline and tiles as What's new. */
-/* Day moments (owner, 2026-12-08: "extremely trash, a complete overhaul"): windows like the rest of
-   KRNL0 — a 36 px bar with the name, one plain headline, one picture, one row of numbers, a 44 px footer. */
-.dm-card { width: 420px; max-width: calc(100vw - 32px); padding: 0; display: flex; flex-direction: column; }
-.dm-bar { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; box-shadow: inset 0 -1px 0 var(--paper-3); }
-.dm-bar__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--acid); flex-shrink: 0; }
-.dm-bar__title { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dm-x { appearance: none; border: 0; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; flex-shrink: 0; background: transparent; color: var(--ink-3); cursor: pointer; }
-.dm-x:hover { background: var(--paper-2); color: var(--ink); }
-.dm-x:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
-.dm-body { display: flex; flex-direction: column; gap: 16px; padding: 18px 18px 20px; }
-.dm-headline { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ink); }
-.dm-segs { display: flex; gap: 4px; }
-.dm-seg { flex: 1; height: 8px; border-radius: 3px; background: var(--paper-3); }
-.dm-seg.is-done { background: var(--acid); }
-.dm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.dm-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: var(--paper-2); }
-.dm-stat__label { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dm-stat__value { font-size: 16px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dm-plan { display: flex; flex-direction: column; gap: 8px; }
-.dm-plan__track { position: relative; height: 6px; border-radius: 999px; background: var(--paper-3); }
-.dm-plan__fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--acid); }
-.dm-plan__mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
-.dm-plan__words { font-size: 11.5px; line-height: 16px; color: var(--ink-2); }
-.dm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 110px; }
-.dm-week__col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.dm-week__bar { width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--ink) 24%, var(--paper-2)); }
-.dm-week__bar.is-best { background: var(--acid); }
-.dm-week__bar.is-empty { background: var(--paper-3); }
-.dm-week__day { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-.dm-week__day.is-best { color: var(--ink); font-weight: 700; }
-.dm-foot { min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; box-shadow: inset 0 1px 0 var(--paper-3); }
-.dm-foot__hint { flex: 1; min-width: 0; font-size: 11.5px; color: var(--ink-3); }
-.dm-mile { width: 360px; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 8px 12px 12px; }
-.dm-mile__top { display: flex; align-items: center; gap: 12px; }
-.dm-mile__badge { appearance: none; border: 0; width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; cursor: pointer; display: grid; place-items: center; font-family: var(--font-mono); font-size: 15px; font-weight: 800; background: #0d1207; color: #c9f158; box-shadow: inset 0 0 0 1px #2a3312; }
-.dm-mile__badge.is-streak { background: #d9a55a; color: #0a0908; box-shadow: none; }
-.dm-mile__badge:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
-.dm-mile__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dm-mile__title { font-size: 13px; font-weight: 600; color: var(--ink); }
-.dm-mile__sub { font-size: 11.5px; line-height: 16px; color: var(--ink-3); }
-.dm-mile__actions { display: flex; gap: 8px; padding-right: 4px; }
-.dm-morning { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); width: 360px; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-radius: 12px; background: var(--paper); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--paper-3), 0 12px 32px rgba(0, 0, 0, .28); font-family: var(--font-mono); animation: dm-in 220ms cubic-bezier(0.32, 0.72, 0, 1); }
-@keyframes dm-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
-@media (prefers-reduced-motion: reduce) { .dm-morning { animation: none; } }
-.dm-morning__sun { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; background: color-mix(in srgb, var(--acid) 18%, var(--paper-2)); color: var(--acid-ink, var(--acid)); }
-.dm-morning__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px; }
-.dm-morning__text b { color: var(--ink); font-weight: 600; }
-.dm-morning__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Day moments (recap, last week, morning line, milestone): DayMoments/dayMoments.css. */
 
 /* A floating panel that covers what the tour points at steps aside for that step. */
 .krnl-tour-tucked { opacity: .06 !important; pointer-events: none !important; transition: opacity 200ms ease; }
