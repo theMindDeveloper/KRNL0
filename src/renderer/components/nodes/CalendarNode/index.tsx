@@ -19,6 +19,7 @@ import { Z } from '../../ui/layers';
 import { todayYMD as todayYmd } from '../../../../shared/ymd';
 import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { MenuIcon } from '../../ui/menuIcons';
+import { SettingsIcon } from '../../ui/SettingsIcons';
 import { LineGlyph } from '../../ui/LineGlyph';
 import { useEasyMode } from '../../../store/uiMode';
 import { calendarLayersOf } from './types';
@@ -305,7 +306,7 @@ export function CalendarNode({
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); openMenu(anchorOf(e.currentTarget)); }}
         >
-          <MenuIcon name="list" size={12} />
+          <SettingsIcon name="settings" size={12} />
         </button>}
       </div>
       {viewMenu && (

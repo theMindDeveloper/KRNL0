@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
+import { SettingsIcon } from '../../ui/SettingsIcons';
 import { PhoneTopEnd } from '../../ui/PhoneTop';
 import type { NodeProps } from '../types';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
@@ -343,7 +344,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         : !plain && !unavailable && !IS_WEB && (
           // The device key: the settings mark in every view (owner, 2026-12-12); the watch is shown in Now only.
           <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
-            <HIcon name="sliders" size={15} />
+            <SettingsIcon name="settings" size={12} />
           </button>
         )}
       {/* phone-web F3c — the phone's top ends in the board and the gear, as every view's does. */}

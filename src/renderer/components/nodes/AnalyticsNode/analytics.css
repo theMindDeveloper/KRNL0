@@ -27,12 +27,12 @@
   --an-break: color-mix(in srgb, var(--teal) 76%, var(--ink-2));
   --an-quiet: var(--an-ink-4);
   /* Cards: the theme's own colours at full strength. */
-  --an-card-focus: var(--acid);
-  --an-card-tasks: var(--cyan);
-  --an-card-habits: var(--purple);
-  --an-card-sessions: var(--amber);
-  --an-card-over: var(--rust);
-  --an-card-break: var(--teal);
+  --an-card-focus: var(--card-lime);
+  --an-card-tasks: var(--card-cyan);
+  --an-card-habits: var(--card-violet);
+  --an-card-sessions: var(--card-cream);
+  --an-card-over: var(--card-coral);
+  --an-card-break: var(--card-cyan);
   --an-card-plain: var(--paper-3);
   font-family: var(--font-read, var(--font-sans));
 }

@@ -11,6 +11,7 @@ import { getLiveTerminal, setLiveTerminal, type LiveTerminal } from './liveTermi
 import { fitAndSyncPty } from './fitGuard';
 import { WindowName } from '../WindowName';
 import { MenuIcon } from '../../ui/menuIcons';
+import { SettingsIcon } from '../../ui/SettingsIcons';
 import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { xtermFor } from '../../../themes/applyFrameTheme';
@@ -371,7 +372,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); const a = anchorOf(e.currentTarget); setMenu({ x: a.right, y: a.bottom, anchor: a }); }}
           >
-            <MenuIcon name="list" size={12} />
+            <SettingsIcon name="settings" size={12} />
           </button>
         </div>
 

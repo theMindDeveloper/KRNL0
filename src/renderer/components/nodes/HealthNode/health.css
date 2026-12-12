@@ -25,7 +25,7 @@
   --hw-usual-fill: rgba(60, 45, 10, 0.1); --hw-usual-line: rgba(60, 45, 10, 0.35);
   --hw-t-study: #5a7d12; --hw-t-writing: #b8476a; --hw-t-code: #2f7fb0; --hw-t-reading: #9a6a18;
   /* the cards' colours are Analytics' (analytics.css --an-card-*): the theme's own, one standard for both windows */
-  --hw-c-coral: var(--rust, #f3a07f); --hw-c-lime: var(--acid, #c9f158); --hw-c-teal: var(--cyan, #7fd6d0); --hw-c-yellow: var(--amber, #e6d3a3); --hw-c-sand: var(--amber, #e6d3a3); --hw-c-peri: var(--purple, #b9c3f5);
+  --hw-c-coral: var(--card-coral); --hw-c-lime: var(--card-lime); --hw-c-teal: var(--card-cyan); --hw-c-yellow: var(--card-cream); --hw-c-sand: var(--card-violet); --hw-c-peri: var(--card-violet);
   --hw-sleep: #b9c3f5;
   --hw-lime: #c9f158; --hw-onbright: #12110d; --hw-on2: rgba(18, 17, 13, 0.68); --hw-on3: rgba(18, 17, 13, 0.16);
   position: relative;

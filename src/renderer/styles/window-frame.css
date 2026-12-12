@@ -574,3 +574,12 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 :is(.an-cards > .an-card, .hw-cards > .hw-card4):nth-child(4) { animation-delay: 105ms; }
 :is(.an-chapter .an-fill, .hw-root .hw-pan) { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); animation: k-rise-in 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.12s backwards; }
 @media (prefers-reduced-motion: reduce) { :is(.an-cards > .an-card, .hw-cards > .hw-card4, .an-chapter .an-fill, .hw-root .hw-pan) { animation: none; } }
+
+/* ── The KRNL0 card palette for Health and Analytics (owner, 2026-12-12: "use this colour palette",
+   the five tiles of the KRNL0 mark). Five first: lime, cyan, coral, violet, cream. No two cards in a
+   row share one. Only a row that needs more than five takes the extras, made in the same style
+   (as bright, as saturated, dark ink on them). */
+:root {
+  --card-lime: #c9f158; --card-cyan: #22d3ee; --card-coral: #ee8466; --card-violet: #a78bfa; --card-cream: #f4efe2;
+  --card-sun: #ffd23f; --card-pink: #f58ec0; --card-mint: #34d9a5; --card-sky: #6fa8ff;
+}

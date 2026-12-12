@@ -556,6 +556,25 @@ export function ClockNode({
             </span>
           )}
           <span className="kw-sp" />
+          {/* The big-clock key sits left of Day / Week, which keep the corner (owner, 2026-12-12: no gap). */}
+          {/* Decision 58 — the big clock is a quiet icon, not a third view: the
+              dial takes the whole window, and the icon brings the list back. */}
+          {!weekView && bigClockUseful && (
+            <button
+              type="button"
+              className="kw-btn nodrag clock-expand"
+              data-testid="clock-dial-only"
+              aria-pressed={dialOnly}
+              aria-label={dialOnly ? 'Show the day\'s list again' : 'Big clock: the dial fills the window'}
+              title={dialOnly ? 'Show the list' : 'Big clock'}
+              onClick={(e) => { e.stopPropagation(); onCommand('clock.setDialOnly', { on: !dialOnly }); }}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {dialOnly ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+              </svg>
+            </button>
+          )}
           {headTiny && !weekView ? (
             // A very narrow header: one key to the other view (the tour presses it).
             <button
@@ -603,25 +622,7 @@ export function ClockNode({
             </button>
           </span>
           )}
-          {/* Decision 58 — the big clock is a quiet icon, not a third view: the
-              dial takes the whole window, and the icon brings the list back. */}
-          {/* Its place stays when it is not shown, so Day / Week never moves. */}
-          {(weekView || !bigClockUseful ? <span aria-hidden className="kw-btn kw-btn--placeholder clock-expand" /> : null)}{!weekView && bigClockUseful && (
-            <button
-              type="button"
-              className="kw-btn nodrag clock-expand"
-              data-testid="clock-dial-only"
-              aria-pressed={dialOnly}
-              aria-label={dialOnly ? 'Show the day\'s list again' : 'Big clock: the dial fills the window'}
-              title={dialOnly ? 'Show the list' : 'Big clock'}
-              onClick={(e) => { e.stopPropagation(); onCommand('clock.setDialOnly', { on: !dialOnly }); }}
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {dialOnly ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-              </svg>
-            </button>
-          )}
+
         </div>
         {/* #207 — Week view replaces the day view; the day view stays mounted
             (display: contents keeps its flex layout) so switching back is instant. */}
