@@ -679,7 +679,7 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
                     minHeight: 0,
                     overflowY: 'auto',
                     overflowX: 'hidden',
-                    scrollbarWidth: 'thin',
+                    
                     // Decision 60 — no fade at the bottom (it read as a blur): the list scrolls, crisp.
                     ...(scrolls ? { paddingBottom: 4 } : {}),
                     position: 'relative',

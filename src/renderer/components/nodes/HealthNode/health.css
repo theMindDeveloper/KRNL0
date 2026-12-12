@@ -40,7 +40,8 @@
   --hw-t-study: #7fa81c; --hw-t-writing: #d4607e; --hw-t-code: #3b98d4; --hw-t-reading: #c8862a;
 }
 .hw-i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.hw-head .kw-dot.hw-live { background: var(--acid-ink, var(--acid)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acid-ink, var(--acid)) 22%, transparent); }
+/* the window's dot, the standard one (window-frame.md): Health's colour is its heart colour */
+.hw-head > .kw-dot.hw-dot { background: var(--hw-heart, var(--rust)); }
 .hw-range .kw-btn[aria-pressed='true'] { background: var(--paper-3); color: var(--ink); font-weight: 600; }
 /* Patterns' range row: what it covers on the left, the range switch on the right (the Analytics window's switch) */
 .hw-range .hw-count { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* block, not flex: the space before "with your watch" stays */
@@ -59,10 +60,11 @@
 .hw-head-air .hw-lit[data-on] { --hw-a: 1; }
 .hw-head-air[data-light='sync'] .hw-lit[data-on] { animation: hw-led-blink 2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 @keyframes hw-led-blink { 0%, 100% { --hw-a: 0.08; } 45%, 55% { --hw-a: 1; } }
-.hw-hwatch { width: 54px; height: 30px; margin-left: -8px; border: 0; padding: 0; background: none; border-radius: 8px; cursor: pointer; flex: none; }
-.hw-hwatch:hover { background: var(--paper-2); }
-/* in Now the watch is in the strip: the header keeps its slot, so the name never moves */
-.hw-hslot { width: 54px; height: 30px; margin-left: -8px; display: grid; place-items: center; flex: none; }
+/* the device key at the header's end: the small watch (or, in Now, the settings mark), one width in every view */
+.hw-head > .kw-btn.hw-devkey { width: 46px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+.hw-devkey .hw-hwatch { display: block; width: 44px; height: 24px; }
+.hw-devkey .hw-devic { display: inline-grid; place-items: center; }
+.hw-devkey:has(.hw-hwatch) .hw-devic { display: none; }
 .hw-hwatch .hw-head-air { width: 100%; height: 100%; }
 
 /* the Now strip: the watch, what is running, the light's word */
@@ -192,13 +194,14 @@
 
 /* ── answer cards: equal, solid, dark text, an icon, a small picture; a click opens the card ── */
 .hw-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.hw-card4 { background: var(--c); color: var(--hw-onbright); border: 0; border-radius: 14px; padding: 10px 12px 11px; display: grid; grid-template-rows: auto auto 1fr; gap: 3px; min-width: 0; min-height: 84px; text-align: left; font: inherit; cursor: pointer; transform: translateY(var(--hw-ty)) scale(var(--hw-s)); transition: --hw-s 0.16s cubic-bezier(0.23, 1, 0.32, 1), --hw-ty 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
+/* the stat card: Analytics' card (analytics.css .an-card), size for size: label with its icon tile, the value, then its picture */
+.hw-card4 { background: var(--c); color: var(--hw-onbright); border: 0; border-radius: 14px; padding: 10px 11px 9px; display: grid; grid-template-rows: auto auto 1fr; gap: 1px; min-width: 0; min-height: 0; box-shadow: none; overflow: hidden; text-align: left; font: inherit; cursor: pointer; transform: translateY(var(--hw-ty)) scale(var(--hw-s)); transition: --hw-s 0.16s cubic-bezier(0.23, 1, 0.32, 1), --hw-ty 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
 .hw-card4:hover { --hw-ty: -1px; filter: brightness(1.04); }
 .hw-card4:active { --hw-s: 0.98; }
 .hw-card4:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.hw-card4 .hw-k { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--hw-on2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hw-card4 .hw-k .hw-i { color: var(--hw-onbright); }
-.hw-card4 .hw-v { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-card4 .hw-k { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--hw-onbright); opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hw-card4 .hw-k .hw-i { color: var(--hw-onbright); width: 12px; height: 12px; padding: 3px; box-sizing: content-box; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.hw-card4 .hw-v { margin-top: 3px; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hw-pic { align-self: end; height: 8px; display: flex; gap: 2px; }
 .hw-pic i { flex: 1; border-radius: 2px; background: var(--hw-on3); }
 .hw-pic i.on { background: var(--hw-onbright); }
@@ -331,7 +334,6 @@
 }
 @container hw (max-width: 470px) {
   .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hw-card4 { min-height: 70px; }
   .hw-lightword { display: none; }
   .hw-r3 { grid-template-columns: minmax(0, 1.25fr) minmax(32px, 1fr) max-content; gap: 8px; }
   .hw-srow { grid-template-columns: 8px minmax(0, 1fr) 56px 78px; }
@@ -346,9 +348,8 @@
 }
 @container hw (max-height: 520px) {
   .hw-strip { height: 58px; } .hw-strip-air { width: 100px; height: 55px; }
-  .hw-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .hw-card4 { min-height: 0; padding: 7px 9px; gap: 1px; }
-  .hw-card4 .hw-v { font-size: 15px; } .hw-card4 .hw-k { font-size: 11px; } .hw-card4 .hw-k .hw-i, .hw-pic, .hw-fill { display: none; }
+  /* a short window keeps the cards' look and drops their pictures (Analytics drops its notes) */
+  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
   .hw-v-today { grid-template-rows: auto minmax(0, 1fr) 78px; }
   .hw-coach { padding: 7px 10px 7px 12px; } .hw-coach p { font-size: 12.5px; }
   .hw-v-pat { grid-template-rows: auto minmax(0, 1fr); } .hw-v-pat > .hw-p-small { display: none; }
@@ -462,7 +463,7 @@
 .hw-leg i.o { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
 .hw-idea-acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .hw-cpan { display: grid; grid-template-rows: 40px minmax(0, 1fr); }
-.hw-clist { overflow: auto; min-height: 0; padding: 0 6px 6px; scrollbar-width: thin; }
+.hw-clist { overflow: auto; min-height: 0; padding: 0 6px 6px; }
 .hw-clist .hw-empty { padding: 12px 10px; }
 /* a rule: what it learned, the two bars it rests on, how sure */
 .hw-rule { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 8px; }
@@ -548,12 +549,12 @@
 }
 /* four views in a narrow Station cell: the small header watch steps aside (the device button opens its card) */
 @container hw (max-width: 380px) {
-  .hw-root .hw-head .hw-hwatch, .hw-root .hw-head .hw-hslot { display: none; }
+  .hw-root .hw-head > .kw-btn.hw-devkey { width: var(--k-ctl-h, 28px); }
+  .hw-root .hw-devkey .hw-hwatch { display: none; } .hw-root .hw-devkey .hw-devic { display: inline-grid; }
   .hw-root .hw-head.kw-head .kw-views button { padding-left: 7px; padding-right: 7px; }
-  .hw-card4 .hw-k .hw-i { display: none; }
   .hw-strip-ring .hw-who > span { display: none; }
-  .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .hw-card4 { min-height: 0; padding: 6px 9px; gap: 0; } .hw-card4 .hw-v { font-size: 15px; } .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
+  .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hw-card4 .hw-pic, .hw-card4 .hw-fill { display: none; }
   
 }
 /* rows in an open card fit it: denser steps (CardDetail Rows), then the secondary parts step aside */
@@ -811,6 +812,9 @@
   .hw-root .hw-head .kw-btn { width: 28px; min-width: 28px; }
 }
 /* under 285 px the name would be a sliver ("He…"): it gives way whole (the window's place says what it is) */
+/* window-frame.css hides a name under 315 px; Health's icon switch leaves room for it, so the name stays
+   (with an ellipsis) until the window itself is under 285 px. */
+@container (min-width: 230px) and (max-width: 315px) { .kw-head.hw-head > .kw-title { display: revert; } }
 @container hw (max-width: 285px) { .hw-head .kw-title { display: none; } }
 
 /* The cards over the window fit inside it at every size (owner, 2026-12-12: the device card ran past the right
@@ -885,7 +889,7 @@
 /* F83: a narrow, short Coach view scrolls as one page: the list keeps its height (every item readable)
    instead of a 69 px window under the cards and today's idea */
 @container hw (max-width: 360px) and (max-height: 520px) {
-  .hw-root .hw-v-coach { overflow-y: auto; grid-template-rows: auto auto auto; align-content: start; scrollbar-width: thin; }
+  .hw-root .hw-v-coach { overflow-y: auto; grid-template-rows: auto auto auto; align-content: start; }
   .hw-root .hw-v-coach > * { min-height: max-content; }
   .hw-root .hw-v-coach .hw-cpan { display: block; height: auto; }
   .hw-root .hw-v-coach .hw-clist { overflow: visible; min-height: max-content; }

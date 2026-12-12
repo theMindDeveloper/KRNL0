@@ -903,7 +903,7 @@ export function ClockNode({
                       strokeLinecap={cap}
                       opacity={hovered ? 1 : opacity}
                       data-hovered={hovered ? 'true' : undefined}
-                      style={{ ...activeStyle, cursor: 'context-menu', transition: 'opacity 120ms, filter 120ms', filter: hovered ? 'brightness(1.35)' : undefined }}
+                      style={{ ...activeStyle, cursor: 'context-menu', filter: hovered ? 'brightness(1.35)' : undefined }}
                     >
                       <title>{`${t.name} · ${fmtTime(t.realStart)}–${fmtTime(t.realEnd)}`}</title>
                     </path>}
@@ -933,7 +933,7 @@ export function ClockNode({
                       fill="none"
                       stroke={`url(#${gid})`}
                       strokeWidth={sw}
-                      style={{ transition: 'filter 120ms', filter: hovered ? 'brightness(1.35)' : undefined }}
+                      style={{ filter: hovered ? 'brightness(1.35)' : undefined }}
                       strokeLinecap="round"
                       pointerEvents="none"
                     />,
@@ -956,7 +956,7 @@ export function ClockNode({
                 // day: each work stretch its own solid rounded piece, each
                 // break a thin line through the gap between them.
                 const out: React.ReactElement[] = [baseArc(t.id, t.start, t.end, 'round', false)];
-                const pieceStyle: React.CSSProperties = { ...activeStyle, transition: 'opacity 120ms, filter 120ms', filter: hovered ? 'brightness(1.35)' : undefined };
+                const pieceStyle: React.CSSProperties = { ...activeStyle, filter: hovered ? 'brightness(1.35)' : undefined };
                 let segCursor = t.start;
                 for (let sIdx = 0; sIdx < breakdown.segments.length; sIdx++) {
                   const seg = breakdown.segments[sIdx]!;

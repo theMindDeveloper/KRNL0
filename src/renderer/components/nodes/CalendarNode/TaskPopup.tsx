@@ -99,7 +99,7 @@ export function TaskPopup(p: Props) {
           animation: 'krnl-pop-in 140ms ease-out',
         }}
       >
-        <style>{'@keyframes krnl-pop-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }'}</style>
+        <style>{'@keyframes krnl-pop-in { from { --m-in: 0; } to { --m-in: 1; } }'}</style>
 
         {/* Header: colour dot, name, when */}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 12px 12px 16px' }}>
@@ -214,7 +214,6 @@ const seg = (on: boolean): React.CSSProperties => ({
 const primaryBtn: React.CSSProperties = {
   height: 36, borderRadius: 9, border: 'none', background: 'var(--btn-primary-bg)',
   color: 'var(--btn-primary-fg)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 650,
-  transition: 'opacity 120ms',
 };
 const actionBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden',

@@ -161,8 +161,9 @@ export function ImageNode({
               cursor: 'nwse-resize',
               color: 'var(--ink-4)',
               pointerEvents: 'none',
-              opacity: showHandle ? 1 : 0,
-              transition: 'opacity 140ms ease',
+              ['--m-fade' as string]: showHandle ? 1 : 0,
+              opacity: 'var(--m-fade)',
+              transition: '--m-fade 140ms ease',
             }}
             aria-hidden
           >

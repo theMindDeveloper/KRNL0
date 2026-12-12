@@ -14,9 +14,9 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) ::selection { background: col
 html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid-ink, var(--acid)); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid-ink, var(--acid)); }
 /* Grips: hidden at rest, shown when you move over the window (owner, 2026-12-10). */
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0; transition: opacity 140ms ease-out; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) :is(.station-cell, .mother-frame):hover > .station-drag-handle { opacity: 0.6; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { opacity: 0.9; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { --m-fade: 0; opacity: var(--m-fade); transition: --m-fade 140ms ease-out; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :is(.station-cell, .mother-frame):hover > .station-drag-handle { --m-fade: 0.6; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { --m-fade: 0.9; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame { border-color: transparent !important; }
 /* Each window its own colour (owner: "the app should have multiple colours"). */
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-clock"] .kw-dot { background: var(--k-dot-1) !important; }
@@ -187,3 +187,9 @@ html[data-dock="tonal"] .mother-frame[data-drop-target='true']::after {
 html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: var(--k-inner-radius); }
 html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(44px + var(--k-foot-inset)); }
 html[data-dock="tonal"] .pomo-foot :is(button, .kw-action, .pomo-btn) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }
+
+/* A footer that holds buttons, not a field (Health's connect and setup steps, like the Timer's):
+   no pill behind it, the buttons are the pills, in the same place and size (owner, 2026-12-12:
+   the lime button sat in a second grey frame). */
+html[data-dock="tonal"] .kw-foot.hw-foot { background: transparent; padding: 0; }
+html[data-dock="tonal"] .kw-foot.hw-foot :is(button, .kw-action) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }

@@ -139,7 +139,7 @@ function Overview({ ctx }: { ctx: ChapterCtx }) {
     <Facts testId="analytics-facts" items={[
       { label: 'Best day', value: b.dow !== null ? WDL[b.dow]! : '–' },
       { label: 'Best hour', value: b.hour !== null ? hh(b.hour) : '–' },
-      ...(ctx.narrow ? [] : [{ label: 'Average day', value: hm(tot.focusMin / Math.max(1, ctx.rangeDays)) }, { label: 'Most in a day', value: hm(Math.max(0, ...ctx.byDay.map((d) => d.focusMin))) }]),
+      // Four facts at most (owner, 2026-12-12: "so cluttered"); the average and the most in a day are in the focus card's details.
       { label: 'Active days', value: `${b.activeDays} of ${ctx.rangeDays}` },
       ...(ctx.narrow ? [] : [{ label: 'Best streak', value: b.streak ? `${b.streak.days} days` : '–', ...(b.streak ? { title: `${b.streak.label}, ${b.streak.days} days in a row` } : {}) }]),
     ]} />

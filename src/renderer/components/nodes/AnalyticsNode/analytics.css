@@ -62,7 +62,7 @@
 @container (max-width: 290px) { .an-tabs button { font-size: 11.5px; } }
 
 /* ── A chapter ────────────────────────────────────────────────────────── */
-.an-chapter { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.an-chapter { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 /* Cards, head and facts keep their size; only the picture gives way, and only
    down to its readable least (minBodyOf): below that the chapter scrolls. */
 .an-chapter > :not(.an-body) { flex-shrink: 0; }
@@ -89,7 +89,7 @@
 /* ── Stat cards: solid colour, dark or light text by the fill ─────────── */
 .an-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
 .an-cards[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.an-card { position: relative; min-width: 0; padding: 10px 11px 9px; border-radius: 14px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 6px 16px -8px color-mix(in srgb, var(--c) 70%, transparent); display: flex; flex-direction: column; gap: 1px; overflow: hidden; }
+.an-card { position: relative; min-width: 0; padding: 10px 11px 9px; border-radius: 14px; background: var(--c); color: var(--on, var(--ink-on-bright)); box-shadow: none; display: flex; flex-direction: column; gap: 1px; overflow: hidden; }
 .an-card__l { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; opacity: .78; white-space: nowrap; min-width: 0; }
 .an-card__l span { overflow: hidden; text-overflow: ellipsis; }
 .an-card__ic { flex: none; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -123,11 +123,13 @@
 .an-read > * { flex: none; }
 .an-read b { color: var(--an-ink); font-weight: 600; }
 .an-read > .an-read__more { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--an-ink-3); }
-@keyframes an-read-in { from { opacity: 0; } }
+@keyframes an-read-in { from { --m-in: 0; } }
+.an-read { opacity: var(--m-in); }
 
 /* An opened day, over the right of the chart. */
 .an-day { position: absolute; right: 0; top: 0; z-index: 3; width: min(240px, 64%); max-height: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border-radius: 10px; background: var(--an-raise); border: 1px solid var(--an-line-2); box-shadow: 0 14px 36px rgba(0, 0, 0, .35); animation: an-in .24s cubic-bezier(.16, 1, .3, 1); }
-@keyframes an-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes an-in { from { --m-in: 0; } }
+.an-day, .an-set { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); }
 .an-day h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: var(--an-ink); }
 .an-day__sum { font-size: 11.5px; color: var(--an-ink-3); margin-top: 2px; }
 .an-day__row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px; align-items: center; height: 18px; font-size: 11.5px; color: var(--an-ink); }
@@ -144,16 +146,16 @@
 .an-x:hover { background: var(--an-track); color: var(--an-ink); }
 
 /* ── A card, opened (CardSheet): the window in the card's colour ──────────── */
-.an-card--open { border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1), filter .16s; }
-.an-card--open:hover { filter: brightness(1.05); }
-.an-card--open:active { transform: scale(.98); }
+.an-card--open { border: 0; font: inherit; text-align: left; cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
+.an-card--open:hover { --m-lit: 1.05; }
+.an-card--open:active { --m-press: .98; }
 .an-root .an-card--open:focus-visible { outline: 2px solid var(--on, var(--an-ink)); outline-offset: -5px; }
 /* A card opens: the sheet is solid from the first frame and only its clip
    moves, from the card's own box and corner (14 px) to the whole picture area.
    A plain layer behind it fades in, so the window does not show in its
    rounded corners, and fades out again as it closes into the card. */
-.an-sheet-back { position: absolute; inset: 0; z-index: 6; background: var(--k-an-bg, var(--node-bg)); opacity: 0; transition: opacity .34s ease; pointer-events: none; }
-.an-sheet-back[data-open] { opacity: 1; pointer-events: auto; }
+.an-sheet-back { position: absolute; inset: 0; z-index: 6; background: var(--k-an-bg, var(--node-bg)); --m-fade: 0; opacity: var(--m-fade); transition: --m-fade .34s ease; pointer-events: none; }
+.an-sheet-back[data-open] { --m-fade: 1; pointer-events: auto; }
 .an-sheet {
   position: absolute; inset: 0; z-index: 7; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
   background: var(--c); color: var(--on, var(--ink-on-bright)); border-radius: 16px;
@@ -166,14 +168,14 @@
 .an-sheet__h h3 small { display: block; font-size: 12.5px; font-weight: 500; opacity: .72; letter-spacing: 0; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .an-sheet__close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 11px; background: color-mix(in srgb, currentColor 13%, transparent); color: inherit; display: grid; place-items: center; cursor: pointer; }
 .an-sheet__close:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
-.an-sheet__b { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 18px; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.an-sheet__b { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 18px; overflow-y: auto; min-height: 0; }
 .an-sheet__b > * { flex: none; }
 .an-sheet__b > .an-sheet__blk--grow { flex: 1 1 auto; min-height: 170px; max-height: 560px; }
 .an-sheet__b > .an-sheet__blk.an-sheet__blk--grow { display: flex; flex-direction: column; gap: 6px; }
 .an-sheet__blk--grow > .an-sheet__cols { flex: 1 1 auto; min-height: 90px; }
 .an-sheet__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-.an-sheet__b > * { opacity: 0; transform: translateY(6px); transition: opacity .28s, transform .3s cubic-bezier(.23, 1, .32, 1); }
-.an-sheet[data-open] .an-sheet__b > * { opacity: 1; transform: none; }
+.an-sheet__b > * { --m-in: 0; opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); transition: --m-in .3s cubic-bezier(.23, 1, .32, 1); }
+.an-sheet[data-open] .an-sheet__b > * { --m-in: 1; }
 .an-sheet[data-open] .an-sheet__b > :nth-child(2) { transition-delay: .05s; } .an-sheet[data-open] .an-sheet__b > :nth-child(3) { transition-delay: .1s; } .an-sheet[data-open] .an-sheet__b > :nth-child(4) { transition-delay: .15s; } .an-sheet[data-open] .an-sheet__b > :nth-child(5) { transition-delay: .2s; }
 .an-sheet__lead { display: grid; gap: 6px; }
 .an-sheet__big { font-size: 32px; font-weight: 650; letter-spacing: -.025em; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -217,9 +219,9 @@
 .an-set__compare > span { white-space: normal; }
 @container (max-width: 400px) { .an-set__compare > svg { display: none; } }
 .an-set__compare[data-on] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--an-focus) 60%, transparent); }
-.an-set { scrollbar-width: thin; }
+.an-set { }
 .an-set > * { flex-shrink: 0; }
-.an-set__grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; grid-auto-rows: max-content; gap: 10px; scrollbar-width: thin; }
+.an-set__grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; grid-auto-rows: max-content; gap: 10px; }
 .an-set__col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 @container (max-width: 460px) {
   .an-set__grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }

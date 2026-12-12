@@ -325,17 +325,17 @@
 /* PomodoroNode — colon/cursor blink, lifted from inline so all five
    timer variants can share it (PR4). */
 @keyframes pomo-blink {
-  50% { opacity: 0.3; }
+  50% { --m-blink: 0.3; }
 }
 
 /* PomodoroNode/vapor variant — bubble rise loop (PR4).
    Existing inline copy in PomoNode/index.tsx is superseded by this one
    when PR4 lands. */
 @keyframes vapor-rise {
-  0%   { transform: translateY(0)      scale(1);   opacity: 0;   }
-  10%  {                                            opacity: 0.9; }
-  90%  {                                            opacity: 0.5; }
-  100% { transform: translateY(-180px) scale(0.6); opacity: 0;   }
+  0%   { --m-rise: 0; --m-fade: 0;   }
+  10%  {              --m-fade: 0.9; }
+  90%  {              --m-fade: 0.5; }
+  100% { --m-rise: 1; --m-fade: 0;   }
 }
 
 /* Vapor face — glass tube. Theme-aware: light mode has NO outer drop
@@ -399,40 +399,27 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
   font-weight: 400 !important;
 }
 
-/* ── Minimal scrollbars (app-wide) ──────────────────────────────────── */
-/* WebKit: thin, near-invisible track, dim thumb that brightens on hover. */
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* ── Scrollbars (app-wide, owner 2026-12-12: "fitting the curvy style, minimal") ──
+   One slim rounded thumb in the colour of what it sits on (dark on a lime card,
+   light on a dark window), no arrows, kept clear of rounded corners, and shown
+   while you point at the panel that scrolls. Chromium ignores these rules on an
+   element that sets scrollbar-width or scrollbar-color, so nothing else sets
+   them (except `none`, for lists that hide their bar on purpose). */
+*::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-track { background: transparent; margin: 12px; }
+*::-webkit-scrollbar-thumb { background-color: transparent; border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; min-height: 36px; min-width: 36px; }
+*:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, currentColor 24%, transparent); }
+*::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, currentColor 40%, transparent); }
+*::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, currentColor 52%, transparent); }
+*::-webkit-scrollbar-corner { background: transparent; }
+/* Browsers without these (Firefox): their own thin bar in the same colours. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 26%, transparent) transparent; }
 }
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-*::-webkit-scrollbar-thumb {
-  background: var(--paper-3);
-  border-radius: 3px;
-  transition: background 0.12s;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-3);
-}
-*::-webkit-scrollbar-corner {
-  background: transparent;
-}
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--paper-3) transparent;
-}
-/* Terminal keeps its own dark scrollbar styling — opt-out via [data-term] */
-.term-body *::-webkit-scrollbar-thumb,
-[data-term] *::-webkit-scrollbar-thumb {
-  background: var(--term-dim);
-}
-.term-body *::-webkit-scrollbar-thumb:hover,
-[data-term] *::-webkit-scrollbar-thumb:hover {
-  background: var(--term-fg);
-}
+/* The Terminal's text colour is its own: the same slim thumb, in its ink. */
+.term-body *:hover::-webkit-scrollbar-thumb, [data-term] *:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--term-fg, currentColor) 26%, transparent); }
+.term-body *::-webkit-scrollbar-thumb:hover, [data-term] *::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--term-fg, currentColor) 45%, transparent); }
 
 /* ── ClockNode day-selector controls (ADR 0004 §3.3) ───────────────────
    Shared button + chip styling so the row reads as a coherent control
@@ -556,11 +543,11 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 
 /* engagement.md F1 — the done moment: one-shot pop + ring (no loop, so the
    frame budget #197 is untouched). Off under reduced motion. */
-.task-check--pop { animation: krnl-check-pop 420ms cubic-bezier(0.32, 0.72, 0, 1) 1; }
+.task-check--pop { scale: var(--m-press); animation: krnl-check-pop 420ms cubic-bezier(0.32, 0.72, 0, 1) 1; }
 @keyframes krnl-check-pop {
-  0%   { transform: scale(0.6); box-shadow: 0 0 0 0 color-mix(in srgb, var(--acid) 55%, transparent); }
-  55%  { transform: scale(1.18); box-shadow: 0 0 0 7px color-mix(in srgb, var(--acid) 18%, transparent); }
-  100% { transform: scale(1); box-shadow: 0 0 0 10px color-mix(in srgb, var(--acid) 0%, transparent); }
+  0%   { --m-press: 0.6; box-shadow: 0 0 0 0 color-mix(in srgb, var(--acid) 55%, transparent); }
+  55%  { --m-press: 1.18; box-shadow: 0 0 0 7px color-mix(in srgb, var(--acid) 18%, transparent); }
+  100% { --m-press: 1; box-shadow: 0 0 0 10px color-mix(in srgb, var(--acid) 0%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .task-check--pop { animation: none; } }
 /* The done card's reward (engagement.md F2): 8 dots burst from the check once,
@@ -568,11 +555,12 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 .task-done-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 .task-done-burst i {
   position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 1px; background: var(--acid);
+  rotate: var(--a); translate: calc(4px + 16px * var(--m-rise)) 0; scale: calc(1 - 0.6 * var(--m-rise)); opacity: calc(1 - var(--m-rise));
   animation: krnl-done-burst 560ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
 }
 @keyframes krnl-done-burst {
-  0%   { transform: rotate(var(--a)) translateX(4px) scale(1); opacity: 1; }
-  100% { transform: rotate(var(--a)) translateX(20px) scale(0.4); opacity: 0; }
+  0%   { --m-rise: 0; }
+  100% { --m-rise: 1; }
 }
 .task-done-card--celebrate { animation: krnl-done-glow 900ms ease-out 1; }
 @keyframes krnl-done-glow {
@@ -586,12 +574,12 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 [data-motion="reduced"] .task-check--pop { animation: none; }
 
 /* engagement.md F19 — REPLAN: the missed block lifts and hops once ("I can move"). */
-.krnl-hop { animation: krnl-hop 640ms cubic-bezier(0.32, 0.72, 0, 1) 1; }
+.krnl-hop { translate: 0 var(--m-hop); scale: var(--m-press); animation: krnl-hop 640ms cubic-bezier(0.32, 0.72, 0, 1) 1; }
 @keyframes krnl-hop {
-  0%   { transform: translateY(0); box-shadow: none; }
-  30%  { transform: translateY(-4px) scale(1.02); box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
-  60%  { transform: translateY(10px) scale(1.02); }
-  100% { transform: translateY(0); }
+  0%   { --m-hop: 0px; box-shadow: none; }
+  30%  { --m-hop: -4px; --m-press: 1.02; box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
+  60%  { --m-hop: 10px; --m-press: 1.02; }
+  100% { --m-hop: 0px; --m-press: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .krnl-hop { animation: none; } }
 [data-motion="reduced"] .krnl-hop { animation: none; }

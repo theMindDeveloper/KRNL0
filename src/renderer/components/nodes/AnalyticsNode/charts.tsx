@@ -80,8 +80,15 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
     if (!fold) {
       const p = prev?.[i];
       p?.spans.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + 3, y(s.b)); marks.push(<rect key={`p${i}-${k}`} x={f1(cx - cw / 2 - 1.5)} y={f1(y0)} width={f1(cw + 3)} height={f1(y1 - y0)} rx={Math.min(cw / 2 + 1.5, 6)} fill="none" stroke="var(--an-ink-3)" strokeOpacity={0.55} />); });
-      c[0]!.spans.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + cw * 0.6, y(s.b)); marks.push(<rect key={`s${i}-${k}`} x={f1(cx - cw / 2)} y={f1(y0)} width={f1(cw)} height={f1(y1 - y0)} rx={Math.min(cw / 2, 5)} fill={focusFill} fillOpacity={focusOp} />); });
-      if (n <= 92) c[0]!.done.forEach((d, k) => { marks.push(<circle key={`d${i}-${k}`} cx={f1(cx)} cy={f1(y(d.t))} r={f1(Math.max(2, Math.min(3.4, cw * 0.32)))} fill={emphasis === 'focus' ? 'var(--an-quiet)' : 'var(--an-tasks)'} stroke="var(--an-bg)" strokeWidth={1.5} />); });
+      // Sessions a few pixels apart are one bar: a run of short sessions reads as one stretch, not a string of beads.
+      const joinH = (4 / ph) * (h1 - h0);
+      const runs: Array<{ a: number; b: number }> = [];
+      [...c[0]!.spans].sort((p, q) => p.a - q.a).forEach((s) => { const last = runs[runs.length - 1]; if (last && s.a - last.b <= joinH) last.b = Math.max(last.b, s.b); else runs.push({ a: s.a, b: s.b }); });
+      runs.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + cw * 0.6, y(s.b)); marks.push(<rect key={`s${i}-${k}`} x={f1(cx - cw / 2)} y={f1(y0)} width={f1(cw)} height={f1(y1 - y0)} rx={Math.min(cw / 2, 4)} fill={focusFill} fillOpacity={focusOp} />); });
+      // A finished task is a dot beside its day's bar, where there is room, never on top of it.
+      const r = Math.max(2, Math.min(3.4, cw * 0.32));
+      const side = (pitch - cw) / 2 >= 2 * r + 4;
+      if (n <= 92) c[0]!.done.forEach((d, k) => { marks.push(<circle key={`d${i}-${k}`} cx={f1(side ? cx + cw / 2 + r + 2.5 : cx)} cy={f1(y(d.t))} r={f1(r)} fill={emphasis === 'focus' ? 'var(--an-quiet)' : 'var(--an-tasks)'} {...(side ? {} : { stroke: 'var(--an-bg)', strokeWidth: 1.5 })} />); });
     } else {
       const q = (h1 - h0) * 4, bins = Array<number>(q).fill(0);
       c.forEach((l) => l.spans.forEach((s) => { for (let k = Math.max(0, Math.floor((s.a - h0) * 4)); k < Math.min(q, Math.ceil((s.b - h0) * 4)); k++) bins[k]! += 1; }));

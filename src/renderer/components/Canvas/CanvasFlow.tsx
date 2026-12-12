@@ -739,6 +739,15 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     el.addEventListener('pointerdown', onDown, { capture: true });
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) { glide.stop(); return; } // pinch-zoom or explicit modifier — let RF handle
+      // Over anything in a window that scrolls (a list, a chart page, a card's sheet), the wheel
+      // scrolls it, never the canvas (owner, 2026-12-12), with or without a .nowheel mark: for
+      // this one event it carries the mark React Flow reads, so its own pan and zoom skip it too.
+      const panel = scrollerUnder(e.target, el, e.deltaX, e.deltaY);
+      if (panel) {
+        if (!panel.classList.contains('nowheel')) { panel.classList.add('nowheel'); setTimeout(() => panel.classList.remove('nowheel'), 0); }
+        glide.stop();
+        return;
+      }
       // Mouse-wheel heuristic: large integer deltaY, no horizontal component,
       // or non-pixel deltaMode (lines/pages). Trackpads emit small fractional
       // values, often with a deltaX component during inertia.
@@ -2526,6 +2535,21 @@ function BoldSetProvider({ children }: { children: React.ReactNode }) {
     return new Set<string>([hoveredNodeId]);
   }, [board, hoveredNodeId]);
   return <BoldSetContext.Provider value={boldSet}>{children}</BoldSetContext.Provider>;
+}
+
+
+/** The nearest element under `target` (inside `stop`) that can scroll along the wheel's axis. */
+function scrollerUnder(target: EventTarget | null, stop: Element, dx: number, dy: number): HTMLElement | null {
+  const vertical = Math.abs(dy) >= Math.abs(dx);
+  for (let n = target instanceof Element ? target : null; n && n !== stop; n = n.parentElement) {
+    if (!(n instanceof HTMLElement)) continue;
+    if (n.classList.contains('react-flow__pane') || n.classList.contains('react-flow__viewport')) break;
+    const cs = getComputedStyle(n);
+    const ov = vertical ? cs.overflowY : cs.overflowX;
+    if (ov !== 'auto' && ov !== 'scroll') continue;
+    if (vertical ? n.scrollHeight > n.clientHeight + 1 : n.scrollWidth > n.clientWidth + 1) return n;
+  }
+  return null;
 }
 
 export function CanvasFlow() {

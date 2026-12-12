@@ -147,7 +147,7 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
             onClick={() => setPastOpen((o) => !o)}
             style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, marginTop: rows.length ? 4 : 0, padding: '0 2px', border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-read)', fontSize: 12, color: 'var(--ink-3)' }}
           >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: pastOpen ? 'rotate(90deg)' : undefined, transition: 'transform 120ms ease-out' }}><path d="M9 6l6 6-6 6" /></svg>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ ['--m-turn' as string]: pastOpen ? '90deg' : '0deg', rotate: 'var(--m-turn)', transition: '--m-turn 120ms ease-out' }}><path d="M9 6l6 6-6 6" /></svg>
             Past · {past.length}
           </button>
           {pastOpen && <div data-testid="routine-past">{past.map(row)}</div>}

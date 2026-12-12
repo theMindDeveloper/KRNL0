@@ -30,7 +30,9 @@
          font, the letters jumped in size next to the fixed 0 when it arrived. */
       .bs-word { opacity: 0; transition: opacity 160ms ease-out; }
       .bs-word.is-ready { opacity: 1; }
-      .bs-zero { display: inline-block; width: 28px; height: 48px; border: 7px solid #c9f158; border-radius: 999px; margin-left: 2px; }
+      /* border-box from the first frame: without it the ring drew 42 x 62 until the app's own CSS
+         (box-sizing: border-box on everything) arrived and shrank it to 28 x 48 (the 0 grew, then shrank). */
+      .bs-zero { display: inline-block; box-sizing: border-box; flex: none; width: 28px; height: 48px; border: 7px solid #c9f158; border-radius: 999px; margin-left: 2px; }
       .bs-tag { font-size: 13px; line-height: 20px; color: #ddd6c6; }
       .bs-steps { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #d4cfc0; }
       .bs-step { display: flex; align-items: center; gap: 10px; min-height: 18px; }

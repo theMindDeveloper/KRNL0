@@ -305,13 +305,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
-      {/* (the web build has no device to show: the watch is a plain mark there, F83) */}
-      {(view === 'now' && !offline) || plain || unavailable || IS_WEB
-        ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
-        : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
-            title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
-            <AirHead light={liveNow ? lightOf(nowLoad) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}. Open the device card`} />
-          </button>}
+      {/* window-frame.md: the dot and the name, as every window starts (the watch is the device key at the right) */}
+      <span className="kw-dot hw-dot" aria-hidden />
       <WindowName testId="health-title">Health</WindowName>
       {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : inLiveSetup ? 'Live heart rate' : 'Not connected'}</span> : null}
       <span className="kw-sp" />
@@ -335,9 +330,16 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       )}
       {inSetup || inLiveSetup
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
-        : !plain && !unavailable && !IS_WEB && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
-        <HIcon name="sliders" size={15} />
-      </button>}
+        : !plain && !unavailable && !IS_WEB && (
+          // The device key: the small watch, its light showing what the watch is doing (F56); in Now the watch
+          // is in the strip, so the key shows the settings mark. One width either way: nothing moves when you switch.
+          <button type="button" className="kw-btn nodrag hw-devkey" data-testid="health-device" title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}. Device and settings`} aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
+            <span className="hw-devic"><HIcon name="sliders" size={15} /></span>
+            {view === 'now' && !offline
+              ? null
+              : <span className="hw-hwatch" data-testid="health-watch"><AirHead light={liveNow ? lightOf(nowLoad) : fresh ? 'dim' : 'off'} status={ledStatus} label={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (fresh ? 'data is fresh' : 'not synced recently')}`} /></span>}
+          </button>
+        )}
       {/* phone-web F3c — the phone's top ends in the board and the gear, as every view's does. */}
       <PhoneTopEnd />
     </div>

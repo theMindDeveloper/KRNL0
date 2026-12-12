@@ -155,7 +155,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
             })}
             <span style={{ width: TOTAL_W, textAlign: 'right', flexShrink: 0 }}>worked / plan</span>
           </div>
-          <div className="nowheel" style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: maxRows * (ROW_H + 4), overflowY: rows.length > maxRows ? 'auto' : 'visible', scrollbarWidth: 'thin' }}>
+          <div className="nowheel" style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: maxRows * (ROW_H + 4), overflowY: rows.length > maxRows ? 'auto' : 'visible' }}>
           {shown.map((t) => {
             const color = rowColor(t);
             const tag = rowTag(t);

@@ -932,7 +932,7 @@ export function PomoNode({
                 title={primaryTooltip(state.status)}
               >
                 <PomoIcon kind={state.status === 'running' ? 'pause' : state.status === 'break' ? 'skip' : 'play'} />
-                <span className="pomo-btn__text">{buttonLabel}</span>
+                <span className="pomo-btn__text">{buttonLabel === 'Start session' ? <>Start<span className="pomo-lw"> session</span></> : buttonLabel}</span>
               </button>
             </div>
           )}

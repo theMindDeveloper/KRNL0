@@ -153,6 +153,13 @@
 
 /* The Timer's footer: its controls keep their own markup, at the standard size. */
 .pomo-foot > .pomo-controls { flex: 1; min-width: 0; }
+/* A narrow Timer: its buttons shrink, their words never run past the window. "Start session" and
+   "Log past time" drop their middle word first ("Start", "Log time"), then end in an ellipsis. */
+.pomo-foot { container: pomofoot / inline-size; }
+.pomo-foot .pomo-btn > svg { flex: none; }
+.pomo-foot .pomo-btn__text, .pomo-foot .kw-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pomo-foot .kw-action { flex-shrink: 1; }
+@container pomofoot (max-width: 320px) { .pomo-lw { display: none; } }
 .pomo-foot .pomo-controls > button { height: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 /* A card in the footer ("Are you done?", Away) is taller than the 48 px bar:
    the bar grows to fit it and the face above shrinks. Two classes, so the
@@ -174,9 +181,10 @@
 /* Cards (the plan card): they arrive from where they were opened, and every
    button answers the press at once. No travel with reduced motion. */
 .kw-card { transform-origin: top left; animation: kw-card-in 140ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes kw-card-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
-.kw-card button { transition: transform 90ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
-.kw-card button:active:not(:disabled) { transform: scale(0.97); }
+@keyframes kw-card-in { from { --m-in: 0; } }
+.kw-card, .cal-hits { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * -4px); scale: calc(0.98 + 0.02 * var(--m-in)); }
+.kw-card button { scale: var(--m-press); transition: --m-press 90ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
+.kw-card button:active:not(:disabled) { --m-press: 0.97; }
 .kw-card button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .kw-card { animation: none; }
@@ -342,15 +350,15 @@
 /* Decision 58 — the Clock's big-clock icon: quiet until you reach for it. */
 .clock-expand { opacity: 0.5; margin-left: 4px; }
 .clock-expand:hover, .clock-expand:focus-visible, .clock-expand[aria-pressed='true'] { opacity: 1; }
-.clock-list { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent; }
+.clock-list { }
 
 /* Decision 60 — the Calendar's resize grip on the Free canvas: quiet until reached for. */
-.mother-resize--xy .mother-resize__grip { opacity: 0.7; transition: opacity 120ms ease, color 120ms ease; }
-.mother-resize--xy:hover .mother-resize__grip { opacity: 1; color: var(--ink-2); }
+.mother-resize--xy .mother-resize__grip { --m-fade: 0.7; opacity: var(--m-fade); transition: --m-fade 120ms ease, color 120ms ease; }
+.mother-resize--xy:hover .mother-resize__grip { --m-fade: 1; color: var(--ink-2); }
 
 /* Settings › Clock › Sweep (SecondHand.tsx): the seconds hand over the dial, turned by the GPU. */
-.clock-sweep { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; transform-origin: 50% 50%; animation: krnl-clock-sweep 60s linear infinite; }
-@keyframes krnl-clock-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.clock-sweep { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; transform-origin: 50% 50%; rotate: var(--m-turn); animation: krnl-clock-sweep 60s linear infinite; }
+@keyframes krnl-clock-sweep { from { --m-turn: 0deg; } to { --m-turn: 360deg; } }
 
 /* ── Nothing is cut at an edge (frame rule, owner 2026-12-11: "once and for
    all fix the clipping") ───────────────────────────────────────────────────
@@ -480,8 +488,8 @@ button.k-datenav__label:hover { background: var(--paper-3); }
 html[data-dock="tonal"] .term-screen { padding: 2px 12px 18px 22px; }
 .term-screen .term-body { background: transparent; }
 /* A thin scrollbar that shows while you hover the text. */
-.term-screen .xterm-viewport { background: transparent !important; scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.term-screen:hover .xterm-viewport { scrollbar-color: rgba(236, 238, 242, 0.18) transparent; }
+.term-screen .xterm-viewport { background: transparent !important; }
+
 .term-screen .xterm-viewport::-webkit-scrollbar { width: 6px; }
 .term-screen .xterm-viewport::-webkit-scrollbar-thumb { background: transparent; border-radius: 6px; }
 .term-screen:hover .xterm-viewport::-webkit-scrollbar-thumb { background: rgba(236, 238, 242, 0.18); }
@@ -528,6 +536,30 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 
 /* The Clock's AM / PM switch: no focus ring after a click, only for the keyboard. */
 .clock-dial-half { outline: none; }
-.clock-dial-half__label { fill: var(--k-clock-readout, var(--ink-4)); opacity: 0.55; transition: opacity 120ms ease; }
-.clock-dial-half:hover .clock-dial-half__label { opacity: 0.95; }
+.clock-dial-half__label { fill: var(--k-clock-readout, var(--ink-4)); --m-fade: 0.55; opacity: var(--m-fade); transition: --m-fade 120ms ease; }
+.clock-dial-half:hover .clock-dial-half__label { --m-fade: 0.95; }
 .clock-dial-half:focus-visible rect { stroke: var(--acid-ink, var(--acid)); stroke-width: 1; }
+
+/* ── No GPU layers in a window (owner, 2026-12-12: "this blur ... never ever
+   again"; canvas-smoothness F14, health-biometrics F62) ───────────────────────
+   Windows sit inside the zoomed Free canvas. An animated opacity, transform or
+   filter gets a GPU layer of its own, drawn at the zoom of that moment, so the
+   window turns soft after a zoom; a layer that keeps running (a blink, a
+   sweep) also pulls what is drawn over it onto layers. So motion in a window
+   animates these registered properties, and opacity, rotate, translate, scale
+   and filter only read them (tests/unit/renderer/windowNoLayers.test.ts). */
+@property --m-in { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-fade { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-blink { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-press { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-lit { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-rise { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --m-bar { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --m-hop { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --m-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* Keyframes named in a window's inline style read their property here. */
+[style*="pomo-blink"], [style*="krnl-today-pulse"] { opacity: var(--m-blink); }
+[style*="vapor-rise"] { translate: 0 calc(var(--m-rise) * -180px); scale: calc(1 - 0.4 * var(--m-rise)); opacity: var(--m-fade); }
+[style*="krnl-audio-bar"] { scale: 1 var(--m-bar); }
+[style*="krnl-spin"] { rotate: var(--m-turn); }
+[style*="krnl-pop-in"] { opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 4px); scale: calc(0.98 + 0.02 * var(--m-in)); }
