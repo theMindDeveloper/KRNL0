@@ -17,7 +17,7 @@ import { initUpdater } from './updater';
 import { initSync } from './sync';
 import { notifyBoardChanged, BOARD_PATH } from './boardIo';
 import { initCalendars } from './calendars';
-import { initHealth } from './health';
+import { initHealth, liveEffortNow } from './health';
 import { initCoach } from './coach';
 import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import { attachMainWindow, initPocket, registerPocketSettings, setPocketPort } from './pocket';
@@ -333,7 +333,7 @@ app.whenReady().then(async () => {
   // Decision 76: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
   initHealth({ boardPath: () => BOARD_PATH, runSys });
   // Decision 75: the study coach for the Health window (the CLI is `krnl coach`).
-  initCoach({ boardPath: () => BOARD_PATH, runSys });
+  initCoach({ boardPath: () => BOARD_PATH, runSys, liveEffort: () => liveEffortNow() });
 
   // Only the packaged path needs the local renderer server; dev uses Vite.
   if (process.env['NODE_ENV'] !== 'development') {

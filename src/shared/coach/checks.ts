@@ -197,8 +197,8 @@ export function checksOf(c: Ctx): { checks: CoachCheckView[]; due: CoachDue[] } 
       const weekStart = dayStartOf(x.startDay) + Math.floor((dayStartOf(c.today) - dayStartOf(x.startDay)) / DAY / x.weekDays) * x.weekDays * DAY;
       const switched = x.switches.some((s) => s.at >= weekStart);
       if (!switched) {
-        due.push({ type: 'run', command: `krnl pomo config --session ${value}`, reason: `experiment ${x.id}: this week is ${value}-minute blocks` });
-        due.push({ type: 'log', event: { type: 'experiment.switch', experimentId: x.id, arm, value } });
+        // the week's switch is logged once the timer took it (a failure is tried again, audit)
+        due.push({ type: 'run', command: `krnl pomo config --session ${value}`, reason: `experiment ${x.id}: this week is ${value}-minute blocks`, onDone: { type: 'experiment.switch', experimentId: x.id, arm, value } });
       }
     }
   }

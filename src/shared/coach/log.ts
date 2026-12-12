@@ -20,7 +20,7 @@ const payloads = [
   z.object({ type: z.literal('experiment.stopped'), experimentId: z.string() }),
   z.object({ type: z.literal('verdict'), checkId: z.string(), kind, subject: z.string(), result: z.enum(['helped', 'unclear', 'worse']), words: z.string(), effect: z.number(), interval: z.tuple([z.number(), z.number()]), unit: z.string(), usesHealth: z.boolean() }),
   z.object({ type: z.literal('config.seen'), sessionMin: z.number(), shortBreakMin: z.number(), mode: z.enum(['pomodoro', 'observe']) }),
-  z.object({ type: z.literal('revertDue'), suggestionId: z.string(), on: z.string(), command: z.string() }),
+  z.object({ type: z.literal('revertDue'), suggestionId: z.string(), on: z.string(), command: z.string(), set: z.number().optional() }),
   z.object({ type: z.literal('reverted'), suggestionId: z.string() }),
   z.object({ type: z.literal('dayOff'), day: z.string() }),
   z.object({ type: z.literal('crunch'), until: z.string().nullable() }),
@@ -100,7 +100,7 @@ export interface CoachState {
   verdicts: StoredVerdict[];
   dayOff: Set<string>;
   crunchUntil: string | null;
-  reverts: Array<{ suggestionId: string; on: string; command: string; at: number }>;
+  reverts: Array<{ suggestionId: string; on: string; command: string; at: number; set?: number }>;
   /** One-tap block ratings (owner, 2026-12-11: kept in coach v2). */
   rated: Array<{ rating: 'hard' | 'ok' | 'good'; blockEnd: string; at: number }>;
   /** After `krnl health forget`: words and numbers of earlier health-fed events are dropped. */
@@ -131,7 +131,7 @@ export function foldCoachLog(log: readonly CoachLogEvent[]): CoachState {
         if (!st.verdicts.some((q) => q.checkId === e.checkId)) st.verdicts.push({ ...rest, at });
         break;
       }
-      case 'revertDue': st.reverts.push({ suggestionId: e.suggestionId, on: e.on, command: e.command, at }); break;
+      case 'revertDue': st.reverts.push({ suggestionId: e.suggestionId, on: e.on, command: e.command, at, ...(typeof e.set === 'number' ? { set: e.set } : {}) }); break;
       case 'reverted': st.reverts = st.reverts.filter((r) => r.suggestionId !== e.suggestionId); break;
       case 'dayOff': st.dayOff.add(e.day); break;
       case 'crunch': st.crunchUntil = e.until; break;

@@ -10,7 +10,7 @@ import { KINDS, RANK, type Draft, type KindResult } from './kinds';
 import { historyOf, learnedOf, rateBlockOf } from './learned';
 import { P } from './params';
 import { lot } from './stats';
-import type { CoachDue, CoachInput, CoachKind, CoachOutput, CoachSuggestion, SilentReason } from './types';
+import type { CoachDue, CoachInput, CoachKind, CoachLogPayload, CoachOutput, CoachSuggestion, SilentReason } from './types';
 
 const DAY = 86_400_000;
 
@@ -51,8 +51,18 @@ export function coachOf(input: CoachInput): CoachOutput {
   if (!lastCfg || lastCfg.type !== 'config.seen' || lastCfg.sessionMin !== input.timer.sessionMin || lastCfg.shortBreakMin !== input.timer.shortBreakMin || lastCfg.mode !== input.timer.mode) {
     due.push({ type: 'log', event: { type: 'config.seen', sessionMin: input.timer.sessionMin, shortBreakMin: input.timer.shortBreakMin, mode: input.timer.mode } });
   }
-  // SC-20's shorter blocks go back the next morning
-  for (const r of c.state.reverts) if (r.on <= c.today) { due.push({ type: 'run', command: r.command, reason: 'back to your usual block length' }); due.push({ type: 'log', event: { type: 'reverted', suggestionId: r.suggestionId } }); }
+  // SC-20's shorter blocks go back the next morning, but only while the timer still has the coach's own
+  // length: a length the user set since is theirs (audit). "reverted" is logged only once it worked.
+  for (const r of c.state.reverts) {
+    if (r.on > c.today) continue;
+    const target = Number(/--session\s+(\d+)/.exec(r.command)?.[1]);
+    const cur = input.timer.sessionMin;
+    // older entries do not say what the coach set: SC-20 only ever shortens, so a length at or over the target is the user's
+    const coachs = r.set !== undefined ? cur === r.set : Number.isFinite(target) && cur < target;
+    const done: CoachLogPayload = { type: 'reverted', suggestionId: r.suggestionId };
+    if (coachs && cur !== target) due.push({ type: 'run', command: r.command, reason: 'back to your usual block length', onDone: done });
+    else due.push({ type: 'log', event: done });
+  }
 
   const { checks, due: checkDue } = checksOf(c);
   due.push(...checkDue);

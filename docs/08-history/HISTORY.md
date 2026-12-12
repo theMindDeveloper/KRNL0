@@ -4342,3 +4342,14 @@ Typecheck clean; all tests pass (354 files).
 - Live heart rate: a reload or short pause keeps the session's readings; a paused minute is added to, not overwritten; an old reading never counts as new; two watches with one name are never confused; the setup keeps a session's link; "Change watch" on the device card; settings cached.
 - Window: setups fit at 240 px, the Coach view scrolls as one page when small, the web build hides the device buttons, the tour's Coach and Now steps switch the view.
 
+## [2026-12-12] — Health and the coach: the audit, batch 2 (links with the rest of the app; study-coach F53, health-biometrics F84)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/persistence/boards.ts`, `src/main/coach/{service,index,load}.ts`, `src/main/index.ts`, `src/shared/coach/{days,engine,checks,context,log,types}.ts`, `src/sys/commands/coach.ts`, `src/shared/timelog/diff.ts`, `src/shared/health/{engine,spans,session,meaning,types}.ts`, `src/shared/tags/resolver.ts` (new, from `sys/insight/data.ts`), `src/main/health/{report,index}.ts`, `src/renderer/components/nodes/{HealthNode/useLiveSession.ts,HealthNode/CardDetail.tsx,HealthNode/index.tsx,PomoNode/useAwayGap.ts}`, tests (`coach.links`, `healthAudit`)
+
+**Summary:**
+- The coach's log moves with its board; what it has due runs from the main process every 10 minutes, logs only on success and retries; SC-20's revert never overwrites a length the user set since.
+- Extend is one block; "no set time" is no plan; linked calendars count as events (timing only); Health writes the coach's effort summaries and passes the live effort.
+- One number for the same work: Health sums a block's pieces (44, not 53); one break rule and one tag rule for Health, the coach, the timer and Analytics; the away gap is not counted until the user answers.
+

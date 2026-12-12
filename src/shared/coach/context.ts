@@ -2,7 +2,7 @@
 // (study-coach F6). Pure.
 
 import { addDaysYMD } from '../ymd';
-import { breakRuleOf } from '../health/meaning';
+import { recentBreakRule } from '../health/meaning';
 import { buildBlocks, buildDays, buildStretches, cleanWork, isWorkingDay, minuteOfDay, ymdOf, type Block, type DayRow, type Stretch } from './days';
 import { foldCoachLog, type CoachState } from './log';
 import { P } from './params';
@@ -59,9 +59,7 @@ export function buildCtx(input: CoachInput): Ctx {
 
   const lastN = (n: number): DayRow[] => workingDays.slice(0, n).map((d) => days.get(d)!);
   // Your usual stretch and when a break is due: the Health window's rule, on the last 10 working days (one rule, one answer).
-  const recentDays = new Set(workingDays.slice(0, P('sc03UsualDays')));
-  const recentSpans = work.filter((s) => recentDays.has(ymdOf(s.start))).map((s) => ({ id: s.id, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() }));
-  const rule = breakRuleOf(recentSpans);
+  const rule = recentBreakRule(work, today, { days: P('sc03UsualDays'), workingDayMin: P('workingDayMin'), forgottenMin: P('forgottenTimerMin') });
   const stretchN = lastN(P('sc03UsualDays')).reduce((a, r) => a + r.stretches.filter((s) => s.minutes >= 10).length, 0);
   const since28 = addDaysYMD(today, -28);
   const recent = workingDays.filter((d) => d >= since28).map((d) => days.get(d)!);

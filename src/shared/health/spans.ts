@@ -34,7 +34,8 @@ export function joinBlocks(spans: readonly WorkSpan[], gapMin = BLOCK_GAP_MIN, l
   for (const s of work) {
     const prev = out[out.length - 1];
     if (prev && sameTask(prev, s) && s.start - prev.end < gapMin * 60_000) {
-      out[out.length - 1] = { ...prev, id: s.id === liveId ? liveId : prev.id, end: Math.max(prev.end, s.end) };
+      const worked = (prev.worked ?? prev.end - prev.start) + (s.end - s.start);
+      out[out.length - 1] = { ...prev, id: s.id === liveId ? liveId : prev.id, end: Math.max(prev.end, s.end), worked };
     } else out.push({ ...s });
   }
   return [...out, ...spans.filter((s) => s.kind !== 'work')].sort((a, b) => a.start - b.start);

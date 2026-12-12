@@ -138,32 +138,9 @@ export function loadInsight(ctx: InsightCtx, range: ReadRange, opts: { linked?: 
   return { range, now, today, board, nodes, fold, completions, habits, routines, todoItems, tagOf, spans, events, emptyLogDays };
 }
 
-/**
- * One tag rule for every read (§2.6 rule 8): the todo item's tag, else the
- * span's stored tag, else the finished task's, else the classifier on the
- * task text, else "untagged".
- */
-export function makeTagResolver(nodes: readonly Loose[], completions: readonly Completion[]): (taskId: string | null, text: string, stored: string | null) => string {
-  const todoState = motherState<TodoState>([...nodes], 'todo');
-  const todoItems = (todoState?.items ?? []).filter((i) => isObj(i));
-  const library = mergeTagLibrary(todoState?.tagLibrary);
-  const examples = todoState ? tagExamples(todoState) : [];
-  const itemTag = new Map<string, string>();
-  for (const it of todoItems) if (it.taskNodeId && it.tag) itemTag.set(it.taskNodeId, it.tag);
-  const ledgerTag = new Map<string, string>();
-  for (const c of completions) if (c.tag) ledgerTag.set(c.taskId, c.tag);
-  const taskText = new Map<string, string>();
-  for (const n of nodes) if (n['kind'] === 'todo.task' && isObj(n['state'])) taskText.set(n['id'] as string, String((n['state'] as Loose)['text'] ?? ''));
-  const classified = new Map<string, string | null>();
-  const classify = (text: string): string | null => {
-    const k = text.trim().toLowerCase();
-    if (!k) return null;
-    if (!classified.has(k)) classified.set(k, classifyTask(text, library, examples));
-    return classified.get(k) ?? null;
-  };
-  return (taskId, text, stored) =>
-    (taskId ? itemTag.get(taskId) : undefined) ?? stored ?? (taskId ? ledgerTag.get(taskId) : undefined) ?? classify((taskId ? taskText.get(taskId) : undefined) || text) ?? UNTAGGED;
-}
+/** One tag rule for every read (§2.6 rule 8): shared with Health, the coach and the running timer (audit). */
+import { makeTagResolver } from '../../shared/tags/resolver';
+export { makeTagResolver };
 
 /** The completion ledger of a board, read defensively. */
 export function completionsOf(board: Loose): Completion[] {

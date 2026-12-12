@@ -93,3 +93,20 @@ describe('F17 F82 the assistant\'s cards', () => {
     expect(calls).toEqual([['c1', false], ['c2', true]]);
   });
 });
+
+describe('the away question', () => {
+  it('until it is answered, the running session starts at the return, not hours before', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useBoardStore } = await import('../../../src/renderer/store/boardStore');
+    const { useAwayPending } = await import('../../../src/renderer/components/nodes/PomoNode/useAwayGap');
+    const { useLiveSession } = await import('../../../src/renderer/components/nodes/HealthNode/useLiveSession');
+    const started = Date.parse('2026-12-11T17:00:00Z'), back = Date.parse('2026-12-12T08:00:00Z');
+    useBoardStore.setState({ board: { nodes: [{ id: 'mother-pomo', kind: 'pomo', isMother: true, position: { x: 0, y: 0 }, state: { status: 'running', startedAt: new Date(started).toISOString(), label: 'Thesis', tag: null } }], edges: [] } as never });
+    useAwayPending.setState({ gap: { fromMs: started + 10 * 60_000, toMs: back } });
+    const { result, rerender } = renderHook(() => useLiveSession());
+    expect(result.current?.start).toBe(back);
+    act(() => { useAwayPending.setState({ gap: null }); });
+    rerender();
+    expect(result.current?.start).toBe(started);
+  });
+});

@@ -93,7 +93,8 @@ export interface CoachBaseline {
 /** Something the coach service should do or write (the engine stays pure). */
 export type CoachDue =
   | { type: 'log'; event: CoachLogPayload }
-  | { type: 'run'; command: string; reason: string };
+  /** A `krnl` command to run; `onDone` is logged only when it succeeded (a failure is tried again next time). */
+  | { type: 'run'; command: string; reason: string; onDone?: CoachLogPayload };
 
 /** Something the coach has learned about you (the Coach view's Learned list). */
 export interface CoachRule {
@@ -263,7 +264,8 @@ export type CoachLogPayload =
   | { type: 'experiment.stopped'; experimentId: string }
   | { type: 'verdict'; checkId: string; kind: CoachKind; subject: string; result: 'helped' | 'unclear' | 'worse'; words: string; effect: number; interval: [number, number]; unit: string; usesHealth: boolean }
   | { type: 'config.seen'; sessionMin: number; shortBreakMin: number; mode: 'pomodoro' | 'observe' }
-  | { type: 'revertDue'; suggestionId: string; on: string; command: string }
+  /** `set`: the block length the coach set (the revert runs only while the timer still has it). */
+  | { type: 'revertDue'; suggestionId: string; on: string; command: string; set?: number }
   | { type: 'reverted'; suggestionId: string }
   | { type: 'dayOff'; day: string }
   | { type: 'crunch'; until: string | null }

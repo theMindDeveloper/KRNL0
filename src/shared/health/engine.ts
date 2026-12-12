@@ -9,7 +9,7 @@ import { seriesFromDays, type MinuteSeries } from './minutes';
 import { readinessFor, type Readiness } from './readiness';
 import { LIVE_SPAN_ID, scoreSession, type SessionScore } from './session';
 import { mean, round } from './stats';
-import { joinBlocks } from './spans';
+import { joinBlocks, workMinutesIn } from './spans';
 import { BASELINE_NIGHTS } from './readiness';
 import { DAY_MS, MINUTE_MS, type DailyFile, type MinuteDay, type WorkSpan } from './types';
 
@@ -154,12 +154,17 @@ export function buildHealthReport(input: HealthInput): HealthReport {
   for (let i = a0; i < a1; i++) {
     if (Number.isFinite(p.series.hr[i]!)) { hrMin++; daysWithHr.add(ymdOf(p.series.start + i * MINUTE_MS)); }
   }
-  let workMin = 0; let workStill = 0;
-  for (const s of inRange) {
+  // the raw pieces, not the joined blocks: a pause inside a block is not work (audit: 53 vs 44 minutes)
+  const pieces = input.spans.filter((s) => s.kind === 'work' && s.end > rangeStart && s.start < rangeEnd);
+  // a minute worked twice (a timer and the same hour logged by hand) counts once
+  const worked = new Uint8Array(Math.max(0, a1 - a0));
+  for (const s of pieces) {
     const a = Math.max(a0, Math.floor((s.start - p.series.start) / MINUTE_MS));
     const b = Math.min(a1, Math.ceil((s.end - p.series.start) / MINUTE_MS));
-    for (let i = a; i < b; i++) { workMin++; if (p.still[i]) workStill++; }
+    for (let i = a; i < b; i++) worked[i - a0] = 1;
   }
+  let workMin = 0; let workStill = 0;
+  for (let k = 0; k < worked.length; k++) if (worked[k]) { workMin++; if (p.still[a0 + k]) workStill++; }
 
   // Days
   const byDay = new Map<string, SessionScore[]>();
@@ -167,16 +172,9 @@ export function buildHealthReport(input: HealthInput): HealthReport {
     const d = ymdOf(Date.parse(s.start));
     (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(s);
   }
+  // each day's focus is the union of its pieces (split at local midnight, so a late session books on both days)
   const focusByDay = new Map<string, number>();
-  for (const s of inRange) {
-    // Split at local midnight so a late session books its minutes on both days.
-    for (let t = Math.max(s.start, rangeStart); t < Math.min(s.end, rangeEnd);) {
-      const d = ymdOf(t);
-      const next = Math.min(s.end, dayStart(addDaysYMD(d, 1)));
-      focusByDay.set(d, (focusByDay.get(d) ?? 0) + (next - t) / MINUTE_MS);
-      t = next;
-    }
-  }
+  for (const date of datesBetween(input.from, input.to)) focusByDay.set(date, workMinutesIn(pieces, dayStart(date), dayStart(addDaysYMD(date, 1))));
   const days: DaySummary[] = datesBetween(input.from, input.to).map((date) => {
     const ss = byDay.get(date) ?? [];
     const loads = ss.filter((s) => s.load !== null).map((s) => s.load!);

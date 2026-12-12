@@ -114,7 +114,8 @@ function readTask(n: TimeLogBoardNode): TaskLike {
     done: state.done === true,
     completedAt: typeof state.completedAt === 'string' ? state.completedAt : null,
     plan: planOf(state),
-    plannedMin: num(state.plannedMin) ?? num(state.durationMin) ?? 0,
+    // a task with no set time (timeOpen) carries the timer length only as a placeholder: no plan (as Analytics reads it)
+    plannedMin: state.timeOpen === true ? 0 : num(state.plannedMin) ?? num(state.durationMin) ?? 0,
     state,
   };
 }

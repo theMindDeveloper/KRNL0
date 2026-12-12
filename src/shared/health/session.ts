@@ -110,7 +110,8 @@ export function scoreSession(
   baseline: Baseline,
   opts: { otherWork?: Uint8Array; hourOf?: HourOf; anyLength?: boolean } = {},
 ): SessionScore | null {
-  const minutes = Math.round((span.end - span.start) / MINUTE_MS);
+  // a block's minutes are the work in it: the pauses between its pieces are not (F74, audit)
+  const minutes = Math.round((span.worked ?? span.end - span.start) / MINUTE_MS);
   if (minutes < MIN_SESSION_MIN && !opts.anyLength) return null;
   const hourOf = opts.hourOf ?? localHourOf;
   const a = minuteIndex(s, span.start);

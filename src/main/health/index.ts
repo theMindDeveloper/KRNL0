@@ -8,7 +8,7 @@ import { statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { isConfirmCommand } from '../../shared/health/port';
 import { homedir } from 'os';
-import { findClientFile, healthWindowData } from './report';
+import { findClientFile, healthWindowData, refreshSummaries } from './report';
 import { gcloudSetup, gcloudStatus } from './gcloud';
 import { localYMD } from '../../shared/ymd';
 import type { HealthWindowData, LiveSpanInput } from '../../shared/health/window';
@@ -42,6 +42,19 @@ import type { HealthResult, LiveOp } from '../../shared/health/port';
 export { getHealth } from './registry';
 
 let service: HealthService | null = null;
+
+/** study-coach F31: the coach's session summaries follow new health data (a while after it, once). */
+let summariesTimer: ReturnType<typeof setTimeout> | null = null;
+function summariesSoon(boardPath: () => string, ms = 30_000): void {
+  if (summariesTimer) clearTimeout(summariesTimer);
+  summariesTimer = setTimeout(() => { summariesTimer = null; try { refreshSummaries(boardPath()); } catch { /* the coach does without */ } }, ms);
+}
+
+/** The running session's effort as Health last scored it (study-coach F31): the coach's liveEffort. */
+let lastLiveEffort: { load: number; at: number } | null = null;
+export function liveEffortNow(now = Date.now()): { load: number; ageMin: number } | null {
+  return lastLiveEffort ? { load: lastLiveEffort.load, ageMin: Math.max(0, Math.round((now - lastLiveEffort.at) / 60_000)) } : null;
+}
 
 /** F82: what an assistant asked the user to confirm, by id; each lasts 10 minutes and runs once. */
 const confirms = new Map<string, { argv: string[]; what: string; at: number }>();
@@ -81,6 +94,7 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
     onChanged: () => {
       windowCache.clear();
       liveRef?.refreshSettings();
+      summariesSoon(deps.boardPath);
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:changed');
     },
@@ -90,6 +104,7 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
     },
   });
   const svc = service;
+  summariesSoon(deps.boardPath, 45_000); // once at start: the coach has effort without the window
   ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
   // F82: the user's answer to an assistant's request; the command runs as the user's own, once
   ipcMain.handle('health:confirm', async (_e, id: unknown, yes: unknown) => {
@@ -114,6 +129,10 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
     const data = healthWindowData(deps.boardPath(), { date: d, rangeDays: r, live });
     if (windowCache.size > 24) windowCache.clear();
     windowCache.set(key, { at: Date.now(), data });
+    // study-coach F31 (audit): the coach reads effort from these, never computing it itself
+    const lv = data.meaning.live;
+    if (live && lv && lv.now !== null) lastLiveEffort = { load: lv.now, at: Date.now() - (lv.dataAgeMin ?? 0) * 60_000 };
+    else if (!live) lastLiveEffort = null;
     return data;
   });
   // Steps 1 and 2 by the gcloud tool (health-biometrics F48)

@@ -134,4 +134,6 @@ export interface WorkSpan {
   /** ms epoch */
   start: number;
   end: number;
+  /** F74 (audit): a joined block's worked time in ms, its pieces summed without the pauses between them. */
+  worked?: number;
 }

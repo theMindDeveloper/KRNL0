@@ -151,7 +151,9 @@ export async function runCoach(ctx: CoachCtx, sub: string | undefined, args: rea
       if (action.command.includes('<')) return { ok: true, message: `Noted. To do it: ${action.command} (fill in the part in < >).` };
       if (s.kind === 'SC-20' && s.revertsAt) {
         const { input } = loadCoachInput(ctx.boardPath, { now });
-        write([{ type: 'revertDue', suggestionId: s.id, on: addDaysYMD(today, 1), command: `krnl pomo config --session ${input.timer.sessionMin}` }]);
+        // what the coach sets is kept, so the revert never overwrites a length the user chose since (audit)
+        const set = Number(/--session\s+(\d+)/.exec(action.command)?.[1]);
+        write([{ type: 'revertDue', suggestionId: s.id, on: addDaysYMD(today, 1), command: `krnl pomo config --session ${input.timer.sessionMin}`, ...(Number.isFinite(set) ? { set } : {}) }]);
       }
       if (!ctx.exec) return { ok: true, message: `Noted. Run: ${action.command}` };
       const res = await ctx.exec(argvOf(action.command));

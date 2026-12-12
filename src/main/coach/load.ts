@@ -2,6 +2,8 @@
 // the board, its time log, the health folder and the coach log. Shared by the
 // sys CLI (`krnl coach …`) and, later, the main process's coach service.
 
+import { linksOf } from '../../shared/calsync/types';
+import { makeTagOrNull, tagCompletionsOf } from '../../shared/tags/resolver';
 import { existsSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { loadBoardFrom } from '../persistence/board';
@@ -57,9 +59,11 @@ export function loadCoachInput(boardPath: string, opts: CoachLoadOpts = {}): Loa
   // One span store (Decision 74): the folded time log, filled once from the board's timer history.
   try { ensureTimeLogBackfilled(dirname(boardPath), () => asBackfillBoard(board)); } catch { /* answer from what the log holds */ }
   try { fold = foldTimeLog(queryTimeLog(dirname(boardPath), from, today), { fromYMD: from, toYMD: today }); } catch { fold = null; }
+  // one tag rule with Analytics, Health and the running timer (audit)
+  const tagOf = makeTagOrNull(nodes as unknown as Array<Record<string, unknown>>, tagCompletionsOf(board));
   const spans: CoachSpan[] = (fold?.spans ?? []).map((s) => {
     const rec = recById.get(s.spanId);
-    const out: CoachSpan = { id: s.spanId, kind: s.kind, start: Date.parse(s.startedAt), end: Date.parse(s.endedAt), tag: s.tag, taskId: s.taskId, label: s.taskText, manual: s.manual };
+    const out: CoachSpan = { id: s.spanId, kind: s.kind, start: Date.parse(s.startedAt), end: Date.parse(s.endedAt), tag: tagOf(s.taskId, s.taskText, s.tag), taskId: s.taskId, label: s.taskText, manual: s.manual };
     const t = (s as { targetMin?: number }).targetMin ?? rec?.targetMin;
     if (typeof t === 'number') out.targetMin = t;
     if (typeof rec?.completed === 'boolean') out.completed = rec.completed;
@@ -88,7 +92,8 @@ export function loadCoachInput(boardPath: string, opts: CoachLoadOpts = {}): Loa
     return {
       id: String(i['id']), taskRef: typeof i['taskNodeId'] === 'string' ? (i['taskNodeId'] as string) : null, text: String(i['text'] ?? ''),
       tag: typeof i['tag'] === 'string' ? (i['tag'] as string) : null,
-      plannedMin: typeof t?.['plannedMin'] === 'number' ? (t['plannedMin'] as number) : 0,
+      // study-coach F4 (audit): "no set time" is no plan, whatever placeholder length the card carries
+      plannedMin: t?.['timeOpen'] === true || i['timeOpen'] === true ? 0 : typeof t?.['plannedMin'] === 'number' ? (t['plannedMin'] as number) : 0,
       scheduledFor: typeof sched === 'string' ? sched : null, dueOn: typeof i['dueOn'] === 'string' ? (i['dueOn'] as string) : null,
     };
   });
@@ -114,6 +119,19 @@ export function loadCoachInput(boardPath: string, opts: CoachLoadOpts = {}): Loa
     }
     return out;
   });
+  // study-coach Inputs (audit): linked calendars (Google, iCloud, .ics) count as events, timing only. Their
+  // titles are never read here, so nothing the assistant can see carries them (Decision 73).
+  const evFrom = localStart(addDaysYMD(today, -45)), evTo = localStart(addDaysYMD(today, 3));
+  for (const l of linksOf(board)) {
+    if (!l.on) continue;
+    for (const e of l.events) {
+      const allDay = e.allDay === true || e.start.length <= 10;
+      if (allDay) continue; // an all-day event does not fill the hours
+      const s = Date.parse(e.start), en = Date.parse(e.end);
+      if (!Number.isFinite(s) || !Number.isFinite(en) || en <= s || en < evFrom || s > evTo) continue;
+      events.push({ start: s, end: en, title: 'Calendar event' });
+    }
+  }
 
   // ── health ──
   const hs = new HealthStore(healthDirOf(boardPath));

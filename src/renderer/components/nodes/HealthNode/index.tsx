@@ -416,7 +416,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       rangeRow = pausedLabel !== null
         ? strip(fresh ? 'dim' : 'off', <>Paused · {pausedLabel}</>, `${pausedMin} min in this block · saved`, null)
         : breakLeft !== null
-          ? strip(fresh ? 'dim' : 'off', <>On a break · {breakLeft} min left</>, lastBlock ? `after ${lastBlock.name}, ${Math.max(0, lastBlock.to - lastBlock.from)} min` : 'Breathe, stretch, look away', null)
+          ? strip(fresh ? 'dim' : 'off', <>On a break · {breakLeft} min left</>, lastBlock ? `after ${lastBlock.name}, ${Math.max(0, lastBlock.worked)} min` : 'Breathe, stretch, look away', null)
           : strip(fresh ? 'dim' : 'off', <>No session running</>, agoText(syncedAgo), pulse?.effort ?? null);
       body = (
         <div key="idle" className="hw-body hw-v-idle" ref={bodyRef}>

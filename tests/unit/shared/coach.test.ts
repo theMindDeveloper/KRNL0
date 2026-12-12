@@ -231,7 +231,8 @@ describe('F24–F27 checks', () => {
     const o = coachOf(input({ log }));
     const x = o.checks.find((c) => c.id === 'x1')!;
     expect(x.today).toBe('b');
-    expect(o.due).toContainEqual({ type: 'run', command: 'krnl pomo config --session 35', reason: expect.any(String) });
+    // the week's switch is logged only once the timer took it (audit: a failure is tried again)
+    expect(o.due).toContainEqual({ type: 'run', command: 'krnl pomo config --session 35', reason: expect.any(String), onDone: { type: 'experiment.switch', experimentId: 'x1', arm: 'b', value: 35 } });
   });
 });
 

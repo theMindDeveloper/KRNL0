@@ -69,7 +69,7 @@ function byName(rows: HealthMeaning['rows']): Array<{ name: string; load: number
   const acc = new Map<string, { w: number; sum: number; any: boolean }>();
   for (const r of rows) {
     const a = acc.get(r.name) ?? { w: 0, sum: 0, any: false };
-    const mins = Math.max(1, r.to - r.from);
+    const mins = Math.max(1, r.worked);
     if (r.load !== null) { a.w += mins; a.sum += r.load * mins; a.any = true; }
     acc.set(r.name, a);
   }
@@ -106,8 +106,8 @@ export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; 
     case 'blocks': return {
       icon: 'timer', title: 'Your blocks today', sub: `Against a real break every ${brk} minutes`,
       body: <>
-        {m.rows.length ? <Blk icon="timer" title="Each block, in minutes"><Rows rows={m.rows.map((r) => [r.name, r.to - r.from, `${r.to - r.from} m`])} scale={Math.max(brk, ...m.rows.map((r) => r.to - r.from))} mark={brk} /></Blk> : <p className="hw-say">No blocks yet today.</p>}
-        {m.rows.length > 0 && <p className="hw-say"><b>{m.rows.filter((r) => r.to - r.from > brk).length} of {m.rows.length} blocks ran past {brk} minutes.</b> Long stretches without a real break tend to make later work harder.</p>}
+        {m.rows.length ? <Blk icon="timer" title="Each block, in minutes"><Rows rows={m.rows.map((r) => [r.name, r.worked, `${r.worked} m`])} scale={Math.max(brk, ...m.rows.map((r) => r.worked))} mark={brk} /></Blk> : <p className="hw-say">No blocks yet today.</p>}
+        {m.rows.length > 0 && <p className="hw-say"><b>{m.rows.filter((r) => r.worked > brk).length} of {m.rows.length} blocks ran past {brk} minutes.</b> Long stretches without a real break tend to make later work harder.</p>}
         {m.breaksBetween.length > 0 && <Blk icon="coffee" title="Breaks between them" p2><Rows rows={m.breaksBetween.map((b) => [`after ${b.after}`, b.minutes, `${b.minutes} m`])} scale={Math.max(60, ...m.breaksBetween.map((b) => b.minutes))} /></Blk>}
       </>,
     };

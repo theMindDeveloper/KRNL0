@@ -6,6 +6,8 @@
 import { useMemo } from 'react';
 import { useBoardStore } from '../../../store/boardStore';
 import { spanTagFor } from '../../../store/spanTags';
+import { useAwayPending } from '../PomoNode/useAwayGap';
+import { makeTagOrNull, tagCompletionsOf } from '../../../../shared/tags/resolver';
 import type { LiveSpanInput } from '../../../../shared/health/window';
 
 interface PomoLite { status?: string; startedAt?: string | null; sessionWorkSec?: number; label?: string; tag?: string | null; activeTaskId?: string | null }
@@ -13,16 +15,21 @@ interface PomoLite { status?: string; startedAt?: string | null; sessionWorkSec?
 export function useLiveSession(): LiveSpanInput | null {
   const pomo = useBoardStore((s) => s.board?.nodes.find((n) => n.kind === 'pomo' && n.isMother)?.state as PomoLite | undefined);
   const board = useBoardStore((s) => s.board);
+  // audit: while the away question waits, the unseen time is not counted: the session runs from the return
+  const awayTo = useAwayPending((s) => s.gap?.toMs ?? null);
   const status = pomo?.status, startedAt = pomo?.startedAt ?? null, label = pomo?.label ?? '', tag = pomo?.tag ?? null, taskId = pomo?.activeTaskId ?? null;
   return useMemo(() => {
     if (status !== 'running' || !startedAt) return null;
-    const t = Date.parse(startedAt);
-    if (!Number.isFinite(t)) return null;
+    const t0 = Date.parse(startedAt);
+    if (!Number.isFinite(t0)) return null;
+    const t = awayTo !== null && awayTo > t0 ? awayTo : t0;
     // F70: the current segment only; the work before a pause is in the time log already
     // (the Health engine joins the pieces into one block), so starting earlier counted it twice
-    return { start: t, label, tag: spanTagFor(board, label, tag), taskId };
+    // one tag rule with the logged span, Analytics and the coach (audit): the task's own tag first, never a guess over it
+    const resolve = board ? makeTagOrNull(board.nodes as unknown as Array<Record<string, unknown>>, tagCompletionsOf(board)) : null;
+    return { start: t, label, tag: resolve ? resolve(taskId, label, tag) : spanTagFor(board, label, tag), taskId };
     // the board itself only feeds the tag guess: a new label is what matters
-  }, [status, startedAt, label, tag, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status, startedAt, label, tag, taskId, awayTo]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** F70: the paused timer as Now shows it (the block's name and its minutes so far), or null when it is not paused. */

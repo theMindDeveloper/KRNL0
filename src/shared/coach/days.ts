@@ -57,12 +57,19 @@ export function cleanWork(spans: readonly CoachSpan[]): CoachSpan[] {
     .sort((a, b) => a.start - b.start);
 }
 
+/** F3: "Extend" closes the finished piece and opens the next at the same moment; a real new block starts later. */
+export const EXTEND_GAP_MS = 2_000;
+const sameWork = (a: CoachSpan, b: CoachSpan): boolean => (a.taskId || b.taskId ? a.taskId === b.taskId : (a.label ?? '') === (b.label ?? ''));
+
 export function buildBlocks(work: readonly CoachSpan[], events: readonly CoachEvent[], log: readonly CoachLogEvent[]): Block[] {
   const groups: CoachSpan[][] = [];
   for (const s of work) {
     const g = groups[groups.length - 1];
     const prev = g?.[g.length - 1];
-    if (g && prev && ymdOf(prev.start) === ymdOf(s.start) && (s.start - prev.end) / MIN < P('blockGapMin') && prev.completed !== true) g.push(s);
+    // F3: an "Extend" at the bell continues the block: the finished piece and the next of the same
+    // task with no gap at all (a skipped break always has one) are one block, finished, break not skipped
+    const extended = !!prev && prev.completed === true && s.start - prev.end < EXTEND_GAP_MS && sameWork(prev, s);
+    if (g && prev && ymdOf(prev.start) === ymdOf(s.start) && (s.start - prev.end) / MIN < P('blockGapMin') && (prev.completed !== true || extended)) g.push(s);
     else groups.push([s]);
   }
   const blocks: Block[] = groups.map((g) => {

@@ -44,9 +44,11 @@ export interface SessionRow {
   id: string;
   name: string;
   tag: string | null;
-  /** Minutes of the local day. */
+  /** Minutes of the local day (where the block sits on the clock, a pause inside it included). */
   from: number;
   to: number;
+  /** Minutes worked in it: its pieces summed, the pauses between them left out (audit F74). */
+  worked: number;
   /** Load per 10 minutes (null = no heart rate then). */
   efforts: Array<number | null>;
   load: number | null;
@@ -331,6 +333,30 @@ export function breakRuleOf(sessions: readonly StretchSpan[]): { breakAfter: num
   return { breakAfter: stretchMin !== null && stretchMin < SHORT_STRETCH ? BREAK_SHORT : BREAK_DEFAULT, stretchMin };
 }
 
+/** The working days the break rule reads, and what makes a working day (study-coach R SC-03: one rule, one answer). */
+export const BREAK_RULE_DAYS = 10;
+export const WORKING_DAY_MIN = 30;
+
+/**
+ * When a real break is due, as Health and the coach both say it (audit: they
+ * gave two answers): the work of the last `days` working days before `today`
+ * (a day with at least `workingDayMin` minutes), timers left running over
+ * `forgottenMin` left out, through `breakRuleOf`.
+ */
+export function recentBreakRule(
+  work: ReadonlyArray<{ id: string; start: number; end: number }>,
+  today: string,
+  opts: { days?: number; workingDayMin?: number; forgottenMin?: number } = {},
+): { breakAfter: number; stretchMin: number | null } {
+  const days = opts.days ?? BREAK_RULE_DAYS, dayMin = opts.workingDayMin ?? WORKING_DAY_MIN, forgotten = opts.forgottenMin ?? FORGOTTEN_MIN;
+  const clean = work.filter((s) => s.end > s.start && (s.end - s.start) / 60_000 <= forgotten);
+  const ymd = (t: number): string => localYmdOf(new Date(t).toISOString());
+  const perDay = new Map<string, number>();
+  for (const s of clean) { const d = ymd(s.start); if (d < today) perDay.set(d, (perDay.get(d) ?? 0) + (s.end - s.start) / 60_000); }
+  const recent = new Set([...perDay].filter(([, m]) => m >= dayMin).map(([d]) => d).sort().reverse().slice(0, days));
+  return breakRuleOf(clean.filter((s) => recent.has(ymd(s.start))).map((s) => ({ id: s.id, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() })));
+}
+
 /** Effort the day after, by hours slept. */
 export function sleepEffectOf(report: HealthReport): { buckets: SleepBucket[]; needH: number | null } {
   const defs: Array<[string, number, number]> = [['under 6 h', 0, 360], ['6 to 7 h', 360, 420], ['7 to 8 h', 420, 480], ['8 h or more', 480, 24 * 60]];
@@ -368,7 +394,8 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const { through } = throughOf(report.sessions);
   // the time log's work spans of any length (short blocks too), when the caller has them; else the scored sessions
   const work = spans ? spans.filter((s) => s.kind === 'work' && s.id !== LIVE_ID && s.end > s.start) : null;
-  const { breakAfter, stretchMin } = breakRuleOf(work ? work.map((s) => ({ id: s.id, start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() })) : report.sessions);
+  // one rule for Health and the coach: the last 10 working days of the time log (audit)
+  const { breakAfter, stretchMin } = work ? recentBreakRule(work, localYmdOf(new Date(now).toISOString())) : breakRuleOf(report.sessions);
   const day = report.days.find((d) => d.date === date);
   const verdict = verdictOf(day?.readiness, best, isToday);
 
@@ -376,7 +403,7 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
   const dayEnd = localDayStart(addDaysYMD(date, 1));
   const rowOf = (s: SessionScore): SessionRow => {
     const efforts = effortsOf(s);
-    return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), efforts, load: s.load, story: storyOf(efforts), trace: traceOf(s) };
+    return { id: s.id, name: s.label || 'Work', tag: s.tag, from: minuteOfDay(s.start, dayStart), to: minuteOfDay(s.end, dayStart), worked: s.minutes, efforts, load: s.load, story: storyOf(efforts), trace: traceOf(s) };
   };
   // F70: with the time log's spans, the day's rows are its blocks (paused pieces joined, short ones too,
   // the part of a block over midnight that falls in the day), each with its score when it has one
@@ -387,9 +414,10 @@ export function meaningOf(report: HealthReport, date: string, now = Date.now(), 
       const sc = report.sessions.find((s) => s.id === b.id);
       // F79: by clock time, so a block after a clock change sits at the hour the clock showed
       const from = clockMinOf(b.start, dayStart, dayEnd), to = Math.max(from, clockMinOf(Math.min(b.end, now), dayStart, dayEnd));
-      if (sc) return { ...rowOf(sc), from, to };
-      const short = (b.end - b.start) / 60_000 < MIN_SESSION_MIN;
-      return { id: b.id, name: b.label || 'Work', tag: b.tag, from, to, efforts: [], load: null, story: short ? 'too short to score' : 'not enough heart rate', trace: [] };
+      const worked = Math.round((Math.min(b.end, now) - b.start - (b.end - b.start - (b.worked ?? b.end - b.start))) / 60_000);
+      if (sc) return { ...rowOf(sc), from, to, worked: Math.max(0, worked) };
+      const short = (b.worked ?? b.end - b.start) / 60_000 < MIN_SESSION_MIN;
+      return { id: b.id, name: b.label || 'Work', tag: b.tag, from, to, worked: Math.max(0, worked), efforts: [], load: null, story: short ? 'too short to score' : 'not enough heart rate', trace: [] };
     })
     : daySessions.map(rowOf);
 

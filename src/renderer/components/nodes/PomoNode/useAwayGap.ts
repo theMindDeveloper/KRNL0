@@ -7,6 +7,14 @@
 // as of the moment they left (pomo.stop { atMs } · CLI: pomo stop --at).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
+
+/**
+ * The away question while it waits for an answer, for the rest of the window
+ * (audit): Health and the coach do not count the unseen time as work until
+ * the user keeps it.
+ */
+export const useAwayPending = create<{ gap: AwayGap | null }>(() => ({ gap: null }));
 
 export const AWAY_MS = 15 * 60_000;
 const BEAT_MS = 15_000;
@@ -69,5 +77,7 @@ export function useAwayGap(status: string, startedAt: string | null): { gap: Awa
   }, [live, startMs]);
 
   const dismiss = useCallback(() => setGap(null), []);
+  useEffect(() => { useAwayPending.setState({ gap }); }, [gap]);
+  useEffect(() => () => { useAwayPending.setState({ gap: null }); }, []);
   return { gap, dismiss };
 }
