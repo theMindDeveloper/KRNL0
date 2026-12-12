@@ -4302,4 +4302,4 @@ Typecheck clean; all tests pass (354 files).
 - Views switch at once like the other windows' tabs; only the watch flies between the Now strip and the header.
 - The header keeps four readable views (icons with names in tooltip and label at 460 px and under), sync and settings at every width down to the 240 px minimum; the name gives way first.
 - The device card and the other cards over the window stay inside it at every size: bounded track, values wrap under their labels, the email is cut in the middle, the buttons stack when narrow, the card scrolls only when it cannot fit (last row reachable).
-- Not fixed here: at 240 px the day row's right arrow and the Today chart's legend are still cut (follow-up).
+- The narrowest windows (under 280 px, down to 240): the day row's "Today" gives way while today is shown, a range row with its own switch drops its label, row labels may take two lines, chart keys wrap under their titles, the coach box keeps this week's block length, the Now strip's watch is smaller; short plots draw a compact chart instead of an empty pane. Walked every view at 240x392 to 900x620: nothing cut or past the edge.

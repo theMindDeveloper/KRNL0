@@ -835,3 +835,31 @@
 @container hw (max-height: 360px) {
   .hw-root .hw-card .hw-line-stage, .hw-root .hw-card .hw-line-synced, .hw-root .hw-card .hw-line-account { display: none; }
 }
+/* The narrowest windows (under 280 px, down to the frame's 240 px minimum): nothing is cut (owner, 2026-12-12).
+   - the day row: "Today" jumps back to today, so it gives way while today is shown (it returns on another day);
+   - a range row with its own switch (14d / 30d / 90d) lets the switch say the range, the label gives way;
+   - other row labels may take two lines;
+   - a chart's key wraps under its title instead of running past the pane;
+   - the coach box shows only this week's block length beside "Week N of 4" (the others are in Coach). */
+@container hw (max-width: 279px) {
+  .hw-root > .hw-range { gap: 6px; }
+  .hw-root > .hw-range > .kw-btn[aria-pressed='true'] { display: none; }
+  .hw-root > .hw-range:has(> .kw-views) > .kw-range__label { display: none; }
+  .hw-root > .hw-range > .kw-range__label { white-space: normal; min-width: 0; flex-shrink: 1; line-height: 1.15; }
+  .hw-chartpan, .hw-p-list, .hw-next { grid-template-rows: auto minmax(0, 1fr); }
+  .hw-ph { height: auto; min-height: 28px; flex-wrap: wrap; row-gap: 0; padding-top: 5px; padding-bottom: 3px; }
+  .hw-keys { gap: 8px; flex-wrap: wrap; }
+  .hw-cb .hw-abs > i:not(.now) { display: none; }
+}
+/* the Now strip in the narrowest windows: a smaller watch, and a long session name wraps inside its column */
+@container hw (max-width: 279px) {
+  .hw-strip > .hw-strip-air { width: 56px; height: 40px; }
+  .hw-strip { column-gap: 8px; }
+}
+.hw-strip .hw-who b { overflow-wrap: anywhere; }
+/* the Patterns range row in the narrowest windows: "73 sessions" and the 14d / 30d / 90d switch, whole */
+@container hw (max-width: 279px) {
+  .hw-root > .hw-range { gap: 4px; }
+  .hw-root > .hw-range .kw-views > button { padding-left: 9px; padding-right: 9px; }
+  .hw-root > .hw-range .hw-count-x { display: none; }
+}

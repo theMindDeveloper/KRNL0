@@ -92,7 +92,9 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
   if (!Number.isFinite(breakAt)) breakAt = Infinity;
   if (!Number.isFinite(live.elapsed)) live = { ...live, elapsed: 0 };
   // the effort words need about 26 px a step; a short plot keeps only the line
-  const words = W > 330 && H > 130, L = words ? 74 : 12, R = 14, T = 16, B = 22;
+  // a short plot (a small window) keeps the trace, the usual band and the break line; words and times give way
+  const compact = H <= 72;
+  const words = W > 330 && H > 130, L = words ? 74 : 12, R = 14, T = compact ? 8 : 16, B = compact ? 4 : 22;
   const span = Math.max(90, Math.ceil((Math.max(live.elapsed, Number.isFinite(breakAt) ? breakAt : 0) + 15) / 15) * 15);
   const top = topOf([...known(live.trace), ...fine.map((f) => f[1]), ...usual.map((u) => u.hi)]);
   const x = (m: number): number => L + (m / span) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
@@ -124,7 +126,7 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
   };
   return (
     <div className="hw-plot" ref={ref}>
-      {W > 0 && H > 60 && (
+      {W > 0 && H > 28 && (
         <svg width={W} height={H} role="img" aria-label={`This session: ${nowLoad === null ? 'no reading yet' : `effort ${effortOf(nowLoad)}${fine.length ? ', live from your watch' : ''}`}, against your usual session`}>
           <EffortAxis L={L} W={W - R} y={y} top={top} words={words} />
           {usual.length > 1 && <>
@@ -133,8 +135,10 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
           </>}
           {breakAt <= span && <>
             <line x1={x(breakAt)} x2={x(breakAt)} y1={T} y2={H - B} className="hw-climb" />
-            <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 8} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-labq hw-txthalo">real break</text>
-            <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 22} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-lab hw-txthalo">by here</text>
+            {!compact && <>
+              <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 8} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-labq hw-txthalo">real break</text>
+              <text x={x(breakAt) + (breakAt > span - 20 ? -6 : 6)} y={T + 22} textAnchor={breakAt > span - 20 ? 'end' : 'start'} className="hw-lab hw-txthalo">by here</text>
+            </>}
           </>}
           {pts.length > 1 && <path d={`${path(pts)}L${pts[pts.length - 1]![0]} ${y(0)}L${pts[0]![0]} ${y(0)}Z`} className="hw-wash" />}
           {pts.length > 1 && <path d={path(pts)} className="hw-trace" />}
@@ -143,7 +147,7 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
             {!spot && <text x={nearClimb ? last[0] - 9 : last[0]} y={nearClimb ? last[1] + 4 : last[1] - 11} textAnchor={nearClimb ? 'end' : 'middle'} className="hw-lab hw-txthalo">now · {effortOf(nowLoad ?? 0)}</text>}
           </>}
           {!last && <text x={(L + W - R) / 2} y={(T + H - B) / 2} textAnchor="middle" className="hw-labq">Waiting for your watch to sync this session</text>}
-          {ticks.map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor={m === 0 ? 'start' : m === span ? 'end' : 'middle'} className="hw-ax">{m}</text>)}
+          {!compact && ticks.map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor={m === 0 ? 'start' : m === span ? 'end' : 'middle'} className="hw-ax">{m}</text>)}
           <SpotMarks s={spot} top={T} bottom={H - B} />
           <rect x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent" onPointerMove={point} onPointerLeave={() => setSpot(null)} />
         </svg>
@@ -156,7 +160,9 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
 export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: SessionRow[]; color: (tag: string | null) => string; onOpen: (id: string) => void; liveId: string; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [spot, setSpot] = useSpot(onRead);
-  const words = W > 330, L = words ? 74 : 12, R = 12, T = 30, B = 22, GAP = 14;
+  // a short plot (a small window) keeps the tag bars and the effort traces; names and times give way
+  const compact = H <= 72;
+  const words = W > 330 && !compact, L = words ? 74 : 12, R = 12, T = compact ? 14 : 30, B = compact ? 4 : 22, GAP = 14;
   const total = rows.reduce((a, r) => a + Math.max(1, r.to - r.from), 0);
   const per = rows.length ? (W - L - R - GAP * (rows.length - 1)) / total : 0;
   const top = topOf(rows.flatMap((r) => known(r.trace)));
@@ -185,7 +191,7 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
   return (
     <div className="hw-plot" ref={ref}>
       {rows.length === 0 && <p className="hw-empty">No work sessions this day. Sessions you record with the timer show here, with how hard each was on you.</p>}
-      {W > 0 && H > 60 && rows.length > 0 && (
+      {W > 0 && H > 28 && rows.length > 0 && (
         <svg width={W} height={H} role="img" aria-label="Effort through each session today, placed back to back">
           <EffortAxis L={L} W={W - R} y={y} top={top} words={words} />
           {geo.map(({ r, w, start, pts }) => {
@@ -196,8 +202,8 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
                 {pts.length > 0 && <path d={`M${start} ${y(0)}L${start} ${pts[0]![1]}${path(pts).replace(/^M/, 'L')}L${start + w} ${pts[pts.length - 1]![1]}L${start + w} ${y(0)}Z`} className="hw-wash" />}
                 {pts.length > 0 && <path d={`M${start} ${pts[0]![1]}${path(pts).replace(/^M/, 'L')}L${isLive ? pts[pts.length - 1]![0] : start + w} ${pts[pts.length - 1]![1]}`} className="hw-trace" />}
                 <rect x={start} y={on ? 5 : 6} width={w} height={on ? 5 : 3} rx={on ? 2.5 : 1.5} fill={color(r.tag)} />
-                {name && <text x={start} y={22} className={on ? 'hw-lab' : 'hw-labq'}>{name}</text>}
-                {w > 36 && <text x={start} y={H - 6} className="hw-ax">{hhmm(r.from)}</text>}
+                {name && !compact && <text x={start} y={22} className={on ? 'hw-lab' : 'hw-labq'}>{name}</text>}
+                {w > 36 && !compact && <text x={start} y={H - 6} className="hw-ax">{hhmm(r.from)}</text>}
                 {isLive && pts.length > 0 && <>
                   <circle cx={pts[pts.length - 1]![0]} cy={pts[pts.length - 1]![1]} r={4.5} className="hw-nowdot" />
                   {!spot && <text x={pts[pts.length - 1]![0] - 2} y={pts[pts.length - 1]![1] - 10} textAnchor="end" className="hw-lab hw-txthalo">now</text>}
