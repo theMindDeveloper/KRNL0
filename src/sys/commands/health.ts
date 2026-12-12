@@ -214,6 +214,13 @@ const CONFIRM_WHAT: Record<string, string> = {
 };
 
 export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
+  // health-server-sync F21: handing the Google sign-in to the server (or back) is the owner's own step
+  if (ctx.byAssistant && sub === 'server' && (args[0] === 'on' || args[0] === 'off')) {
+    const ask = ctx.health?.requestUserConfirm;
+    const what = args[0] === 'on' ? 'let your KRNL0 server sync Google Health (it gets your Google sign-in)' : 'stop your KRNL0 server syncing Google Health';
+    if (ask) ask(['health', 'server', args[0]], what);
+    return askedUserReply(what, !!ask);
+  }
   // F82: an assistant never deletes or replaces the user's data itself: the window asks them
   if (ctx.byAssistant && sub && CONFIRM_WHAT[sub]) {
     const ask = ctx.health?.requestUserConfirm;
@@ -624,6 +631,16 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       return { ok: true, message: `Demo data: ${demo.days.length} days of minutes, ${Object.keys(demo.daily).length} nights, ${demo.spans.length} made-up sessions (marked demo). Try: krnl health brief`, data: { days: demo.days.length, nights: Object.keys(demo.daily).length, sessions: demo.spans.length } };
     }
 
+    case 'server': {
+      // health-server-sync F21, F27: the KRNL0 server's Google Health sync, through the running app (it holds the sign-in)
+      const [op = 'status'] = positional(args);
+      if (op !== 'status' && op !== 'on' && op !== 'off') return { ok: false, message: 'health server [status|on|off] [--json]' };
+      if (!ctx.health?.server) return needsApp;
+      const r = await ctx.health.server(op);
+      if (json) return envOut(ctx, 'server', args, null, ('data' in r && r.data ? r.data : {}) as object, false, [], []);
+      return r.ok ? { ok: true, message: r.message, ...(r.data !== undefined ? { data: r.data } : {}) } : { ok: false, message: r.message };
+    }
+
     case 'live': {
       // F68: live heart rate over Bluetooth, through the running app (the radio lives in the window)
       const [op = 'status', ...rest] = positional(args);
@@ -653,7 +670,8 @@ export const HELP = [
   '  setup [--client <file> | --find]     use your own Google project (no user limit); without a file: the steps',
   '  connect [shared|own] [--days N]      sign in (browser); the last N days (default 14, up to 90) are read in the background',
   '  sync [--days N]                      read new data now (it also runs every 15 minutes, every 5 in a session)',
-  '  disconnect                           sign out (stored data stays)',
+  '  disconnect                           sign out (stored data stays; your KRNL0 server stops syncing it too)',
+  '  server [status|on|off]               your KRNL0 server syncs Google Health, also while this computer is off (on hands it the sign-in)',
   '  brief [range] [--json]               everything in one page: start here (assistants too); range = --range N | --from D --to D (default 30 days)',
   '  (status, brief, day, now, hr: sync first when the data is over 10 minutes old; --fresh always, --no-sync never)',
   '  days [range] [--json]                one row per day: readiness, sleep, resting HR, HRV, focus, load',

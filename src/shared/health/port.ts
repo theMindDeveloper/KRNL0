@@ -38,6 +38,8 @@ export interface HealthPort {
   probe(date?: string): Promise<HealthResult>;
   /** F68 — live heart rate over Bluetooth: status (with the newest bpm), on, off, or pick a watch whose name holds `arg`. */
   live?: ((op: LiveOp, arg?: string) => Promise<HealthResult>) | undefined;
+  /** health-server-sync F21, F27: the KRNL0 server's Google Health sync: status, hand the sign-in over (on), take it back (off). */
+  server?: ((op: 'status' | 'on' | 'off') => Promise<HealthResult>) | undefined;
 }
 
 export type LiveOp = 'status' | 'on' | 'off' | 'pick';
@@ -46,7 +48,7 @@ export type LiveOp = 'status' | 'on' | 'off' | 'pick';
  * F82 — the commands an assistant may only ask for: the window shows a card and
  * the app runs the command on the user's yes. Never run silently for an assistant.
  */
-export const CONFIRM_COMMANDS: ReadonlyArray<readonly [string, string]> = [['health', 'forget'], ['health', 'demo'], ['health', 'disconnect'], ['coach', 'reset']];
+export const CONFIRM_COMMANDS: ReadonlyArray<readonly [string, string]> = [['health', 'forget'], ['health', 'demo'], ['health', 'disconnect'], ['health', 'server'], ['coach', 'reset']];
 export const isConfirmCommand = (argv: readonly string[]): boolean => CONFIRM_COMMANDS.some(([a, b]) => argv[0] === a && argv[1] === b);
 
 /** F82 — the reply an assistant gets: it asked, nothing happened yet. */

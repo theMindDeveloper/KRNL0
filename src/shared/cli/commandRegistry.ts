@@ -192,6 +192,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'brief', usage: 'health brief [--range N | --from D --to D] [--fresh|--no-sync] [--json]', summary: 'One page with everything: status, baseline, last night, findings, loaded sessions, tags. Start here. Syncs first when the data is over 10 minutes old (--fresh always, --no-sync never)' },
       { name: 'now', usage: 'health now [--fresh|--no-sync] [--json]', summary: 'The newest heart rate, when it was, and its effort word' },
       { name: 'hr', usage: 'health hr [--from HH:MM --to HH:MM] [--date D] [--fresh|--no-sync] [--json]', summary: 'Heart rate minute by minute for a stretch of a day' },
+      { name: 'server', usage: 'health server [status|on|off] [--json]', summary: 'Your KRNL0 server syncs Google Health, also while this computer is off: status, on (hands it this computer\'s sign-in), off' },
       { name: 'live', usage: 'health live [status|on|off|pick [NAME]] [--json]', summary: 'Live heart rate over Bluetooth while a session runs: how it is (newest bpm), on, off, or pick a watch' },
       { name: 'days', usage: 'health days [--range N | --from D --to D] [--json]', summary: 'One row per day: readiness, sleep, resting heart rate, HRV, focus minutes, mean load' },
       { name: 'explain', usage: 'health explain [metric|topic] [--json]', summary: 'What load, the calm baseline, still minutes, drift, recovery, readiness and findings mean, with their thresholds' },

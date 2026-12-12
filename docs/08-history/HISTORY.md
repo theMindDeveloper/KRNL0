@@ -4378,3 +4378,16 @@ Typecheck clean; all tests pass (354 files).
 - Read only: no Google sign-in, sync button, device card or live heart rate on the website, and the coach does and logs nothing there. With nothing synced yet it says where the data comes from.
 - The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers, and by eye in the real web build (every view, a running session, no console errors; 40–110 ms per window build).
 - Health syncs only with a server that says `features: ["data"]` (krnl0-server S16); with an older server it stays on the computer and `krnl sync status` says so. On a phone Health opens from More; the iPad has it in its rail.
+
+## [2026-12-12] — The server syncs Google Health (Decision 77, phase C)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; server side krnl0-server `feat/health-sync` (S17); not merged yet
+**Files changed:** `src/shared/health/{syncCore.ts (new, from main/health/service.ts), google.ts (moved from main/health/googleHealth.ts), token.ts (new, from oauth.ts), engine.server.ts (new), serverLink.ts (new)}`, `vite.health.config.ts` (new; `build:web` builds `engine/health.mjs`), `src/main/health/{service,index,oauth,googleHealth}.ts`, `src/main/sync/{service,index}.ts`, `src/shared/sync/engine.ts`, `src/shared/health/port.ts`, `src/sys/commands/health.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/renderer/components/Mobile/MobileShell.tsx`, docs (health-server-sync F20–F27, Decision 77, health-biometrics F80), tests (`syncCore`, `engine.server`, `health.serverSync`, `MobileShell`, integration `health.serverSync.sim`)
+
+**Summary:**
+- One pure Google sync core now runs on the desktop (over its files) and on the owner's server (over its documents, as `engine/health.mjs` from the web bundle). The desktop's behaviour is unchanged (every Health test and the data audit give the same results).
+- Device card › "On my KRNL0 server": on hands this computer's Google sign-in to the owner's own server (never automatic; an assistant can only ask), which then syncs every 15 minutes and every 5 during a session, also with every computer off. The computer steps back from its timed sync while the server's last sync is fresh and takes over when it is not. Disconnect takes the sign-in back; a sign-in Google ends is dropped and said. `krnl health server [status|on|off]`.
+- After a forget, no syncer reads anything from before it (no more 14-day re-read).
+- Health opens from More on a phone and sits in the iPad's rail.
+- Tested with a fake Google, end to end against the real server code; never yet against the real Google.

@@ -38,6 +38,7 @@ import { FakeRadio } from './fakeRadio';
 import { BleRadio, reportOf } from './bleRadio';
 import { liveStatusLine, type LiveDevice, type LiveView } from '../../shared/health/liveHr';
 import type { HealthResult, LiveOp } from '../../shared/health/port';
+import { healthServerLink } from '../sync/index';
 
 export { getHealth } from './registry';
 
@@ -78,6 +79,8 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
   };
   service = new HealthService({
     boardPath: deps.boardPath,
+    // Decision 77 phase C: the connected KRNL0 server's Google Health sync
+    server: () => healthServerLink(),
     userDataDir: app.getPath('userData'),
     secrets: {
       available: () => safeStorage.isEncryptionAvailable(),
@@ -170,7 +173,8 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
   // F57: syncs after what you do (a session starting or ending, coming back to KRNL0, opening Health)
   const auto = new AutoSync({
     now: () => Date.now(),
-    canSync: () => { const st = new HealthStore(healthDirOf(deps.boardPath())).readState(); return st.connected && !st.demo; },
+    // health-server-sync F22: while the server syncs Google (and did lately), the session syncs are its
+    canSync: () => { const st = new HealthStore(healthDirOf(deps.boardPath())).readState(); return st.connected && !st.demo && !svc.serverHandlesNow(); },
     lastStart: () => svc.lastSyncState()?.since ?? null,
     lastDone: () => { const at = new HealthStore(healthDirOf(deps.boardPath())).readState().lastSyncAt; return at ? Date.parse(at) : null; },
     run: (reason) => { void svc.sync().then((r) => { if (!r.ok) console.log(`[health] ${reason} sync: ${r.message}`); }).catch(() => undefined); },
@@ -182,7 +186,9 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
     return typeof reason === 'string' && (ok as string[]).includes(reason) ? auto.trigger(reason as AutoSyncReason) : 'ignored';
   });
   app.on('browser-window-focus', () => { auto.trigger('focus'); });
-  initLiveHr(svc, deps.boardPath, (running) => auto.setRunning(running));
+  // F23: the server hears when a session starts and ends (it then syncs every 5 minutes)
+  initLiveHr(svc, deps.boardPath, (running) => { auto.setRunning(running); void svc.serverHint(running); });
+  ipcMain.handle('health:server', (_e, op: unknown) => svc.server(op === 'on' || op === 'off' ? op : 'status'));
   setHealth(service);
   service.start();
   return service;

@@ -4,12 +4,18 @@
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
 import { SyncService, type SecretBox } from './service';
 import { healthDataArrived } from '../health/index';
+import type { HealthServerLink } from '../../shared/health/serverLink';
 import type { SyncPort } from '../../shared/sync/port';
 import { isViewName } from '../../shared/views/build';
 
 let service: SyncService | null = null;
 
 /** The running sync service, for SysFacade (krnl sync …). Undefined before init. */
+/** Decision 77 phase C: the server's Google Health sync, for the health service (null without a server). */
+export function healthServerLink(): HealthServerLink | null {
+  return service ? service.healthServer : null;
+}
+
 export function getSync(): SyncPort | undefined {
   return service ?? undefined;
 }

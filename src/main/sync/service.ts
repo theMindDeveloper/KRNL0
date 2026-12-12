@@ -15,6 +15,7 @@ import { readServerUpdate, type ServerUpdate, type ServerUpdateResult } from '..
 import { addedKeyFrom, serviceKeysFrom, type AddServiceKeyResult, type RemoveServiceKeyResult, type ServiceKeysState } from '../../shared/sync/serviceKeys';
 import type { ViewName } from '../../shared/views/build';
 import { DesktopHost } from './host';
+import { readServerHealthStatus, type HealthHandOver, type HealthServerLink, type ServerHealthStatus } from '../../shared/health/serverLink';
 import { onAssetStored, onFileWritten, onTimelogAppended } from './observers';
 import { FileSyncStore } from './store';
 import { NodeTransport, request } from './transport';
@@ -264,6 +265,43 @@ export class SyncService implements SyncPort {
       return { ok: false, message: e instanceof Error ? e.message : String(e), update: null };
     }
   }
+
+  // ── Decision 77 phase C: the server's Google Health sync (krnl0-server S17) ──
+
+  /** The server's side of health sync, as a link the health service uses. */
+  readonly healthServer: HealthServerLink = {
+    status: async () => {
+      const cfg = this.config;
+      if (!cfg || !this.engine?.serverHasFeature('healthSync')) return null;
+      try {
+        const r = await request(cfg.origin, 'GET', '/api/v1/health-sync', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken) });
+        return r.status === 200 ? readServerHealthStatus(json(r.body)) : null;
+      } catch { return null; }
+    },
+    handOver: async (s: HealthHandOver) => {
+      const cfg = this.config;
+      if (!cfg) return { ok: false, message: 'No KRNL0 server is connected.', status: null };
+      try {
+        const r = await request(cfg.origin, 'PUT', '/api/v1/health-sync/signin', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken), json: s });
+        if (r.status === 200) return { ok: true, message: 'Your KRNL0 server now syncs Google Health, also while this computer is off.', status: readServerHealthStatus(json(r.body)) };
+        const err = (json(r.body).error ?? {}) as { message?: unknown };
+        return { ok: false, message: typeof err.message === 'string' ? err.message : `The server answered ${r.status}.`, status: null };
+      } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e), status: null }; }
+    },
+    takeBack: async () => {
+      const cfg = this.config;
+      if (!cfg) return { ok: true, message: 'No KRNL0 server is connected.' };
+      try {
+        const r = await request(cfg.origin, 'DELETE', '/api/v1/health-sync/signin', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken) });
+        return r.status === 200 || r.status === 404 ? { ok: true, message: 'Your KRNL0 server no longer syncs Google Health; this computer does.' } : { ok: false, message: `The server answered ${r.status}.` };
+      } catch (e) { return { ok: false, message: e instanceof Error ? e.message : String(e) }; }
+    },
+    hint: async (running: boolean) => {
+      const cfg = this.config;
+      if (!cfg || !this.engine?.serverHasFeature('healthSync')) return;
+      try { await request(cfg.origin, 'POST', '/api/v1/health-sync/hint', { caPem: cfg.caPem, token: this.deps.secrets.open(cfg.sealedToken), json: { running } }); } catch { /* the hint lapses by itself */ }
+    },
+  };
 
   startServerUpdate(password: string, code?: string): Promise<ServerUpdateResult> {
     return this.serverWrite('POST', '/api/v1/server/update', { password, ...(code ? { code } : {}) });

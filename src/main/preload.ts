@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld('krnl', {
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
   // Decision 76 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
+  /** health-server-sync F21: the KRNL0 server's Google Health sync (status, on = hand the sign-in over, off). */
+  healthServer: (op: 'status' | 'on' | 'off'): Promise<{ ok: boolean; message: string; data?: unknown }> => ipcRenderer.invoke('health:server', op),
   /** F82: the user's answer to an assistant's forget / demo / disconnect / coach reset. */
   healthConfirm: (id: string, yes: boolean): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:confirm', id, yes),
   onHealthConfirmRequested: (cb: (req: { id: string; what: string }) => void): (() => void) => {

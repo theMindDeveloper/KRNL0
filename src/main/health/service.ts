@@ -21,6 +21,7 @@ import { HealthStore, healthDirOf } from './store';
 import { forgetHealthInCoach } from '../coach/store';
 import { HEALTH_FAILED_PAGE, HEALTH_SIGNED_IN_PAGE } from './pages';
 import { FIRST_SYNC_DAYS, ForgottenDuringSync, MAX_SYNC_DAYS, runSyncCore } from '../../shared/health/syncCore';
+import { serverHandles, serverHealthLine, type HealthServerLink, type ServerHealthStatus } from '../../shared/health/serverLink';
 
 /** F4 */
 export const SYNC_EVERY_MS = 15 * 60_000;
@@ -63,6 +64,8 @@ export interface HealthServiceDeps {
   onChanged?: () => void;
   /** A sync began or ended, the 15-minute one included (the window's sync button shows it). */
   onSyncState?: (s: SyncState) => void;
+  /** Decision 77 phase C: the connected KRNL0 server's Google Health sync (null: none connected). */
+  server?: () => HealthServerLink | null;
 }
 
 /** What the window's sync button shows (health-biometrics F53). */
@@ -116,6 +119,8 @@ export class HealthService implements HealthPort {
 
   private async tick(): Promise<void> {
     if (!this.readAuth()) return;
+    // health-server-sync F22: while the owner's server syncs Google and did so lately, this computer steps back
+    if (serverHandles(await this.serverStatus(true), this.now())) return;
     // F71: no timed sync within 2 minutes of the last one's start (a session, focus or Sync now one)
     if (!tickDue(this.syncState?.since ?? null, this.now())) return;
     const r = await this.sync();
@@ -224,7 +229,65 @@ export class HealthService implements HealthPort {
       : { ok: false, reason: 'failed', message: `Connected, but the first sync failed: ${synced.message}` };
   }
 
+  // ── Decision 77 phase C: the server syncs Google Health (F21-F27) ─────────
+
+  private serverCache: { at: number; status: ServerHealthStatus | null } | null = null;
+  private lastHint: boolean | null = null;
+
+  /** The server's health sync, asked at most once a minute (or now, `fresh`). */
+  async serverStatus(fresh = false): Promise<ServerHealthStatus | null> {
+    const link = this.deps.server?.() ?? null;
+    if (!link) return null;
+    if (!fresh && this.serverCache && this.now() - this.serverCache.at < 60_000) return this.serverCache.status;
+    const status = await link.status().catch(() => null);
+    this.serverCache = { at: this.now(), status };
+    return status;
+  }
+
+  /** F22: the last known answer, without asking (the session auto-sync decides with it). */
+  serverHandlesNow(): boolean {
+    return serverHandles(this.serverCache?.status ?? null, this.now());
+  }
+
+  /** F23: a session started or ended here (sent once per change; the server's hint lapses by itself). */
+  async serverHint(running: boolean): Promise<void> {
+    if (this.lastHint === running) return;
+    this.lastHint = running;
+    const link = this.deps.server?.() ?? null;
+    if (!link || !(await this.serverStatus())?.signedIn) return;
+    await link.hint(running).catch(() => undefined);
+  }
+
+  /** F21, F27: `krnl health server [status|on|off]` and the device card's switch. On sends this computer's sign-in, on the owner's word only. */
+  async server(op: 'status' | 'on' | 'off'): Promise<HealthResult> {
+    const link = this.deps.server?.() ?? null;
+    const clock = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
+    if (op === 'status') {
+      const s = await this.serverStatus(true);
+      return { ok: true, message: serverHealthLine(s, clock), data: { server: s } };
+    }
+    if (!link) return { ok: false, reason: 'notSetUp', message: 'No KRNL0 server is connected: connect one first (krnl sync connect <address>).' };
+    if (op === 'off') {
+      const r = await link.takeBack();
+      this.serverCache = null;
+      return r.ok ? { ok: true, message: r.message } : { ok: false, reason: 'failed', message: r.message };
+    }
+    const s = await this.serverStatus(true);
+    if (!s) return { ok: false, reason: 'notSetUp', message: 'Your KRNL0 server cannot sync health: update it and turn health sync on there (krnl0 config set healthSync on).' };
+    if (s.engineProblem) return { ok: false, reason: 'failed', message: `Your KRNL0 server cannot sync health: ${s.engineProblem}` };
+    const auth = this.readAuth();
+    const client = auth ? this.clientFor(auth.mode) : null;
+    if (!auth || !client) return { ok: false, reason: 'signIn', message: 'Connect Google Health on this computer first (krnl health connect): the server uses the same sign-in.' };
+    const r = await link.handOver({ mode: auth.mode, clientId: client.id, clientSecret: client.secret, refreshToken: auth.refreshToken, scopes: [...auth.scopes] });
+    this.serverCache = r.status ? { at: this.now(), status: r.status } : null;
+    return r.ok ? { ok: true, message: r.message, data: { server: r.status } } : { ok: false, reason: 'failed', message: r.message };
+  }
+
   async disconnect(): Promise<HealthResult> {
+    // F24: the server's copy of the sign-in goes too (Google ends it anyway once it is revoked)
+    const s = await this.serverStatus(true).catch(() => null);
+    if (s?.signedIn) await this.deps.server?.()?.takeBack().catch(() => undefined);
+    this.serverCache = null;
     const auth = this.readAuth();
     if (auth) await revoke(auth.refreshToken, this.fetchFn());
     const f = this.readFile();

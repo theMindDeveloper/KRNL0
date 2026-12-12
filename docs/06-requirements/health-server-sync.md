@@ -12,7 +12,7 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 |---|---|---|
 | A | Health days, nights, watch status and the coach's log are mirrored through the server between desktops (this doc, F1–F14) | built |
 | B | The website shows Health (Now, Today, Patterns, Coach) from the mirrored data (F15–F19) | built |
-| C | The server syncs Google Health by itself while every computer is off; computers send session hints so it syncs faster during a session (F20–F27, krnl0-server S17) | building |
+| C | The server syncs Google Health by itself while every computer is off; computers send session hints so it syncs faster during a session (F20–F27, krnl0-server S17) | built (tested with a fake Google; never yet against the real one) |
 
 ## Functional Requirements
 
@@ -43,7 +43,7 @@ The owner's health data (heart rate per minute, nights, the watch's status) and 
 | F24 | **Disconnect and expiry.** `krnl health disconnect` also takes the sign-in back from the server. A sign-in Google ends (`invalid_grant`, a "Testing" project after 7 days) is dropped by the server, whose status says it needs a new sign-in; the app shows the same words. |
 | F25 | **Forget reads nothing older.** After the owner's forget, no syncer (computer or server) reads from Google what came before it: earlier days are not read, the forget's day only from its moment on, nights up to that day not at all. |
 | F26 | **Older parts.** An older server, a server with the switch off, or a web bundle without `engine/health.mjs`: the row is not shown and the computer syncs as before. |
-| F27 | **Status.** `krnl health status` and `krnl sync status` say whether the server syncs health, when it last did and whether it needs a sign-in. |
+| F27 | **Status.** `krnl health server status` and the device card's row say whether the server syncs health, when it last did and whether it needs a sign-in. An assistant may read the status; turning it on or off from an assistant only asks (the confirm card, F82). |
 | F14 | **Privacy.** Health documents go only to the owner's own server, over its pinned TLS connection, with this device's token; the assistant never reads them through sync. A Views API service key is refused on them (server rule). |
 
 ## Non-Functional Requirements

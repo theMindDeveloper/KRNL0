@@ -71,6 +71,8 @@ interface KrnlBridge {
   calConnect?: (kind: 'apple' | 'caldav' | 'google', a?: string, b?: string, c?: string) => Promise<unknown>
   /** Decision 76 F17: answer the one-time question; and hear when the assistant asks. */
   healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
+  /** health-server-sync F21: the KRNL0 server's Google Health sync. */
+  healthServer?: (op: 'status' | 'on' | 'off') => Promise<{ ok: boolean; message: string; data?: unknown }>
   onHealthAssistantConsentRequested?: (cb: () => void) => () => void
   healthConfirm?: (id: string, yes: boolean) => Promise<{ ok: boolean; message: string }>
   onHealthConfirmRequested?: (cb: (req: { id: string; what: string }) => void) => () => void

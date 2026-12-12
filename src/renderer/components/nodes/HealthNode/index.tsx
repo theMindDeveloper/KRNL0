@@ -38,6 +38,7 @@ import type { BaselineSummary } from '../../../../shared/health/engine';
 import type { LiveSession, UsualPoint } from '../../../../shared/health/meaning';
 import { syncCost } from '../../../../shared/health/digest';
 import { IS_WEB } from '../../../platform';
+import { readServerHealthStatus, type ServerHealthStatus } from '../../../../shared/health/serverLink';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onConfirmRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
@@ -72,6 +73,24 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [sessId, setSessId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // health-server-sync F21: the KRNL0 server's Google Health sync (null: no server can; undefined: not asked yet)
+  const [server, setServer] = useState<ServerHealthStatus | null | undefined>(undefined);
+  const [serverBusy, setServerBusy] = useState(false);
+  useEffect(() => {
+    const api = window.krnl;
+    if (overlay !== 'device' || !api?.healthServer) return;
+    void api.healthServer('status').then((r) => setServer(readServerHealthStatus((r.data as { server?: unknown } | undefined)?.server))).catch(() => setServer(null));
+  }, [overlay]);
+  const serverSwitch = (on: boolean): void => {
+    const api = window.krnl;
+    if (!api?.healthServer || serverBusy) return;
+    setServerBusy(true);
+    void api.healthServer(on ? 'on' : 'off').then(async (r) => {
+      setNote(r.message);
+      const s = await api.healthServer?.('status');
+      setServer(readServerHealthStatus((s?.data as { server?: unknown } | undefined)?.server));
+    }).catch(() => undefined).finally(() => setServerBusy(false));
+  };
   const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
   // F54: Today's main chart shows your work or your heart rate; the heart rate zooms
   const [dayChart, setDayChart] = useState<'work' | 'heart'>('work');
@@ -592,6 +611,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
                 </span>
               : <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-setup-open" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Set up</button>}
           </div>
+          {server && (
+            // health-server-sync F21: one row; on hands this computer's Google sign-in to the owner's own server
+            <div className="hw-line" data-testid="health-server-line"><HIcon name="cloud" /><span>On my KRNL0 server<small className="hw-lhr-sub">{server.needsSignIn ? 'Needs your Google sign-in again' : server.engineProblem ? 'Update the server to sync here' : server.signedIn ? (server.lastRunAt ? `Synced ${hhmm(new Date(server.lastRunAt).getHours() * 60 + new Date(server.lastRunAt).getMinutes())}, also while this computer is off` : 'Syncing soon, also while this computer is off') : 'Keeps syncing while this computer is off'}</small></span>
+              <span className="hw-seg">{([[true, 'On'], [false, 'Off']] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={server.signedIn === v} disabled={serverBusy || (v && !!server.engineProblem)} onClick={(e) => { stop(e); if (server.signedIn !== v) serverSwitch(v); }}>{label}</button>)}</span>
+            </div>
+          )}
           <div className="hw-line hw-line-synced"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
           {data.state.account && <div className="hw-line hw-line-account"><HIcon name="user" /><span>Account</span><span className="hw-lv hw-lw" title={data.state.account}><MidEllipsis text={data.state.account} /></span></div>}
           <div className="hw-line"><HIcon name="bot" /><span>Assistant</span><span className="hw-seg">{([['allowed', 'May read'], ['denied', 'Off']] as const).map(([v, label]) => <button key={v} type="button" aria-pressed={data.state.assistant === v} onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(v === 'allowed').then(() => reload()); }}>{label}</button>)}</span></div>
