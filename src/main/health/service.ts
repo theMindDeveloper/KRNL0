@@ -23,6 +23,9 @@ import { HEALTH_FAILED_PAGE, HEALTH_SIGNED_IN_PAGE } from './pages';
 import { FIRST_SYNC_DAYS, ForgottenDuringSync, MAX_SYNC_DAYS, runSyncCore } from '../../shared/health/syncCore';
 import { serverHandles, serverHealthLine, type HealthServerLink, type ServerHealthStatus } from '../../shared/health/serverLink';
 
+/** F23: a running session's hint is sent again this often (the server's lapses after 3 hours). */
+export const HINT_RENEW_MS = 30 * 60_000;
+
 /** F4 */
 export const SYNC_EVERY_MS = 15 * 60_000;
 /** F71: the timed sync skips a tick when a sync started less than this long ago (autoSync's MIN_GAP_MS). */
@@ -234,6 +237,7 @@ export class HealthService implements HealthPort {
 
   private serverCache: { at: number; status: ServerHealthStatus | null } | null = null;
   private lastHint: boolean | null = null;
+  private lastHintAt = 0;
 
   /** The server's health sync, asked at most once a minute (or now, `fresh`). */
   async serverStatus(fresh = false): Promise<ServerHealthStatus | null> {
@@ -250,13 +254,24 @@ export class HealthService implements HealthPort {
     return serverHandles(this.serverCache?.status ?? null, this.now());
   }
 
-  /** F23: a session started or ended here (sent once per change; the server's hint lapses by itself). */
+  /**
+   * F23: a session started or ended here. Sent on each change, and again
+   * every 30 minutes while a session runs (the server's hint lapses after 3
+   * hours, and a failed send or a switch turned on mid-session is mended).
+   */
   async serverHint(running: boolean): Promise<void> {
-    if (this.lastHint === running) return;
+    const now = this.now();
+    if (this.lastHint === running && (!running || now - this.lastHintAt < HINT_RENEW_MS)) return;
     this.lastHint = running;
+    this.lastHintAt = now;
     const link = this.deps.server?.() ?? null;
     if (!link || !(await this.serverStatus())?.signedIn) return;
     await link.hint(running).catch(() => undefined);
+  }
+
+  /** F23: the renewal tick (main calls it every few minutes). */
+  renewServerHint(): Promise<void> {
+    return this.lastHint === true ? this.serverHint(true) : Promise.resolve();
   }
 
   /** F21, F27: `krnl health server [status|on|off]` and the device card's switch. On sends this computer's sign-in, on the owner's word only. */
@@ -281,6 +296,8 @@ export class HealthService implements HealthPort {
     if (!auth || !client) return { ok: false, reason: 'signIn', message: 'Connect Google Health on this computer first (krnl health connect): the server uses the same sign-in.' };
     const r = await link.handOver({ mode: auth.mode, clientId: client.id, clientSecret: client.secret, refreshToken: auth.refreshToken, scopes: [...auth.scopes] });
     this.serverCache = r.status ? { at: this.now(), status: r.status } : null;
+    // turned on mid-session: the server hears of the session now
+    if (r.ok && this.lastHint === true) { this.lastHintAt = 0; await this.serverHint(true); }
     return r.ok ? { ok: true, message: r.message, data: { server: r.status } } : { ok: false, reason: 'failed', message: r.message };
   }
 

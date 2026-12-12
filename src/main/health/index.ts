@@ -189,6 +189,8 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
   // F23: the server hears when a session starts and ends (it then syncs every 5 minutes)
   initLiveHr(svc, deps.boardPath, (running) => { auto.setRunning(running); void svc.serverHint(running); });
   ipcMain.handle('health:server', (_e, op: unknown) => svc.server(op === 'on' || op === 'off' ? op : 'status'));
+  // F23: a long session keeps its hint alive on the server
+  setInterval(() => { void svc.renewServerHint(); }, 5 * 60_000);
   setHealth(service);
   service.start();
   return service;

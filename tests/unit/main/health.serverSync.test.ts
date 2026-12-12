@@ -91,6 +91,21 @@ describe('the server syncs Google Health (Decision 77 phase C)', () => {
     expect(g.calls.filter((c) => c.startsWith('hint'))).toEqual([]);
   });
 
+  it('F23: a long session renews its hint every 30 minutes; a switch turned on mid-session sends it', async () => {
+    let t = now;
+    const f = serverFake({ signedIn: true });
+    const { svc } = service(f.link, new Cloud(), () => t);
+    await svc.serverHint(true);
+    t += 10 * 60_000; await svc.renewServerHint();
+    t += 25 * 60_000; await svc.renewServerHint();
+    expect(f.calls.filter((c) => c === 'hint:true').length).toBe(2);
+    const g = serverFake({ signedIn: false });
+    const s2 = service(g.link, new Cloud(), () => t).svc;
+    await s2.serverHint(true);
+    await s2.server('on');
+    expect(g.calls.filter((c) => c === 'hint:true').length).toBe(1);
+  });
+
   it('F24: disconnect takes the sign-in back from the server too', async () => {
     const f = serverFake({ signedIn: true });
     const { svc } = service(f.link, new Cloud(), () => now);
