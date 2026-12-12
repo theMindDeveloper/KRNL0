@@ -60,6 +60,30 @@ describe('runSyncCore', () => {
     expect(g.calls.filter((c) => c.type === 'daily-resting-heart-rate').every((c) => (c.from ?? '') > '2026-12-12')).toBe(true);
   });
 
+  it('F25: a forget that arrives while the sync runs wins over what it already read', async () => {
+    const g = new FakeGoogle();
+    g.addHr('2026-12-11', 600, 620, 61);
+    g.addHr('2026-12-12', 300, 360, 62);
+    g.addHr('2026-12-12', 420, 480, 63);
+    const s = new MemStore();
+    const now = utcStart('2026-12-12') + 10 * 60 * MIN;
+    let floor: number | null = null;
+    g.before = () => { floor = utcStart('2026-12-12') + 6 * 60 * MIN + 30 * MIN; }; // the forget lands with the first answer
+    const r = await runSyncCore({ store: s, api: api(g), scopes: ['metrics', 'activity', 'sleep', 'settings'], now, ymdOf: ymdBerlin, signedIn: () => true, days: 3, floorNow: () => floor });
+    expect(r.ok).toBe(true);
+    expect(s.days.has('2026-12-11')).toBe(false);
+    expect(s.days.get('2026-12-12')?.hr[330]).toBeNull();
+    expect(s.days.get('2026-12-12')?.hr[450]).toBe(63);
+  });
+
+  it('nights carry when each value was read', async () => {
+    const s = new MemStore();
+    const g = new FakeGoogle();
+    const now = utcStart('2026-12-12') + 10 * 60 * MIN;
+    await runSyncCore({ store: s, api: api(g), scopes: ['metrics'], now, ymdOf: ymdBerlin, signedIn: () => true });
+    expect(Object.values(s.daily.days).every((d) => !d.read || Object.values(d.read).every((t) => t === new Date(now).toISOString()))).toBe(true);
+  });
+
   it('an expired sign-in is said as such', async () => {
     const g = new FakeGoogle();
     g.tokenError = 'invalid_grant';

@@ -52,6 +52,8 @@ export interface SyncCoreInput {
   signedIn: () => boolean;
   /** F25: the owner's last forget (ms); nothing from before it is read. */
   notBefore?: number | null;
+  /** F25: the forget floor as it is now (a forget may arrive while the sync runs); asked before every write. */
+  floorNow?: () => number | null;
 }
 
 export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
@@ -131,6 +133,13 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
         ? mergeDayFrom(date, { ...(parts.steps ? { steps: parts.steps } : {}) }, mergeDayFrom(date, { ...(parts.hr ? { hr: parts.hr } : {}), ...(parts.hrv ? { hrv: parts.hrv } : {}) }, latest, aHr), aSteps)
         : buildDay(date, parts, latest?.demo ? null : latest);
       if (date === nbDay && notBefore !== null) day = trimDayBefore(day, notBefore); // F25
+      // F25: a forget that arrived while this sync ran wins over what it read
+      const fNow = input.floorNow?.() ?? null;
+      if (day && fNow !== null && fNow < now + 60_000) {
+        const fDay = utcDateOf(fNow);
+        if (date < fDay) day = null;
+        else if (date === fDay) day = trimDayBefore(day, fNow);
+      }
       if (day && (dayHasData(day) || prev)) { store.writeDay(day); summary.minuteDays++; }
       if (day) summary.heartRateMinutes += day.hr.filter((x) => x !== null).length;
     }
@@ -149,9 +158,12 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
     if (nightFloor !== null && dFrom <= nightFloor) dFrom = addDaysYMD(nightFloor, 1);
     const dTo = addDaysYMD(localToday, 1);
     const nights: Record<string, DailyHealth> = {};
+    const readAt = new Date(now).toISOString();
     const put = (date: string, v: DailyHealth): void => {
       if (nightFloor !== null && date <= nightFloor) return;
-      nights[date] = { ...nights[date], ...v };
+      const read: Record<string, string> = { ...nights[date]?.read };
+      for (const k of Object.keys(v)) if (k !== 'read' && k !== 'demo') read[k] = readAt;
+      nights[date] = { ...nights[date], ...v, read };
     };
     if (dFrom < dTo) {
       for (const kind of Object.keys(DAILY_TYPES) as Array<keyof typeof DAILY_TYPES>) {
@@ -195,6 +207,9 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
     for (const [type, c] of Object.entries(parse)) {
       if (c.raw > 0 && c.parsed === 0 && type !== 'sleep') errors.push(`${type}: Google sent ${c.raw} values KRNL0 could not read (krnl health probe shows them)`);
     }
+    // F25: a forget that arrived while this sync ran: no night up to its day
+    const fLate = input.floorNow?.() ?? null;
+    if (fLate !== null) { const fYmd = ymdOf(fLate); for (const d of Object.keys(nights)) if (d <= fYmd) delete nights[d]; }
     summary.nights = Object.keys(nights).length;
     alive();
     if (summary.nights) store.mergeDaily(nights, { replaceDemo: true });

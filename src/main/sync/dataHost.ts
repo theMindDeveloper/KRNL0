@@ -122,10 +122,7 @@ export class DesktopDataHost implements DataHost {
     const date = dayOfDoc(name);
     if (date) return this.readJsonFile(name, this.dayPath(date), (v) => isObj(v) && v.v === 1 && v.date === date && v.demo !== true);
     if (name === HEALTH_DAILY) return this.readJsonFile(name, this.dailyPath(), (v) => isObj(v) && v.v === 1 && isObj(v.days));
-    if (name === HEALTH_FORGOTTEN) {
-      const at = this.store.readForgotten();
-      return at ? { v: 1, at } : null;
-    }
+    if (name === HEALTH_FORGOTTEN) return this.store.readForgottenDoc() as Json | null;
     if (name === HEALTH_STATUS) {
       if (!existsSync(this.statePath())) return null;
       const s = statusOf(this.store.readState());
@@ -156,7 +153,8 @@ export class DesktopDataHost implements DataHost {
     } else if (name === HEALTH_FORGOTTEN) {
       if (typeof body.at !== 'string') return;
       const at = body.at;
-      this.quiet(() => { mkdirSync(this.healthDir, { recursive: true }); this.store.writeForgotten(at); });
+      const floor = body.floor !== false;
+      this.quiet(() => { mkdirSync(this.healthDir, { recursive: true }); this.store.writeForgotten(at, floor); });
     } else if (name === HEALTH_STATUS) {
       const s = body as unknown as HealthStatusDoc;
       const patch: Record<string, unknown> = {};

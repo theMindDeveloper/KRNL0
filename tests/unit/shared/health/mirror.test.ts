@@ -77,6 +77,19 @@ describe('nights (F2)', () => {
     const c: DailyFile = { v: 1, days: { '2026-12-10': { restingHr: 60, spo2: 97 } } };
     same(mergeDailyFiles(mergeDailyFiles(a, b), c), mergeDailyFiles(a, mergeDailyFiles(b, c)));
   });
+
+  it('a newer Google read wins, also when its value is smaller or a night was re-scored', () => {
+    const t8 = '2026-12-11T08:00:00.000Z', t830 = '2026-12-11T08:30:00.000Z', t9 = '2026-12-11T09:00:00.000Z';
+    const older: DailyFile = { v: 1, days: { '2026-12-11': { restingHr: 60, hrvRmssd: 40, sleep: { start: 's', end: 'e', minutesAsleep: 400, minutesAwake: 20, minutesInBed: 420, efficiency: 0.95 }, read: { restingHr: t8, hrvRmssd: t8, sleep: t8 } } } };
+    const newer: DailyFile = { v: 1, days: { '2026-12-11': { restingHr: 57, sleep: { start: 's', end: 'e', minutesAsleep: 390, minutesAwake: 30, minutesInBed: 420, efficiency: 0.93, deepMin: 80 }, read: { restingHr: t9, sleep: t9 } } } };
+    const third: DailyFile = { v: 1, days: { '2026-12-11': { hrvRmssd: 44, read: { hrvRmssd: t830 } } } };
+    const m = mergeDailyFiles(older, newer);
+    same(m, mergeDailyFiles(newer, older));
+    same(mergeDailyFiles(mergeDailyFiles(older, newer), third), mergeDailyFiles(older, mergeDailyFiles(newer, third)));
+    expect(m.days['2026-12-11']?.restingHr).toBe(57);
+    expect(m.days['2026-12-11']?.sleep?.deepMin).toBe(80);
+    expect(mergeDailyFiles(m, third).days['2026-12-11']?.hrvRmssd).toBe(44);
+  });
 });
 
 describe('status (F1, F2)', () => {

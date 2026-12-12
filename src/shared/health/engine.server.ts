@@ -7,13 +7,29 @@
 import { runSyncCore, type SyncStorePort } from './syncCore';
 import { GoogleHealthClient } from './google';
 import { SignInExpired, TokenSource } from './token';
-import { HEALTH_DAILY, HEALTH_FORGOTTEN, HEALTH_STATUS, healthDayDoc, isDataDoc, mergeDataDoc, sameData, statusOf } from './mirror';
+import { floorOf, HEALTH_DAILY, HEALTH_FORGOTTEN, HEALTH_STATUS, healthDayDoc, isDataDoc, mergeDataDoc, sameData, statusOf, trimDailyBefore, trimDayBefore } from './mirror';
 import type { DailyFile, DailyHealth, HealthScopeKey, HealthState, MinuteDay } from './types';
 
 /** What this module offers; the server refuses another number. */
 export const HEALTH_ENGINE = 1;
 
 export { mergeDataDoc, isDataDoc };
+
+/**
+ * F25, asked by the server right before it writes: a forget that arrived
+ * after the sync read Google wins. The body as it may be written, or null
+ * (nothing of it is left).
+ */
+export function beforeWrite(name: string, body: unknown, readDoc: (name: string) => unknown): unknown {
+  const floor = floorOf(readDoc(HEALTH_FORGOTTEN));
+  if (floor === null || !isObj(body)) return body;
+  if (name.startsWith('health:day:')) return trimDayBefore(body as unknown as MinuteDay, floor);
+  if (name === HEALTH_DAILY) {
+    const kept = trimDailyBefore(body as unknown as DailyFile, floor);
+    return Object.keys(kept.days).length ? kept : null;
+  }
+  return body;
+}
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -76,18 +92,17 @@ export async function serverSync(input: ServerSyncInput): Promise<ServerSyncResu
     },
     mergeDaily: (nights: Record<string, DailyHealth>) => {
       const cur = store.readDaily();
-      for (const [date, v] of Object.entries(nights)) cur.days[date] = { ...cur.days[date], ...v };
+      for (const [date, v] of Object.entries(nights)) { const base = cur.days[date]; cur.days[date] = { ...base, ...v, ...(base?.read || v.read ? { read: { ...base?.read, ...v.read } } : {}) }; }
       daily = cur;
     },
   };
   const tokens = new TokenSource(input.client, input.refreshToken, undefined, input.fetch);
   const api = new GoogleHealthClient({ fetchFn: input.fetch, token: (force) => tokens.token(force), ...(input.sleep ? { sleep: input.sleep } : {}) });
-  const forgotten = input.readDoc(HEALTH_FORGOTTEN);
-  const notBefore = isObj(forgotten) && typeof forgotten.at === 'string' ? Date.parse(forgotten.at) : null;
+  const notBefore = floorOf(input.readDoc(HEALTH_FORGOTTEN));
   const scopes = SCOPES.filter((s) => input.scopes.includes(s));
   let r;
   try {
-    r = await runSyncCore({ store, api, scopes, now: input.now, ymdOf, signedIn: () => true, notBefore });
+    r = await runSyncCore({ store, api, scopes, now: input.now, ymdOf, signedIn: () => true, notBefore, floorNow: () => floorOf(input.readDoc(HEALTH_FORGOTTEN)) });
   } catch (err) {
     r = { ok: false, reason: err instanceof SignInExpired ? 'signIn' as const : 'failed' as const, message: (err as Error).message };
   }

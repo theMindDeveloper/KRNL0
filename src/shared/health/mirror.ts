@@ -146,17 +146,30 @@ function largerValue(a: unknown, b: unknown): unknown {
 }
 
 /**
- * F2: per date, every field either side has; where both have one, the larger
- * value (both normally hold the same Google value). A join per field, so the
- * merge is order-free.
+ * F2: per date, every field either side has; where both have one, the one
+ * from the newer Google read (`readAt`), so a value Google corrected downward
+ * wins everywhere; the same read time: the larger value. A join per field
+ * (on read time, then value), so the merge is order-free.
  */
 export function mergeDailyHealth(a: DailyHealth, b: DailyHealth): DailyHealth {
   const out: Obj = {};
+  const read: Record<string, string> = {};
+  const timeOf = (d: DailyHealth, k: string): string => (isObj(d.read) && typeof d.read[k] === 'string' ? d.read[k]! : '');
   for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
-    if (k === 'demo') continue;
-    const v = largerValue((a as Obj)[k], (b as Obj)[k]);
-    if (v !== undefined) out[k] = v;
+    if (k === 'demo' || k === 'read') continue;
+    const va = (a as Obj)[k];
+    const vb = (b as Obj)[k];
+    const ta = timeOf(a, k);
+    const tb = timeOf(b, k);
+    let v: unknown;
+    let t: string;
+    if (va === undefined) { v = vb; t = tb; }
+    else if (vb === undefined) { v = va; t = ta; }
+    else if (ta !== tb) { v = ta > tb ? va : vb; t = ta > tb ? ta : tb; }
+    else { v = largerValue(va, vb); t = ta; }
+    if (v !== undefined) { out[k] = v; if (t) read[k] = t; }
   }
+  if (Object.keys(read).length) out.read = read;
   return out as DailyHealth;
 }
 
@@ -216,10 +229,24 @@ export function mergeStatus(a: HealthStatusDoc, b: HealthStatusDoc): HealthStatu
 
 // ── The forget marker ─────────────────────────────────────────────────────
 
-export interface ForgottenDoc { v: 1; at: string }
+/**
+ * The owner's last forget. `floor: false` (signing in to another Google
+ * account) forgets every copy too but does not stop reading older data
+ * from Google (health-server-sync F25 is for the owner's own forget).
+ */
+export interface ForgottenDoc { v: 1; at: string; floor?: boolean }
 
 export function mergeForgotten(a: ForgottenDoc, b: ForgottenDoc): ForgottenDoc {
-  return { v: 1, at: maxStr(a.at, b.at) ?? a.at };
+  // the later forget wins whole; the same moment: a floor beats none (the safer side)
+  const pick2 = a.at !== b.at ? (a.at > b.at ? a : b) : a.floor === false ? b : a;
+  return pick2.floor === false ? { v: 1, at: pick2.at, floor: false } : { v: 1, at: pick2.at };
+}
+
+/** F25: the read floor a forget sets (ms), or null (none, or an account switch). */
+export function floorOf(doc: unknown): number | null {
+  if (!isObj(doc) || typeof doc.at !== 'string' || doc.floor === false) return null;
+  const t = Date.parse(doc.at);
+  return Number.isFinite(t) ? t : null;
 }
 
 // ── The coach's log ───────────────────────────────────────────────────────

@@ -9,6 +9,8 @@ export class FakeGoogle {
   calls: Array<{ type: string; from?: string; to?: string }> = [];
   tokenStatus = 200;
   tokenError: string | null = null;
+  /** Called before each data answer (to act in the middle of a sync). */
+  before?: (type: string) => void;
   addHr(date: string, fromMin: number, toMin: number, bpm = 70, everySec = 60): void {
     const s = utcStart(date);
     for (let t = s + fromMin * MIN; t < s + toMin * MIN; t += everySec * 1000) this.hr.set(t, bpm);
@@ -27,6 +29,7 @@ export class FakeGoogle {
     const filter = u.searchParams.get('filter') ?? '';
     const q = [...filter.matchAll(/"([^"]+)"/g)].map((x) => x[1]!);
     this.calls.push({ type, from: q[0], to: q[1] });
+    this.before?.(type);
     let pts: unknown[] = [];
     if (type === 'heart-rate') {
       const a = Date.parse(q[0]!), b = Date.parse(q[1]!);

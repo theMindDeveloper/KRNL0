@@ -119,7 +119,7 @@ export class HealthStore {
     for (const [date, v] of Object.entries(days)) {
       const prev = cur.days[date];
       const base = prev && !(opts.replaceDemo && prev.demo) ? prev : {};
-      cur.days[date] = { ...base, ...v };
+      cur.days[date] = { ...base, ...v, ...(base.read || v.read ? { read: { ...base.read, ...v.read } } : {}) };
       if (!v.demo) delete cur.days[date]!.demo;
     }
     const path = join(this.dir, 'daily.json');
@@ -173,8 +173,22 @@ export class HealthStore {
     return j && j.v === 1 && typeof j.at === 'string' && Number.isFinite(Date.parse(j.at)) ? j.at : null;
   }
 
-  writeForgotten(at: string): void {
-    writeJson(join(this.dir, FORGOTTEN_FILE), { v: 1, at });
+  writeForgotten(at: string, floor = true): void {
+    writeJson(join(this.dir, FORGOTTEN_FILE), floor ? { v: 1, at } : { v: 1, at, floor: false });
+  }
+
+  /** F25: the read floor the last forget set (ms): none after an account switch. */
+  readForgottenFloor(): number | null {
+    const j = readJson<{ v?: unknown; at?: unknown; floor?: unknown }>(join(this.dir, FORGOTTEN_FILE));
+    if (!j || j.v !== 1 || typeof j.at !== 'string' || j.floor === false) return null;
+    const t = Date.parse(j.at);
+    return Number.isFinite(t) ? t : null;
+  }
+
+  /** The whole marker as it travels (health:forgotten). */
+  readForgottenDoc(): { v: 1; at: string; floor?: boolean } | null {
+    const j = readJson<{ v?: unknown; at?: unknown; floor?: unknown }>(join(this.dir, FORGOTTEN_FILE));
+    return j && j.v === 1 && typeof j.at === 'string' ? (j.floor === false ? { v: 1, at: j.at, floor: false } : { v: 1, at: j.at }) : null;
   }
 
   /**
@@ -183,12 +197,12 @@ export class HealthStore {
    * the owner's server and other devices forget too (health-server-sync F9).
    * Demo data replaced, or another Google account, forget only here.
    */
-  forget(opts: { byOwner?: boolean; at?: number } = {}): void {
+  forget(opts: { byOwner?: boolean; at?: number; floor?: boolean } = {}): void {
     const st = this.readState();
     // F82: every file but the state goes: minutes, nights, demo spans, the coach's summaries
     // (F31), backups and files moved aside as unreadable (F73); the state is written anew
     if (existsSync(this.dir)) for (const f of readdirSync(this.dir)) if (f !== 'state.json' && f !== FORGOTTEN_FILE) rmSync(join(this.dir, f), { recursive: true, force: true });
-    if (opts.byOwner) this.writeForgotten(new Date(opts.at ?? Date.now()).toISOString());
+    if (opts.byOwner) this.writeForgotten(new Date(opts.at ?? Date.now()).toISOString(), opts.floor !== false);
     this.writeState({ v: 1, connected: st.connected, forgetGen: (st.forgetGen ?? 0) + 1, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });
   }
 }

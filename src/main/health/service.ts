@@ -206,7 +206,8 @@ export class HealthService implements HealthPort {
     const had = before.dataAccount ?? before.account;
     const otherAccount = !!had && !!got.email && had.toLowerCase() !== got.email.toLowerCase();
     // F80 + health-server-sync F9: another account's days go everywhere (else sync would bring them back); demo data only here.
-    if (otherAccount) st.forget({ byOwner: true, at: this.now() });
+    // (an account switch is no floor: the new account's last days are read as for a first sign-in)
+    if (otherAccount) st.forget({ byOwner: true, at: this.now(), floor: false });
     else if (wasDemo) st.forget();
     if (otherAccount) { try { forgetHealthInCoach(this.deps.boardPath(), this.now()); } catch { /* the coach forgets on its next read */ } }
     st.patchState({
@@ -357,7 +358,7 @@ export class HealthService implements HealthPort {
     const state = store.readState();
     // F80: `forget` during the sync wins: nothing more is written once the stored data was forgotten
     const gen0 = state.forgetGen ?? 0;
-    const forgotten = store.readForgotten();
+    const floor = store.readForgottenFloor();
     // health-server-sync F20: the one sync core, over this computer's files
     const r = await runSyncCore({
       store,
@@ -368,8 +369,9 @@ export class HealthService implements HealthPort {
       ...(opts.days !== undefined ? { days: opts.days } : {}),
       alive: () => { if ((store.readState().forgetGen ?? 0) !== gen0) throw new ForgottenDuringSync(); },
       signedIn: () => !!this.readAuth(),
-      // F25: nothing from before the owner's last forget is read again
-      notBefore: forgotten ? Date.parse(forgotten) : null,
+      // F25: nothing from before the owner's last forget is read again, also when it arrives mid-sync
+      notBefore: floor,
+      floorNow: () => store.readForgottenFloor(),
     });
     if (r.ok) this.deps.onChanged?.();
     return r;

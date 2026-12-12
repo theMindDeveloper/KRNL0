@@ -64,6 +64,8 @@ export interface DailyHealth {
   tempDelta?: number;
   sleep?: SleepNight;
   demo?: boolean;
+  /** health-server-sync F2: when Google last gave each value (field → ISO): a newer read wins on every device, also when it is smaller. */
+  read?: Record<string, string>;
 }
 
 export interface DailyFile {

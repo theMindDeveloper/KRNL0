@@ -201,16 +201,21 @@ describe('F80 another Google account', () => {
     expect(store.listDays().length).toBeGreaterThan(0);
     await svc.disconnect();
     expect(store.readState().dataAccount).toBe('me@example.com');
+    const asked: string[] = [];
     const other = new HealthService({
       boardPath: () => join(dir, 'board.json'), userDataDir: userData,
       secrets: { available: () => true, seal: (t) => Buffer.from(t).toString('base64'), open: (s) => Buffer.from(s, 'base64').toString() },
-      openBrowser: async () => {}, fetchFn: (async () => new Response('{"dataPoints":[]}', { status: 200 })) as unknown as typeof fetch, sleep: async () => {},
+      openBrowser: async () => {}, fetchFn: (async (u: unknown) => { asked.push(String(u)); return new Response('{"dataPoints":[]}', { status: 200 }); }) as unknown as typeof fetch, sleep: async () => {},
       now: () => Date.parse('2026-12-10T12:00:00Z'),
       signInFn: async () => ({ refreshToken: 'r2', email: 'someone.else@example.com', scopes: ['metrics'], accessToken: 'a2', expiresAt: Date.now() + 3600_000 }),
     });
-    await other.connect('shared', { days: 1, wait: true });
+    await other.connect('shared', { days: 3, wait: true });
     expect(store.readState().dataAccount).toBe('someone.else@example.com');
     expect(store.listDays().filter((d) => store.readDay(d)!.hr.some((x) => x !== null))).toEqual([]);
+    // health-server-sync F9/F25: the old account's data goes from every copy, but the new account's days are read (no floor)
+    expect(store.readForgottenDoc()).toMatchObject({ floor: false });
+    expect(store.readForgottenFloor()).toBeNull();
+    expect(asked.some((u) => u.includes('heart-rate') && u.includes('2026-12-08'))).toBe(true);
   });
 });
 

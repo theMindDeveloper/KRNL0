@@ -1,6 +1,6 @@
 // health-server-sync F20 / krnl0-server S17: the server's sync, over documents.
 import { describe, expect, it } from 'vitest';
-import { HEALTH_ENGINE, serverSync } from '../../../../src/shared/health/engine.server';
+import { beforeWrite, HEALTH_ENGINE, serverSync } from '../../../../src/shared/health/engine.server';
 import { FakeGoogle, MIN, utcStart } from './fakeGoogle';
 
 const base = { client: { id: 'c', secret: 's' }, refreshToken: 'rt', scopes: ['metrics', 'activity', 'sleep', 'settings'], timeZone: 'Europe/Berlin', sleep: async () => {} };
@@ -44,6 +44,20 @@ describe('serverSync', () => {
     expect(r.ok).toBe(false);
     expect(r.needsSignIn).toBe(true);
     expect(r.writes).toEqual([]);
+  });
+
+  it('beforeWrite: a forget that landed after the read trims or drops what is about to be written (F25)', () => {
+    const blank = (): Array<number | null> => new Array<number | null>(1440).fill(null);
+    const day = { v: 1, date: '2026-12-12', hr: blank(), hrMin: blank(), hrMax: blank(), hrN: blank(), steps: blank(), hrv: blank() };
+    day.hr[300] = 60; day.hr[500] = 70;
+    const marker = (floor?: boolean) => (n: string): unknown => (n === 'health:forgotten' ? { v: 1, at: '2026-12-12T06:00:00.000Z', ...(floor === false ? { floor: false } : {}) } : null);
+    const out = beforeWrite('health:day:2026-12-12', day, marker()) as { hr: Array<number | null> };
+    expect(out.hr[300]).toBeNull();
+    expect(out.hr[500]).toBe(70);
+    expect(beforeWrite('health:day:2026-12-11', { ...day, date: '2026-12-11' }, marker())).toBeNull();
+    expect(beforeWrite('health:daily', { v: 1, days: { '2026-12-12': { restingHr: 55 } } }, marker())).toBeNull();
+    // an account switch is no floor
+    expect(beforeWrite('health:day:2026-12-11', { ...day, date: '2026-12-11' }, marker(false))).not.toBeNull();
   });
 
   it('reads nothing from before the owner forgot (F25)', async () => {
