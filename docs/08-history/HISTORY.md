@@ -4239,6 +4239,16 @@ Typecheck clean; all tests pass (354 files).
 - Other canvas windows break the same rule (not changed here): the Clock's sweep (`window-frame.css`, `krnl-clock-sweep` rotate) and the opacity/filter blinks in `chassis.css` (`dk-pulse`, `dk-blink`, `tel-blink`, `tel-flick`, `bp-blink`, `dk-nuke-*`, `md-synth-led-pulse`).
 - `health brief` failed its units check on some demo dates: the sleep finding's r, p, median night and averages now have glossary entries.
 
+
+## [2026-12-12] — Health: the JSON brief fits on any date
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/shared/insight/envelope.ts` (`BRIEF_JSON_MAX_CHARS`), tests `tests/unit/sys/health.briefBudget.test.ts` (new)
+
+**Summary:**
+- `krnl health brief --json` had no size fitting, so it passed or failed its 8,000-character budget by the date (36 of 60 demo dates were over, up to 8,677). Past the budget the findings now shed their data, then their evidence, then count (with the top sessions), and the envelope's `truncated` points to `krnl health insights --json`; room is kept for the data-age line. A new test builds the brief on 60 consecutive dates.
+
 ## [2026-12-12] — Health: live heart rate over Bluetooth while a session runs (health-biometrics F63-F69)
 
 **Type:** Feature

@@ -13,6 +13,8 @@ export const MAX_LIMIT = 500;
 /** Briefs (F20). */
 export const BRIEF_MAX_LINES = 60;
 export const BRIEF_MAX_CHARS = 4_000;
+/** Decision 74 F20: a --json brief stays within this many characters on any day and data. */
+export const BRIEF_JSON_MAX_CHARS = 8_000;
 
 export interface ReadRange {
   from: string;
