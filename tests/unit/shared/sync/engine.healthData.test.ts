@@ -249,6 +249,20 @@ describe('health through the server (Decision 77)', () => {
     expect(server.docs.get(D)?.deleted).toBe(false);
   });
 
+  it('a delete with no forget (an older app, a mistake) never removes data here: it goes back up', async () => {
+    const server = new FakeServer();
+    const a = device(server);
+    const D = healthDayDoc('2026-12-10');
+    a.data.put(D, day('2026-12-10', { 5: { hr: 65 } }));
+    a.engine.start();
+    await settle();
+    expect(server.del(D, 1, 'old-app').ok).toBe(true);
+    await settle();
+    expect(hrAt(a.data.read(D), 5)).toBe(65);
+    expect(server.docs.get(D)?.deleted).toBe(false);
+    expect(hrAt(server.docs.get(D)?.body, 5)).toBe(65);
+  });
+
   it('demo data never travels, and the server copy is left alone', async () => {
     const server = new FakeServer();
     const a = device(server);
@@ -268,10 +282,11 @@ describe('health through the server (Decision 77)', () => {
   it('a damaged local file is left alone, never sent, and the rest keeps going', async () => {
     const server = new FakeServer();
     const a = device(server);
-    const bad = healthDayDoc('2026-12-10');
-    const good = healthDayDoc('2026-12-11');
-    a.data.put(bad, day('2026-12-10', { 5: { hr: 65 } }));
-    a.data.put(good, day('2026-12-11', { 6: { hr: 66 } }));
+    // The damaged day sorts first (newest), so the pass must go on past it.
+    const bad = healthDayDoc('2026-12-11');
+    const good = healthDayDoc('2026-12-10');
+    a.data.put(bad, day('2026-12-11', { 5: { hr: 65 } }));
+    a.data.put(good, day('2026-12-10', { 6: { hr: 66 } }));
     a.data.unreadable.add(bad);
     a.engine.start();
     await settle();

@@ -136,7 +136,7 @@ describe.skipIf(!available)('health through the real server (Decision 77)', () =
 
   it('F2 F4 a session on both laptops while the server crashes and comes back: one merged day everywhere', async () => {
     const [a, b] = devs as [Dev, Dev];
-    const date = '2026-12-12';
+    const date = '2026-12-11';
     for (let m = 0; m < 6; m++) {
       writeMinutes(a, date, { [600 + m]: 80 + m }, { ble: true, n: 50 });
       writeMinutes(b, date, { [300 + m]: 58 }, { n: 3 });

@@ -559,7 +559,7 @@ export class SyncEngine {
       for (const name of data.list().sort(dataDocOrder)) {
         if (!this.connected) return;
         const a = this.store.dataAgreed!(name);
-        if (!a || a.ver !== data.version(name)) await this.reconcileData(name);
+        if (!a || a.ver !== data.version(name)) await this.reconcileDataSafely(name);
       }
     });
   }
@@ -619,7 +619,17 @@ export class SyncEngine {
     const names = [...new Set([...remote.keys(), ...data.list()])].filter((n) => n !== HEALTH_FORGOTTEN).sort(dataDocOrder);
     for (const name of names) {
       if (!this.connected) return;
-      await this.reconcileData(name, hintOf(name));
+      await this.reconcileDataSafely(name, hintOf(name));
+    }
+  }
+
+  /** One document of a pass: a damaged file is left alone (Decision 71 F6) and the pass goes on. */
+  private async reconcileDataSafely(name: string, hint?: { rev: number; deleted: boolean }): Promise<void> {
+    try {
+      await this.reconcileData(name, hint);
+    } catch (err) {
+      if (!(err instanceof DocUnreadableError)) throw err;
+      this.opts.log?.('sync skipped an unreadable health file', { doc: name, error: err.message });
     }
   }
 
@@ -658,10 +668,10 @@ export class SyncEngine {
         fetch = false;
         const r = await this.t.getDoc(name);
         if (r.deleted) {
-          if (data.version(name) !== null && getAgreed()?.ver === data.version(name)) data.remove(name);
-          else if (data.version(name) !== null) { setAgreed({ rev: r.rev, ver: '' }); continue; } // new here since: send it over the tombstone
+          // A delete alone never removes health data here: only the forget marker does (F9).
+          // What this device still has is newer than the forget, or an older app's mistake: it goes back up.
+          if (data.version(name) !== null) { setAgreed({ rev: r.rev, ver: '' }); continue; }
           setAgreed({ rev: r.rev, ver: null });
-          if (name === HEALTH_FORGOTTEN) this.applyForget();
           return;
         }
         if (r.body === null) { if (ver === null) setAgreed(null); else { setAgreed(null); continue; } return; }
@@ -690,9 +700,9 @@ export class SyncEngine {
 
       if (agreed && agreed.ver === ver) {
         if (hint?.deleted && hint.rev > agreed.rev) {
-          data.remove(name);
-          setAgreed({ rev: hint.rev, ver: null });
-          return;
+          // Deleted there but still here (not forgotten): it goes back up (F9).
+          setAgreed({ rev: hint.rev, ver: '' });
+          continue;
         }
         return; // nothing changed on either side
       }
@@ -702,7 +712,7 @@ export class SyncEngine {
       if (sent === null) continue;
       const r = await this.t.putDoc(name, agreed?.rev ?? 0, sent, { history: 'latest' });
       // `ver` is the version read before sending: a write meanwhile shows as changed and goes up next.
-      if (r.ok) { setAgreed({ rev: r.rev, ver }); return; }
+      if (r.ok) { setAgreed({ rev: r.rev, ver }); if (name === HEALTH_FORGOTTEN) this.applyForget(); return; }
       if (r.reason !== 'conflict') { this.opts.log?.('health sync refused', { doc: name, reason: r.reason }); return; }
       if (r.deleted || r.body === null) {
         // Deleted there (a forget elsewhere, or gone): ours is newer than our last agreement, so it goes up as new.

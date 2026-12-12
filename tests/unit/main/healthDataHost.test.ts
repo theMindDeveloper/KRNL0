@@ -66,6 +66,26 @@ describe('DesktopDataHost', () => {
     expect(notified()).toBeGreaterThan(0);
   });
 
+  it('a forget elsewhere on the same day keeps only the minutes after it, nights after that day, and no coach health words before it', () => {
+    const { dir, host, health } = folder();
+    const day = { v: 1 as const, date: '2026-12-12', hr: blank(), hrMin: blank(), hrMax: blank(), hrN: blank(), steps: blank(), hrv: blank() };
+    day.hr[500] = 70; day.hr[700] = 80; day.steps[500] = 10;
+    health.writeDay(day);
+    health.mergeDaily({ '2026-12-12': { restingHr: 58 }, '2026-12-13': { restingHr: 57 } });
+    new CoachStore(join(dir, 'coach')).append([{ type: 'shown', suggestionId: 's', kind: 'SC-03', subject: 'x', usesHealth: true, text: 'Heart rate ran high', proactive: true }], Date.parse('2026-12-12T09:00:00Z'));
+    const removed = host.dropBefore('2026-12-12T10:00:00.000Z'); // minute 600
+    expect(removed).toEqual([]);
+    const kept = health.readDay('2026-12-12');
+    expect(kept?.hr[500]).toBeNull();
+    expect(kept?.steps[500]).toBeNull();
+    expect(kept?.hr[700]).toBe(80);
+    expect(Object.keys(health.readDaily().days)).toEqual(['2026-12-13']);
+    expect(readFileSync(join(dir, 'coach', 'log.jsonl'), 'utf8')).not.toContain('Heart rate ran high');
+    // A coach month read for sending is redacted too.
+    host.write('health:forgotten', { v: 1, at: '2026-12-12T10:00:00.000Z' });
+    expect(JSON.stringify(host.read('coach:b1:log:2026-12'))).not.toContain('Heart rate ran high');
+  });
+
   it('an owner forget leaves the marker; demo or another account forget only here', () => {
     const { host, health } = folder();
     health.forget();

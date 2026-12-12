@@ -175,7 +175,11 @@ export interface DataHost {
   remove(name: string): void;
   /** The newest forget known on this device (ISO), or null. */
   forgottenAt(): string | null;
-  /** A forget on another device: drop local health files last written before `at`. Returns the documents dropped. */
+  /**
+   * A forget on another device (F9): remove what this device holds from
+   * before `at` (minutes before that moment, nights up to that day, and the
+   * coach log's health words). Returns the documents removed whole.
+   */
   dropBefore(at: string): string[];
   /** True while the local copy must not travel (demo data): sync leaves data documents alone. */
   paused?(): boolean;

@@ -228,7 +228,8 @@ export class NodeTransport implements SyncTransport {
         }
       };
       sock.on('open', () => {
-        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'desktop', version: this.appVersion }));
+        // Decision 77 / krnl0-server S16: this app syncs health and coach documents, so it asks to hear of them.
+        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'desktop', version: this.appVersion, features: ['data'] }));
       });
       sock.on('message', (data) => {
         let msg: Record<string, unknown>;

@@ -12,7 +12,7 @@ import { writeFileAtomic } from '../persistence/board';
 import { BOARDS_DIRNAME } from '../persistence/boards';
 import { HealthStore, FORGOTTEN_FILE } from '../health/store';
 import {
-  canonical, coachDocOf, coachLogDoc, dayOfDoc, HEALTH_DAILY, HEALTH_FORGOTTEN, HEALTH_STATUS, healthDayDoc, statusOf,
+  canonical, coachDocOf, coachLogDoc, dayOfDoc, HEALTH_DAILY, HEALTH_FORGOTTEN, HEALTH_STATUS, healthDayDoc, redactAfterForget, statusOf,
   type CoachMonthDoc, type HealthStatusDoc,
 } from '../../shared/health/mirror';
 import { DocUnreadableError, type DataHost, type Json } from '../../shared/sync/types';
@@ -134,7 +134,8 @@ export class DesktopDataHost implements DataHost {
     const c = coachDocOf(name);
     if (c) {
       const events = this.coachMonths(c.boardId).get(c.month);
-      return events ? ({ v: 1, events } satisfies CoachMonthDoc as unknown as Json) : null;
+      // F9: health words older than the last forget never leave, even from a log written offline.
+      return events ? ({ v: 1, events: redactAfterForget(events, this.forgottenAt()) } satisfies CoachMonthDoc as unknown as Json) : null;
     }
     return null;
   }
@@ -187,18 +188,51 @@ export class DesktopDataHost implements DataHost {
   dropBefore(at: string): string[] {
     const limit = Date.parse(at);
     if (!Number.isFinite(limit)) return [];
-    const dropped: string[] = [];
+    const removed: string[] = [];
+    let changed = false;
+    // Minutes: by their own time (UTC days), not the file's: a day written after the forget keeps only what came after it.
+    const forgetDay = new Date(limit).toISOString().slice(0, 10);
+    const cut = Math.floor((limit - Date.parse(`${forgetDay}T00:00:00Z`)) / 60_000);
     const minutes = join(this.healthDir, 'minutes');
-    const files: Array<[string, string]> = [];
-    if (existsSync(minutes)) for (const f of readdirSync(minutes)) { const m = DAY_FILE.exec(f); if (m?.[1]) files.push([healthDayDoc(m[1]), join(minutes, f)]); }
-    files.push([HEALTH_DAILY, this.dailyPath()]);
-    for (const [name, path] of files) {
-      try {
-        if (statSync(path).mtimeMs < limit) { this.quiet(() => { rmSync(path, { force: true }); rmSync(`${path}.bak`, { force: true }); }); dropped.push(name); }
-      } catch { /* not there */ }
+    if (existsSync(minutes)) {
+      for (const f of readdirSync(minutes)) {
+        const date = DAY_FILE.exec(f)?.[1];
+        if (!date || date > forgetDay) continue;
+        const path = join(minutes, f);
+        if (date < forgetDay) { this.quiet(() => rmSync(path, { force: true })); removed.push(healthDayDoc(date)); continue; }
+        const day = this.store.readDay(date);
+        if (!day) continue;
+        const d = day as unknown as Record<string, unknown>;
+        let any = false;
+        for (const k of ['hr', 'hrMin', 'hrMax', 'hrN', 'steps', 'hrv', 'move', 'ble']) {
+          const arr = d[k];
+          if (!Array.isArray(arr)) continue;
+          for (let i = 0; i < arr.length; i++) {
+            if (i < cut) arr[i] = null;
+            else if (k === 'hr' && arr[i] !== null) any = true;
+          }
+        }
+        if (!any) { this.quiet(() => rmSync(path, { force: true })); removed.push(healthDayDoc(date)); continue; }
+        this.quiet(() => writeFileAtomic(path, JSON.stringify(day)));
+        changed = true;
+      }
     }
-    if (dropped.length) this.changedSoon();
-    return dropped;
+    // Nights up to the forget's day (they ended before it).
+    const daily = this.store.readDaily();
+    const keep = Object.fromEntries(Object.entries(daily.days).filter(([date]) => date > forgetDay));
+    if (Object.keys(keep).length !== Object.keys(daily.days).length) {
+      if (Object.keys(keep).length === 0) { this.quiet(() => { rmSync(this.dailyPath(), { force: true }); rmSync(`${this.dailyPath()}.bak`, { force: true }); }); removed.push(HEALTH_DAILY); }
+      else { this.quiet(() => { writeFileAtomic(this.dailyPath(), JSON.stringify({ v: 1, days: keep })); writeFileAtomic(`${this.dailyPath()}.bak`, JSON.stringify({ v: 1, days: keep })); }); changed = true; }
+    }
+    // The coach's health words from before it (written here while offline, say).
+    for (const id of this.deps.boardIds()) {
+      for (const [month, events] of this.coachMonths(id)) {
+        const red = redactAfterForget(events, at);
+        if (canonical(red) !== canonical(events)) { this.writeCoachMonth(id, month, red); changed = true; }
+      }
+    }
+    if (removed.length || changed) this.changedSoon();
+    return removed;
   }
 
   // ── Coach log ───────────────────────────────────────────────────────────

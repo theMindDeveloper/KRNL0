@@ -132,6 +132,14 @@ describe('F82 forget leaves no health data behind', () => {
     expect(Object.keys(JSON.parse(readFileSync(join(hdir, 'forgotten.json'), 'utf8')) as object).sort()).toEqual(['at', 'v']);
     expect(existsSync(join(hdir, 'minutes'))).toBe(false);
   });
+
+  it('forgetting demo data stays on this computer: no forget marker for the server (health-server-sync F9)', async () => {
+    const { dir, boardPath, store } = await realBoard();
+    store.patchState({ demo: true });
+    const r = await sysOf(boardPath, fresh(), false).run(['health', 'forget', '--yes']);
+    expect(r.message).toContain('Demo data deleted');
+    expect(existsSync(join(dir, 'health', 'forgotten.json'))).toBe(false);
+  });
 });
 
 describe('F33 the coach before consent', () => {

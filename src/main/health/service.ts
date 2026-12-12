@@ -207,7 +207,9 @@ export class HealthService implements HealthPort {
     // F80: another Google account's days are not mixed with this one's: its stored data is cleared
     const had = before.dataAccount ?? before.account;
     const otherAccount = !!had && !!got.email && had.toLowerCase() !== got.email.toLowerCase();
-    if (wasDemo || otherAccount) st.forget();
+    // F80 + health-server-sync F9: another account's days go everywhere (else sync would bring them back); demo data only here.
+    if (otherAccount) st.forget({ byOwner: true, at: this.now() });
+    else if (wasDemo) st.forget();
     if (otherAccount) { try { forgetHealthInCoach(this.deps.boardPath(), this.now()); } catch { /* the coach forgets on its next read */ } }
     st.patchState({
       connected: true, mode, scopes: got.scopes, demo: undefined,
