@@ -292,6 +292,7 @@ export function MotherFrame({
       <div
         className="mother-frame__corners"
         aria-hidden
+        data-cut-ok
         style={{
           position: 'absolute',
           inset: -8,

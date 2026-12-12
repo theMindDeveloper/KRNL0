@@ -26,6 +26,21 @@ export const ANALYTICS_VIEWS: readonly AnalyticsView[] = [
 
 export type AnalyticsMetric = 'taskCount' | 'habitCount' | 'focusMin' | 'sessions';
 
+// Decision 74 — five chapters, each one question with one picture.
+export type ChapterId = 'overview' | 'rhythm' | 'time' | 'plans' | 'habits';
+export const CHAPTER_IDS: readonly ChapterId[] = ['overview', 'rhythm', 'time', 'plans', 'habits'] as const;
+/** Each chapter's own views (the switch in its title row). */
+export const CHAPTER_VIEWS = {
+  rhythm: ['week', 'year', 'spread'],
+  time: ['river', 'log'],
+  plans: ['tasks', 'days'],
+} as const;
+export type RhythmView = (typeof CHAPTER_VIEWS.rhythm)[number];
+export type TimeView = (typeof CHAPTER_VIEWS.time)[number];
+export type PlansView = (typeof CHAPTER_VIEWS.plans)[number];
+/** The measure brought forward on the Overview (the others step back). */
+export type AnalyticsEmphasis = 'focus' | 'tasks';
+
 // Stable IDs for every chart card the node may render. Persisted in
 // state.hiddenCards (per-card visibility) and state.pinnedCards (ordering /
 // emphasis), so the dashboard remembers the user's curation across reloads.
@@ -72,12 +87,12 @@ export type AnalyticsCardId =
 export const ANALYTICS_CARD_LABELS: Record<AnalyticsCardId, string> = {
   // Decision 72 — the names the charts carry on their pages.
   'overview.kpis':                'KPI tiles',
-  'overview.totals':              'Totals',
-  'overview.activity':            'Each day',
+  'overview.totals':              'Best day, hour and streak',
+  'overview.activity':            'Your days',
   'overview.dowHour':             'Each weekday, hour by hour',
   'overview.dow':                 'Tasks done by weekday',
   'overview.hour':                'Tasks done by hour',
-  'calendar.heatmap':             'Your year',
+  'calendar.heatmap':             'Your year, day by day',
   'patterns.dow':                 'Weekday pattern',
   'patterns.hour':                'Hour pattern',
   'patterns.month':               'Each month',
@@ -88,18 +103,18 @@ export const ANALYTICS_CARD_LABELS: Record<AnalyticsCardId, string> = {
   'insights.scatterTasksFocus':   'Focus a day, by tasks done',
   'insights.scatterHabitFocus':   'Habits × focus',
   'insights.stacked':             'Focus at a time',
-  'insights.histogramFocus':      'How much you focus in a day',
+  'insights.histogramFocus':      'How your days spread',
   'insights.histogramTasks':      'How many tasks you finish in a day',
   'estimates.kpis':               'Planned vs spent: the figures',
-  'estimates.perTask':            'Each task: planned and spent',
-  'estimates.daily':              'Each day: planned and worked',
+  'estimates.perTask':            'Each task, planned and spent',
+  'estimates.daily':              'Each day, planned and worked',
   'estimates.mix':                'Where the time went',
   'time.donut':                   'Your top tag',
-  'time.list':                    'Your tags, most time first',
-  'time.log':                     'Time on each task, day by day',
-  'time.daily':                   'Each day by tag',
-  'sources.list':                 'Habit check-ins',
-  'sources.streaks':              'Habit streaks',
+  'time.list':                    'Where your time flows',
+  'time.log':                     'Each task, day by day',
+  'time.daily':                   'Each day, by tag',
+  'sources.list':                 'Every day of each habit',
+  'sources.streaks':              'Habits by weekday',
 };
 
 export interface AnalyticsState {
@@ -120,6 +135,16 @@ export interface AnalyticsState {
   /** When true, every ChartCard reveals its hide/pin toggles in-place so the
    *  user can curate without a separate modal. */
   settingsOpen?: boolean;
+  /** Decision 74 — the chapter shown. Absent: the one `view` maps to. */
+  chapter?: ChapterId;
+  rhythmView?: RhythmView;
+  timeView?: TimeView;
+  plansView?: PlansView;
+  /** Draw the period before as outlines behind the day columns. */
+  compare?: boolean;
+  /** Whole periods back from now (0 = the latest). */
+  offset?: number;
+  emphasis?: AnalyticsEmphasis | null;
 }
 
 export interface AnalyticsConfig {

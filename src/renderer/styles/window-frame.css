@@ -168,7 +168,7 @@
 @keyframes kw-card-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
 .kw-card button { transition: transform 90ms ease-out, border-color 120ms ease-out, color 120ms ease-out; }
 .kw-card button:active:not(:disabled) { transform: scale(0.97); }
-.kw-card button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 1px; }
+.kw-card button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .kw-card { animation: none; }
   .kw-card button { transition: none; }
@@ -289,6 +289,31 @@
   .kw-range__label, .kw-range > span.kw-range__label { font-size: 12.5px; }
   .kw-range .kw-btn:not(:has(svg)) { padding: 0 6px; }
 }
+/* The buttons at the right never leave the window: below 300 px, where even
+   the tightest views and the whole name cannot both fit, the name gives way
+   (an ellipsis, the full name in its tooltip) before anything runs over the edge. */
+.kw-head > .kw-btn { flex-shrink: 0; }
+@container (max-width: 340px) {
+  /* The views already sit at the right (margin-left: auto): the spacer and an
+     empty fact would only cost a gap each. */
+  .kw-head:has(> .kw-views) > .kw-sp, .kw-head > .kw-ctx:empty { display: none; }
+}
+@container (max-width: 299px) {
+  .kw-head .kw-title { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; min-width: 28px; }
+}
+/* The narrowest windows (240 to 260 px): a switch's buttons keep 4 px each
+   side, so a range (7d 30d 90d 365d) and the gear both stay inside. */
+@container (max-width: 260px) {
+  .kw-head > .kw-views > button { padding-left: 4px; padding-right: 4px; }
+}
+/* A view switch may carry an icon per view for the narrowest windows (the
+   Timer's Sessions and Stopwatch): below 300 px the icons stand in for the
+   words, which stay in each button's tooltip and label. */
+.kw-views__icon { display: none; }
+@container (max-width: 299px) {
+  .kw-head > .kw-views > button:has(> .kw-views__icon) > .kw-views__word { display: none; }
+  .kw-head > .kw-views > button > .kw-views__icon { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+}
 /* A time row's label (a date, a week) is never cut (owner, 2026-11-25: the
    Clock's "Wed, Nov 25" lost its last letters in a narrow window on a phone
    held sideways). It is an inline-flex box, so text-overflow never showed an
@@ -313,3 +338,12 @@
 /* Settings › Clock › Sweep (SecondHand.tsx): the seconds hand over the dial, turned by the GPU. */
 .clock-sweep { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; transform-origin: 50% 50%; animation: krnl-clock-sweep 60s linear infinite; }
 @keyframes krnl-clock-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ── Nothing is cut at an edge (frame rule, owner 2026-12-11: "once and for
+   all fix the clipping") ───────────────────────────────────────────────────
+   Windows scroll and round their corners, so anything drawn outside an
+   element (a focus ring, a highlight, a glow) is cut by the nearest scrolling
+   or rounded parent. So a focus ring is always drawn inside its element, in
+   every window, card and on the phone and iPad. A highlight inside a picture
+   is drawn a stroke's width inside its cell for the same reason. */
+.mother-frame :focus-visible, .kw-card :focus-visible, .m-shell :focus-visible { outline-offset: -2px !important; }

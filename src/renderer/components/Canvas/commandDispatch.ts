@@ -202,6 +202,11 @@ import type { TermState, TermConfig } from '../nodes/TerminalNode/types';
 // ── Analytics (Issue #134) ────────────────────────────────────────────
 import {
   analyticsSetView,
+  analyticsSetChapter,
+  analyticsSetChapterView,
+  analyticsSetCompare,
+  analyticsSetOffset,
+  analyticsSetEmphasis,
   analyticsSetRangeDays,
   analyticsSetMetric,
   analyticsSetYear,
@@ -553,6 +558,11 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         case 'analytics.togglePinCard':     return { state: analyticsTogglePinCard(s as never, args as never) };
         case 'analytics.setSettingsOpen':   return { state: analyticsSetSettingsOpen(s as never, args as never) };
         case 'analytics.resetCardLayout':   return { state: analyticsResetCardLayout(s as never) };
+        case 'analytics.setChapter':        return { state: analyticsSetChapter(s as never, args as never) };
+        case 'analytics.setChapterView':    return { state: analyticsSetChapterView(s as never, args as never) };
+        case 'analytics.setCompare':        return { state: analyticsSetCompare(s as never, args as never) };
+        case 'analytics.setOffset':         return { state: analyticsSetOffset(s as never, args as never) };
+        case 'analytics.setEmphasis':       return { state: analyticsSetEmphasis(s as never, args as never) };
       }
       break;
     }

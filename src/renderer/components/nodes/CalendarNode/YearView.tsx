@@ -12,6 +12,7 @@ import type { NodeProps } from '../types';
 import type { CalendarConfig, CalendarState } from './types';
 import { yearActivity } from './yearActivity';
 import { LineGlyph } from '../../ui/LineGlyph';
+import { useCalPhoneTop } from './phoneTop';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -91,6 +92,8 @@ export function YearView({ state, onCommand }: Props) {
   }, [calendarLinksRaw, linkedOn, year]);
   const linkedNames = useMemo(() => [...new Set([...linked.values()].map((v) => v.link.name))], [linked]);
   const today = ymd(new Date());
+  // phone-web F3c — the phone's top row says the year; the view switch sits between the arrows.
+  const phoneSwitch = useCalPhoneTop(String(year), undefined, year !== new Date().getFullYear(), () => onCommand('calendar.setAnchor', { date: today }));
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ cols: 6, cell: 16 });
   useLayoutEffect(() => {
@@ -122,10 +125,12 @@ export function YearView({ state, onCommand }: Props) {
       <div className="kw-range">
         {/* The same row as the week and month: earlier at the left, the label in the middle, later at the right. */}
         <button type="button" className="kw-btn" aria-label="Previous year" onClick={() => stepYear(-1)}><LineGlyph name="chevronLeft" /></button>
-        <div style={{ flex: 1 }} />
-        <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
-        <button type="button" className="kw-btn" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
-        <div style={{ flex: 1 }} />
+        {phoneSwitch ?? <>
+          <div style={{ flex: 1 }} />
+          <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
+          <button type="button" className="kw-btn" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
+          <div style={{ flex: 1 }} />
+        </>}
         <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>
       </div>
 

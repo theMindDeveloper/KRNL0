@@ -46,13 +46,14 @@ describe('The thing you do sits in the footer', () => {
   it('Todo, Habits, Calendar and the Timer each have the standard footer row', () => {
     expect(src('TodoNode/index.tsx')).toContain('todo-add kw-foot');
     expect(src('HabitNode/index.tsx')).toContain('habit-add kw-foot');
-    expect(src('CalendarNode/WeekView.tsx')).toContain('className="kw-foot"');
+    // phone-web F3b — the footer row (a phone adds a sheet or "away" class to it).
+    expect(src('CalendarNode/WeekView.tsx')).toContain('className={`kw-foot${phoneAdd');
     expect(src('PomoNode/index.tsx')).toContain('kw-foot pomo-foot');
   });
   it('the Calendar adds from its footer, not from a + in the time row', () => {
     const s = src('CalendarNode/WeekView.tsx');
     // Decision 58 — the footer is a field like Todo's; "add a plan" opens it.
-    const foot = s.slice(s.indexOf('className="kw-foot"'));
+    const foot = s.slice(s.indexOf('className={`kw-foot${phoneAdd'));
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-add-input"');
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-new"');
     expect(s.split('data-testid="calendar-new"').length - 1).toBe(1);
@@ -118,12 +119,12 @@ describe('One name per window; no second summary rows (window-frame.md)', () => 
   it('the Timer shows one progress row (the session dots), not two counters', () => {
     expect(src('PomoNode/index.tsx')).not.toContain('CycleCounter');
   });
-  it('Analytics: pages are a row of icons in the time row, the current one named (owner, 2026-11-20)', () => {
-    expect(src('AnalyticsNode/index.tsx')).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
-    const nav = src('AnalyticsNode/PageNav.tsx');
-    expect(nav).toContain('data-testid={`analytics-page-${p.id}`}');
-    expect(nav).toContain('data-testid="analytics-page-label"');
-    expect(nav).not.toContain('AppSelect');
+  it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 73)', () => {
+    const s = src('AnalyticsNode/index.tsx');
+    expect(s).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
+    expect(s).toContain('role="tablist" aria-label="Chapters"');
+    expect(s).toContain('data-testid={`analytics-chapter-${c.id}`}');
+    expect(s).not.toContain('AppSelect');
   });
   it('Clock: named Clock; no week rings and no "now" box under the dial', () => {
     const s = src('ClockNode/index.tsx');
@@ -254,8 +255,9 @@ describe('The window standard: one header, time row and footer (owner pick, 2026
     expect(css).toContain('.kw-action { height: 34px; border: 0;');
   });
   it('a header is the name, then one fact: Todos and Habits no longer put the fact inside the name', () => {
-    expect(read('components/nodes/TodoNode/index.tsx')).toContain('<WindowName>Todos</WindowName>');
-    expect(read('components/nodes/HabitNode/index.tsx')).toContain('<WindowName>Habits</WindowName>');
+    // The name is just the name (a phone's one line under it is a separate prop, phone-web F3c).
+    expect(read('components/nodes/TodoNode/index.tsx')).toMatch(/>Todos<\/WindowName>/);
+    expect(read('components/nodes/HabitNode/index.tsx')).toMatch(/>Habits<\/WindowName>/);
   });
   it('the slot badge over a window header in the Free layout is not drawn', () => {
     expect(read('components/nodes/MotherFrame/index.tsx')).toContain('const SHOW_SLOT_BADGE: boolean = false;');

@@ -148,3 +148,17 @@ The "01 · spine · 05" badge that sat over a window's header in the Free layout
 - **Deadline** opens in place under its line, the way Date does: Today, Tomorrow, In a week, None, then the month. Only one month is open at a time. There is no "back to When".
 - **Habit card:** no helper sentence under Goal (it is the Tick button's tooltip) and no link under the main button. A repeating event is made from the Calendar's + (Repeats).
 - **Log time:** no "Fill a gap" chips. When the time overlaps something recorded, one tinted line says so, with a filled button: "Use 00:15–00:55".
+
+## Nothing is cut at an edge (owner, 2026-12-11)
+
+"Once and for all fix the clipping." Windows scroll and round their corners, so anything drawn outside an element is cut by the nearest box that clips it (overflow other than visible). Three rules keep that from happening:
+
+1. **Focus rings are drawn inside their element.** `window-frame.css` sets `outline-offset: -2px` for every `:focus-visible` inside a window (`.mother-frame`), a card (`.kw-card`) and the phone and iPad shell (`.m-shell`). A component never sets a positive offset there.
+2. **Highlights inside a picture sit a stroke's width inside their cell** (a ring, a hover box, the open day), so the picture's edge never halves the stroke.
+3. **A card that opens gives the focus back only to the keyboard.** After a click or a tap nothing keeps a ring; after Esc the focus returns to the card that opened it.
+
+The dev builds check it. `src/renderer/dev/overflowGuard.ts` (`findCuts`) looks every few seconds at every window and warns once in the console for a part that reaches past the box that clips it, and for chart labels that touch:
+
+    [ui-rule] "Focus" (analytics-card-focus) is cut by an edge
+
+A box that scrolls on that axis is not a cut (a row half out of sight in a list is scrolling), and neither is a window panned off the canvas. In the page, `window.__krnlCuts()` lists the cuts at once; walk it at the owner's sizes (phone 390×844, 375×667 and 320×568; iPad 820×1180, 768×1024 and 1024×768; desktop 573×717 and 355×474) after any layout change. A part that is meant to reach past its box carries `data-cut-ok`.

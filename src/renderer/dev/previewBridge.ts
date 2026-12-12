@@ -233,7 +233,53 @@ function freshBoard(): Json {
   };
 }
 
-const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard };
+/** `?fixture=analytics` — the rich board plus two months of a student's days
+ *  (Decision 74 render checks): sessions at real hours, tasks ticked, habits. */
+function analyticsBoard(): Json {
+  const b = richBoard();
+  const nodes = b['nodes'] as Json[];
+  let s = 11;
+  const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const tasks: Array<[string, string, number, string]> = [
+    ['a-thesis', 'Thesis chapter 3', 600, 'study'], ['a-lit', 'Literature review', 300, 'study'], ['a-stats', 'Problem set 7', 180, 'study'],
+    ['a-lab', 'Lab report draft', 240, 'writing'], ['a-clean', 'Data cleaning script', 150, 'code'], ['a-read', 'Deep Work, ch. 4–6', 180, 'reading'],
+    ['a-reply', 'Reply to supervisor', 30, 'admin'], ['a-plan', 'Plan next week', 45, 'admin'],
+  ];
+  const todo = nodes.find((n) => n['id'] === 'mother-todo')!;
+  const items = ((todo['state'] as Json)['items'] ?? []) as Json[];
+  for (const [id, text, plan, tag] of tasks) addTask(nodes, items, id, text, plan, undefined, { tag });
+  const prof: Array<[number, number, number]> = [[10.5, 2, 3], [8, 3, 4], [8.5, 2, 3], [14, 0, 1], [9, 2, 3], [13, 0, 1], [19, 0, 1]];
+  const history: Json[] = [];
+  const completions: Json[] = [];
+  for (let back = 60; back >= 1; back--) {
+    const day = new Date(); day.setDate(day.getDate() - back);
+    const p = prof[(day.getDay() + 6) % 7]!;
+    let n = p[1] + Math.floor(rnd() * (p[2] - p[1] + 1)), t = p[0] + rnd() * 0.9;
+    for (let k = 0; k < n && t < 22.4; k++) {
+      const len = (22 + rnd() * 88) / 60;
+      const task = rnd() < 0.14 ? null : tasks[Math.floor(Math.pow(rnd(), 1.4) * tasks.length)]!;
+      const st = new Date(day); st.setHours(0, 0, 0, 0); st.setTime(st.getTime() + t * 3_600_000);
+      const en = new Date(st.getTime() + len * 3_600_000);
+      history.push(span(`an-${back}-${k}`, st, en, 'work', task ? task[0] : null, task ? task[1] : ''));
+      if (task && rnd() < 0.5) completions.push({ taskId: task[0], text: task[1], plannedMin: task[2], completedAt: en.toISOString(), tag: task[3] });
+      t += len + (8 + rnd() * 40) / 60;
+    }
+  }
+  const pomo = nodes.find((n) => n['id'] === 'mother-pomo')!;
+  (pomo['state'] as Json)['history'] = [...history, ...((pomo['state'] as Json)['history'] as Json[])];
+  b['completions'] = [...completions, ...((b['completions'] as Json[]) ?? [])];
+  const habit = nodes.find((n) => n['id'] === 'mother-habit')!;
+  const pick = (pr: number[]) => Array.from({ length: 60 }, (_, i) => i).filter((back) => { const d = new Date(); d.setDate(d.getDate() - back); return rnd() < pr[(d.getDay() + 6) % 7]!; }).map((back) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  const habits = ((habit['state'] as Json)['habits'] as Json[]);
+  habits[0]!['log'] = pick([0.85, 0.1, 0.85, 0.15, 0.2, 0.8, 0.1]);
+  habits[1]!['log'] = pick([0.8, 0.85, 0.8, 0.6, 0.7, 0.85, 0.9]);
+  habits[3]!['log'] = pick([0.6, 0.65, 0.6, 0.25, 0.55, 0.4, 0.5]);
+  const an = nodes.find((n) => n['id'] === 'mother-analytics');
+  if (an) an['state'] = { ...(an['state'] as Json), view: 'overview', rangeDays: 30 };
+  return b;
+}
+
+const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard };
 
 export function installPreviewBridge(): void {
   const name = new URLSearchParams(location.search).get('fixture') ?? 'stress';

@@ -3160,3 +3160,19 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 **Consequences.** An assistant answering "what do I have next week" sees KRNL0's plans but not Google's events, and says so. A KRNL0 item with the same title as a Google event is also left out of command output (the safe side). One-letter titles are not matched.
 
+## Decision 74 — Analytics in five chapters: solid cards, one picture each (2026-12-10)
+
+**Status:** Accepted (owner, 2026-12-10: "complete overhaul … very good looking, very interactive, very structured … something creative"; design made as a working HTML page at the window's real sizes, `docs/design/analytics/index.html`, approved with "big improvement" and "yes, build it" after two rounds: solid colourful cards, less text). Requirements: [analytics-window.md](../06-requirements/analytics-window.md) F23–F31. Supersedes Decision 72's composition (posters, ten pages, the measure switch, ruled stat cells). Decision 59's frame stands.
+
+**Context.** The poster pages were ten copies of one template behind small icons; colours were mixed toward grey (the dataviz checker measured tasks and sessions below the chroma floor, and two measures as the same near-black in the Mac theme); detail lived only in native hover titles; the same data repeated on several pages.
+
+**Decision.**
+1. **Five chapters** (`guide.ts`): Overview, Rhythm, Time, Plans, Habits, as worded tabs in the frame's second row. Every chart keeps a card id from before (`CHAPTER_CARDS`), so a board's hidden charts still apply; old view names map to chapters (`VIEW_CHAPTER`). Easy drops Time and Plans.
+2. **One picture per chapter** (`charts.tsx`): day columns (focus at its hours), a board of lights (weekday × hour), a year of dots, the spread, a river from tags into tasks, planned-ring-to-spent-dot rows, plan days, habit beads. SVG drawn at the measured size; one tooltip per chart; pointer maths divides by the drawn size, so it holds at any canvas zoom. Labels that would collide are dropped, never stacked; long lists scroll, never "+N".
+3. **Solid stat cards** (`kit.tsx`): four per chapter, filled with the theme's own vibrant colours (`--acid`, `--cyan`, `--purple`, `--amber`, `--rust`, `--teal`). The text colour is chosen per card from the fill's luminance (near-black or near-white), recomputed when the theme changes: the only colour literals in the window, by definition not theme colours.
+4. **Day lines** (`analytics/days.ts`, pure): spans from the same Timer reality the tag breakdown and the Calendar read (`selectPomoReality`), split at midnight, plus ticks from the completion ledger and habit check-ins. `computeTagBreakdown` also returns minutes per task (`items`) for the river.
+5. **State and commands**: `chapter`, `rhythmView`, `timeView`, `plansView`, `compare`, `offset`, `emphasis` (all optional; older boards open unchanged); commands `analytics.setChapter`, `setChapterView`, `setCompare`, `setOffset`, `setEmphasis`; CLI `analytics set --chapter --chart --offset --compare --emphasis`. A new range resets the offset.
+6. **Sizes**: a short window (< 380 px) keeps cards without their lines and the picture only; a narrow one (< 470 px) puts the cards two by two, shortens titles and moves the period control out of the title row.
+
+**Consequences.** `Pages.tsx`, `PosterCharts.tsx` and `PageNav.tsx` are gone, with the poster test. `TimeLogHeatmap` stays as the Time chapter's Log. A dev-only `?fixture=analytics` board (two months of sessions, tasks and habits) serves render checks in the browser preview.
+

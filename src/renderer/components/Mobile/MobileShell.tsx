@@ -12,7 +12,7 @@
 // own tab; Insights and Canvas sit under More. Focus: the Timer on its own.
 // The open view is this browser's own (sessionStorage), never synced.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNodesInitialized, useReactFlow } from '@xyflow/react';
 import { CANVAS_FIT_PADDING } from '../Canvas/fitPadding';
 import { useBoardStore } from '../../store/boardStore';
@@ -33,6 +33,8 @@ import { Popover, TimerPill, WindowSlots, useSlots } from './WindowSlots';
 import type { MotherKind } from './MotherWindow';
 import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/minHour';
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
+import { PhoneAddContext } from '../ui/PhoneAdd';
+import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
 import logo from '../../assets/launch/logo.webp';
 import './mobile.css';
 
@@ -243,36 +245,7 @@ function phoneDayLine(a: DayAgenda): string {
   const base = dayLine(a);
   if (!a.focus) return base;
   const { item, state } = a.focus;
-  return `${base} · ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
-}
-
-/** The day's timed items, small, in one row (every one readable: the row scrolls sideways). */
-function DayChips({ items, onOpenCalendar }: { items: AgendaItem[]; onOpenCalendar: () => void }) {
-  if (items.length === 0) {
-    return (
-      <div className="m-daychips" data-testid="m-day">
-        <button type="button" className="m-daychip m-daychip--quiet" onClick={onOpenCalendar} data-testid="m-day-calendar">Nothing timed today · Calendar</button>
-      </div>
-    );
-  }
-  return (
-    <div className="m-daychips" data-testid="m-day" role="list" aria-label="Your day">
-      {items.map((it, i) => (
-        <button
-          key={it.id}
-          type="button"
-          role="listitem"
-          className={`m-daychip${it.done ? ' m-daychip--done' : ''}`}
-          onClick={onOpenCalendar}
-          {...(i === 0 ? { 'data-testid': 'm-day-calendar' } : {})}
-        >
-          <span className="m-dot" style={{ background: toneOf(it) }} />
-          <span className="m-num">{hhmm(it.startMin)}</span>
-          <span>{it.title}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return `${base}, ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
 }
 
 /** One compact Timer (design A): what it reads, what it is for, and one button. Its full window is Focus. */
@@ -316,21 +289,27 @@ function TimerCard({ onFocus }: { onFocus: () => void }) {
   );
 }
 
-function PhoneToday({ onFocus, onOpenCalendar }: { onFocus: () => void; onOpenCalendar: () => void }) {
+function PhoneToday({ onFocus }: { onFocus: () => void }) {
   const { agenda } = useDayAgenda();
   const now = new Date();
   return (
     <div className="m-today-a m-enter" data-testid="m-today">
+      {/* phone-web F3c — the page's top row: what today is, then the board and the gear. */}
       <header className="m-headline">
-        <h1>
-          <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>{' '}
-          <span className="m-headline__date">{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span>
-        </h1>
+        <div className="m-headline__row">
+          <h1>
+            {/* The same words and order as every phone top (the Calendar's "Friday 11 December"). */}
+            <span>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</span>{' '}
+            <span className="m-headline__date">{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</span>
+          </h1>
+          <PhoneTopEnd />
+        </div>
         <p className="m-headline__line" data-testid="m-today-line">{phoneDayLine(agenda)}</p>
       </header>
-      {/* The Clock shows the day's plans as arcs: your day on the clock. */}
-      <div className="m-today-a__clock"><MotherWindow kind="clock" label="Clock" /></div>
-      <DayChips items={agenda.items} onOpenCalendar={onOpenCalendar} />
+      {/* The Clock shows the day's plans as arcs and lists them under the dial
+          (owner, 2026-12-11: no row of chips between the Clock and the Timer). */}
+      {/* The Clock here is a card on the page, not the page: it keeps its own header. */}
+      <div className="m-today-a__clock"><PhoneTopContext.Provider value={null}><MotherWindow kind="clock" label="Clock" /></PhoneTopContext.Provider></div>
       <TimerCard onFocus={onFocus} />
     </div>
   );
@@ -402,12 +381,12 @@ function DockToday({ onFocus }: { onFocus: () => void }) {
 function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell; onFocus: () => void; onOpenCalendar: () => void }) {
   switch (view) {
     case 'more':
-    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} onOpenCalendar={onOpenCalendar} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
+    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
     case 'todos': return <div className="m-fill m-enter" data-testid="m-todos"><MotherWindow kind="todo" label="Todos" /></div>;
     case 'calendar': return <CalendarView ff={ff} />;
     case 'habits': return <div className="m-fill m-enter"><MotherWindow kind="habit" label="Habits" /></div>;
     case 'insights': return <div className="m-fill m-enter"><MotherWindow kind="analytics" label="Insights" /></div>;
-    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} /></div>;
+    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} />{ff === 'phone' && <div className="m-float-top"><PhoneTopEnd /></div>}</div>;
   }
 }
 
@@ -490,6 +469,12 @@ export function MobileShell({ ff }: { ff: Shell }) {
     return () => window.removeEventListener('krnl:open-settings', open);
   }, []);
 
+  // phone-web F3c — the phone's top: the board (and the sync state only when it needs you) and one gear, in every view's top row.
+  // One value per form factor, so the windows below do not redraw on every change here (a hook: above the early return).
+  const phoneTop = useMemo<PhoneTop | null>(() => ff === 'phone'
+    ? { board: <><SaveSyncBadge onlyWhenNeeded /><BoardSwitcher compact /></>, openSettings: () => setSettings(true) }
+    : null, [ff]);
+
   if (!boardReady) return <div className="m-shell" />;
 
   // On a phone, Insights and Canvas live under More: the More tab stays marked there.
@@ -530,6 +515,9 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
   return (
     <MothersElsewhereContext.Provider value={true}>
+    {/* phone-web F3b — a phone's add rows wait behind a green + above the island. */}
+    <PhoneAddContext.Provider value={ff === 'phone'}>
+    <PhoneTopContext.Provider value={phoneTop}>
     <div className={`m-shell m-shell--${ff}`} data-testid={`m-shell-${ff}`}>
       {ff !== 'phone' && (
         <nav className="m-rail" aria-label="Views">
@@ -542,20 +530,17 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       <div className="m-main">
         {/* A phone on its side has no room for a header: the rail and More hold it all. */}
-        {ff !== 'dock' && <header className="m-head">
-          {ff === 'phone' && <img src={logo} alt="KRNL0" className="m-logo" />}
-          {ff === 'tablet' && (
-            <div className="m-head__title">
-              <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-              <p>{todayLine}</p>
-            </div>
-          )}
+        {/* phone-web F3c — a phone has no app line: each view's own top row holds the board and the gear. */}
+        {ff === 'tablet' && <header className="m-head">
+          <div className="m-head__title">
+            <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+            <p>{todayLine}</p>
+          </div>
           <BoardSwitcher />
           {/* The app's own saved badge, on the left as in the top bar: saved and synced. */}
           <SaveSyncBadge />
           <span className="m-spacer" />
-          {ff === 'tablet' && view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
-          {ff === 'phone' && settingsButton}
+          {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
         </header>}
         <main className="m-body">
           {/* A phone on its side is too short to fit a day: an hour keeps 20 px and the hours scroll. */}
@@ -570,6 +555,8 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       {settings && <SettingsModal theme={theme} onTheme={chooseTheme} onClose={() => setSettings(false)} />}
     </div>
+    </PhoneTopContext.Provider>
+    </PhoneAddContext.Provider>
     </MothersElsewhereContext.Provider>
   );
 }

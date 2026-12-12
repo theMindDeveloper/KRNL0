@@ -383,6 +383,7 @@ export function PomoNode({
                 type="button"
                 data-testid={`pomo-mode-${m}`}
                 aria-pressed={active}
+                aria-label={m === 'pomodoro' ? 'Sessions' : 'Stopwatch'}
                 disabled={gearDisabled && !active}
                 title={gearDisabled
                   ? 'Stop the current span to switch mode'
@@ -391,7 +392,9 @@ export function PomoNode({
                     : 'Sessions — timed rounds with breaks (Pomodoro)'}
                 onClick={(e) => { e.stopPropagation(); if (!active) onCommand('pomo.setConfig', { config: { mode: m } }); }}
               >
-                {m === 'pomodoro' ? 'Sessions' : 'Stopwatch'}
+                {/* The narrowest windows show the icon (window-frame.css); the word stays in the tooltip. */}
+                <span className="kw-views__word">{m === 'pomodoro' ? 'Sessions' : 'Stopwatch'}</span>
+                <span className="kw-views__icon" aria-hidden="true"><SettingsIcon name={m === 'pomodoro' ? 'dial' : 'timer'} size={14} /></span>
               </button>
             );
           })}

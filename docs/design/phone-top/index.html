@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KRNL0 phone top: one system (draft for the owner)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Tonal dark, the app's own tokens (read from the running app, 2026-12-11). */
+  :root {
+    --paper: #0b0c0e; --paper-2: #27282d; --paper-3: #33343a; --sel: #41434a;
+    --ink: #eceef2; --ink-2: #cdd0d6; --ink-3: #a7abb3; --acid: #c9f158; --rust: #ecb877;
+    --board: #7fd3e6; --font: 'Roboto Flex', 'Roboto', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 80px; background: #17181b; color: var(--ink); font-family: var(--font); }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 32px; max-width: 70ch; color: var(--ink-3); font-size: 15px; line-height: 1.5; }
+  .row { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .cap span { font-weight: 400; color: var(--ink-3); }
+
+  /* A phone at true size (390 wide); only its top and a little of the window. */
+  .phone { width: 390px; height: 360px; background: var(--paper); border-radius: 28px; overflow: hidden; position: relative; box-shadow: 0 0 0 1px #2c2d33; }
+  .phone.tall { height: 520px; }
+  .status { height: 22px; }
+
+  /* ── Proposed: one system ───────────────────────────────────────────────
+     Row 1 (52 px): what you are looking at, in words (title + one line), and
+     at the right only round 36 px buttons of one kind: an optional context
+     chip, the board, the settings.
+     Row 2 (44 px, only when the window has one): its one switch, full width,
+     in the same rounded fill; arrows beside it when it moves in time.
+     The island at the bottom already names the view, so no window-name row. */
+  .t1 { height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+  .t1 .name { flex: 1; min-width: 0; }
+  .t1 h2 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t1 p { margin: 1px 0 0; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  .t1 p b { color: var(--rust); font-weight: 500; }
+  .rb { flex: none; height: 36px; min-width: 36px; padding: 0; border: 0; border-radius: 18px; background: var(--paper-2); color: var(--ink-2); display: grid; place-items: center; font: 500 13px var(--font); }
+  .rb.chip { padding: 0 12px; display: inline-flex; gap: 6px; align-items: center; }
+  .rb .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--board); box-shadow: 0 0 0 3px color-mix(in srgb, var(--board) 22%, transparent); }
+  .t2 { height: 44px; padding: 0 16px 8px; display: flex; gap: 8px; align-items: center; }
+  .seg { flex: 1; height: 36px; padding: 3px; border-radius: 18px; background: var(--paper-2); display: flex; }
+  .seg span { flex: 1; display: grid; place-items: center; border-radius: 15px; font-size: 13.5px; color: var(--ink-3); font-weight: 500; }
+  .seg span.on { background: var(--sel); color: var(--ink); font-weight: 600; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* window content, quiet, just to show where the top ends */
+  .content { border-top: 1px solid #1d1e22; }
+  .hour { height: 40px; display: flex; gap: 10px; padding: 0 16px; font-size: 12px; color: var(--ink-3); border-bottom: 1px solid #17181b; }
+  .hour i { flex: 1; position: relative; }
+  .ev { position: absolute; left: 0; right: 0; top: 6px; height: 28px; border-radius: 8px; background: #404871; color: var(--ink); font-style: normal; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  .ev.a { background: #19293a; justify-items: start; padding-left: 10px; }
+  .item { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14.5px; }
+  .item .c { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-3); }
+  .item .m { margin-left: auto; color: var(--ink-3); font-size: 13px; }
+  .habit { height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+  .habit .sq { display: flex; gap: 6px; margin-left: auto; }
+  .habit .sq i { width: 18px; height: 18px; border-radius: 5px; background: var(--paper-3); }
+  .habit .sq i.y { background: var(--acid); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px; }
+  .card { height: 72px; border-radius: 14px; padding: 10px 12px; color: #141414; font-size: 13px; font-weight: 500; display: flex; flex-direction: column; justify-content: space-between; }
+  .card b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+  /* ── Now (rebuilt from the owner's screenshot, 2026-12-11) ───────────── */
+  .now .a { height: 44px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 8px; }
+  .now .logo { width: 24px; height: 24px; border-radius: 6px; background: #222; }
+  .now .pill { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--paper-2); display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .now .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--board); }
+  .now .saved { font-size: 12px; color: var(--acid); }
+  .now .b { height: 40px; padding: 0 10px 0 16px; display: flex; align-items: center; gap: 8px; }
+  .now .b .t { font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .now .b .t i { width: 9px; height: 9px; border-radius: 50%; background: #b9a4f2; }
+  .now .views { margin-left: auto; height: 32px; padding: 3px; border-radius: 16px; background: var(--paper-2); display: flex; font-size: 13px; }
+  .now .views span { padding: 0 10px; display: grid; place-items: center; border-radius: 13px; color: var(--ink-3); }
+  .now .views span.on { background: var(--sel); color: var(--ink); font-weight: 600; }
+  .now .sq { width: 32px; height: 32px; border-radius: 16px; background: var(--paper-2); }
+  .now .c { height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .now .c .ar { width: 26px; height: 26px; border-radius: 13px; background: var(--paper-2); }
+  .now .c .today { height: 26px; padding: 0 11px; border-radius: 13px; background: var(--paper-2); display: grid; place-items: center; }
+  .now .allday { height: 30px; border-top: 1px solid #222; border-bottom: 1px solid #222; }
+  .notes { max-width: 860px; margin-top: 40px; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+  .notes li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <h1>The phone's top: one system for every window</h1>
+  <p class="lede">Draft for your pick, nothing built yet. Left is the Calendar's top today. Right is the proposal: two rows at most, one shape for every control (round, 36 px, the same fill), and the words say what you are looking at instead of naming the window again (the island already says Calendar).</p>
+
+  <div class="row">
+    <div>
+      <p class="cap">Now <span>four bands, four styles (about 150 px)</span></p>
+      <div class="phone now">
+        <div class="status"></div>
+        <div class="a"><span class="logo"></span><span class="pill"><i></i>Uni ⌄</span><span class="saved">● saved</span><span style="flex:1"></span><span class="sq"></span></div>
+        <div class="b"><span class="t"><i></i>Calendar</span><span class="views"><span class="on">Day</span><span>Week</span><span>Month</span><span>Year</span></span><span class="sq"></span></div>
+        <div class="c"><span class="ar"></span><span style="flex:1;text-align:center">December 11 &nbsp;<span style="color:var(--ink-3)">2h35</span></span><span class="today">Today</span><span class="ar"></span></div>
+        <div class="allday"></div>
+        <div class="hour">09<i><i class="ev a">Study math</i></i></div>
+        <div class="hour">10<i></i></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">Proposed, Calendar <span>two rows, one style (96 px)</span></p>
+      <div class="phone">
+        <div class="status"></div>
+        <div class="t1">
+          <div class="name"><h2>Friday 11 December</h2><p>2h 35m recorded</p></div>
+          <button class="rb" aria-label="Board Uni, saved"><span class="dot"></span></button>
+          <button class="rb" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+        <div class="t2">
+          <button class="rb" aria-label="Day before"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="seg"><span class="on">Day</span><span>Week</span><span>Month</span><span>Year</span></div>
+          <button class="rb" aria-label="Day after"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="content">
+          <div class="hour">09<i><i class="ev a">Study math</i></i></div>
+          <div class="hour">10<i></i></div>
+          <div class="hour">11<i><i class="ev">Call with Sam</i></i></div>
+          <div class="hour">12<i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">Proposed, Calendar on another day <span>"Today" appears only when you are away; the weekday shortens to make room</span></p>
+      <div class="phone">
+        <div class="status"></div>
+        <div class="t1">
+          <div class="name"><h2>Tue 15 December</h2><p>Nothing recorded yet</p></div>
+          <button class="rb chip">Today</button>
+          <button class="rb" aria-label="Board Uni, saved"><span class="dot"></span></button>
+          <button class="rb" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+        <div class="t2">
+          <button class="rb"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="seg"><span class="on">Day</span><span>Week</span><span>Month</span><span>Year</span></div>
+          <button class="rb"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="content"><div class="hour">09<i></i></div><div class="hour">10<i></i></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:40px">
+    <div>
+      <p class="cap">Todos <span>no switch, so one row</span></p>
+      <div class="phone">
+        <div class="status"></div>
+        <div class="t1">
+          <div class="name"><h2>Todos</h2><p>27 open, <b>3 overdue</b></p></div>
+          <button class="rb"><span class="dot"></span></button>
+          <button class="rb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+        <div class="content">
+          <div class="item"><span class="c"></span>Study math<span class="m">09:00, 1h</span></div>
+          <div class="item"><span class="c"></span>Read chapter A<span class="m">45m</span></div>
+          <div class="item"><span class="c"></span>Call with Sam<span class="m">10:15, 1h30</span></div>
+          <div class="item"><span class="c"></span>Email<span class="m">14:00, 20m</span></div>
+          <div class="item"><span class="c"></span>Groceries<span class="m">14:10, 20m</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Habits <span>its switch, full width</span></p>
+      <div class="phone">
+        <div class="status"></div>
+        <div class="t1">
+          <div class="name"><h2>Habits</h2><p>2 of 5 done today</p></div>
+          <button class="rb"><span class="dot"></span></button>
+          <button class="rb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+        <div class="t2"><div class="seg"><span class="on">Week</span><span>Month</span><span>Year</span></div></div>
+        <div class="content">
+          <div class="habit">Morning run<span class="sq"><i class="y"></i><i class="y"></i><i></i><i class="y"></i><i></i><i></i><i></i></span></div>
+          <div class="habit">Read 20 pages<span class="sq"><i class="y"></i><i class="y"></i><i class="y"></i><i class="y"></i><i class="y"></i><i></i><i></i></span></div>
+          <div class="habit">Drink water<span class="sq"><i class="y"></i><i></i><i class="y"></i><i class="y"></i><i></i><i></i><i></i></span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Insights <span>the range is the one chip; the chapters are the switch</span></p>
+      <div class="phone">
+        <div class="status"></div>
+        <div class="t1">
+          <div class="name"><h2>Your days</h2><p>12 Nov to 11 Dec</p></div>
+          <button class="rb chip">30 days <svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="rb"><span class="dot"></span></button>
+          <button class="rb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+        <div class="t2"><div class="seg" style="font-size:12.5px"><span class="on">Overview</span><span>Rhythm</span><span>Time</span><span>Plans</span><span>Habits</span></div></div>
+        <div class="content cards">
+          <div class="card" style="background:#c9f158">Focus<b>66h 36m</b></div>
+          <div class="card" style="background:#86d3df">Tasks done<b>22</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="notes">
+    <li><b>One shape.</b> Every control in the top is a round 36 px button or one rounded switch, in the same fill. No square menu button, no small text pill, no coloured "saved" text.</li>
+    <li><b>The board is one round button.</b> Its colour dot says which board; tapping it opens the board list. "Saved" is no longer written: the button shows a small mark only while syncing or when something needs you.</li>
+    <li><b>One settings button.</b> The app's settings and this window's settings open from the same gear, in one sheet (the window's part first). The second gear and the "≡" button go.</li>
+    <li><b>The title is the content</b> (the date, "Todos" with what is open, the chapter with its period); the island at the bottom already says which view you are in.</li>
+    <li><b>Row 2 only when the window has a switch</b>, full width, with arrows beside it when it moves in time. "Today" shows only when you are away from today.</li>
+    <li>The logo leaves the phone's top (it is on the sign-in and the first screen). The iPad and desktop stay as they are.</li>
+  </ul>
+</body>
+</html>

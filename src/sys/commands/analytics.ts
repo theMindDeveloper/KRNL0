@@ -15,6 +15,7 @@ import type { Board } from '../../shared/types';
 import { ANALYTICS_CARD_LABELS, type AnalyticsCardId } from '../../renderer/components/nodes/AnalyticsNode/types';
 import { analyticsResetCardLayout, analyticsToggleCardHidden } from '../../renderer/components/nodes/AnalyticsNode/commands';
 import { defaultAnalyticsState } from '../../renderer/components/nodes/AnalyticsNode/types';
+import { ALL_CHAPTER_CARDS } from '../../renderer/components/nodes/AnalyticsNode/guide';
 
 // Register sources once — idempotent guard inside registerBuiltinSources.
 registerBuiltinSources();
@@ -250,7 +251,8 @@ export function analyticsCards(
   const mother = nodes.find((n) => n['kind'] === 'analytics' && n['isMother'] === true);
   if (!mother) return { ok: false, message: 'No analytics window on the board' };
   const state = { ...defaultAnalyticsState(), ...((mother['state'] ?? {}) as object) };
-  const ids = Object.keys(ANALYTICS_CARD_LABELS) as AnalyticsCardId[];
+  // Decision 73 — the charts the five chapters draw.
+  const ids = [...ALL_CHAPTER_CARDS] as AnalyticsCardId[];
   const hidden = new Set(state.hiddenCards ?? []);
 
   if (action === 'cards') {

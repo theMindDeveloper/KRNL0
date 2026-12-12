@@ -8,7 +8,7 @@ import { BoardSchema } from '../../src/shared/schemas/board.schema';
 import { isEasyBoard } from '../../src/renderer/store/uiMode';
 import { spanTone } from '../../src/renderer/store/spanTags';
 import { segmentMenuItems, taskMenuItems } from '../../src/renderer/components/ContextMenu/scheduleMenus';
-import { pagesFor } from '../../src/renderer/components/nodes/AnalyticsNode/guide';
+import { chaptersFor } from '../../src/renderer/components/nodes/AnalyticsNode/guide';
 
 vi.mock('electron', () => ({ app: { getName: vi.fn(() => 'krnl0-test') }, BrowserWindow: { getAllWindows: vi.fn(() => []) } }));
 
@@ -57,15 +57,11 @@ describe('Easy mode UI rules', () => {
     expect(labels(true)).toContain('Mark done');
   });
 
-  it('D12: Easy drops the plan-vs-actual, time-by-tag and time-per-task pages and closes the gap', () => {
-    const ids = pagesFor(true).map((p) => p.id);
-    expect(ids).not.toContain('estimates');
-    expect(ids).not.toContain('tags');
-    // Time per task too (owner, 2026-11-09): Easy's Record never links time to a
-    // task, so the page showed one "untagged" row — and tags, which Easy hides.
-    expect(ids).not.toContain('log');
-    expect(pagesFor(false).length - ids.length).toBe(3);
-    // Decision 72: pages are whole elements, so a dropped page leaves no gap behind.
-    expect(ids).toEqual(['summary', 'activity', 'year', 'hours', 'insights', 'spread', 'habits']);
+  it('D12: Easy drops the chapters built on linking time to tasks (Time, Plans)', () => {
+    // Decision 73: Time holds time by tag and time per task; Plans holds planned
+    // against spent. Easy's Record never links time to a task, so both go.
+    const ids = chaptersFor(true).map((c) => c.id);
+    expect(ids).toEqual(['overview', 'rhythm', 'habits']);
+    expect(chaptersFor(false).map((c) => c.id)).toEqual(['overview', 'rhythm', 'time', 'plans', 'habits']);
   });
 });

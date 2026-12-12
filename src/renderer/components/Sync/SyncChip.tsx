@@ -44,7 +44,9 @@ const badgeStyle: React.CSSProperties = {
   justifyContent: 'flex-start',
 };
 
-export function SaveSyncBadge() {
+/** `onlyWhenNeeded` (the phone's top): nothing while all is saved and in sync;
+ *  the badge shows only when something is happening or needs you. */
+export function SaveSyncBadge({ onlyWhenNeeded = false }: { onlyWhenNeeded?: boolean } = {}) {
   useSyncBridge();
   useServerUpdateWatch();
   const info = useSyncStore((s) => s.info);
@@ -76,6 +78,7 @@ export function SaveSyncBadge() {
     setOpen(false);
   };
 
+  if (onlyWhenNeeded && (!info || (look.tone === 'acid' && !updatePip))) return null;
   // No sync service in this window (tests, old builds): the plain badge.
   if (!info) {
     return (
