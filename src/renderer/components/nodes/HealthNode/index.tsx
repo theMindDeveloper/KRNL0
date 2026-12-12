@@ -477,7 +477,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     rangeRow = (
       <div className="kw-range hw-range">
         <button type="button" className="kw-btn nodrag" aria-label="Earlier day" onClick={(e) => { stop(e); setDate(addDaysYMD(date, -1)); }}><HIcon name="left" size={14} /></button>
-        <span className="kw-range__label">{isToday ? 'Today, ' : ''}<span className="hw-dlong">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="hw-dshort">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
+        <span className="kw-range__label">{isToday ? 'Today,\u00a0' : ''}<span className="hw-dlong">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="hw-dshort">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
         <span className="kw-sp" />
         {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
         <button type="button" className="kw-btn nodrag" aria-pressed={isToday} onClick={(e) => { stop(e); setDate(today); }}>Today</button>

@@ -61,6 +61,9 @@ const SpotMarks = ({ s, top, bottom }: { s: Spot | null; top: number; bottom: nu
 /** The y axis of an effort chart: gridlines at the steps, each step's word with its swatch. */
 function EffortAxis({ L, W, y, top, words }: { L: number; W: number; y: (v: number) => number; top: number; words: boolean }): JSX.Element {
   const steps = [0, 1, 2, 3].filter((s) => s * 25 < top);
+  // A short chart has too little room for a word per step: every other word, so none touch (the swatches all stay).
+  const stepPx = Math.abs(y(0) - y(25));
+  const every = stepPx >= 16 ? 1 : stepPx >= 8 ? 2 : 4;
   return (
     <g aria-hidden>
       {steps.map((s) => (
@@ -68,7 +71,7 @@ function EffortAxis({ L, W, y, top, words }: { L: number; W: number; y: (v: numb
           {s > 0 && <line x1={L} x2={W} y1={y(s * 25)} y2={y(s * 25)} className="hw-gl" />}
           {words && <>
             <rect x={6} y={y(Math.min(top, s * 25 + 12.5)) - 4} width={8} height={8} rx={2} fill={`var(--hw-e${s})`} />
-            <text x={19} y={y(Math.min(top, s * 25 + 12.5)) + 4} className="hw-axw">{WORDS[s]}</text>
+            {s % every === 0 && <text x={19} y={y(Math.min(top, s * 25 + 12.5)) + 4} className="hw-axw">{WORDS[s]}</text>}
           </>}
         </g>
       ))}
