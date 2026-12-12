@@ -904,7 +904,7 @@
 @container hw (height < 380px) { .hw-root .hw-card4 > .kw-stat__c { display: none; } }
 .hw-card4 > .kw-stat__c { opacity: 1; }
 .hw-card4 > .kw-stat__c > :is(.hw-pic, .hw-fill) { flex: none; width: 40px; }
-.hw-card4 .kw-stat__ic .hw-i { width: 15px; height: 15px; color: inherit; stroke: currentColor; }
+.hw-card4 .kw-stat__ic .hw-i { width: 100%; height: 100%; color: inherit; stroke: currentColor; }
 .hw-root :is(.hw-v-now, .hw-v-idle) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'cards' 'strip' 'main' 'foot'; }
 .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-cards { grid-area: cards; }
 .hw-root :is(.hw-v-now, .hw-v-idle) > .hw-strip { grid-area: strip; padding-left: 0; padding-right: 4px; }
