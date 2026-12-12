@@ -39,7 +39,7 @@ export type NodeKind =
   | 'clock'
   | 'frame'
   | 'analytics'
-  // Decision 73 — the Health window (Google Health beside study sessions)
+  // Decision 76 — the Health window (Google Health beside study sessions)
   | 'health'
   | 'media';
 

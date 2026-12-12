@@ -182,7 +182,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'health',
-    summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 73)',
+    summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 76)',
     subcommands: [
       { name: 'status', usage: 'health status [--json]', summary: 'Connection, device and battery, last sync, days stored' },
       { name: 'setup', usage: 'health setup [--client <file> | --find]', summary: 'Use your own Google project (no 100-user limit). Without a file: the steps, with links' },

@@ -330,7 +330,7 @@ app.whenReady().then(async () => {
   initSync({ boardDir: getBoardDir(), notifyBoardChanged, switchToBoard: (id) => switchBoardAndReload(id).ok });
   // Decision 64: calendar links of the open board, checked every 15 minutes.
   initCalendars({ boardPath: () => BOARD_PATH, boardDir: getBoardDir, notifyBoardChanged });
-  // Decision 73: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
+  // Decision 76: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
   initHealth({ boardPath: () => BOARD_PATH });
   // Decision 75: the study coach for the Health window (the CLI is `krnl coach`).
   initCoach({ boardPath: () => BOARD_PATH, runSys });

@@ -1,4 +1,4 @@
-// Google Health API adapter (Decision 73 §3, NF2). EVERY wire fact of
+// Google Health API adapter (Decision 76 §3, NF2). EVERY wire fact of
 // health.googleapis.com lives in this file: paths, data-type names, filter
 // fields, paging, field names and error reasons. Parsers are tolerant: Google
 // sends int64 values as strings, and fields we do not know are ignored.

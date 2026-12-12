@@ -583,7 +583,7 @@ export const TOURS: readonly Tour[] = [
     ],
   },
   {
-    // Decision 73 — the Health window. Works connected or not: a step whose
+    // Decision 76 — the Health window. Works connected or not: a step whose
     // part is missing (no views before connecting) rings the window instead;
     // the watch step rings the setup button before connecting (F45-F46).
     id: 'health',

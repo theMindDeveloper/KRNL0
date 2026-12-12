@@ -1,5 +1,5 @@
 /**
- * The Health window (Decision 73, health-biometrics F18-F42), design v4
+ * The Health window (Decision 76, health-biometrics F18-F42), design v4
  * (owner-approved 2026-12-11). Three views answer what a person at work asks:
  * Now (the running session: how hard is it, keep going or break?), Today (can
  * I do hard work, how did the day go?), Patterns (when am I at my best, when

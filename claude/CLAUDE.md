@@ -311,7 +311,7 @@ krnl recap [today]|yesterday|week                      # works without the windo
 krnl log tail|stats                 [--json]      # renderer-only
 ```
 
-### Health: the watch beside study sessions (Decision 73)
+### Health: the watch beside study sessions (Decision 76)
 Heart rate, sleep and steps from Google Health (Fitbit Air and other Fitbit devices), scored against the user's own calm baseline per study session. **Start with `krnl health brief`**: one page with status, baseline, last night, findings with their evidence, the most loaded sessions and load per tag. Never ask for raw minutes (the finest is a session or an hour); drill down only as far as the question needs. Health columns in `analytics` reads follow the same OK: `sources.health` says `unasked` (ask), `denied` (don't) or `allowed`. The user is asked once before you may read it (exit code 3 = ask them; never run `krnl health assistant allow` yourself). Read [`skills/health.md`](skills/health.md) before answering any health question.
 ```
 krnl health brief [--range N | --from D --to D] [--json]   # start here (30 days)

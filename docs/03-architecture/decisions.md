@@ -3148,7 +3148,9 @@ Measured at 4x CPU in the development build, before → after: a plan moved on t
 
 ---
 
-## Decision 73 — Study biometrics: Google Health read into minutes, scored against your own calm (2026-12-10)
+## Decision 76 — Study biometrics: Google Health read into minutes, scored against your own calm (2026-12-10)
+
+*Numbered 73 while it was written (2026-12-10); renumbered 76 on 2026-12-12 because `main` gave 73 to the Google Calendar decision. Older commit messages and notes call it Decision 73.*
 
 **Status:** Accepted (backend 2026-12-10; the Health window 2026-12-11). Requirements: [health-biometrics.md](../06-requirements/health-biometrics.md).
 
@@ -3215,7 +3217,7 @@ Requirements: health-biometrics F63-F69.
 
 ## Decision 74 — One read standard for Analytics, Health and the coach (2026-12-11)
 
-**Status:** Proposed (2026-12-11), waiting for the owner's OK. Number to confirm at merge (parallel branches may take 74). Requirements: [analytics-cli.md](../06-requirements/analytics-cli.md). Amends Decision 29 §6 (analytics reads) and Decision 73 §7 (what the assistant reads); builds on Decision 35 (time log) and the JSON-or-human rule of [ai-full-visibility-cli.md](../06-requirements/ai-full-visibility-cli.md) §3.
+**Status:** Proposed (2026-12-11), waiting for the owner's OK. Number to confirm at merge (parallel branches may take 74). Requirements: [analytics-cli.md](../06-requirements/analytics-cli.md). Amends Decision 29 §6 (analytics reads) and Decision 76 §7 (what the assistant reads); builds on Decision 35 (time log) and the JSON-or-human rule of [ai-full-visibility-cli.md](../06-requirements/ai-full-visibility-cli.md) §3.
 
 **Context.** The owner wants the in-app assistant to do the pattern work the deterministic code cannot: across habits, timer sessions, plans, calendar events, finished tasks, sleep and heart-rate load. An audit (analytics-cli.md §1) found the Analytics CLI narrower than its own window and partly broken (`tasksDone` is always 0 because the CLI drops the completion ledger; `--view patterns|calendar` and `--metric` are ignored), no way to get rows from several sources joined on time, no definitions of any number, two span stores (Analytics reads the timer history in `board.json`, Health and `time report` read the time log), three answers for the tag of the same span, four different JSON shapes and default ranges, and JSON briefs three times the size of their text that grow with the range.
 
@@ -3226,7 +3228,7 @@ Requirements: health-biometrics F63-F69.
 4. **One glossary** (`src/shared/insight/glossary.ts`, pure) defines every metric: unit, meaning, computation in words, thresholds imported from the algorithms' constants, store, caveats. `explain`, the envelope's `units` and the prompt's table are made from it, and a test fails when an output field has no entry or a threshold drifts from its constant.
 5. **Joined rows on fixed rules.** `analytics series --by day|hour|span` and `timeline` join sources by: local days; one span source, the folded time log, with the span id as the join key (the same in the time log, the pomo history and Health); a span split at midnight by minutes and counted as a session on its end day; health minutes turned into local time first; a night belongs to the day it ends on; habit ticks have a date and no time; one tag resolver for every reader; every read covers the open board (its `board.json` and `timelog/`), while health data belongs to the person and is the same for every board. Linked calendars and health are sent only when the read names them.
 6. **Consent covers every health-derived number**, not only `krnl health …`. Health columns appear only when asked for; without the user's OK they are left out with a note and exit 0, a "no" is never asked again, and coach suggestions that use health are held back the same way. `health export` (per-minute CSV) is refused for an assistant.
-7. **Finest grain for the assistant:** a span (with 5-minute bins) or an hour of a day; never per-minute samples. This replaces Decision 73 §7's "a brief, not samples" with "a brief first, then spans and hours when the question needs them, never minutes" (owner question Q1).
+7. **Finest grain for the assistant:** a span (with 5-minute bins) or an hour of a day; never per-minute samples. This replaces Decision 76 §7's "a brief, not samples" with "a brief first, then spans and hours when the question needs them, never minutes" (owner question Q1).
 8. **A slot for the coach.** Both briefs carry `data.suggestions` (`id, kind, text, why, evidence[{metric, value, unit, n, range, command}], confidence, usesHealth, status, actions`); every piece of evidence names a command that prints it again. `krnl coach …` uses the same envelope.
 9. **The assistant's patterns are hypotheses.** Its prompt says to give n, say when a pattern could be chance, never claim a cause, and offer a small test instead of a rule.
 10. **Compatibility.** `analytics show|totals|streaks|summary` keep their JSON keys; `show --view` gets the data its name promises as added keys. Health is unreleased, so its reads move to the envelope directly.
@@ -3246,7 +3248,7 @@ Requirements: health-biometrics F63-F69.
 
 **Status:** Proposed (design only; waits for the owner's OK). Requirements: [study-coach.md](../06-requirements/study-coach.md). Science: [study-coach-science.md](../research/study-coach-science.md) (branch `research-study-coach`). Number 74 is drafted on two other branches (analytics redesign, analytics CLI standard); this one may be renumbered at merge.
 
-**Context.** The owner wants KRNL0 to be proactive: a few well-grounded suggestions (block length, breaks, when to do hard work, sleep) that come from the user's own history and improve as it grows, without heavy machine learning, because everything runs on the user's computer. KRNL0 has the data: the time log (spans, plans, completions), the timer's settings, habits, events, and with a Fitbit Air sleep, readiness and effort (Decision 73). Advice is already given in three places that do not know about each other (`adviceOf`, the Now coach line, each health finding's `suggestion`), and some of it rests on weak ground: the research review finds that a heart-rate climb inside a session is not tiredness, that calm hours are not necessarily good hours, that one night's HRV does not predict thinking, and that no block length is best for everyone. Most users will have no watch.
+**Context.** The owner wants KRNL0 to be proactive: a few well-grounded suggestions (block length, breaks, when to do hard work, sleep) that come from the user's own history and improve as it grows, without heavy machine learning, because everything runs on the user's computer. KRNL0 has the data: the time log (spans, plans, completions), the timer's settings, habits, events, and with a Fitbit Air sleep, readiness and effort (Decision 76). Advice is already given in three places that do not know about each other (`adviceOf`, the Now coach line, each health finding's `suggestion`), and some of it rests on weak ground: the research review finds that a heart-rate climb inside a session is not tiredness, that calm hours are not necessarily good hours, that one night's HRV does not predict thinking, and that no block length is best for everyone. Most users will have no watch.
 
 **Decision.**
 1. **Research rules on personal baselines, not a model.** Each kind of suggestion is an entry of the research catalogue (SC-03, SC-12, …): what it looks at, a threshold, a minimum history, and when it must stay silent. The thresholds compare the user with their own baselines, which are medians and rates over windows that can be said in words ("your last 20 blocks", "14 nights"). No training, no hidden state: every number can be shown and every threshold lives in one place (`COACH_PARAMS`, registered in the analytics CLI glossary).
@@ -3256,7 +3258,7 @@ Requirements: health-biometrics F63-F69.
 5. **Pure, shared, fast, deterministic.** `src/shared/coach/` holds all logic; `src/main/coach/` loads files for IPC and the CLI. A year of history runs in under 15 ms (ceiling 50 ms); the coach never reads health minute files (the health side keeps per-session summaries). All randomness is seeded by ids, so the same input gives the same output.
 6. **Its own memory, with the board.** `<boardDir>/coach/log.jsonl`, append-only, each event marked when health fed it; user answers come from the window or the user's commands, derived events from the main process (idempotent). Part of `health export`; `health forget` blanks its health-fed events; not sent to the KRNL0 server with health-derived words.
 7. **One voice, one shape.** The coach replaces `adviceOf`'s advice and the Now coach line, and gives `krnl health brief` its "What to try"; health findings stay descriptions. Suggestions are the analytics CLI standard's shared `Suggestion` slot, so the window, the timer, `krnl coach` and both briefs read the same thing.
-8. **The AI proposes, the engine decides.** The assistant reads `krnl coach brief` (under the health consent of Decision 73: without it, sleep and effort are left out of the computation and the reply says so), explains in words, and never states a pattern as a finding; testing its hypotheses with a false-discovery register comes later (SC-60).
+8. **The AI proposes, the engine decides.** The assistant reads `krnl coach brief` (under the health consent of Decision 76: without it, sleep and effort are left out of the computation and the reply says so), explains in words, and never states a pattern as a finding; testing its hypotheses with a false-discovery register comes later (SC-60).
 
 **Not chosen.**
 - *A learned model (boosting, a small neural net, reinforcement learning):* needs far more data than one person makes, cannot say why, and is hard to test.
@@ -3274,7 +3276,7 @@ Requirements: health-biometrics F63-F69.
 
 ## Decision 73 — Google Calendar data never reaches an AI tool (2026-12-10)
 
-*Number clash (2026-12-12): this calendar decision reached `main` as Decision 73 while the health branch (Study biometrics above, Decisions 74 and 75) still used 73. One of the two takes a new number when the health branch merges; code comments on the health side say "Decision 73" for the health decision.*
+*Numbering (2026-12-12): `main` owns Decision 73 for this calendar decision; the study-biometrics decision written in parallel on the health branch was renumbered to Decision 76.*
 
 **Status:** Accepted (owner, 2026-12-10: "prepare all of this … the calendar thing"). Requirement: [calendar-sync.md](../06-requirements/calendar-sync.md) F23, NF10, UC-C7.
 

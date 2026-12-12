@@ -1,4 +1,4 @@
-// What `krnl health …` asks of the running app (Decision 73). Reads of stored
+// What `krnl health …` asks of the running app (Decision 76). Reads of stored
 // data do not go through here: the CLI reads the files itself (F13).
 
 import type { HealthMode } from './types';

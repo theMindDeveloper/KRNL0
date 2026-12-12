@@ -1,4 +1,4 @@
-/** Decision 73 — study biometrics: minutes, still minutes, baseline, session load, readiness, findings (health-biometrics F4–F11). */
+/** Decision 76 — study biometrics: minutes, still minutes, baseline, session load, readiness, findings (health-biometrics F4–F11). */
 import { describe, it, expect } from 'vitest';
 import { buildDay, foldHeartRate, foldSteps, seriesFromDays, emptyDay, utcDayStart, type HrSample } from '../../../src/shared/health/minutes';
 import { buildBaseline, stillMask, MIN_BASELINE_MINUTES } from '../../../src/shared/health/baseline';

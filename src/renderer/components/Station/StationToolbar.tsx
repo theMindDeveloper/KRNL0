@@ -36,7 +36,7 @@ const MOTHER_ORDER: MotherEntry[] = [
   { kind: 'term',     label: 'Terminal' },
   // Decision 32 — bottom row, beside the terminal.
   { kind: 'analytics', label: 'Analytics' },
-  // Decision 73 — the Health window (hidden until shown).
+  // Decision 76 — the Health window (hidden until shown).
   { kind: 'health', label: 'Health' },
   { kind: 'clock',    label: 'Clock' },
 ];

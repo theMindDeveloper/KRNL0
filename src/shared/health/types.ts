@@ -1,4 +1,4 @@
-// Study biometrics (Decision 73, docs/06-requirements/health-biometrics.md).
+// Study biometrics (Decision 76, docs/06-requirements/health-biometrics.md).
 // Shared types for what KRNL0 stores from Google Health and what the
 // analytics give back. Pure: no fs, no Electron, no React.
 
@@ -105,7 +105,7 @@ export interface HealthState {
   minutesThrough?: string;
   /** Last civil day read for daily types. */
   dailyThrough?: string;
-  /** Decision 73: may the in-app assistant read health data? Unset = not asked yet. */
+  /** Decision 76: may the in-app assistant read health data? Unset = not asked yet. */
   assistant?: 'allowed' | 'denied';
   assistantAt?: string;
   /** Data came from krnl health demo. */

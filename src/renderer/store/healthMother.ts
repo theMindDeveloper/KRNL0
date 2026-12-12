@@ -1,4 +1,4 @@
-// Decision 73 — the Health window as a fixed mother ('mother-health'), like
+// Decision 76 — the Health window as a fixed mother ('mother-health'), like
 // Analytics (analyticsMother.ts): hidden by default, shown from the Station
 // toolbar, `krnl window show health` or `krnl show health`.
 //

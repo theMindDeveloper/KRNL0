@@ -1,4 +1,4 @@
-/** Decision 73 — `krnl health …` (health-biometrics F12, F13, F15, F16; hard rule 8). */
+/** Decision 76 — `krnl health …` (health-biometrics F12, F13, F15, F16; hard rule 8). */
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'fs';
 import { join } from 'path';

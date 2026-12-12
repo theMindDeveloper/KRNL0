@@ -1,4 +1,4 @@
-// Live heart rate over Bluetooth (health-biometrics F63-F69, Decision 73
+// Live heart rate over Bluetooth (health-biometrics F63-F69, Decision 76
 // amendment "live heart rate over Bluetooth"). While a study session runs,
 // KRNL0 reads the watch's standard Bluetooth heart rate (GATT Heart Rate
 // Service 0x180D, Heart Rate Measurement 0x2A37) about once a second, straight

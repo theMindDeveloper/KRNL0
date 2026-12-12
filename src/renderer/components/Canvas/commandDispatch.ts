@@ -542,7 +542,7 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
       }
       break;
     }
-    // Decision 73 — the Health window keeps only its view, range and stage.
+    // Decision 76 — the Health window keeps only its view, range and stage.
     case 'health': {
       if (command === 'health.set') return { state: healthSet(s as never, (args ?? {}) as Record<string, unknown>) as never };
       break;

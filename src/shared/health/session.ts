@@ -1,5 +1,5 @@
 // Session score (F9): how far a study session lifted the heart above the
-// wearer's own calm, still baseline. Heart rate only (Decision 73 §5). Pure.
+// wearer's own calm, still baseline. Heart rate only (Decision 76 §5). Pure.
 
 import { blockAt, localHourOf, percentileIn, type Baseline, type HourOf } from './baseline';
 import { minuteIndex, type MinuteSeries } from './minutes';

@@ -4159,7 +4159,7 @@ Typecheck clean; all tests pass (354 files).
 
 **Type:** Feature + Bug Fix
 **PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
-**Files changed:** `src/shared/health/pulse.ts` (new), `src/shared/health/{window,types}.ts`, `src/main/health/{report,googleHealth}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (Pulse (new), index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 73 amendment), tests `tests/unit/shared/health.pulse.test.ts`, `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+**Files changed:** `src/shared/health/pulse.ts` (new), `src/shared/health/{window,types}.ts`, `src/main/health/{report,googleHealth}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (Pulse (new), index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/shared/health.pulse.test.ts`, `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
 
 **Summary:**
 - Live heart rate, at the owner's request (the one exception to "words, not readings"): the newest bpm beside the watch in Now, with or without a session, with the last hour as a line and its age ("4 min ago"), since Google has it only after the phone syncs. Also in the device card, and as `krnl health now` in the read envelope, with the same effort word.
@@ -4206,7 +4206,7 @@ Typecheck clean; all tests pass (354 files).
 
 **Type:** Feature
 **PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
-**Files changed:** `src/main/health/{autoSync (new),service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthAutoSync.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/shared/health/{minutes,types,digest}.ts`, `src/sys/commands/health.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 73 amendment), tests `tests/unit/main/health.autosync.test.ts` (new), `tests/unit/shared/health.incremental.test.ts` (new), `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+**Files changed:** `src/main/health/{autoSync (new),service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthAutoSync.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/shared/health/{minutes,types,digest}.ts`, `src/sys/commands/health.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/main/health.autosync.test.ts` (new), `tests/unit/shared/health.incremental.test.ts` (new), `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
 
 **Summary:**
 - Syncs at session start, at session end and 10 minutes after it (dropped if a new session starts or another sync ran), on app focus and on opening Health when the last sync is over 5 minutes old; never within 2 minutes of the last start; only when connected and not demo. The sync button and the watch light show them all.
@@ -4253,7 +4253,7 @@ Typecheck clean; all tests pass (354 files).
 
 **Type:** Feature
 **PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (from `TMD/study-coach-engine-7a8825`); not merged yet
-**Files changed:** `src/main/health/{liveHr,bleRadio,fakeRadio (new),index,service,store}.ts`, `src/shared/health/{liveHr (new),minutes,pulse,port,types}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthLive.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/{LivePulse,LiveSetup,LiveArt (new),index,Pulse,V4Charts,health.css}`, `src/sys/commands/health.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/{previewBridge.ts,SoloPreview.tsx}`, docs (research, health-biometrics F63-F69, Decision 73 amendment), tests
+**Files changed:** `src/main/health/{liveHr,bleRadio,fakeRadio (new),index,service,store}.ts`, `src/shared/health/{liveHr (new),minutes,pulse,port,types}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthLive.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/{LivePulse,LiveSetup,LiveArt (new),index,Pulse,V4Charts,health.css}`, `src/sys/commands/health.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/{previewBridge.ts,SoloPreview.tsx}`, docs (research, health-biometrics F63-F69, Decision 76 amendment), tests
 
 **Summary:**
 - While a session runs, KRNL0 reads the Fitbit Air's standard Bluetooth heart rate (0x180D / 0x2A37) about once a second through Web Bluetooth in the window, steered by the main process (a user-gesture `executeJavaScript`, the chooser answered in the app's own list). Nothing goes through the phone or Google. Research and the choice over a native module: `docs/research/live-heart-rate-bluetooth.md`.
@@ -4280,7 +4280,7 @@ Typecheck clean; all tests pass (354 files).
 ## [2026-12-12] — Health: counts what you worked (blocks, Focused, pauses, midnight), syncs in any window, fixes from the QA pass (health-biometrics F70-F72)
 
 **Type:** Bug Fix
-**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; merges of `TMD/study-coach-engine-7a8825` (c6a70a02) and `origin/main` (calendar privacy, Decision 73 number clash noted in decisions.md); not merged yet
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; merges of `TMD/study-coach-engine-7a8825` (c6a70a02) and `origin/main` (calendar privacy; main owns Decision 73, so the study-biometrics decision became Decision 76); not merged yet
 **Files changed:** `src/shared/health/{spans,engine,meaning}.ts`, `src/main/health/{report,autoSync,service,index}.ts`, `src/renderer/components/nodes/PomoNode/{commands,types,spanEdit}.ts`, `src/renderer/store/pomoReality.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts,health.css}`, `src/main/ipc/handlers.ts`, `src/sys/SysFacade.ts`, tests (`health.qaScenarios`, `pomoPauseLogs`), docs
 
 **Summary:**

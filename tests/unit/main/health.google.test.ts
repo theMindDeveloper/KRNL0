@@ -1,4 +1,4 @@
-/** Decision 73 — Google Health adapter, client files and the sync service (health-biometrics F1–F6, F14, NF1–NF3). */
+/** Decision 76 — Google Health adapter, client files and the sync service (health-biometrics F1–F6, F14, NF1–NF3). */
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';

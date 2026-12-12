@@ -223,7 +223,7 @@ export function analyticsSet(ctx: WindowCtx, opts: { view?: string; range?: numb
   return { ok: true, message: `Analytics: ${String(s['view'] ?? 'overview')} · ${String(s['rangeDays'] ?? 30)} days · ${String(s['metric'] ?? 'taskCount')}` };
 }
 
-/** `krnl health window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 73). */
+/** `krnl health window [--view now|today|patterns] [--range 14|30|90] [--stage lime|dark]` — the Health window's view (Decision 76). */
 export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysResult {
   const flag = (name: string): string | undefined => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
   const rawView = flag('view');

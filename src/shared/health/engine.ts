@@ -1,4 +1,4 @@
-// The health report (Decision 73): minutes + nights + the time log's spans in,
+// The health report (Decision 76): minutes + nights + the time log's spans in,
 // sessions, nights, tags and findings out. Computed on read, so data that
 // arrives late is always counted. Pure: the CLI and the window call the same.
 

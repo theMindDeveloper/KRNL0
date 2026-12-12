@@ -1,4 +1,4 @@
-/** Decision 73 — the Health window: board migration, its commands, the day it draws (health-biometrics F18, F21). */
+/** Decision 76 — the Health window: board migration, its commands, the day it draws (health-biometrics F18, F21). */
 import { describe, it, expect } from 'vitest';
 import { migrateBoard } from '../../../src/shared/boardMigrate';
 import { healthSet, defaultHealthState } from '../../../src/renderer/components/nodes/HealthNode/types';

@@ -1,4 +1,4 @@
-// Electron glue for Google Health (Decision 73): the service with the OS
+// Electron glue for Google Health (Decision 76): the service with the OS
 // keychain and the system browser. Everything else goes through
 // `krnl health …` (sys:run), the CLI's own path (hard rule 8).
 

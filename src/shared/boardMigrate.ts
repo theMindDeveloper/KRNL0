@@ -139,7 +139,7 @@ export function seedBoard(): PartialBoard {
       // mode.
       // #207 — on a new board Analytics sits after Habits (bottom row, right).
       { ...analyticsMotherSeed(), position: { x: 1400, y: 0 }, config: { stationSlot: 'top-right-lower' } },
-      // Decision 73 — the Health window, hidden until the owner shows it.
+      // Decision 76 — the Health window, hidden until the owner shows it.
       healthMotherSeed(),
     ],
     edges: [],
@@ -159,7 +159,7 @@ const NEW_MOTHER_POSITIONS: Record<string, { x: number; y: number }> = {
   'mother-clock':    { x:   840, y: 0 }, // Wave-D — moved up to slot 5
   'mother-term':     { x:  1400, y: 0 }, // Wave-D — terminal pinned rightmost
   'mother-analytics': { x: 1960, y: 0 }, // Decision 32 — right of the terminal
-  'mother-health': { x: 2520, y: 0 }, // Decision 73 — right of Analytics
+  'mother-health': { x: 2520, y: 0 }, // Decision 76 — right of Analytics
 };
 
 // Decision 32 — the analytics mother as seeded / injected by migration. State
@@ -412,7 +412,7 @@ function migrateAddClockMother(board: Record<string, unknown>): Record<string, u
   return board;
 }
 
-// Decision 73 — the Health window as seeded / injected by migration (state
+// Decision 76 — the Health window as seeded / injected by migration (state
 // mirrors defaultHealthState() in HealthNode/types.ts). Hidden by default.
 function healthMotherSeed(): Record<string, unknown> {
   return {
@@ -425,7 +425,7 @@ function healthMotherSeed(): Record<string, unknown> {
   };
 }
 
-// Decision 73 — older boards get the Health window (hidden). Idempotent.
+// Decision 76 — older boards get the Health window (hidden). Idempotent.
 function migrateAddHealthMother(board: Record<string, unknown>): Record<string, unknown> {
   const nodes = board['nodes'];
   if (!Array.isArray(nodes)) return board;

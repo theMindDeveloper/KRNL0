@@ -64,7 +64,7 @@ describe('labels and settings', () => {
     expect((await f.run(['analytics', 'set', '--range', '12'])).ok).toBe(false);
   });
 
-  it('health window sets the view, range and stage, and refuses nonsense (Decision 73)', async () => {
+  it('health window sets the view, range and stage, and refuses nonsense (Decision 76)', async () => {
     expect((await f.run(['health', 'window', '--view', 'patterns', '--range', '90', '--stage', 'dark'])).ok).toBe(true);
     expect(mother('health').state).toMatchObject({ view: 'patterns', rangeDays: 90, stage: 'dark' });
     expect((await f.run(['health', 'window', '--view', 'week'])).ok).toBe(false);

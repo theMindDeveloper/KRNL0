@@ -1,6 +1,6 @@
 # The study coach: what the science supports
 
-*Research basis for KRNL0's learning engine and its CLI. Written 2026-12-11 as advice from a biometric, sleep, cognitive-performance and mental-health research view. Covers: what KRNL0 can measure, what the evidence says, which suggestions the app may make and when it must stay quiet, safety, the split between the engine and the AI assistant, and how to check that a suggestion helped. Builds on [health-biometrics.md](../06-requirements/health-biometrics.md) and [Decision 73](../03-architecture/decisions.md). Not a requirements doc: the engine and CLI requirements are written from it.*
+*Research basis for KRNL0's learning engine and its CLI. Written 2026-12-11 as advice from a biometric, sleep, cognitive-performance and mental-health research view. Covers: what KRNL0 can measure, what the evidence says, which suggestions the app may make and when it must stay quiet, safety, the split between the engine and the AI assistant, and how to check that a suggestion helped. Builds on [health-biometrics.md](../06-requirements/health-biometrics.md) and [Decision 76](../03-architecture/decisions.md). Not a requirements doc: the engine and CLI requirements are written from it.*
 
 **The short version.**
 

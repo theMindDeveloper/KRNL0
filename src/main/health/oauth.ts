@@ -1,4 +1,4 @@
-// Sign in to Google Health (F1, F2; Decision 73 §1). The installed-app flow:
+// Sign in to Google Health (F1, F2; Decision 76 §1). The installed-app flow:
 // the system browser opens Google's consent, Google sends the browser back to
 // 127.0.0.1, PKCE protects the code. Two clients:
 //   shared — the owner's project, from the build (KRNL0_HEALTH_CLIENT_ID /

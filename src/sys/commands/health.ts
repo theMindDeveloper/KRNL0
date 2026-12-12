@@ -1,4 +1,4 @@
-// `krnl health …` (Decision 73, health-biometrics F1–F16). Reads (brief,
+// `krnl health …` (Decision 76, health-biometrics F1–F16). Reads (brief,
 // sessions, session, day, tags, insights, export, status) work from files
 // alone, without the window. Connecting, syncing and probing need the app.
 

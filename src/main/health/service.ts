@@ -1,4 +1,4 @@
-// The Google Health service (Decision 73): sign-in, the 15-minute sync, the
+// The Google Health service (Decision 76): sign-in, the 15-minute sync, the
 // probe. Runs in the desktop app's main process. Tokens are sealed with the
 // OS keychain in `userData/health-auth.json` (NF1); data goes to the health
 // store beside the board (F5).

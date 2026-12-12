@@ -112,7 +112,7 @@ jobs:
         env:
           KRNL0_GOOGLE_CLIENT_ID: ${{ secrets.KRNL0_GOOGLE_CLIENT_ID }}
           KRNL0_GOOGLE_CLIENT_SECRET: ${{ secrets.KRNL0_GOOGLE_CLIENT_SECRET }}
-          # Decision 73 — the shared Google Health client (its own Cloud project). Unset = only "your own project" works.
+          # Decision 76 — the shared Google Health client (its own Cloud project). Unset = only "your own project" works.
           KRNL0_HEALTH_CLIENT_ID: ${{ secrets.KRNL0_HEALTH_CLIENT_ID }}
           KRNL0_HEALTH_CLIENT_SECRET: ${{ secrets.KRNL0_HEALTH_CLIENT_SECRET }}
 

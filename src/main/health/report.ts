@@ -1,4 +1,4 @@
-// Health reports from the files beside the board (Decision 73). Shared by the
+// Health reports from the files beside the board (Decision 76). Shared by the
 // sys CLI (`krnl health …`) and the Health window (IPC), so both show the same
 // numbers. Pure fs + the pure engine: no Electron.
 

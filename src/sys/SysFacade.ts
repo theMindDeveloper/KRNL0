@@ -107,7 +107,7 @@ export interface SysFacadeDeps {
   sync?: SyncPort;
   /** Decision 64: calendar links (main only). */
   calendars?: CalendarLinksPort;
-  /** Decision 73: Google Health (main only; absent in tests / headless: reads still work from files). */
+  /** Decision 76: Google Health (main only; absent in tests / headless: reads still work from files). */
   health?: HealthPort;
   /** The command came from an AI assistant (bin/krnl.js caller); health reads need the user's OK. */
   byAssistant?: boolean;

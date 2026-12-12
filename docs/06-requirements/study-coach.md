@@ -23,7 +23,7 @@ KRNL0 already records how you work: every block and break, its task and tag, wha
 | Effort | Health `SessionScore.load`, live `LiveSession.now`, `dataAgeMin` | A second clause only (SC-03, SC-10): never the reason on its own; a rise is never called tiredness (R §2.4, audit A1) | Watch |
 | The coach's own memory | `<boardDir>/coach/log.jsonl` (F28) | What it offered, what you did, experiments, verdicts | – |
 
-**Tiers.** Most users will not wear a watch (the shared Google project serves 100 people for its whole life, Decision 73), so the first six kinds need the timer, tasks, habits and calendar only (R §4.10). The output says which tier it ran at (`timer` or `watch`).
+**Tiers.** Most users will not wear a watch (the shared Google project serves 100 people for its whole life, Decision 76), so the first six kinds need the timer, tasks, habits and calendar only (R §4.10). The output says which tier it ran at (`timer` or `watch`).
 
 ## Functional Requirements
 

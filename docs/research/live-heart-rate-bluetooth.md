@@ -1,6 +1,6 @@
 # Live heart rate over Bluetooth from the Fitbit Air
 
-*Research for health-biometrics F63-F69 and the Decision 73 amendment "live heart rate over Bluetooth" (2026-12-12). Question from the owner: while a study session runs, can KRNL0 read the Fitbit Air's heart rate every second, straight from the Windows laptop, without the phone or Google's cloud? What does it cost?*
+*Research for health-biometrics F63-F69 and the Decision 76 amendment "live heart rate over Bluetooth" (2026-12-12). Question from the owner: while a study session runs, can KRNL0 read the Fitbit Air's heart rate every second, straight from the Windows laptop, without the phone or Google's cloud? What does it cost?*
 
 ## Answer in short
 

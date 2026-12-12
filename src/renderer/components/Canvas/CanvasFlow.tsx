@@ -1049,7 +1049,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       frame: defaultFrameState() as unknown as Record<string, unknown>,
       // analytics is a permanent mother (Decision 32) — handled above.
       analytics: {},
-      // health is a permanent mother (Decision 73) — handled above.
+      // health is a permanent mother (Decision 76) — handled above.
       health: {},
       // media is created by dropping a file or link (dropMedia.ts).
       media: {},

@@ -173,7 +173,7 @@ function stressBoard(): Json {
     span('r7', at(10, 0, -3), at(10, 50, -3), 'work', 't-read-b', 'Read chapter B'),
     span('r8', at(15, 0, -4), at(16, 10, -4), 'work', null, ''),
   ];
-  // Decision 73 — the Health window (hidden until the toolbar shows it; `?health=show` shows it).
+  // Decision 76 — the Health window (hidden until the toolbar shows it; `?health=show` shows it).
   nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'today', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: new URLSearchParams(location.search).get('health') !== 'show' } });
   nodes.push({
     // Decision 32 — analytics is the seventh mother (slot 'main').
@@ -394,7 +394,7 @@ export function installPreviewBridge(): void {
     clipboardReadText: async () => '',
     clipboardWriteText: noop,
     sysRun: async (argv: string[]) => (argv[0] === 'coach' ? { ok: true, message: `Preview: krnl ${argv.join(' ')}` } : { ok: false, message: 'preview mode — no krnl' }),
-    // Decision 73 — the Health window on demo data (`?health=off` shows the not-connected state).
+    // Decision 76 — the Health window on demo data (`?health=off` shows the not-connected state).
     healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),
     // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
     coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),

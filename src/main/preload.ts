@@ -86,7 +86,7 @@ contextBridge.exposeInMainWorld('krnl', {
   sysRun: (argv: string[]): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('sys:run', argv),
   clipboardWriteText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:writeText', text),
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
-  // Decision 73 F17: the one-time "may the assistant read your health data?" question.
+  // Decision 76 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
   healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
   // Decision 75: the study coach's answer for the Health window (answers go through sysRun: `krnl coach …`).

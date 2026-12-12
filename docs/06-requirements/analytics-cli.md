@@ -1,6 +1,6 @@
 # Analytics CLI: one read standard for Analytics, Health and the coach
 
-*ADR: Decision 74 in [decisions.md](../03-architecture/decisions.md) (number to confirm at merge; parallel branches may take 74 first). Builds on [ai-full-visibility-cli.md](ai-full-visibility-cli.md) §3 (the JSON-or-human rule), Decision 29 §6 (analytics reads), [time-log.md](time-log.md) (Decision 35, the span history), [health-biometrics.md](health-biometrics.md) (Decision 73) and [analytics-window.md](analytics-window.md). Status: **built 2026-12-11: phase A (Analytics) and phase B (Health on the standard) done; phase C (the coach fills `suggestions`) waits for the coach engine; phase D (prompt) done for A and B. Questions answered by default (see the end).***
+*ADR: Decision 74 in [decisions.md](../03-architecture/decisions.md) (number to confirm at merge; parallel branches may take 74 first). Builds on [ai-full-visibility-cli.md](ai-full-visibility-cli.md) §3 (the JSON-or-human rule), Decision 29 §6 (analytics reads), [time-log.md](time-log.md) (Decision 35, the span history), [health-biometrics.md](health-biometrics.md) (Decision 76) and [analytics-window.md](analytics-window.md). Status: **built 2026-12-11: phase A (Analytics) and phase B (Health on the standard) done; phase C (the coach fills `suggestions`) waits for the coach engine; phase D (prompt) done for A and B. Questions answered by default (see the end).***
 
 The in-app assistant can already read totals and a health brief. What it cannot do is the work the deterministic code cannot: look across habits, timer sessions, plans, calendar events, finished tasks, sleep and heart rate at once, and notice that, say, sessions after a two-hour lecture block run shorter, or that the gym habit is missed on days that start before 08:00. This file sets one standard for every analytics-style read so the assistant gets small summaries first, raw rows joined on time when it asks, the definitions of every number, the coach's suggestions with their evidence, and the rule that its own patterns are hypotheses.
 
@@ -189,7 +189,7 @@ Health data needs the user's OK before an assistant reads it (health-biometrics 
 - When the user said no (`denied`), health is left out and the note says the user chose not to share it; the assistant must not ask again.
 - Coach suggestions with `usesHealth: true` are held back the same way; the brief says how many were held back, not what they say.
 
-**Finest grain for the assistant:** one span (with its 5-minute bins through `health session <id>`) or one hour of one day. Never per-minute samples: `health export` writes them to a file the user asked for, and the assistant does not read that file. This amends Decision 73 §7 ("AI reads a brief, not samples"): a brief first, then per-span and per-hour rows when the question needs them (Q1).
+**Finest grain for the assistant:** one span (with its 5-minute bins through `health session <id>`) or one hour of one day. Never per-minute samples: `health export` writes them to a file the user asked for, and the assistant does not read that file. This amends Decision 76 §7 ("AI reads a brief, not samples"): a brief first, then per-span and per-hour rows when the question needs them (Q1).
 
 ### 2.8 The coach's slot
 
@@ -486,7 +486,7 @@ Analytics first, then Health, then the coach slot, then the prompt. Each phase i
 
 ## Questions for the owner (decided by default 2026-12-11, owner can change)
 
-- **Q1 Raw rows for the assistant.** May the assistant get per-session and per-hour rows that include health numbers (with your one-time OK), which changes Decision 73's "a brief, not samples" to "a brief first, then sessions and hours, never minutes"?
+- **Q1 Raw rows for the assistant.** May the assistant get per-session and per-hour rows that include health numbers (with your one-time OK), which changes Decision 76's "a brief, not samples" to "a brief first, then sessions and hours, never minutes"?
   Decided (default): yes. A brief first, then per-session and per-hour rows; never minutes.
 - **Q2 One span source.** Analytics (and its window) read the timer history inside `board.json`; the time log is what Health and `time report` read. Should Analytics move onto the time log (Decision 35 expected this), so the window and every read count the same spans?
   Decided (default): yes. The new reads take spans from the folded time log; the legacy `show|totals|streaks|summary` and the window stay on the engine until a parity check passes.

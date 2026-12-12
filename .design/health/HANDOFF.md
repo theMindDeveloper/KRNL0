@@ -7,7 +7,7 @@ Also read `AGENTS.md` (hard rules) and your memory index (`MEMORY.md`).
 
 - Worktree: `C:\Users\momo\Desktop\krnl0\KRNL0\.claude\worktrees\krnl0-design-system-reimagined-31f897`
 - Branch: `TMD/health-biometrics-study-b0004d` (local only, **nothing pushed, no PR, no GitHub issue**; both need the owner's OK).
-- The feature: Decision 73 (`docs/03-architecture/decisions.md`, with amendments), requirements `docs/06-requirements/health-biometrics.md` (F1-F42 plus Gherkin).
+- The feature: Decision 76 (`docs/03-architecture/decisions.md`, with amendments), requirements `docs/06-requirements/health-biometrics.md` (F1-F42 plus Gherkin).
 - The approved design: **v4**, `.design/health/v4.html` (open it at http://localhost:4789/v4.html with the `health-draft` preview). The app build follows it.
 - The last commit is "fix(health): ... (unverified)". Its fixes were written but **not checked in the browser** (see "Open bugs" 1 to 3).
 

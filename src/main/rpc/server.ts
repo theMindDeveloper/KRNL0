@@ -29,7 +29,7 @@ interface RpcRequest {
   token: string;
   id: string;
   argv: string[];
-  /** Set by bin/krnl.js when an AI assistant runs the command (Decision 73). */
+  /** Set by bin/krnl.js when an AI assistant runs the command (Decision 76). */
   caller?: 'assistant';
 }
 
