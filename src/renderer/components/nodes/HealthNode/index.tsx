@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
+import { DateNav } from '../../ui/DateNav';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { PhoneTopEnd } from '../../ui/PhoneTop';
 import type { NodeProps } from '../types';
@@ -321,13 +322,24 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <WindowName testId="health-title">Health</WindowName>
       {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : inLiveSetup ? 'Live heart rate' : 'Not connected'}</span> : null}
       <span className="kw-sp" />
-      {!unavailable && !plain && (
-        <span className="kw-views nodrag" role="group" aria-label="View" data-testid="health-views">
-          {views.map(([v, label]) => (
-            // narrow windows show the view's icon (its name in the tooltip and the label); the live dot sits beside it
-            <button key={v} type="button" aria-pressed={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} title={label} data-view={v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
-              {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}<HIcon name={VIEW_ICON[v]} size={14} /><span className="hw-vt">{label}</span>
-            </button>
+      {/* window-frame.md, the layout standard (owner, 2026-12-12, "unify"): the header holds the time
+          (a day, a range), the row under it the sections, as in Analytics. */}
+      {!unavailable && !plain && view === 'today' && (
+        <DateNav
+          label={date === today ? 'Today' : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+          onPrev={() => setDate(addDaysYMD(date, -1))}
+          onNext={() => { if (date < today) setDate(addDaysYMD(date, 1)); }}
+          prevLabel="Earlier day"
+          nextLabel="Later day"
+          minLabel="6.6em"
+          testIds={{ prev: 'health-day-prev', next: 'health-day-next', label: 'health-day-label' }}
+          {...(date !== today ? { onLabel: () => setDate(today) } : {})}
+        />
+      )}
+      {!unavailable && !plain && view === 'patterns' && (
+        <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="health-range">
+          {([14, 30, 90] as const).map((r) => (
+            <button key={r} type="button" aria-pressed={state.rangeDays === r} title={`The last ${r} days`} onClick={(e) => { stop(e); if (state.rangeDays !== r) set({ rangeDays: r }); }} onMouseDown={stop}>{r}d</button>
           ))}
         </span>
       )}
@@ -343,8 +355,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
         : !plain && !unavailable && !IS_WEB && (
           // The device key: the settings mark in every view (owner, 2026-12-12); the watch is shown in Now only.
-          <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
-            <SettingsIcon name="settings" size={12} />
+          <button type="button" className="kw-btn nodrag" data-testid="health-device" title={overlay === 'device' ? 'Done' : 'Device and settings'} aria-label={overlay === 'device' ? 'Close settings' : 'Device and settings'} aria-expanded={overlay === 'device'} onClick={(e) => { stop(e); setOverlay(overlay === 'device' ? null : 'device'); }} onMouseDown={stop}>
+            {overlay === 'device' ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
           </button>
         )}
       {/* phone-web F3c — the phone's top ends in the board and the gear, as every view's does. */}
@@ -366,6 +378,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   );
 
   let rangeRow: JSX.Element | null = null;
+  /** The fact at the toolbar's right (Analytics: "Focus 17h 23m"). */
+  let fact: JSX.Element | null = null;
   let body: JSX.Element;
   let foot: JSX.Element | null = null;
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -391,13 +405,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
   } else if (view === 'coach') {
     // Decision 75: what the study coach learned, is trying and offered. It needs no watch.
-    rangeRow = (
-      <div className="kw-range hw-range">
-        <span className="kw-range__label">What the coach has learned</span>
-        <span className="kw-sp" />
-        <span className="hw-muted">{coach.out?.demo || data?.state.demo ? 'Demo data' : 'at most one idea a day'}</span>
-      </div>
-    );
+    fact = <span className="kw-tot"><span>{coach.out?.demo || data?.state.demo ? 'Demo data' : 'At most one idea a day'}</span></span>;
     body = (
       <div key="coach" className={`hw-body hw-v-coach${wide ? ' hw-wide' : ''}`} ref={bodyRef} data-testid="health-coach">
         <CoachView out={coach.out} section={coachSec} setSection={setCoachSec} act={coach.act} onNote={setNote} wide={wide} />
@@ -483,16 +491,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     }
   } else if (view === 'today') {
     const isToday = date === today;
-    rangeRow = (
-      <div className="kw-range hw-range">
-        <button type="button" className="kw-btn nodrag" aria-label="Earlier day" onClick={(e) => { stop(e); setDate(addDaysYMD(date, -1)); }}><HIcon name="left" size={14} /></button>
-        <span className="kw-range__label">{isToday ? 'Today,\u00a0' : ''}<span className="hw-dlong">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="hw-dshort">{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span></span>
-        <span className="kw-sp" />
-        {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
-        <button type="button" className="kw-btn nodrag" aria-pressed={isToday} onClick={(e) => { stop(e); setDate(today); }}>Today</button>
-        <button type="button" className="kw-btn nodrag" aria-label="Later day" disabled={date >= today} onClick={(e) => { stop(e); setDate(addDaysYMD(date, 1)); }}><HIcon name="right" size={14} /></button>
-      </div>
-    );
+    fact = <span className="kw-tot">{data.state.demo ? <span className="hw-demo">Demo data</span> : null}<span>Focused <b>{hoursText(m.soFar.workedMin)}</b></span></span>;
     const zoomed = zoom[0] > 0 || zoom[1] < 1440;
     const allLoads = m.rows.filter((r) => r.load !== null).map((r) => r.load!);
     const avg = allLoads.length ? allLoads.reduce((a, b) => a + b, 0) / allLoads.length : null;
@@ -538,19 +537,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       </div>
     );
   } else {
-    rangeRow = (
-      <div className="kw-range hw-range">
-        <span className="kw-range__label">Last {state.rangeDays} days</span>
-        <span className="hw-muted hw-count">{data.report.quality.sessions} {data.report.quality.sessions === 1 ? 'session' : 'sessions'}<span className="hw-count-x"> with your watch</span></span>
-        <span className="kw-sp" />
-        {data.state.demo && <span className="hw-muted hw-demo">Demo data</span>}
-        <span className="kw-views nodrag" role="group" aria-label="Range" data-testid="health-range">
-          {([14, 30, 90] as const).map((r) => (
-            <button key={r} type="button" aria-pressed={state.rangeDays === r} title={`The last ${r} days`} onClick={(e) => { stop(e); if (state.rangeDays !== r) set({ rangeDays: r }); }} onMouseDown={stop}>{r}d</button>
-          ))}
-        </span>
-      </div>
-    );
+    fact = <span className="kw-tot">{data.state.demo ? <span className="hw-demo">Demo data</span> : null}<span><b>{data.report.quality.sessions}</b> {data.report.quality.sessions === 1 ? 'session' : 'sessions'}<span className="hw-count-x"> with your watch</span></span></span>;
     const top = m.tags[0];
     body = (
       <div key="pat" className="hw-body hw-v-pat" ref={bodyRef}>
@@ -608,9 +595,14 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const sessRow = sessId && m ? m.rows.find((r) => r.id === sessId) ?? null : null;
   if (overlay === 'device' && data) {
     card = (
-      <section className="hw-card" aria-label="Device">
-        <div className="hw-ctop"><span className="hw-ic hw-ic-plain"><HIcon name="watch" size={15} /></span><h2>{device?.model ?? 'Fitbit Air'}</h2>{close}</div>
-        <div className={`hw-cardart hw-stage-${state.stage}`}><AirStill /></div>
+      // The settings sheet: Analytics' standard (AnalyticsSettings.tsx), in place of the body, closed with Done or the gear.
+      <section className="hw-setsheet nodrag" role="dialog" aria-label="Health settings" data-testid="health-settings" onMouseDown={stop}>
+        <div className="hw-sethead">
+          <div className="hw-settitle"><b>Health settings</b><span>{device?.model ?? 'Fitbit Air'}, sync and the assistant</span></div>
+          <button type="button" className="kw-done nodrag" data-testid="health-settings-done" onClick={(e) => { stop(e); setOverlay(null); }}>Done</button>
+        </div>
+        <div className="hw-setgrid">
+        <div className={`hw-cardart hw-stage-${state.stage}`} data-cut-ok>{/* the render is scaled past its own transparent margin on purpose */}<AirStill /></div>
         <div className="hw-block">
           {device?.battery !== undefined && <div className="hw-line"><HIcon name="battery" /><span>Battery</span><span className="hw-lv"><span className="hw-batt"><i style={{ width: `${device.battery}%` }} /></span>{device.battery}%</span></div>}
           {(data.pulse || liveOn) && <div className="hw-line"><HIcon name="heart" /><span>Heart rate</span><span className="hw-lv"><PulseNow cloud={data.pulse} baseline={baseline} className="hw-pulse-line" /></span></div>}
@@ -637,6 +629,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         {connected
           ? <div className="hw-pair"><button type="button" className="hw-go nodrag" data-sync={syncLook} aria-busy={!!sync?.running} onClick={(e) => { stop(e); startSync(); }}><HIcon name={syncLook === 'ok' ? 'check' : 'sync'} size={15} />{sync?.running ? 'Syncing…' : syncLook === 'ok' ? 'Synced' : 'Sync now'}</button><button type="button" className="hw-quiet hw-danger nodrag" onClick={(e) => { stop(e); void run(api?.healthDisconnect?.()); setOverlay(null); }}>Disconnect</button></div>
           : <div className="hw-pair"><button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); setOverlay(null); void connectShared(); }}><HIcon name="cloud" size={15} />Connect</button><button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay(null); setSetup({ step: 0, project: null }); }}>Own project</button></div>}
+        </div>
       </section>
     );
   } else if (overlay === 'session' && sessRow) {
@@ -695,12 +688,22 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   return (
     <div className="hw-root" ref={rootRef} data-testid="health-root" data-view={plain ? (inSetup ? 'setup' : 'off') : view}>
       {header}
-      {rangeRow}
-      {body}
-      {foot}
+      {!unavailable && !plain && (
+        <div className="kw-range kw-toolbar hw-toolbar">
+          <div className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">
+            {views.map(([v, label]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} data-view={v} onClick={(e) => { stop(e); if (v !== view) switchView(v); }} onMouseDown={stop}>
+                {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}{label}
+              </button>
+            ))}
+          </div>
+          {fact}
+        </div>
+      )}
+      {overlay === 'device' && card ? card : <>{rangeRow}{body}{foot}</>}
       {over}
       {note && <div className="hw-note" role="status">{note}</div>}
-      {card && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
+      {card && overlay !== 'device' && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
     </div>
   );
 }

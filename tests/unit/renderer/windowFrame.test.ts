@@ -129,7 +129,9 @@ describe('One name per window; no second summary rows (window-frame.md)', () => 
   });
   it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 78)', () => {
     const s = src('AnalyticsNode/index.tsx');
-    expect(s).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
+    // the layout standard shared with Health (window-frame.css .kw-toolbar, .kw-tabs, .kw-tot)
+    expect(s).toContain('<div className="kw-range an-toolbar kw-toolbar" style={toolbarStyle}>');
+    expect(s).toContain('className="an-tabs kw-tabs nodrag"');
     expect(s).toContain('role="tablist" aria-label="Chapters"');
     expect(s).toContain('data-testid={`analytics-chapter-${c.id}`}');
     expect(s).not.toContain('AppSelect');

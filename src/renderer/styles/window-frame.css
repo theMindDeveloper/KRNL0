@@ -583,3 +583,19 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
   --card-lime: #c9f158; --card-cyan: #22d3ee; --card-coral: #ee8466; --card-violet: #a78bfa; --card-cream: #f4efe2;
   --card-sun: #ffd23f; --card-pink: #f58ec0; --card-mint: #34d9a5; --card-sky: #6fa8ff;
 }
+
+/* ── The layout standard for windows with sections (owner, 2026-12-12: "unify", Analytics and Health) ──
+   Header: the dot, the name, the time (a range or a day), the gear last. The row under it: the
+   sections as tabs at the left, one fact at the right. Settings: a sheet in place of the body, with
+   a title, one line under it and Done. Analytics and Health use exactly these rules. */
+.kw-toolbar { container-type: inline-size; flex-wrap: nowrap !important; height: auto; min-height: 36px; gap: 6px 8px; padding: 4px 12px 5px; border-bottom: 1px solid var(--k-an-line-2, var(--paper-3)); color: var(--k-an-ink-2, var(--ink-2)); }
+.kw-tabs { display: flex; gap: 2px; min-width: 0; }
+.kw-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--k-an-ink-3, var(--ink-3)); font: 500 12.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; white-space: nowrap; }
+.kw-tabs button:hover { color: var(--k-an-ink, var(--ink)); }
+.kw-tabs button[aria-selected='true'] { background: var(--paper-3); color: var(--k-an-ink, var(--ink)); font-weight: 600; }
+.kw-tot { margin-left: auto; display: flex; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; font: 12.5px var(--font-read, var(--font-sans)); color: var(--k-an-ink-3, var(--ink-3)); }
+.kw-tot b { color: var(--k-an-ink, var(--ink)); font-weight: 600; }
+@container (max-width: 470px) { .kw-tabs button { padding: 0 7px; } .kw-toolbar .kw-tot { display: none; } }
+@container (max-width: 330px) { .kw-tabs { gap: 0; } .kw-tabs button { padding: 0 clamp(3px, calc((100cqi - 200px) / 8), 7px); } }
+@container (max-width: 290px) { .kw-tabs button { font-size: 11.5px; } }
+.kw-done { height: 28px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--acid); color: var(--k-an-on-accent, var(--ink-on-bright)) !important; font: 600 12.5px var(--font-read, var(--font-sans)); flex-shrink: 0; cursor: pointer; }

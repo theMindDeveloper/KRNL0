@@ -80,7 +80,7 @@ export function AnalyticsSettings({ hiddenCards, easy, compare, rangeDays, onCom
           <div style={{ fontSize: 12, color: 'var(--an-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Choose what each chapter shows</div>
         </div>
         <span style={{ flex: 1 }} />
-        <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done">Done</button>
+        <button type="button" data-testid="analytics-settings-done" onClick={onClose} className="an-set__done kw-done">Done</button>
       </div>
 
       <button type="button" role="switch" aria-checked={compare} data-testid="analytics-setting-compare" onClick={() => onCompare(!compare)} className="an-set__compare" data-on={compare || undefined}>

@@ -33,10 +33,14 @@ describe('the Health header at every width', () => {
     expect(Number(narrow![1])).toBeGreaterThan(MIN_WINDOW.width);
   });
 
-  it('each of the four views has its icon, its name, a tooltip and a label; the live dot sits beside it', () => {
-    expect(tsx).toMatch(/VIEW_ICON: Record<HealthView, HealthIconName> = \{ now: '\w+', today: '\w+', patterns: '\w+', coach: '\w+' \}/);
-    expect(tsx).toMatch(/aria-label=\{v === 'now' && liveIn \? `\$\{label\}, a session is running` : label\} title=\{label\}/);
-    expect(tsx).toMatch(/<span className="hw-livedot" aria-hidden \/> : null\}<HIcon name=\{VIEW_ICON\[v\]\} size=\{14\} \/><span className="hw-vt">\{label\}<\/span>/);
+  it('the layout standard (owner, 2026-12-12): the time in the header, the four views as worded tabs under it, the live dot beside Now', () => {
+    expect(tsx).toContain('<div className="kw-range kw-toolbar hw-toolbar">');
+    expect(tsx).toContain('<div className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">');
+    expect(tsx).toMatch(/aria-label=\{v === 'now' && liveIn \? `\$\{label\}, a session is running` : label\}/);
+    expect(tsx).toMatch(/<span className="hw-livedot" aria-hidden \/> : null\}\{label\}/);
+    // the day (Today) and the range (Patterns) sit in the header, as Analytics' range does
+    expect(tsx).toMatch(/view === 'today' && \(\s*<DateNav/);
+    expect(tsx).toMatch(/view === 'patterns' && \(\s*<span className="kw-views nodrag" role="group" aria-label="Range"/);
     expect(tsx).not.toMatch(/\+\{?\w*\}? more|`\+\$\{/);
   });
 });

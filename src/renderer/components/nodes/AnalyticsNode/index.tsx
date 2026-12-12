@@ -171,14 +171,14 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
       </div>
 
       {/* Decision 78 — the second row: the chapters, then the range's Done and Focus. */}
-      <div className="kw-range an-toolbar" style={toolbarStyle}>
-        <div className="an-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
+      <div className="kw-range an-toolbar kw-toolbar" style={toolbarStyle}>
+        <div className="an-tabs kw-tabs nodrag" role="tablist" aria-label="Chapters" data-testid="analytics-chapters">
           {chapters.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={c.id === chapter} data-testid={`analytics-chapter-${c.id}`} onMouseDown={stop}
               onClick={(e) => { stop(e); onCommand('analytics.setChapter', { chapter: c.id }); }}>{c.label}</button>
           ))}
         </div>
-        <span className="an-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
+        <span className="an-tot kw-tot"><span className="an-tot__done">Done <b>{tot.tasksDone}</b></span><span>Focus <b>{hm(tot.focusMin)}</b></span></span>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '12px 14px 12px', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>

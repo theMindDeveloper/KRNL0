@@ -900,3 +900,19 @@
   .hw-root .hw-v-coach .hw-cpan { display: block; height: auto; }
   .hw-root .hw-v-coach .hw-clist { overflow: visible; min-height: max-content; }
 }
+
+/* ── settings: Analytics' sheet (window-frame.css "layout standard"), in place of the body ── */
+.hw-setsheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; container: hwset / inline-size; opacity: var(--m-in); translate: 0 calc((1 - var(--m-in)) * 6px); animation: k-rise-in 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+.hw-sethead { display: flex; align-items: center; gap: 10px; }
+.hw-settitle { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.hw-settitle b { font: 600 14px var(--font-read, var(--font-sans)); color: var(--ink); }
+.hw-settitle span { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-setgrid { display: grid; gap: 12px; align-content: start; }
+.hw-setgrid > .hw-cardart { height: 150px; border-radius: 12px; }
+@container hwset (min-width: 560px) {
+  .hw-setgrid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+  .hw-setgrid > .hw-cardart { grid-row: 1 / span 2; height: 100%; min-height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) { .hw-setsheet { animation: none; } }
+.hw-toolbar .hw-demo { color: var(--ink-3); }
+.hw-toolbar .hw-livedot { margin-right: 0; }
