@@ -4353,3 +4353,15 @@ Typecheck clean; all tests pass (354 files).
 - Extend is one block; "no set time" is no plan; linked calendars count as events (timing only); Health writes the coach's effort summaries and passes the live effort.
 - One number for the same work: Health sums a block's pieces (44, not 53); one break rule and one tag rule for Health, the coach, the timer and Analytics; the away gap is not counted until the user answers.
 
+
+## [2026-12-12] — Health and the coach's log through the owner's server, local first (Decision 77, phase A)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync` (on top of `TMD/health-ble-live-hr-7cd633`); server side krnl0-server `feat/health-sync` (S16); not merged yet
+**Files changed:** `src/shared/health/mirror.ts` (new), `src/shared/sync/{engine,types,port}.ts`, `src/main/sync/{dataHost.ts (new),host,service,store,index,transport}.ts`, `src/web/sync/transport.ts`, `src/main/health/{store,index}.ts`, `src/main/coach/store.ts`, `src/sys/commands/{health,sync}.ts`, docs (`06-requirements/health-server-sync.md` new, Decision 77, amendments to Decisions 75 and 76 and health-biometrics F5/F82), tests (`mirror`, `engine.healthData`, `healthDataHost`, `syncHealthStatus`, integration `health.sim`)
+
+**Summary:**
+- Every computer keeps its own full copy and works from it; health days, nights, the watch's status and each board's coach log also travel through the owner's KRNL0 server as plain documents. Offline, a server restart, or switching networks mid-session changes nothing visible; changes wait on disk and go up when the server is back.
+- Copies merge by content, in any order, with the same result (minute by minute: Google beats Bluetooth, more samples beat fewer; nights field by field; coach events by id). A minute the app writes while sync waits on the network is never overwritten.
+- Forget on one computer purges the server's copies, their history and backups (krnl0-server S16) and leaves a marker; other computers drop what they had, also one that was offline at the time, and keep what came after. Demo data never travels; a lost file is fetched back, never deleted on the server.
+- `krnl sync status` says how much of health is on the server or waiting. Tested against the real server process: a year on one laptop reaching another, a two-laptop session through a server crash, and a forget with one laptop offline.

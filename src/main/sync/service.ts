@@ -85,6 +85,18 @@ export class SyncService implements SyncPort {
     try { return existsSync(this.configPath) ? (JSON.parse(readFileSync(this.configPath, 'utf-8')) as SyncConfig) : null; } catch { return null; }
   }
 
+  /** Decision 77 F13: what of health and the coach's log is on the server, and what still waits. */
+  healthSync(): { stored: number; waiting: number } {
+    const data = this.host.data;
+    let stored = 0;
+    let waiting = 0;
+    for (const name of data.list()) {
+      const a = this.store.dataAgreed(name);
+      if (a && a.ver === data.version(name)) stored++; else waiting++;
+    }
+    return { stored, waiting };
+  }
+
   info(): SyncInfo {
     const status: SyncStatus = this.engine?.getStatus() ?? { state: 'off', lastSyncedAt: null, clockOffsetMs: null, readOnly: [], message: null };
     return {

@@ -39,6 +39,8 @@ export function syncStatus(port: SyncPort, json: boolean): SysResult {
     `this computer: ${s.deviceName ?? ''}`,
     `last sync: ${ago(s.lastSyncedAt)}`,
   ];
+  const h = port.healthSync?.();
+  if (h && h.stored + h.waiting > 0) lines.push(h.waiting > 0 ? `health: ${h.waiting} change${h.waiting === 1 ? '' : 's'} waiting to be sent (${h.stored} on the server)` : `health: ${h.stored} days, nights and coach months on the server`);
   if (s.clockOffsetMs !== null && Math.abs(s.clockOffsetMs) > 5000) lines.push(`clock: off by ${Math.round(s.clockOffsetMs / 1000)} s — timers may show a different time than on other devices`);
   if (s.readOnly.length > 0) lines.push(`not syncing (saved by a newer KRNL0): ${s.readOnly.join(', ')}`);
   if (s.message) lines.push(s.message);

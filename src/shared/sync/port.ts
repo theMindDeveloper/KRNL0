@@ -21,6 +21,8 @@ export interface SyncDevice {
 }
 
 export interface SyncPort {
+  /** Decision 77 F13: health and coach documents here, and how many still wait to be sent. */
+  healthSync?(): { stored: number; waiting: number };
   /** The devices paired with the server (the server's list). */
   devices(): Promise<SyncDevice[]>;
   info(): SyncInfo;
