@@ -33,6 +33,9 @@ export const MAX_SYNC_DAYS = 90;
 export const STEP_LOOKBACK_MS = 15 * 60_000;
 
 /** F80: `krnl health forget` ran while this sync was reading: it stops, and writes nothing more. */
+/** F17: "Not now" on the assistant question: it may be asked again after this long. */
+export const CONSENT_AGAIN_MS = 30 * 60_000;
+
 class ForgottenDuringSync extends Error {
   constructor() { super('Stopped: your stored health data was forgotten while the sync ran.'); }
 }
@@ -61,6 +64,8 @@ export interface HealthServiceDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Ask the window to show the one-time "may the assistant read your health data?" question. */
   askConsent?: () => void;
+  /** F82: the window asks the user to confirm an assistant's command. */
+  askConfirm?: (argv: readonly string[], what: string) => void;
   /** New data was stored (the Health window reloads). */
   onChanged?: () => void;
   /** A sync began or ended, the 15-minute one included (the window's sync button shows it). */
@@ -464,13 +469,23 @@ export class HealthService implements HealthPort {
 
   // ── assistant consent (F17) ─────────────────────────────────────────────
 
-  private consentAsked = false;
+  private consentAskedAt: number | null = null;
 
-  /** Tell the window to ask the user (once per run; the answer is kept in health/state.json). */
+  /**
+   * Tell the window to ask the user (the answer is kept in health/state.json).
+   * F17: "Not now" only closes the card, so the question comes back, but at
+   * most once every 30 minutes, however often the assistant asks.
+   */
   requestAssistantConsent(): void {
-    if (this.consentAsked) return;
-    this.consentAsked = true;
+    const now = this.now();
+    if (this.consentAskedAt !== null && now - this.consentAskedAt < CONSENT_AGAIN_MS) return;
+    this.consentAskedAt = now;
     this.deps.askConsent?.();
+  }
+
+  /** F82: the assistant asked for a command that deletes or replaces data: the window asks the user. */
+  requestUserConfirm(argv: readonly string[], what: string): void {
+    this.deps.askConfirm?.(argv, what);
   }
 
   /** The window's answer (IPC health:assistantConsent). */

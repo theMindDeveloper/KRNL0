@@ -51,6 +51,13 @@ export const SILENT_MS = 15_000;
 /** A connect that has not brought the link up in this long is given up and retried. */
 export const CONNECT_TIMEOUT_MS = 30_000;
 
+/**
+ * F83: a session that resumes within this long (a pause, a reload of the
+ * window) is the same session: its readings and its unfinished minute stay.
+ * The same 5 minutes join timer blocks into one stretch (spans.ts).
+ */
+export const RESUME_KEEP_MS = 5 * 60_000;
+
 export class LiveHr implements RadioEvents {
   private radio: Radio | null = null;
   private session = false;
@@ -65,6 +72,12 @@ export class LiveHr implements RadioEvents {
   /** Readings not yet stored as minutes. */
   private pending: LiveSample[] = [];
   private last: LiveSample | null = null;
+  /** When the last session ended (F83: a resume soon after keeps its readings). */
+  private endedAt: number | null = null;
+  /** F83: when the setup last chose a watch; a reading must be newer to count as its test. */
+  private chosenAt: number | null = null;
+  /** The live settings as last read from state.json (read once, refreshed on change). */
+  private cached: { on: boolean; device: LiveDevice | null } | null = null;
   private found: LiveDevice[] = [];
   private foundListeners = new Set<(l: LiveDevice[]) => void>();
   private sampleListeners = new Set<(s: LiveSample) => void>();
@@ -75,22 +88,35 @@ export class LiveHr implements RadioEvents {
 
   // ── settings (health/state.json) ──
   private settings(): { on: boolean; device: LiveDevice | null } {
-    const l = this.deps.store().readState().live;
-    return { on: !!l?.on, device: l?.device ?? null };
+    // F83: read from disk once, not once per heart-rate reading; refreshed when this controller
+    // writes them and when the health files change (refreshSettings, from the service)
+    if (!this.cached) {
+      const l = this.deps.store().readState().live;
+      this.cached = { on: !!l?.on, device: l?.device ?? null };
+    }
+    return this.cached;
+  }
+
+  /** The health state changed on disk (a CLI command, a forget): read the live settings again. */
+  refreshSettings(): void { this.cached = null; }
+
+  private saveSettings(live: { on: boolean; device?: LiveDevice }): void {
+    this.deps.store().patchState({ live });
+    this.cached = null;
   }
 
   /** Turn live heart rate on or off; on needs a picked watch. */
   setOn(on: boolean): { ok: boolean; message: string } {
     const s = this.settings();
     if (on && !s.device) return { ok: false, message: 'Pick your watch first: Health → device card → Live heart rate, or krnl health live pick.' };
-    this.deps.store().patchState({ live: { on, ...(s.device ? { device: s.device } : {}) } });
+    this.saveSettings({ on, ...(s.device ? { device: s.device } : {}) });
     this.reconcile();
     return { ok: true, message: on ? (this.session ? 'Live heart rate is on.' : 'Live heart rate is on. It connects when a session starts.') : 'Live heart rate is off.' };
   }
 
   /** Remember the watch (the guided setup or krnl health live pick) and turn live heart rate on. */
   remember(device: LiveDevice, on = true): void {
-    this.deps.store().patchState({ live: { on, device } });
+    this.saveSettings({ on, device });
     this.reconcile();
   }
 
@@ -99,7 +125,7 @@ export class LiveHr implements RadioEvents {
     if (running === this.session) return;
     this.session = running;
     if (!running) this.endSession();
-    else { this.samples = []; this.pending = []; this.last = null; }
+    else if (this.endedAt === null || this.deps.now() - this.endedAt > RESUME_KEEP_MS) { this.samples = []; this.pending = []; this.last = null; }
     this.reconcile();
   }
 
@@ -107,7 +133,10 @@ export class LiveHr implements RadioEvents {
   scan(): void {
     this.found = [];
     this.testing = true;
-    if (this.link !== 'down') { this.radio?.disconnect(); this.setLink('down'); }
+    this.last = null; // F83: an old reading never passes for a new watch's test
+    // F83: a session's link stays while the setup lists watches; it changes only when another is chosen
+    const keep = this.link === 'up' && this.session && this.settings().on;
+    if (this.link !== 'down' && !keep) { this.radio?.disconnect(); this.setLink('down'); }
     this.clearRetry();
     this.radio?.scan();
     this.emit();
@@ -117,6 +146,9 @@ export class LiveHr implements RadioEvents {
   choose(device: LiveDevice): void {
     this.testing = true;
     this.pendingPick = device;
+    this.last = null;
+    this.chosenAt = this.deps.now();
+    if (this.link !== 'down') { this.radio?.disconnect(); this.setLink('down'); }
     this.startConnect(device);
   }
   private pendingPick: LiveDevice | null = null;
@@ -167,9 +199,10 @@ export class LiveHr implements RadioEvents {
       this.attempt = 0;
       this.everUp = true;
       this.setLink('up');
-      // a remembered watch with a rotating address: keep the newest id
-      const s = this.settings();
-      if (device && s.device && s.device.name === device.name && s.device.id !== device.id && !this.pendingPick) this.deps.store().patchState({ live: { on: s.on, device } });
+      // F83: the remembered id is never changed here: another watch with the same name must not take
+      // its place. Only the setup changes the watch (the radio finds a rotated address by a name no
+      // other nearby watch shares).
+      void device;
       this.armWatchdog();
       this.emit();
       return;
@@ -185,7 +218,8 @@ export class LiveHr implements RadioEvents {
     if (this.link !== 'up') { if (!this.wants()) return; this.setLink('up'); this.everUp = true; this.attempt = 0; this.clearConnectTimer(); }
     const s = { t, bpm: Math.round(bpm) };
     this.last = s;
-    if (this.pendingPick) { this.remember(this.pendingPick, true); this.pendingPick = null; }
+    // F83: the chosen watch is remembered on its first reading after the choice, never an older one
+    if (this.pendingPick && (this.chosenAt === null || t >= this.chosenAt)) { this.remember(this.pendingPick, true); this.pendingPick = null; }
     if (this.session) {
       this.samples.push(s);
       if (this.samples.length > MAX_SESSION_SAMPLES) this.samples.splice(0, this.samples.length - MAX_SESSION_SAMPLES);
@@ -282,23 +316,29 @@ export class LiveHr implements RadioEvents {
   }
 
   private endSession(): void {
-    // the running minute is stored too, when it has enough readings
-    if (this.pending.length) this.writeMinutes(this.pending);
-    this.pending = [];
-    this.samples = [];
+    // the running minute is stored too, when it has enough readings; a minute with too few waits
+    // (F83: a resume within 5 minutes adds to it), the session's readings stay for the same reason
+    if (this.pending.length) {
+      const stored = new Set(this.writeMinutes(this.pending));
+      this.pending = this.pending.filter((s) => !stored.has(Math.floor(s.t / MINUTE_MS) * MINUTE_MS));
+    }
+    this.endedAt = this.deps.now();
+    this.last = null; // F83: no reading is shown as current once the session ends
   }
 
-  private writeMinutes(samples: LiveSample[]): void {
+  /** Stores the readings' minutes; returns the starts of the minutes stored. */
+  private writeMinutes(samples: LiveSample[]): number[] {
     const mins = foldLiveMinutes(samples);
-    if (mins.length === 0) return;
+    if (mins.length === 0) return [];
     try {
       const store = this.deps.store();
-      if (store.readState().demo) return; // never mixed into demo data
+      if (store.readState().demo) return []; // never mixed into demo data
       const dates = [...new Set(mins.map((m) => utcDateOf(m.start)))];
       const days = new Map<string, MinuteDay | null>(dates.map((d) => [d, store.readDay(d)]));
       for (const d of mergeLiveMinutes(days, mins)) store.writeDay(d);
       this.deps.stored?.();
     } catch { /* a full disk never stops the session */ }
+    return mins.map((m) => m.start);
   }
 
   private loggedStatus: LiveStatus | null = null;

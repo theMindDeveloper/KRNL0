@@ -34,8 +34,8 @@ function out<T>(env: ReadEnvelope<T>, json: boolean, text: () => string): SysRes
   return { ok: true, message: text(), data: env };
 }
 
-function sourcesOf(_L: Loaded | null, linked: boolean): Record<string, string> {
-  return { spans: 'timelog', tasks: 'board', habits: 'board', events: linked ? 'board+linked' : 'board', health: 'not asked' };
+function sourcesOf(_L: Loaded | null, linked: boolean, hideGoogle = false): Record<string, string> {
+  return { spans: 'timelog', tasks: 'board', habits: 'board', events: linked ? (hideGoogle ? 'board+linked (Google calendars left out for the assistant)' : 'board+linked') : 'board', health: 'not asked' };
 }
 
 function qualityNotes(L: Loaded): string[] {
@@ -405,7 +405,7 @@ function series(ctx: InsightCtx, range: ReadRange, args: readonly string[], json
     rows = L.spans.filter((s: SpanRow) => kinds.has(s.kind)).map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => k.has(c))), ...(hj && r.kind === 'work' ? (hj.span.get(r.id) ?? {}) : {}) }));
   }
   return listOut(L, rows, args, json, now, command, pg, `Series by ${by}`, (r) => Object.values(r).map((v) => (Array.isArray(v) ? v.join(';') : String(v))).join(' · '),
-    ['krnl analytics explain join', 'krnl analytics explain hypotheses'], { notes, sources: { ...sourcesOf(L, linked), health: access ?? 'not asked' }, demo: hj?.demo ?? false });
+    ['krnl analytics explain join', 'krnl analytics explain hypotheses'], { notes, sources: { ...sourcesOf(L, linked, ctx.hideGoogle === true), health: access ?? 'not asked' }, demo: hj?.demo ?? false });
 }
 
 // ── timeline (F14) ──────────────────────────────────────────────────────────
@@ -434,6 +434,6 @@ function timeline(ctx: InsightCtx, range: ReadRange, args: readonly string[], js
   return listOut(L, rows as unknown as Array<Record<string, unknown>>, listArgs, json, now, command, { limit: Math.max(pg.limit, 200), offset: pg.offset }, 'Timeline', (r) => {
     const x = r as unknown as { at: string | null; date: string; type: string; text: string; minutes?: number };
     return `${x.at ? x.at.slice(0, 16).replace('T', ' ') : `${x.date} (any time)`}  ${x.type.padEnd(11)} ${x.text}${x.minutes !== undefined ? ` · ${x.minutes}m` : ''}`;
-  }, ['krnl analytics sessions', 'krnl analytics days'], { sources: { ...sourcesOf(L, linked), health: access ?? 'not asked' }, notes: tnotes, demo: tdemo });
+  }, ['krnl analytics sessions', 'krnl analytics days'], { sources: { ...sourcesOf(L, linked, ctx.hideGoogle === true), health: access ?? 'not asked' }, notes: tnotes, demo: tdemo });
 }
 

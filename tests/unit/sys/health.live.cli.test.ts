@@ -45,7 +45,8 @@ describe('krnl health live', () => {
     expect(s.message).toMatch(/live heart rate: on · Google Fitbit Air/);
     expect(s.message).toMatch(/KRNL0 is not running/);
     const j = await sys.run(['health', 'live', 'status', '--json']);
-    expect(JSON.parse(j.message)).toMatchObject({ on: true, appOpen: false });
+    // F83: a krnl.read/1 envelope
+    expect(JSON.parse(j.message)).toMatchObject({ schema: 'krnl.read/1', data: { on: true, appOpen: false } });
     const on = await sys.run(['health', 'live', 'on']);
     expect(on.ok).toBe(false);
     expect(on.message).toMatch(/KRNL0 app/);
@@ -56,8 +57,8 @@ describe('krnl health live', () => {
     const calls: Array<[LiveOp, string | undefined]> = [];
     const sys = new SysFacade({ boardPath, hasOpenRenderer: () => false, health: port(calls) });
     expect((await sys.run(['health', 'live'])).message).toMatch(/72 bpm/);
-    const j = JSON.parse((await sys.run(['health', 'live', '--json'])).message) as { bpm: number; appOpen: boolean };
-    expect(j).toMatchObject({ bpm: 72, appOpen: true });
+    const j = JSON.parse((await sys.run(['health', 'live', '--json'])).message) as { schema: string; data: { bpm: number; appOpen: boolean } };
+    expect(j).toMatchObject({ schema: 'krnl.read/1', data: { bpm: 72, appOpen: true } });
     await sys.run(['health', 'live', 'off']);
     await sys.run(['health', 'live', 'on']);
     await sys.run(['health', 'live', 'pick', 'Fitbit', 'Air']);

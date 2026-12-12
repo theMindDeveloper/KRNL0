@@ -88,6 +88,13 @@ contextBridge.exposeInMainWorld('krnl', {
   // Decision 64 — the file dialogs of Calendar › Other calendars › Export / Import .ics.
   // Decision 76 F17: the one-time "may the assistant read your health data?" question.
   healthAssistantConsent: (allowed: boolean): Promise<boolean> => ipcRenderer.invoke('health:assistantConsent', allowed),
+  /** F82: the user's answer to an assistant's forget / demo / disconnect / coach reset. */
+  healthConfirm: (id: string, yes: boolean): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:confirm', id, yes),
+  onHealthConfirmRequested: (cb: (req: { id: string; what: string }) => void): (() => void) => {
+    const h = (_e: unknown, req: { id: string; what: string }) => cb(req);
+    ipcRenderer.on('health:confirmRequested', h);
+    return () => { ipcRenderer.removeListener('health:confirmRequested', h); };
+  },
   healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
   // Decision 75: the study coach's answer for the Health window (answers go through sysRun: `krnl coach …`).
   coachGet: (moment: string, live?: unknown): Promise<unknown> => ipcRenderer.invoke('coach:get', moment, live ?? null),

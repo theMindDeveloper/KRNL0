@@ -105,7 +105,8 @@ describe('F63 F64 the live heart rate controller', () => {
     expect(live.sessionSamples()).toHaveLength(125);
     live.setSession(false); // the running minute has only 5 readings: not stored
     expect(store.readDay(date)!.hr[i + 2]).toBeNull();
-    expect(live.sessionSamples()).toHaveLength(0);
+    expect(live.sessionSamples()).toHaveLength(125); // F83: kept for a resume within 5 minutes
+    expect(live.view().bpm).toBeNull(); // and no reading shows as current
   });
 
   it('never mixes into demo data', () => {
@@ -160,11 +161,13 @@ describe('F63 F64 the live heart rate controller', () => {
     expect(live.view()).toMatchObject({ status: 'off', testing: false });
   });
 
-  it('a watch with a rotating address keeps working: the newest id is kept', () => {
+  it('a watch with a rotating address keeps working: the link is used, the remembered watch stays (F83)', () => {
     const { live, store } = setup({ picked: true });
     live.setSession(true);
     live.onLink(true, { id: 'DD:EE', name: AIR.name });
-    expect(store.readState().live?.device).toEqual({ id: 'DD:EE', name: AIR.name });
+    expect(live.view().status).toBe('live');
+    // only the setup changes the watch: another watch with the same name must never take its place
+    expect(store.readState().live?.device).toEqual(AIR);
   });
 });
 

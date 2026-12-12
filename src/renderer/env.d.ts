@@ -72,6 +72,8 @@ interface KrnlBridge {
   /** Decision 76 F17: answer the one-time question; and hear when the assistant asks. */
   healthAssistantConsent?: (allowed: boolean) => Promise<boolean>
   onHealthAssistantConsentRequested?: (cb: () => void) => () => void
+  healthConfirm?: (id: string, yes: boolean) => Promise<{ ok: boolean; message: string }>
+  onHealthConfirmRequested?: (cb: (req: { id: string; what: string }) => void) => () => void
   healthData?: (date: string, rangeDays: number, live?: unknown) => Promise<unknown>
   /** Decision 75: the study coach's answer (CoachOutput) for the Health window. */
   coachGet?: (moment: string, live?: unknown) => Promise<unknown>

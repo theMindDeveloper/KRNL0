@@ -31,10 +31,21 @@ export function reportOf(v: unknown): RadioReport | null {
   return null;
 }
 
-/** The remembered watch in a chooser list: the same id, else the same name (watches often rotate their address). */
+/**
+ * The remembered watch in a chooser list: the same id, else the one watch
+ * with its name (watches often rotate their address). F83: when several
+ * nearby watches share the name, none is taken: another person's heart rate
+ * must never be stored as the user's. They pick theirs in the setup.
+ */
 export function matchDevice(list: readonly LiveDevice[], target: LiveDevice): LiveDevice | null {
-  return list.find((d) => d.id === target.id) ?? list.find((d) => !!d.name && d.name === target.name) ?? null;
+  const exact = list.find((d) => d.id === target.id);
+  if (exact) return exact;
+  const named = list.filter((d) => !!d.name && d.name === target.name);
+  return named.length === 1 ? named[0]! : null;
 }
+
+/** F83: how long the chooser collects watches before a name match is trusted (a second watch with the name may appear). */
+export const NAME_SETTLE_MS = 3_000;
 
 export class BleRadio implements Radio {
   readonly fake = false;
@@ -46,8 +57,9 @@ export class BleRadio implements Radio {
   private reaching: LiveDevice | null = null;
   private chooser: ((id: string) => void) | null = null;
   private chooserTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Watches sharing heart rate the open chooser has listed (for the log). */
-  private seen = new Set<string>();
+  /** Watches sharing heart rate the open chooser has listed. */
+  private seen = new Map<string, LiveDevice>();
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly ev: RadioEvents, private readonly wc: () => WebContents | null, private readonly log: (m: string) => void = () => undefined) {}
 
@@ -76,11 +88,23 @@ export class BleRadio implements Radio {
     this.chooser = cb;
     const devices = list.filter((d) => d && d.deviceId).map((d) => ({ id: d.deviceId, name: d.deviceName ?? '' }));
     if (first) this.seen.clear();
-    for (const d of devices) this.seen.add(d.id);
+    for (const d of devices) this.seen.set(d.id, d);
     if (this.mode === 'scan') this.ev.onDevices(devices);
     else if (this.mode === 'auto' && this.target) {
-      const m = matchDevice(devices, this.target);
-      if (m) { this.reaching = m; this.answer(m.id); return; }
+      const target = this.target;
+      const exact = devices.find((d) => d.id === target.id);
+      if (exact) { this.reaching = exact; this.answer(exact.id); return; }
+      // F83: a name match waits a moment, then counts only if no other watch has the name
+      if (!this.settleTimer && devices.some((d) => d.name === target.name)) {
+        this.settleTimer = setTimeout(() => {
+          this.settleTimer = null;
+          if (!this.chooser || this.mode !== 'auto') return;
+          const m = matchDevice([...this.seen.values()], target);
+          if (m) { this.reaching = m; this.answer(m.id); return; }
+          const same = [...this.seen.values()].filter((d) => d.name === target.name).length;
+          if (same > 1) { this.log(`[health] live heart rate: ${same} watches named "${target.name}" are nearby; none is used. Pick yours in Health → device card → Change watch.`); this.answer(''); }
+        }, NAME_SETTLE_MS);
+      }
     } else { this.answer(''); return; } // nobody asked: no chooser
     if (first) {
       const auto = this.mode === 'auto';
@@ -94,6 +118,8 @@ export class BleRadio implements Radio {
   private answer(id: string): void {
     if (this.chooserTimer) clearTimeout(this.chooserTimer);
     this.chooserTimer = null;
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = null;
     const c = this.chooser;
     this.chooser = null;
     if (!id) this.mode = null;

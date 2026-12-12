@@ -4329,3 +4329,16 @@ Typecheck clean; all tests pass (354 files).
 - The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line; a timer length or rating changed back the same day counts.
 - Time-zone tests (`*.tz.test.ts`) run in their own process (vitest `poolMatchGlobs`, anchored to the repo folder), so a TZ change takes effect; each asserts the offset first.
 
+## [2026-12-12] — Health: the audit, batch 3 (privacy, CLI, Bluetooth, window; health-biometrics F82-F83)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/sys/commands/{health,coach,analyticsReads}.ts`, `src/sys/{SysFacade.ts,insight/data.ts}`, `src/shared/health/{port,liveHr}.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/health/{service,store,index,liveHr,bleRadio}.ts`, `src/main/coach/{store,load}.ts`, `src/main/{index,preload}.ts`, `src/renderer/store/{healthLive,healthMother}.ts`, `src/renderer/components/nodes/HealthNode/{index,HealthSetup,LiveSetup}.tsx` + `health.css`, `src/renderer/components/Tour/tours.ts`, `src/renderer/{env.d.ts,dev/previewBridge.ts}`, docs (decisions Decision 76 amendments), tests (`health.privacy`, `health.liveAudit`, `healthAudit`, `health.live.cli`, `health.liveHr`, `health.auditData`)
+
+**Summary:**
+- An assistant no longer sees the Google email, user id, device ids or sync error text in any `krnl health` answer; `status` never syncs for it; Google-linked calendars are left out of its analytics reads (Decision 73 widened).
+- Forget, demo, disconnect and coach reset from an assistant only ask: a confirm card in the Health window runs them on the user's yes. "Not now" on the consent card asks again later; "Don't allow" is the lasting no. Before consent the coach says "not asked" and shares no counts.
+- Forget deletes every health file but the state and blanks health-based text in the coach log. Every fresh read says the data's age (DEMO DATA, or how old stored data is); future days are refused; `status --json` and `live --json` are envelopes; the registry lists `now`, `hr`, `live`, `--fresh`, `--no-sync`.
+- Live heart rate: a reload or short pause keeps the session's readings; a paused minute is added to, not overwritten; an old reading never counts as new; two watches with one name are never confused; the setup keeps a session's link; "Change watch" on the device card; settings cached.
+- Window: setups fit at 240 px, the Coach view scrolls as one page when small, the web build hides the device buttons, the tour's Coach and Now steps switch the view.
+

@@ -38,7 +38,7 @@ import type { BaselineSummary } from '../../../../shared/health/engine';
 import type { LiveSession, UsualPoint } from '../../../../shared/health/meaning';
 import { syncCost } from '../../../../shared/health/digest';
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
-import { consumeConsentRequest, onConsentRequest } from '../../../store/healthMother';
+import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onConfirmRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
 
@@ -49,7 +49,7 @@ const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((D
 const agoText = (m: number | null): string => (m === null ? 'not synced yet' : m < 1 ? 'updated just now' : m < 60 ? `updated ${m} min ago` : m < 1440 ? `updated ${Math.round(m / 60)} h ago` : `updated ${Math.round(m / 1440)} d ago`);
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-type Overlay = null | 'device' | 'session' | 'ai';
+type Overlay = null | 'device' | 'session' | 'ai' | 'confirm';
 /** Each view's icon, shown in place of its name when the window is narrow. */
 const VIEW_ICON: Record<HealthView, HealthIconName> = { now: 'activity', today: 'sun', patterns: 'layers', coach: 'bulb' };
 type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
@@ -67,6 +67,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const today = localYMD(new Date());
   const [date, setDate] = useState(today);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  // F82: what the assistant asked to do (forget, demo, disconnect, coach reset), waiting for the user's answer
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [sessId, setSessId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sw, setSw] = useState<'tags' | 'sleep'>('tags');
@@ -116,6 +118,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   useEffect(() => {
     if (consumeConsentRequest()) setOverlay('ai');
     return onConsentRequest(() => setOverlay('ai'));
+  }, []);
+  useEffect(() => {
+    const show = (r: ConfirmRequest): void => { setConfirmReq(r); setOverlay('confirm'); };
+    const waiting = consumeConfirmRequest();
+    if (waiting) show(waiting);
+    return onConfirmRequest(show);
   }, []);
   // F57: opening the Health window syncs when the last sync is more than 5 minutes old (the main process decides)
   useEffect(() => { void window.krnl?.healthTrigger?.('open')?.catch(() => undefined); }, []);
@@ -201,6 +209,13 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   // reduced motion.
   const flipFrom = useRef<FlipSnap | null>(null);
   const switchView = useCallback((v: HealthView) => { flipFrom.current = rootRef.current ? snapOf(rootRef.current) : null; set({ view: v }); }, [set]);
+  // the tour shows the view its words are about (F83: the Coach and Now steps switch the view)
+  useEffect(() => {
+    const toCoach = (): void => switchView('coach'), toNow = (): void => switchView('now');
+    window.addEventListener('krnl:health-view-coach', toCoach);
+    window.addEventListener('krnl:health-view-now', toNow);
+    return () => { window.removeEventListener('krnl:health-view-coach', toCoach); window.removeEventListener('krnl:health-view-now', toNow); };
+  }, [switchView]);
   useLayoutEffect(() => {
     const from = flipFrom.current; flipFrom.current = null;
     const root = rootRef.current;
@@ -269,7 +284,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
-      {(view === 'now' && !offline) || plain
+      {/* (the web build has no device to show: the watch is a plain mark there, F83) */}
+      {(view === 'now' && !offline) || plain || unavailable
         ? <span className="hw-hslot" aria-hidden><span className={`kw-dot${fresh ? ' hw-live' : ''}`} /></span>
         : <button type="button" className="hw-hwatch nodrag" data-testid="health-watch" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}
             title={`${device?.model ?? 'Fitbit Air'}: ${ledWords ?? (nowLoad != null && liveNow ? `in a session, effort ${effortOf(nowLoad)}${liveOn ? ', live' : ''}` : agoText(syncedAgo))}${device?.battery !== undefined ? `, battery ${device.battery}%` : ''}`}>
@@ -298,7 +314,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       )}
       {inSetup || inLiveSetup
         ? <button type="button" className="kw-btn nodrag" title="Leave the setup" aria-label="Leave the setup" onClick={(e) => { stop(e); setSetup(null); setLiveSetup(null); }} onMouseDown={stop}><HIcon name="x" size={15} /></button>
-        : !plain && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
+        : !plain && !unavailable && <button type="button" className="kw-btn nodrag" data-testid="health-device" title="Device and settings" aria-label="Device and settings" onClick={(e) => { stop(e); setOverlay('device'); }} onMouseDown={stop}>
         <HIcon name="sliders" size={15} />
       </button>}
     </div>
@@ -565,7 +581,11 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
           {(data.pulse || liveOn) && <div className="hw-line"><HIcon name="heart" /><span>Heart rate</span><span className="hw-lv"><PulseNow cloud={data.pulse} baseline={baseline} className="hw-pulse-line" /></span></div>}
           <div className="hw-line" data-testid="health-live-line"><HIcon name="activity" /><span>Live heart rate<small className="hw-lhr-sub">{liveDevice ? liveWords(liveStatus, liveSwitch) : 'Every second during a session'}</small></span>
             {liveDevice
-              ? <span className="hw-seg">{([[true, 'On'], [false, 'Off']] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={liveSwitch === v} onClick={(e) => { stop(e); void api?.healthLive?.(v ? 'on' : 'off'); }}>{label}</button>)}</span>
+              ? <span className="hw-lhr-acts">
+                  <span className="hw-seg">{([[true, 'On'], [false, 'Off']] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={liveSwitch === v} onClick={(e) => { stop(e); void api?.healthLive?.(v ? 'on' : 'off'); }}>{label}</button>)}</span>
+                  {/* F83: another watch (or the same one after a reset) is picked in the setup */}
+                  <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-change" aria-label="Change watch" title="Change watch" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Change<span className="hw-tlw"> watch</span></button>
+                </span>
               : <button type="button" className="hw-quiet hw-lhr-setup nodrag" data-testid="health-live-setup-open" onClick={(e) => { stop(e); setOverlay(null); setLiveSetup(1); }}>Set up</button>}
           </div>
           <div className="hw-line hw-line-synced"><HIcon name="sync" /><span>Synced to KRNL0</span><span className="hw-lv">{data.state.lastSyncAt ? hhmm(new Date(data.state.lastSyncAt).getHours() * 60 + new Date(data.state.lastSyncAt).getMinutes()) : '–'}</span></div>
@@ -605,7 +625,27 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </div>
         <div className="hw-pair">
           <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(true); setNote('The assistant may read your health data.'); setOverlay(null); }}><HIcon name="check" size={15} />Allow</button>
-          <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(false); setOverlay(null); }}>Not now</button>
+          {/* F17: Not now only closes the card (asked again later); Don't allow is the lasting no */}
+          <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); setOverlay(null); }}>Not now</button>
+          <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); void api?.healthAssistantConsent?.(false).then(() => reload()); setNote('The assistant may not read your health data.'); setOverlay(null); }}>Don't allow</button>
+        </div>
+      </section>
+    );
+  } else if (overlay === 'confirm' && confirmReq) {
+    const answer = (yes: boolean): void => {
+      const req = confirmReq;
+      setOverlay(null); setConfirmReq(null);
+      void api?.healthConfirm?.(req.id, yes).then((r) => { if (yes && r.message) setNote(r.message.split('\n')[0] ?? null); reload(); });
+    };
+    card = (
+      <section className="hw-card" aria-label="The assistant asks">
+        <div className="hw-ctop"><span className="hw-ic hw-ic-plain"><HIcon name="bot" size={15} /></span><h2>The assistant asks to {confirmReq.what}</h2></div>
+        <div className="hw-block">
+          <div className="hw-line"><HIcon name="sliders" /><span>Runs</span><span className="hw-lv hw-lw">Only if you say yes here</span></div>
+        </div>
+        <div className="hw-pair">
+          <button type="button" className="hw-go nodrag" onClick={(e) => { stop(e); answer(true); }}><HIcon name="check" size={15} />Yes, do it</button>
+          <button type="button" className="hw-quiet nodrag" onClick={(e) => { stop(e); answer(false); }}>No</button>
         </div>
       </section>
     );

@@ -57,3 +57,25 @@ if (typeof window !== 'undefined' && window.krnl?.onHealthAssistantConsentReques
     if (listeners.size) { pending = false; listeners.forEach((f) => f()); } else pending = true;
   });
 }
+
+// ── F82: the assistant asked to delete or replace data: the user confirms ──
+export interface ConfirmRequest { id: string; what: string }
+let confirmPending: ConfirmRequest | null = null;
+const confirmListeners = new Set<(r: ConfirmRequest) => void>();
+
+/** The request waiting for the window (once), or null. */
+export function consumeConfirmRequest(): ConfirmRequest | null {
+  const p = confirmPending; confirmPending = null; return p;
+}
+
+export function onConfirmRequest(cb: (r: ConfirmRequest) => void): () => void {
+  confirmListeners.add(cb);
+  return () => { confirmListeners.delete(cb); };
+}
+
+if (typeof window !== 'undefined' && window.krnl?.onHealthConfirmRequested) {
+  window.krnl.onHealthConfirmRequested((req) => {
+    if (!isHealthShown(useBoardStore.getState().board)) setHealthShown(true);
+    if (confirmListeners.size) { confirmPending = null; confirmListeners.forEach((f) => f(req)); } else confirmPending = req;
+  });
+}

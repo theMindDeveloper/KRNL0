@@ -140,11 +140,17 @@ export function installHealthLive(): () => void {
   void api.healthLive('view').then((v) => { if (isView(v)) useLiveHr.setState({ view: v }); }).catch(() => undefined);
   void api.healthLive('samples').then((l) => { if (Array.isArray(l)) useLiveHr.setState({ samples: l.filter(isSample) }); }).catch(() => undefined);
 
-  // the timer's state, now and on every change
-  let running = pomoRunning(useBoardStore.getState().board);
-  api.healthLiveSession?.(running);
+  // F83: a reload (Ctrl+R) while the setup was open leaves nothing open in main
+  void api.healthLive('endTest').catch(() => undefined);
+
+  // the timer's state, now and on every change. F83: nothing is reported until a board is loaded:
+  // a reload during a session would otherwise say "not running" and end the session's chart
+  const first = useBoardStore.getState().board;
+  let running: boolean | null = first ? pomoRunning(first) : null;
+  if (running !== null) api.healthLiveSession?.(running);
   offs.push(useBoardStore.subscribe((state) => {
     try {
+      if (!state.board) return;
       const r = pomoRunning(state.board);
       if (r !== running) { running = r; api.healthLiveSession?.(r); }
     } catch { /* never break the store */ }

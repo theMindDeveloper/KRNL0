@@ -726,7 +726,7 @@ export class SysFacade {
       return windowCmd.healthWindowSet({ boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) }, command.args);
     }
     if (command.kind === 'coach') {
-      return runCoach({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), exec: (argv) => this.run(argv) }, command.sub, command.args);
+      return runCoach({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), exec: (argv) => this.run(argv), ...(this.deps.health?.requestUserConfirm ? { confirmByUser: (argv: readonly string[], what: string) => this.deps.health?.requestUserConfirm?.(argv, what) } : {}) }, command.sub, command.args);
     }
     if (command.kind === 'health') {
       return runHealth({ boardPath: this.deps.boardPath, ...(this.deps.health ? { health: this.deps.health } : {}), ...(this.deps.byAssistant ? { byAssistant: true } : {}) }, command.sub, command.args);
@@ -737,7 +737,7 @@ export class SysFacade {
       switch (command.sub) {
         case 'read':
           if (!isAnalyticsRead(command.read)) return { ok: false, message: `unknown: analytics ${command.read}` };
-          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), ...(this.deps.health ? { requestHealthConsent: () => this.deps.health?.requestAssistantConsent() } : {}) }, command.read, command.args);
+          return runAnalyticsRead({ boardPath: this.deps.boardPath, ...(this.deps.byAssistant ? { byAssistant: true } : {}), ...(this.deps.showGoogleData ? {} : { hideGoogle: true }), ...(this.deps.health ? { requestHealthConsent: () => this.deps.health?.requestAssistantConsent() } : {}) }, command.read, command.args);
         case 'show': {
           const showOpts: Parameters<typeof analyticsShow>[1] = {};
           if (command.view !== undefined) showOpts.view = command.view;

@@ -6,6 +6,7 @@ import { app, ipcMain, safeStorage, shell } from 'electron';
 import { getMainWindow } from '../mainWindow';
 import { statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
+import { isConfirmCommand } from '../../shared/health/port';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData } from './report';
 import { gcloudSetup, gcloudStatus } from './gcloud';
@@ -42,7 +43,11 @@ export { getHealth } from './registry';
 
 let service: HealthService | null = null;
 
-export function initHealth(deps: { boardPath: () => string }): HealthService {
+/** F82: what an assistant asked the user to confirm, by id; each lasts 10 minutes and runs once. */
+const confirms = new Map<string, { argv: string[]; what: string; at: number }>();
+const CONFIRM_MS = 10 * 60_000;
+
+export function initHealth(deps: { boardPath: () => string; runSys?: (argv: string[]) => Promise<{ ok: boolean; message: string }> }): HealthService {
   if (service) return service;
   service = new HealthService({
     boardPath: deps.boardPath,
@@ -64,8 +69,18 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:assistantConsentRequested');
     },
+    // F82: the window asks the user before an assistant's forget, demo, disconnect or coach reset runs
+    askConfirm: (argv, what) => {
+      const w = getMainWindow();
+      if (!w || w.isDestroyed() || !isConfirmCommand(argv)) return;
+      for (const [k, c] of confirms) if (Date.now() - c.at > CONFIRM_MS || c.argv.join(' ') === argv.join(' ')) confirms.delete(k);
+      const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      confirms.set(id, { argv: [...argv], what, at: Date.now() });
+      w.webContents.send('health:confirmRequested', { id, what });
+    },
     onChanged: () => {
       windowCache.clear();
+      liveRef?.refreshSettings();
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:changed');
     },
@@ -76,6 +91,15 @@ export function initHealth(deps: { boardPath: () => string }): HealthService {
   });
   const svc = service;
   ipcMain.handle('health:assistantConsent', (_e, allowed: unknown) => { svc.setAssistantConsent(allowed === true); return true; });
+  // F82: the user's answer to an assistant's request; the command runs as the user's own, once
+  ipcMain.handle('health:confirm', async (_e, id: unknown, yes: unknown) => {
+    const c = typeof id === 'string' ? confirms.get(id) : undefined;
+    if (typeof id === 'string') confirms.delete(id);
+    if (!c || yes !== true) return { ok: true, message: '' };
+    if (Date.now() - c.at > CONFIRM_MS) return { ok: false, message: 'That request is more than 10 minutes old. Ask the assistant again if you still want it.' };
+    if (!deps.runSys || !isConfirmCommand(c.argv)) return { ok: false, message: 'Could not run it.' };
+    return deps.runSys(c.argv);
+  });
   // The Health window (health-biometrics F18-F27). Reads come from the files; actions go through the service.
   // Scoring weeks of minutes is heavy and blocks this process, so a result is
   // kept until new data arrives (onChanged) or five minutes pass (today moves on).
@@ -145,6 +169,9 @@ function deviceOf(v: unknown): LiveDevice | null {
   return typeof o['id'] === 'string' && o['id'] && typeof o['name'] === 'string' ? { id: o['id'].slice(0, 80), name: o['name'].slice(0, 80) } : null;
 }
 
+/** The live controller, so a change to the health files refreshes its cached settings (F83). */
+let liveRef: LiveHr | null = null;
+
 function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (running: boolean) => void): void {
   // Development only: KRNL0_FAKE_HR=1 (or =drop) reads a made-up heart rate instead of Bluetooth.
   const fakeFlag = !app.isPackaged ? process.env['KRNL0_FAKE_HR'] : undefined;
@@ -157,6 +184,7 @@ function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (run
     stored: () => windowCache.clear(),
     log: (m) => console.log(m),
   });
+  liveRef = live;
   const ble = new BleRadio(live, () => getMainWindow()?.webContents ?? null, (m) => console.log(m));
   live.setRadio(fakeFlag ? new FakeRadio(live, { drop: fakeFlag === 'drop' }) : ble);
   live.onFound((list) => send('health:liveFound', list));
@@ -196,6 +224,12 @@ async function pickByName(live: LiveHr, name = 'fitbit'): Promise<HealthResult> 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let found: LiveDevice | null = null;
   for (let i = 0; i < 50 && !found; i++) { await wait(500); found = live.foundDevices().find((d) => d.name.toLowerCase().includes(want)) ?? null; }
+  if (found) await wait(3000); // F83: a second watch with the same name may still appear
+  const same = found ? live.foundDevices().filter((d) => d.name === found!.name) : [];
+  if (same.length > 1) {
+    live.endTest();
+    return { ok: false, message: `${same.length} watches named "${found!.name}" are sharing heart rate nearby, so KRNL0 cannot tell which is yours. Pick it in the Health window: device card → Change watch.` };
+  }
   if (!found) {
     live.endTest();
     const seen = live.foundDevices().map((d) => d.name).join(', ');
@@ -205,7 +239,8 @@ async function pickByName(live: LiveHr, name = 'fitbit'): Promise<HealthResult> 
   for (let i = 0; i < 40; i++) {
     await wait(500);
     const v = live.view();
-    if (v.device?.name === found.name && v.bpm !== null) { live.endTest(); return { ok: true, message: `Picked ${found.name}; it sent a reading. Live heart rate is on: it connects when a session starts.`, data: { ...live.view(), bpm: null, at: null } }; }
+    // F83: the reading must come from the chosen watch after the choice (choose clears the old one)
+    if (v.device?.id === found.id && v.bpm !== null) { live.endTest(); return { ok: true, message: `Picked ${found.name}; it sent a reading. Live heart rate is on: it connects when a session starts.`, data: { ...live.view(), bpm: null, at: null } }; }
   }
   live.endTest();
   return { ok: false, message: `Found ${found.name} but no heart rate came. If Windows asks to pair, allow it, or pair the watch once in Windows Settings → Bluetooth & devices, then try again.` };

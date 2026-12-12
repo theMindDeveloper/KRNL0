@@ -459,6 +459,8 @@ export function installPreviewBridge(): void {
     onHealthLiveSample: sub(liveSubs.sample),
     onHealthLiveFound: sub(liveSubs.found),
     onHealthAssistantConsentRequested: () => () => {},
+    healthConfirm: async () => ({ ok: true, message: '' }),
+    onHealthConfirmRequested: () => () => {},
   };
   window.krnl = bridge as unknown as KrnlBridge;
 }

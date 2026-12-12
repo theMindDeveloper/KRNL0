@@ -154,7 +154,14 @@ export function mergeLiveMinutes(days: ReadonlyMap<string, MinuteDay | null>, mi
     const i = Math.floor((m.start - utcDayStart(date)) / MINUTE_MS);
     if (i < 0 || i >= MINUTES_PER_DAY) continue;
     if (d.hr[i] != null && d.ble?.[i] !== 1) continue; // Google has this minute
-    d.hr[i] = m.mean; d.hrMin[i] = m.min; d.hrMax[i] = m.max; d.hrN[i] = m.n; d.ble![i] = 1;
+    const n0 = d.ble?.[i] === 1 && d.hr[i] != null ? d.hrN[i] ?? 0 : 0;
+    if (n0 > 0) {
+      // F83: the minute already has readings (a pause inside it): they are added, never overwritten
+      const n = n0 + m.n;
+      d.hr[i] = Math.round(((d.hr[i]! * n0 + m.mean * m.n) / n) * 10) / 10;
+      d.hrMin[i] = Math.min(d.hrMin[i] ?? m.min, m.min); d.hrMax[i] = Math.max(d.hrMax[i] ?? m.max, m.max); d.hrN[i] = n;
+    } else { d.hr[i] = m.mean; d.hrMin[i] = m.min; d.hrMax[i] = m.max; d.hrN[i] = m.n; }
+    d.ble![i] = 1;
     out.set(date, d);
   }
   return [...out.values()];

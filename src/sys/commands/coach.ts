@@ -15,12 +15,16 @@ import { envelope } from '../../shared/insight/envelope';
 import { addDaysYMD, isValidYMD, localYMD } from '../../shared/ymd';
 import { dayStartOf } from '../../shared/coach/days';
 
+import { askedUserReply } from '../../shared/health/port';
+import { HealthStore, healthDirOf } from '../../main/health/store';
 export interface CoachCtx {
   boardPath: string;
   now?: () => number;
   byAssistant?: boolean;
   /** Runs another krnl command (for Try it); absent in tests that only read. */
   exec?: (argv: string[]) => Promise<SysResult>;
+  /** F82: the window asks the user to confirm an assistant's coach reset; absent when no window can ask. */
+  confirmByUser?: ((argv: readonly string[], what: string) => void) | undefined;
 }
 
 const has = (args: readonly string[], n: string): boolean => args.includes(`--${n}`);
@@ -47,7 +51,9 @@ function run(ctx: CoachCtx, o: CoachLoadOpts = {}): { out: CoachOutput; coverage
 }
 
 function sources(out: CoachOutput, ctx: CoachCtx): Record<string, string> {
-  return { spans: 'timelog', tasks: 'board+timelog', habits: 'board', events: 'board', coach: 'coach/log.jsonl', health: out.withheld.length ? 'denied' : out.tier === 'watch' ? (ctx.byAssistant ? 'allowed' : 'user') : 'absent' };
+  // F33: a user who was never asked is "not asked", not "denied"
+  const withheld = (): string => (new HealthStore(healthDirOf(ctx.boardPath)).readState().assistant === 'denied' ? 'denied' : 'not asked');
+  return { spans: 'timelog', tasks: 'board+timelog', habits: 'board', events: 'board', coach: 'coach/log.jsonl', health: out.withheld.length ? withheld() : out.tier === 'watch' ? (ctx.byAssistant ? 'allowed' : 'user') : 'absent' };
 }
 
 function reply(ctx: CoachCtx, command: string, json: boolean, out: CoachOutput, data: unknown, text: string, more: string[] = []): SysResult {
@@ -221,6 +227,12 @@ export async function runCoach(ctx: CoachCtx, sub: string | undefined, args: rea
       return { ok: true, message: sub === 'on' ? 'The coach is on.' : 'The coach is off. It keeps learning quietly.' };
     }
     case 'reset': {
+      // F82: an assistant never resets the coach itself: the window asks the user
+      if (ctx.byAssistant) {
+        const what = 'reset the coach (it forgets what it offered, your answers and its checks)';
+        ctx.confirmByUser?.(['coach', 'reset', '--yes'], what);
+        return askedUserReply(what, !!ctx.confirmByUser);
+      }
       if (!has(args, 'yes')) return { ok: false, message: 'This forgets what the coach offered, your answers and its checks (your own data stays). Run `krnl coach reset --yes`.' };
       write([{ type: 'reset' }]);
       return { ok: true, message: 'The coach starts fresh.' };

@@ -146,8 +146,9 @@ export function loadCoachInput(boardPath: string, opts: CoachLoadOpts = {}): Loa
     'days with work (120)': new Set(spans.filter((s) => s.kind === 'work').map((s) => localYMD(new Date(s.start)))).size,
     'planned and finished tasks': tasksDone.length,
     habits: habits.length,
-    'nights with sleep': nights ? nights.length : 'no watch',
-    'scored sessions': effort ? effort.length : 'none',
+    // F33 (F82): before the user allows it, an assistant does not even learn how much health data there is
+    'nights with sleep': health === 'withheld' ? 'not shared' : nights ? nights.length : 'no watch',
+    'scored sessions': health === 'withheld' ? 'not shared' : effort ? effort.length : 'none',
   };
   return { input, store, coverage };
 }

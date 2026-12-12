@@ -190,3 +190,18 @@ describe('F81 the coach\'s log keeps every action', () => {
     expect(readFileSync(join(dir, 'log.jsonl'), 'utf8').trim().split('\n')).toHaveLength(3);
   });
 });
+
+describe('F17 "Not now" asks again later, not on every call', () => {
+  it('the window is asked at most once every 30 minutes', async () => {
+    const { HealthService, CONSENT_AGAIN_MS } = await import('../../../src/main/health/service');
+    const b = makeBoard();
+    let now = Date.parse('2026-12-12T09:00:00Z');
+    let asked = 0;
+    const svc = new HealthService({ boardPath: () => b.bp, userDataDir: b.userData, secrets: { available: () => true, seal: (s) => s, open: (s) => s }, openBrowser: async () => undefined, now: () => now, askConsent: () => { asked++; } });
+    for (let i = 0; i < 7; i++) svc.requestAssistantConsent();
+    expect(asked).toBe(1);
+    now += CONSENT_AGAIN_MS + 1000;
+    svc.requestAssistantConsent();
+    expect(asked).toBe(2);
+  });
+});

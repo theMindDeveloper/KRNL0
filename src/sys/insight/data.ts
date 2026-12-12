@@ -31,6 +31,12 @@ export interface InsightCtx {
   byAssistant?: boolean;
   /** Shows the user the health-sharing question in the window (health-biometrics F17). */
   requestHealthConsent?: () => void;
+  /**
+   * Decision 73 (F82): this run is not the window's own (an assistant's
+   * terminal): events of Google-linked calendars are left out of `linked`,
+   * titles, times and counts alike. ICS and CalDAV calendars stay.
+   */
+  hideGoogle?: boolean;
 }
 
 export interface Completion { taskId: string; text: string; plannedMin: number; completedAt: string; tag?: string }
@@ -127,7 +133,7 @@ export function loadInsight(ctx: InsightCtx, range: ReadRange, opts: { linked?: 
   const todoItems = (todoState?.items ?? []).filter((i) => isObj(i));
   const tagOf = makeTagResolver(nodes, completions);
 
-  const events = eventsIn(range, routines, opts.linked ? board : null);
+  const events = eventsIn(range, routines, opts.linked ? board : null, ctx.hideGoogle === true);
   const spans = spanRows(fold, range, nodes, tagOf, events);
   return { range, now, today, board, nodes, fold, completions, habits, routines, todoItems, tagOf, spans, events, emptyLogDays };
 }
@@ -168,7 +174,7 @@ export function completionsOf(board: Loose): Completion[] {
 }
 
 /** Routine / one-time events (and linked calendars when given a board) per day of `range`. */
-function eventsIn(range: ReadRange, routines: readonly Habit[], linkedBoard: Loose | null): EventOcc[] {
+function eventsIn(range: ReadRange, routines: readonly Habit[], linkedBoard: Loose | null, hideGoogle = false): EventOcc[] {
   const out: EventOcc[] = [];
   for (const d of datesOf(range)) {
     const base = dayStartMs(d);
@@ -181,7 +187,7 @@ function eventsIn(range: ReadRange, routines: readonly Habit[], linkedBoard: Loo
   }
   if (linkedBoard) {
     for (const l of linksOf(linkedBoard)) {
-      if (!l.on) continue;
+      if (!l.on || (hideGoogle && l.kind === 'google')) continue;
       for (const e of l.events) {
         const allDay = e.allDay === true || e.start.length <= 10;
         const s = Date.parse(allDay ? `${e.start.slice(0, 10)}T00:00:00` : e.start);

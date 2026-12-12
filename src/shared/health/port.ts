@@ -28,6 +28,12 @@ export interface HealthPort {
   disconnect(): Promise<HealthResult>;
   /** F17 — the assistant asked for health data and the user has not answered yet: the window asks once. */
   requestAssistantConsent(): void;
+  /**
+   * F82 — the assistant ran a command that deletes or replaces the user's data
+   * (forget, demo, disconnect, coach reset): the window asks the user, and the
+   * app runs it only on their yes. Absent when no window can ask.
+   */
+  requestUserConfirm?: ((argv: readonly string[], what: string) => void) | undefined;
   /** F14 — one day of every type, raw shapes. */
   probe(date?: string): Promise<HealthResult>;
   /** F68 — live heart rate over Bluetooth: status (with the newest bpm), on, off, or pick a watch whose name holds `arg`. */
@@ -35,3 +41,17 @@ export interface HealthPort {
 }
 
 export type LiveOp = 'status' | 'on' | 'off' | 'pick';
+
+/**
+ * F82 — the commands an assistant may only ask for: the window shows a card and
+ * the app runs the command on the user's yes. Never run silently for an assistant.
+ */
+export const CONFIRM_COMMANDS: ReadonlyArray<readonly [string, string]> = [['health', 'forget'], ['health', 'demo'], ['health', 'disconnect'], ['coach', 'reset']];
+export const isConfirmCommand = (argv: readonly string[]): boolean => CONFIRM_COMMANDS.some(([a, b]) => argv[0] === a && argv[1] === b);
+
+/** F82 — the reply an assistant gets: it asked, nothing happened yet. */
+export function askedUserReply(what: string, canAsk: boolean): { ok: false; message: string; data: { exitCode: 3; asked: boolean } } {
+  return canAsk
+    ? { ok: false, message: `Asked the user in KRNL0 to confirm: ${what}. Nothing has changed yet; it runs only if they say yes there. Tell them to look at the Health window.`, data: { exitCode: 3, asked: true } }
+    : { ok: false, message: `Only the user can do this (${what}): KRNL0 is not running to ask them. Ask them to type the command themselves.`, data: { exitCode: 3, asked: false } };
+}

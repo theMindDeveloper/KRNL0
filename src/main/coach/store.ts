@@ -2,7 +2,7 @@
 // append-only. Parked boards keep theirs in `boards/<id>/coach/` (Decision 49).
 // Each worktree has its own board dir (KRNL0_BOARD_DIR), so its own log.
 
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { makeCoachEvent, parseCoachLog, serializeCoachEvent, type CoachLogEvent, type CoachLogPayload } from '../../shared/coach';
 
@@ -55,5 +55,34 @@ export function allCoachStores(boardPath: string): CoachStore[] {
 
 /** `krnl health forget` reaches the coach too (F28): health-fed words and numbers are dropped from then on. */
 export function forgetHealthInCoach(boardPath: string, at: number = Date.now()): void {
-  for (const s of allCoachStores(boardPath)) if (existsSync(s.dir)) s.append([{ type: 'healthForgotten' }], at);
+  for (const s of allCoachStores(boardPath)) {
+    if (!existsSync(s.dir)) continue;
+    blankHealthText(logPathOf(s.dir));
+    s.append([{ type: 'healthForgotten' }], at);
+  }
+}
+
+/**
+ * F82: forget leaves no health numbers in the coach's log: a health-based
+ * headline (`shown.text`) is blanked and a health-based verdict keeps only
+ * its result. Rewritten whole through a temp file, so a crash leaves either
+ * the old log or the new one.
+ */
+function blankHealthText(path: string): void {
+  if (!existsSync(path)) return;
+  const lines = readFileSync(path, 'utf8').split('\n');
+  let changed = false;
+  const out = lines.map((line) => {
+    if (!line.trim()) return line;
+    let o: Record<string, unknown>;
+    try { o = JSON.parse(line) as Record<string, unknown>; } catch { return line; }
+    if (o['usesHealth'] !== true) return line;
+    if (o['type'] === 'shown' && o['text'] !== '') { changed = true; return JSON.stringify({ ...o, text: '' }); }
+    if (o['type'] === 'verdict') { changed = true; return JSON.stringify({ ...o, words: 'Based on health data that was deleted.', effect: 0, interval: [0, 0] }); }
+    return line;
+  });
+  if (!changed) return;
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, out.join('\n'), 'utf8');
+  renameSync(tmp, path);
 }

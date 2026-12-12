@@ -868,3 +868,25 @@
 
 /* the smallest ring (38 px, short windows): the figure alone inside, its unit beside the ring */
 @container hw (max-height: 360px) { .hw-tot-lb > span { display: none; } .hw-tot-out { display: inline; } .hw-tot-lb b { font-size: 28cqw; } }
+
+/* F83: the live line's switch and "Change watch" sit together and wrap under the label when narrow */
+.hw-lhr-acts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; max-width: 100%; }
+/* F83: at the narrowest the setup's foot keeps every button inside the window: "Open this page" becomes its icon */
+.hw-root .hw-foot { min-width: 0; }
+.hw-root .hw-foot > .kw-action { min-width: 0; flex-shrink: 1; }
+@container hw (max-width: 330px) {
+  .hw-foot .hw-tlo { display: none; }
+  .hw-root .hw-foot > .kw-action:not(.kw-action--primary) { flex: 0 0 auto; padding: 0 11px; }
+  .hw-root .hw-foot > .kw-action--primary { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
+  /* the words say where it goes; the trailing arrow waits for a wider window */
+  .hw-root .hw-foot .hw-arrow { display: none; }
+}
+@container hw (max-width: 330px) { .hw-lhr-acts .hw-tlw { display: none; } .hw-lhr-acts .hw-lhr-setup { padding: 0 10px; } }
+/* F83: a narrow, short Coach view scrolls as one page: the list keeps its height (every item readable)
+   instead of a 69 px window under the cards and today's idea */
+@container hw (max-width: 360px) and (max-height: 520px) {
+  .hw-root .hw-v-coach { overflow-y: auto; grid-template-rows: auto auto auto; align-content: start; scrollbar-width: thin; }
+  .hw-root .hw-v-coach > * { min-height: max-content; }
+  .hw-root .hw-v-coach .hw-cpan { display: block; height: auto; }
+  .hw-root .hw-v-coach .hw-clist { overflow: visible; min-height: max-content; }
+}

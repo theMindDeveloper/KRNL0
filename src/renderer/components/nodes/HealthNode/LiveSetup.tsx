@@ -26,6 +26,7 @@ export function LiveSetup({ step, set, onNote, baseline }: { step: number; set: 
   const found = useLiveHr((s) => s.found);
   const status = useLiveHr((s) => s.view.status);
   const picked = useLiveHr((s) => s.view.device?.name ?? null);
+  const pickedId = useLiveHr((s) => s.view.device?.id ?? null);
   const bpm = useLiveHr((s) => s.view.bpm);
   const fake = useLiveHr((s) => s.view.fake);
   const pulse = useLivePulse(baseline);
@@ -49,8 +50,9 @@ export function LiveSetup({ step, set, onNote, baseline }: { step: number; set: 
 
   // the first reading from the chosen watch moves on by itself
   useEffect(() => {
-    if (step === 2 && chosen && picked === chosen.name && bpm !== null && status === 'live') set(3);
-  }, [step, chosen, picked, bpm, status, set]);
+    // F83: the chosen watch itself (its id: another may share the name) sent a reading after the choice
+    if (step === 2 && chosen && pickedId === chosen.id && bpm !== null && status === 'live') set(3);
+  }, [step, chosen, pickedId, bpm, status, set]);
 
   // a chosen watch that sends nothing in 20 s: say what to try
   const [noData, setNoData] = useState(false);
@@ -85,7 +87,7 @@ export function LiveSetup({ step, set, onNote, baseline }: { step: number; set: 
     foot = (
       <div className="kw-foot hw-foot">
         <button type="button" className="kw-action nodrag" onClick={(e) => { stop(e); close(); }} onMouseDown={stop}>Cancel</button>
-        <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); set(2); }} onMouseDown={stop}>Next<HIcon name="right" size={14} /></button>
+        <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); set(2); }} onMouseDown={stop}>Next<HIcon name="right" size={14} className="hw-arrow" /></button>
       </div>
     );
   } else if (step === 2) {
@@ -114,8 +116,8 @@ export function LiveSetup({ step, set, onNote, baseline }: { step: number; set: 
     foot = (
       <div className="kw-foot hw-foot">
         <button type="button" className="kw-action nodrag" aria-label="Back" onClick={(e) => { stop(e); set(1); }} onMouseDown={stop}><HIcon name="left" size={14} /><span className="hw-tl">Back</span></button>
-        <button type="button" className={`kw-action nodrag${found.length === 1 && !chosen ? '' : ' kw-action--primary'}`} onClick={(e) => { stop(e); again(); }} onMouseDown={stop}><HIcon name="sync" size={14} />Look again</button>
-        {found.length === 1 && !chosen && <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); choose(found[0]!); }} onMouseDown={stop}>Use this watch<HIcon name="right" size={14} /></button>}
+        <button type="button" className={`kw-action nodrag${found.length === 1 && !chosen ? '' : ' kw-action--primary'}`} aria-label="Look again" title="Look again" onClick={(e) => { stop(e); again(); }} onMouseDown={stop}><HIcon name="sync" size={14} /><span className={found.length === 1 && !chosen ? 'hw-tlo' : undefined}>Look again</span></button>
+        {found.length === 1 && !chosen && <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); choose(found[0]!); }} onMouseDown={stop}>Use this watch<HIcon name="right" size={14} className="hw-arrow" /></button>}
       </div>
     );
   } else {

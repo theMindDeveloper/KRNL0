@@ -167,11 +167,10 @@ export class HealthStore {
 
   /** F15 — delete everything stored (not the sign-in). */
   forget(): void {
-    rmSync(this.minutesDir(), { recursive: true, force: true });
-    rmSync(join(this.dir, 'daily.json'), { force: true });
-    rmSync(bakOf(join(this.dir, 'daily.json')), { force: true });
-    rmSync(join(this.dir, 'demo-spans.json'), { force: true });
     const st = this.readState();
+    // F82: every file but the state goes: minutes, nights, demo spans, the coach's summaries
+    // (F31), backups and files moved aside as unreadable (F73); the state is written anew
+    if (existsSync(this.dir)) for (const f of readdirSync(this.dir)) if (f !== 'state.json') rmSync(join(this.dir, f), { recursive: true, force: true });
     this.writeState({ v: 1, connected: st.connected, forgetGen: (st.forgetGen ?? 0) + 1, ...(st.assistant ? { assistant: st.assistant } : {}), ...(st.assistantAt ? { assistantAt: st.assistantAt } : {}), ...(st.mode ? { mode: st.mode } : {}), ...(st.account ? { account: st.account } : {}), ...(st.scopes ? { scopes: st.scopes } : {}), ...(st.devices ? { devices: st.devices } : {}), ...(st.live ? { live: st.live } : {}) });
   }
 }

@@ -123,7 +123,7 @@ export function SetupWizard({ state, set, onNote }: WizardProps): JSX.Element {
     foot = (
       <div className="kw-foot hw-foot">
         <button type="button" className="kw-action nodrag" onClick={(e) => { stop(e); set(null); }} onMouseDown={stop}>Cancel</button>
-        <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); go(1); }} onMouseDown={stop}>Start<HIcon name="right" size={14} /></button>
+        <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); go(1); }} onMouseDown={stop}>Start<HIcon name="right" size={14} className="hw-arrow" /></button>
       </div>
     );
   } else if (s) {
@@ -149,10 +149,10 @@ export function SetupWizard({ state, set, onNote }: WizardProps): JSX.Element {
     foot = (
       <div className="kw-foot hw-foot">
         <button type="button" className="kw-action nodrag" aria-label="Back" onClick={(e) => { stop(e); go(step - 1); }} onMouseDown={stop}><HIcon name="left" size={14} /><span className="hw-tl">Back</span></button>
-        {s.links.length === 1 && <button type="button" className="kw-action nodrag" onClick={(e) => { stop(e); open(s.links[0]!.url); }} onMouseDown={stop}><HIcon name="link" size={14} />Open this page</button>}
+        {s.links.length === 1 && <button type="button" className="kw-action nodrag" aria-label="Open this page" title="Open this page" onClick={(e) => { stop(e); open(s.links[0]!.url); }} onMouseDown={stop}><HIcon name="link" size={14} /><span className="hw-tlo">Open this page</span></button>}
         {watching
           ? <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); void api?.healthFindClient?.().then((r) => (r.ok ? go(CONNECT_STEP) : setErr('No key in Downloads yet. Download it in step 5 (Download JSON), then come back.'))); }} onMouseDown={stop}>Find it now</button>
-          : <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); go(step + 1); }} onMouseDown={stop}>Next<HIcon name="right" size={14} /></button>}
+          : <button type="button" className="kw-action kw-action--primary nodrag" onClick={(e) => { stop(e); go(step + 1); }} onMouseDown={stop}>Next<HIcon name="right" size={14} className="hw-arrow" /></button>}
       </div>
     );
     if (err) body = <>{body}<p className="hw-setup-err hw-setup-err-float" role="alert">{err}</p></>;

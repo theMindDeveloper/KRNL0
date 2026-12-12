@@ -6,7 +6,7 @@ import { existsSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { dirname, isAbsolute, join, resolve } from 'path';
 import { homedir } from 'os';
 import type { SysResult } from '../SysFacade';
-import type { HealthPort } from '../../shared/health/port';
+import { askedUserReply, type HealthPort } from '../../shared/health/port';
 import { HealthStore, healthDirOf } from '../../main/health/store';
 import { forgetHealthInCoach } from '../../main/coach/store';
 import { coachSlot, slotLines } from '../../main/coach/slot';
@@ -25,7 +25,7 @@ import { meaningOf } from '../../shared/health/meaning';
 import { briefText, dayText, DISCLAIMER, localTime, readinessLine, sessionDetailText, sessionLine, statusLines } from '../../shared/health/digest';
 import { utcDateOf } from '../../shared/health/minutes';
 import { makeDemo } from '../../shared/health/synthetic';
-import { DAY_MS, MINUTE_MS, type WorkSpan } from '../../shared/health/types';
+import { DAY_MS, MINUTE_MS, type HealthState, type WorkSpan } from '../../shared/health/types';
 import { setupGuideText } from '../../shared/health/setupSteps';
 import { pulseOf } from '../../shared/health/pulse';
 import { liveStatusLine, OFF_VIEW, type LiveView } from '../../shared/health/liveHr';
@@ -171,15 +171,18 @@ const FRESH_READS = new Set(['now', 'hr', 'day', 'brief', 'status']);
 async function freshen(ctx: HealthCtx, args: readonly string[]): Promise<string | null> {
   const store = new HealthStore(healthDirOf(ctx.boardPath));
   const before = store.readState();
-  if (before.demo || !before.connected) return null;
   const now = ctx.now?.() ?? Date.now();
   const at = (st: typeof before): number | null => (st.lastSyncAt ? Date.parse(st.lastSyncAt) : null);
   const ago = (t: number | null): string => {
     if (t === null) return 'never synced';
     const m = Math.max(0, Math.round(((ctx.now?.() ?? Date.now()) - t) / 60_000));
-    return `synced ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`} (${localTime(new Date(t).toISOString())})`;
+    const d = Math.floor(m / 1440);
+    return `synced ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : d >= 2 ? `${d} days ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`} (${localTime(new Date(t).toISOString())})`;
   };
   const last = at(before);
+  // F58: the age is always said: demo data says it is made up, stored data without a connection how old it is
+  if (before.demo) return 'DEMO DATA: made-up numbers, not the user\'s (krnl health demo; krnl health forget --yes removes it).';
+  if (!before.connected) return last === null ? (store.listDays().length ? 'Not connected to Google Health: this is stored data of unknown age.' : null) : `Not connected to Google Health: this is the stored data, ${ago(last)}.`;
   const stale = last === null || now - last > FRESH_READ_MS;
   if (has(args, 'no-sync') || (!stale && !has(args, 'fresh'))) return `Data ${ago(last)}.`;
   if (!ctx.health) return `KRNL0 is not running, so this is the stored data, ${ago(last)}.`;
@@ -203,14 +206,82 @@ function withAge(r: SysResult, line: string | null): SysResult {
   return { ...r, message: `${r.message}\n${line}` };
 }
 
+/** F82: what the confirm card says each of these does. */
+const CONFIRM_WHAT: Record<string, string> = {
+  forget: 'delete your stored health data (heart rate, sleep and the coach\'s health notes)',
+  demo: 'replace your health data with made-up demo data',
+  disconnect: 'disconnect Google Health',
+};
+
 export async function runHealth(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
+  // F82: an assistant never deletes or replaces the user's data itself: the window asks them
+  if (ctx.byAssistant && sub && CONFIRM_WHAT[sub]) {
+    const ask = ctx.health?.requestUserConfirm;
+    const argv = ['health', sub, ...args.filter((a) => a !== '--json')];
+    if (sub !== 'disconnect' && !argv.includes('--yes')) argv.push('--yes');
+    if (ask) ask(argv, CONFIRM_WHAT[sub]!);
+    return askedUserReply(CONFIRM_WHAT[sub]!, !!ask);
+  }
   const gate = assistantGate(ctx, sub, args);
   if (gate) return gate;
+  if (!ctx.byAssistant) return runHealthPlain(ctx, sub, args);
+  // F82: for an assistant, the account, ids and sync error text are left out of every answer,
+  // and `status` (open to it before any consent) never starts a sync
+  const st = new HealthStore(healthDirOf(ctx.boardPath)).readState();
+  const a = sub === 'status' && !args.includes('--no-sync') ? [...args, '--no-sync'] : args;
+  return redactForAssistant(await runHealthPlain(ctx, sub, a), st);
+}
+
+async function runHealthPlain(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
   if (sub && FRESH_READS.has(sub)) {
     const age = await freshen(ctx, args);
-    return withAge(await runHealthInner(ctx, sub, args), age);
+    const r = withAge(await runHealthInner(ctx, sub, args), age);
+    // F20: the brief with its age line still fits its 60 lines and 4 KB (the age line stays, last)
+    if (sub === 'brief' && r.ok && r.message !== undefined && !r.message.startsWith('{')) return { ...r, message: fitBrief(r.message) };
+    return r;
   }
   return runHealthInner(ctx, sub, args);
+}
+
+const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const HIDDEN_KEYS = new Set(['account', 'dataAccount', 'healthUserId', 'lastSyncError', 'clients']);
+
+/**
+ * F82: what an assistant may not see of the user's Google account: the email
+ * (anywhere, an error text included), the Google user id, device ids and the
+ * text of a sync error (it can hold the email). Keys are dropped from JSON;
+ * text has them replaced.
+ */
+export function redactForAssistant(r: SysResult, st: HealthState): SysResult {
+  const ids = [st.healthUserId, ...(st.devices ?? []).map((d) => d.id)].filter((x): x is string => !!x).sort((x, y) => y.length - x.length);
+  const err = st.lastSyncError;
+  const text = (s: string): string => {
+    let o = err ? s.split(err).join('details hidden from the assistant') : s;
+    for (const id of ids) o = o.split(id).join(id === st.healthUserId ? '(hidden)' : 'a paired device');
+    return o.replace(EMAIL_RE, 'your Google account');
+  };
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'string') return text(v);
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (HIDDEN_KEYS.has(k)) { if (k === 'lastSyncError' && x) out['lastSyncFailed'] = true; continue; }
+        if (k === 'id' && typeof x === 'string' && ids.includes(x)) continue;
+        out[k] = walk(x);
+      }
+      return out;
+    }
+    return v;
+  };
+  const out: SysResult = { ok: r.ok };
+  if (r.message !== undefined) {
+    let m = r.message;
+    if (m.startsWith('{')) { try { m = JSON.stringify(walk(JSON.parse(m))); } catch { m = text(m); } } else m = text(m);
+    out.message = m;
+  }
+  if (r.data !== undefined) out.data = walk(r.data);
+  return out;
 }
 
 async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: readonly string[]): Promise<SysResult> {
@@ -240,7 +311,7 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       const stored = store.listDays();
       const clients = ctx.health?.clients();
       const data = { ...st, storedDays: stored.length, firstDay: stored[0] ?? null, lastDay: stored[stored.length - 1] ?? null, clients: clients ?? null, appOpen: !!ctx.health };
-      if (json) return { ok: true, message: JSON.stringify(data), data };
+      if (json) return envOut(ctx, 'status', args, null, data, st.demo === true, [], ['krnl health brief']);
       const lines = statusLines(st, stored.length);
       if (clients) lines.push(`  can connect with: ${[clients.shared ? 'KRNL0 shared app' : null, clients.own ? 'your own Google project' : null].filter(Boolean).join(', ') || 'nothing yet (krnl health setup)'}`);
       return { ok: true, message: lines.join('\n'), data };
@@ -383,6 +454,7 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       const date = positional(args)[0] ?? flag(args, 'date') ?? today(ctx);
       const d = resolveDay(date, today(ctx));
       if (!d) return { ok: false, message: 'health day [YYYY-MM-DD|today|yesterday|mon..sun]' };
+      if (d > today(ctx)) return { ok: false, message: `${d} has not happened yet: health day reads today or earlier.` };
       const { report, store, spans } = load(ctx, d, d);
       const day = report.days[0]!;
       const a = localStart(d);
@@ -449,6 +521,7 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       };
       const from = hm(flag(args, 'from'), 0), to = hm(flag(args, 'to'), 1440);
       if (!d || from === null || to === null || to <= from) return { ok: false, message: 'health hr [YYYY-MM-DD|today|yesterday] [--from HH:MM] [--to HH:MM] [--json]' };
+      if (d > today(ctx)) return { ok: false, message: `${d} has not happened yet: health hr reads today or earlier.` };
       const { report, store, spans } = load(ctx, d, d);
       const a = localStart(d);
       const p = prepare({ days: store.readDays(utcDateOf(a - DAY_MS), utcDateOf(a + 2 * DAY_MS)), daily: store.readDaily(), spans }, a, a + DAY_MS);
@@ -558,11 +631,13 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
         const l = new HealthStore(healthDirOf(ctx.boardPath)).readState().live;
         const v: LiveView = { ...OFF_VIEW, on: !!l?.on, device: l?.device ?? null };
         const line = `${liveStatusLine(v, ctx.now?.() ?? Date.now())}\nKRNL0 is not running, so nothing is read now.`;
-        return { ok: true, message: json ? JSON.stringify({ ...v, appOpen: false }) : line, data: { ...v, appOpen: false } };
+        if (json) return envOut(ctx, 'live', args, null, { ...v, appOpen: false }, false, ['KRNL0 is not running, so nothing is read now.'], []);
+        return { ok: true, message: line, data: { ...v, appOpen: false } };
       }
       const r = await ctx.health.live(op, rest.length ? rest.join(' ') : undefined);
       if (!r.ok) return { ok: false, message: r.message };
-      return { ok: true, message: json ? JSON.stringify({ ...(r.data as object), appOpen: true }) : r.message, data: r.data };
+      if (json) return envOut(ctx, 'live', args, null, { ...(r.data as object), appOpen: true }, false, [], []);
+      return { ok: true, message: r.message, data: r.data };
     }
 
     default:
@@ -578,6 +653,7 @@ export const HELP = [
   '  sync [--days N]                      read new data now (it also runs every 15 minutes, every 5 in a session)',
   '  disconnect                           sign out (stored data stays)',
   '  brief [range] [--json]               everything in one page: start here (assistants too); range = --range N | --from D --to D (default 30 days)',
+  '  (status, brief, day, now, hr: sync first when the data is over 10 minutes old; --fresh always, --no-sync never)',
   '  days [range] [--json]                one row per day: readiness, sleep, resting HR, HRV, focus, load',
   '  sessions [range] [--tag t]           each study session: load, bpm over calm, drift (default 7 days)',
   '  session <id> [--json]                one session, every 5 minutes',
