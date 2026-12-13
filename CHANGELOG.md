@@ -5,7 +5,17 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.21.0] — unreleased
+## [0.21.1] — unreleased
+
+### Fixed
+- Web version: draws the 2026 themes and My layout (the web entry loads the same style sheets as the desktop app).
+- Live heart rate: a stuck Bluetooth connect is retried in a fresh hidden radio window, no restart needed.
+- Clock: the red second hand no longer flashes at 12 when zooming or opening a board.
+- Analytics: cards no longer redraw while the canvas pans.
+- AI tools: the Google privacy filter no longer hides the person's own sessions, to-dos and tags when a Google event has a similar name; KRNL0's own fields (tags, kinds, ids, dates) never hide a record.
+- `krnl analytics`: habit lines count due days done; focus says how many timer sessions finished.
+
+## [0.21.0] — 2026-12-13
 
 ### Added
 - Health (Decisions 74, 76): Google Health (Fitbit Air and other Fitbits) read into minutes and scored against your own calm; views Now, Today, Patterns and Coach; live heart rate over Bluetooth; guided setup with your own Google project; `krnl health …`.
