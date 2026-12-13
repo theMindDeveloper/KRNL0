@@ -5,7 +5,7 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.21.2] — unreleased
+## [0.21.2] — 2026-12-13
 
 ### Fixed
 - Canvas zoom: GPU-scaled while zooming with a sharp redraw every 180 ms and on settle; windows snap in the zoom step itself (no late 1-2 px shift); Electron 45.
