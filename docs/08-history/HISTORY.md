@@ -4766,3 +4766,15 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 **PRs/Commits:** #346, #347; tag `v0.21.0`; KRNL0 server 0.4.0 (krnl0-server #41, #44, #45)
 **Files changed:** `docs/08-history/HISTORY.md`
 **Summary:** KRNL0 0.21.0 published on GitHub (Windows installer with `latest.yml`, Mac arm64 `.dmg`, web app). The first tag build failed one source-text test on CI line endings (#347 fixed the test; the tag was moved before anything was published). KRNL0 server 0.4.0 (web app 0.21.0, Health sync S16/S17, data safety S15) published, signature verified, `:latest` on its digest. Still open: krnl0.com overhaul (its own session, waits for the owner), the public KRNL0 skill repository, Microsoft Store package.
+
+## [2026-12-13] — 0.21.1 fixes: web themes, Clock second hand, Bluetooth that never stays stuck, Analytics cards on pan
+
+**Type:** Bug Fix
+**PRs/Commits:** `fix/0.21.1`
+**Files changed:** `src/web/main.tsx`, `tests/unit/web/webStyles.test.ts`; `ClockNode/SecondHand.tsx`, `tests/unit/renderer/clockSeconds.test.tsx`; `src/main/health/{bleRadio,liveHr,radioWindow,index}.ts`, `src/main/radioPreload.ts`, `src/main/index.ts`, `src/renderer/{radio.html,radio/page.ts,radio/webBluetoothRadio.ts}`, `src/renderer/store/healthLive.ts`, `electron.vite.config.ts`, `tests/unit/main/health.{liveHr,liveRecover,radioWindow}.test.ts`; `AnalyticsNode/kit.tsx`, `tests/unit/renderer/analyticsZoomSharp.test.tsx`
+**Summary:**
+- Web app: its entry never imported `themes-2026.css` and `arrange.css`, so Tonal and the other 2026 themes were named but not drawn in the browser. A guard test keeps the web entry's style sheets equal to the desktop's.
+- Clock: a new second hand (Sweep is re-created after every zoom) rested at 0deg, 12 o'clock, until its animation applied; both hands now carry their angle from the first paint.
+- Live heart rate: every failed, cancelled or reloaded attempt now ends cleanly (attempt numbers, one pending connect per watch, immediate failure reports, no stale chooser). A hung GATT connect inside Chromium cannot be cancelled from the page, which only an app restart cleared; Web Bluetooth now runs in a hidden radio window that is recreated after a stuck connect or 3 failures (at most once per 30 s) and closed when idle. One log line per failure reason.
+- Analytics: the stat cards re-rendered at the start and end of every pan and drag (they watched `class` on `<html>`). The zoom blur itself is not proven fixed: layer measurements in headless Chromium show inner Analytics layers (Overlap) that a scroll-box change did not remove; that change was reverted.
+- Typecheck clean; full suite 441 files passed, 3 skipped.

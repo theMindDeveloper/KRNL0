@@ -15,6 +15,11 @@ import '../renderer/styles/tokens.css';
 import '../renderer/styles/reactflow-theme.css';
 import '../renderer/styles/chassis.css';
 import '../renderer/styles/window-frame.css';
+// The desktop's order (src/renderer/index.tsx): My layout's arranging and the 2026 themes
+// (Tonal, Night sky, Studio, Ink) before launch. Missing here, a theme chosen in the web
+// app was named but never drawn.
+import '../renderer/styles/arrange.css';
+import '../renderer/styles/themes-2026.css';
 import '../renderer/styles/launch.css';
 import './fonts';
 import './web.css';

@@ -362,7 +362,12 @@ app.whenReady().then(async () => {
   // Decision 64: calendar links of the open board, checked every 15 minutes.
   initCalendars({ boardPath: () => BOARD_PATH, boardDir: getBoardDir, notifyBoardChanged });
   // Decision 76: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
-  initHealth({ boardPath: () => BOARD_PATH, runSys });
+  initHealth({
+    boardPath: () => BOARD_PATH,
+    runSys,
+    // live heart rate's hidden Bluetooth window: served like the app (a file:// page cannot use Web Bluetooth)
+    radioWindow: { url: () => rendererUrl().replace(/(index\.html)?(\?.*)?$/, 'radio.html'), preload: join(__dirname, '../preload/radio.js') },
+  });
   // Decision 75: the study coach for the Health window (the CLI is `krnl coach`).
   initCoach({ boardPath: () => BOARD_PATH, runSys, liveEffort: () => liveEffortNow() });
 

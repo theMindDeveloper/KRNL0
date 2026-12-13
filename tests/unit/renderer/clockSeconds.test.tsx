@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { act, render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { secondHandAngle, SweepSecondHand, TickingSecondHand } from '../../../src/renderer/components/nodes/ClockNode/SecondHand';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
 import { SysFacade } from '../../../src/sys/SysFacade';
@@ -60,6 +61,27 @@ describe('Sweep turns the hand on the GPU, not every frame', () => {
     expect(frames).toHaveLength(0);
     vi.advanceTimersByTime(1005);
     expect(g.getAttribute('transform')).toBe('rotate(96 120 120)');
+  });
+});
+
+// Owner, 2026-12-13: while zooming, the red second hand flashed at 12 o'clock.
+// A hand that was just made (Sweep makes a new one after every zoom) must carry
+// its angle in the markup itself, before any effect or animation runs.
+describe('a new second hand is never drawn at 12 first', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-08T10:00:15.000')); });
+  afterEach(() => { vi.useRealTimers(); useBoardStore.setState({ board: null }); });
+
+  it('Tick: the first markup already holds the rotation (no effect has run)', () => {
+    useBoardStore.setState({ board: seedBoard() as unknown as Board });
+    const html = renderToStaticMarkup(<svg><TickingSecondHand cx={120} cy={120} /></svg>);
+    expect(html).toContain('transform="rotate(90 120 120)"');
+  });
+
+  it('Sweep: the overlay holds its angle in --m-turn, not only in the animation', () => {
+    useBoardStore.setState({ board: { ...(seedBoard() as unknown as Board), clockSeconds: 'sweep' } });
+    const { container } = render(<SweepSecondHand viewBox="0 0 240 240" cx={120} cy={120} />);
+    const sweep = container.querySelector<SVGSVGElement>('[data-testid=clock-second-sweep]')!;
+    expect(sweep.style.getPropertyValue('--m-turn')).toBe('90.00deg');
   });
 });
 
