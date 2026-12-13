@@ -4752,3 +4752,10 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 **PRs/Commits:** `feat/release-integration`
 **Files changed:** `src/main/aiConnect.ts` (new), `src/main/{index,appState}.ts`, `src/shared/appState.ts`, `bin/krnl.js`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/launch.ts`, `TopBar/{SettingsModal,LaunchSettings}.tsx`, `ui/SettingsIcons.tsx`, `tests/unit/main/aiConnect.test.ts`, decisions (84), terminal-finish TNF2, CHANGELOG, release notes
 **Summary:** `krnl` worked only inside KRNL0's Terminal, so the public KRNL0 skill could not reach the app from an agent's project folder. Settings › AI tools (on by default; `krnl app ai-tools on|off`) makes the installed app write `~/.krnl0/connection.json` (socket and this launch's token, removed on quit or when switched off) and a stable `~/.krnl0/bin/krnl` run by KRNL0's own executable. `krnl` falls back to that file outside the Terminal and ignores a file left by an app that is no longer running. Typecheck clean; 7 new tests; settings, launch, RPC and parser suites green (17 files, 254 tests).
+
+## [2026-12-13] — CI: a source-text test reads Windows line endings
+
+**Type:** Bug Fix (tests)
+**PRs/Commits:** `fix/ci-line-endings`
+**Files changed:** `tests/unit/renderer/canvasDragRender.test.ts`, `docs/08-history/HISTORY.md`
+**Summary:** The v0.21.0 Windows build failed one test: it searched CanvasFlow.tsx for exact `\n` line endings, and the CI checkout has `\r\n`. The test now normalises line endings first. No app code changed.
