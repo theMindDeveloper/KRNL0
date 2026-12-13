@@ -4792,3 +4792,14 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+## [2026-12-13] — 0.21.1 published
+
+**Type:** Release
+**PRs/Commits:** #349 (0.21.1 fixes), #350 (release v0.21.1); server theMindDeveloper/krnl0-server #47, #48
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- v0.21.1 published with the Windows installer, `latest.yml`, the Mac `.dmg` (built on the owner's Mac) and the web app. Full suite 442 files passed, typecheck clean.
+- KRNL0 server 0.4.1 published: its website is 0.21.1 and board history is spread over a month. Draft verified, `:latest` is the signed image.
+- Still open: the Analytics blur and flicker while zooming; the Bluetooth recovery is not yet confirmed with a real watch.
