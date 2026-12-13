@@ -42,19 +42,13 @@ export function OverLayer<T extends object>({ store, overRef, openFrom, onClose,
     const t = window.setTimeout(() => { if (el.classList.contains('open')) el.setAttribute('data-settled', ''); }, OVER_OPEN_MS + 20);
     return () => window.clearTimeout(t);
   }, [open, overRef]);
-  // Esc, or a click anywhere outside the open card, closes it
+  // Esc closes it. A click elsewhere does not: a card stays open until its X (owner, 2026-12-13),
+  // as in Analytics.
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
-    const onDown = (e: PointerEvent): void => {
-      const t = e.target as Node | null;
-      if (!t || overRef.current?.contains(t)) return;
-      if (openFrom.current && openFrom.current.contains(t)) return; // its own card toggles it
-      onClose();
-    };
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onDown, true);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
-  }, [open, onClose, overRef, openFrom]);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, onClose]);
   return open ? render(open) : null;
 }

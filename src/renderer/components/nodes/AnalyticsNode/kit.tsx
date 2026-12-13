@@ -166,7 +166,6 @@ function insetOf(sheet: HTMLElement, card: HTMLElement): string {
 }
 export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLElement; onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
-  const backRef = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   // `data-open` is set on the elements, never through React state: the growth starts in
   // the frame of the click, with no second render and no timer before it (owner,
@@ -187,15 +186,13 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     if (row && row.width > 0) {
       el.style.right = '0px';
       const s = el.getBoundingClientRect(), k = s.width / (el.offsetWidth || 1) || 1;
-      const right = `${Math.min(0, (s.right - row.right) / k) - SHEET_BLEED}px`;
+      const right = `${Math.round(Math.min(0, (s.right - row.right) / k) - SHEET_BLEED)}px`; // whole px, as Health's card box
       el.style.right = right;
-      if (backRef.current) backRef.current.style.right = right;
     }
     el.style.setProperty('--from', insetOf(el, from));
     void el.offsetWidth;
     el.style.transition = '';
     el.setAttribute('data-open', '');
-    backRef.current?.setAttribute('data-open', '');
     // At rest the sheet has no clip (its rounded corners are plain): a clipped picture inside the
     // zoomed canvas can be drawn on a layer of its own and go soft after a zoom.
     const s = window.setTimeout(() => { if (el.hasAttribute('data-open')) el.setAttribute('data-settled', ''); }, SHEET_MS + 40);
@@ -213,7 +210,6 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     // The clip comes back (full size, so nothing shows) before it closes into the card.
     if (ref.current?.hasAttribute('data-settled')) { ref.current.style.transition = 'none'; ref.current.removeAttribute('data-settled'); void ref.current.offsetWidth; ref.current.style.transition = ''; }
     ref.current?.removeAttribute('data-open');
-    backRef.current?.removeAttribute('data-open');
     // With reduced motion nothing moves, so it goes at once (no sheet held in the card's box).
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
     closeTimer.current = window.setTimeout(() => {
@@ -232,7 +228,6 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
   const d = card.detail!;
   return (
     <>
-    <div ref={backRef} className="an-sheet-back" aria-hidden="true" />
     <section ref={ref} className="an-sheet nodrag" role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: from.style.getPropertyValue('--c') || card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
       <div className="an-sheet__h">
         <span className="an-sheet__ic"><Icon name={card.icon} size={18} /></span>
