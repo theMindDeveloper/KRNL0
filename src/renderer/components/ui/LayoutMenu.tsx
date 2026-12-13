@@ -232,7 +232,7 @@ export function LayoutMenu() {
                       <button key={p.id} type="button" role="menuitem" data-testid={`layout-preset-${p.id}`} className="krnl-layout-quick"
                         title={`${p.label}: ${p.hint}`}
                         onClick={(e) => { e.stopPropagation(); setOpen(false); applyLayoutPreset(p.id); }} style={quickBtn}>
-                        <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><PresetGlyph tree={p.build(null).tree} width={20} /></span>
+                        <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><PresetGlyph tree={p.build(null).tree} width={21} /></span>
                         {QUICK_LABEL[p.id]}
                       </button>
                     ))}
