@@ -4759,3 +4759,10 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 **PRs/Commits:** `fix/ci-line-endings`
 **Files changed:** `tests/unit/renderer/canvasDragRender.test.ts`, `docs/08-history/HISTORY.md`
 **Summary:** The v0.21.0 Windows build failed one test: it searched CanvasFlow.tsx for exact `\n` line endings, and the CI checkout has `\r\n`. The test now normalises line endings first. No app code changed.
+
+## [2026-12-13] — 0.21.0 published
+
+**Type:** Release
+**PRs/Commits:** #346, #347; tag `v0.21.0`; KRNL0 server 0.4.0 (krnl0-server #41, #44, #45)
+**Files changed:** `docs/08-history/HISTORY.md`
+**Summary:** KRNL0 0.21.0 published on GitHub (Windows installer with `latest.yml`, Mac arm64 `.dmg`, web app). The first tag build failed one source-text test on CI line endings (#347 fixed the test; the tag was moved before anything was published). KRNL0 server 0.4.0 (web app 0.21.0, Health sync S16/S17, data safety S15) published, signature verified, `:latest` on its digest. Still open: krnl0.com overhaul (its own session, waits for the owner), the public KRNL0 skill repository, Microsoft Store package.
