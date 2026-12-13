@@ -31,7 +31,7 @@ import { AirHead, lightOf, type AirLight, type AirStatus } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
 import { cardDetail, type CardId } from './CardDetail';
-import { useHealthData } from './useHealthData';
+import { useHealthData, healthReady, onHealthReady } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { breakOf, pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
@@ -798,12 +798,22 @@ function LiveChartLive({ start, baseline, ...rest }: { live: LiveSession; usual:
 export function HealthMother(props: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {
   const { node, slotIndex = 8, slotTotal = MOTHER_TOTAL } = props;
   const inner = useMemo(() => <HealthWindow {...props} />, [props]);
-  if (!node.isMother) return inner;
-  return (
+  // The frame waits (hidden, still laid out) for the first health answer, so
+  // the window and what is in it appear together; never longer than 1.2 s.
+  const [shown, setShown] = useState(healthReady);
+  useEffect(() => {
+    if (shown) return undefined;
+    const off = onHealthReady(() => setShown(true));
+    const t = window.setTimeout(() => setShown(true), 1200);
+    return () => { off(); window.clearTimeout(t); };
+  }, [shown]);
+  const frame = !node.isMother ? inner : (
     <MotherFrame nodeId={node.id} slotIndex={slotIndex} slotTotal={slotTotal} width={MOTHER_WIDTH} position={node.position} minHeight={HEALTH_CANVAS_HEIGHT}>
       <div data-testid="health-mother" style={{ flex: 1, minHeight: 0, display: 'flex' }}>{inner}</div>
     </MotherFrame>
   );
+  // one wrapper always, so showing it never mounts the window a second time
+  return <div style={{ display: 'contents', visibility: shown ? undefined : 'hidden' }}>{frame}</div>;
 }
 
 export type { HealthWindowData };
