@@ -42,7 +42,7 @@ export interface WhatsNewRelease {
 export const RELEASES: readonly WhatsNewRelease[] = [
   {
     // 0.21: Health and the study coach (Decisions 74-77), Analytics chapters (78), My layout (79),
-    // one plan many boards (80). Waiting for the owner's approval; pictures reuse earlier plates until new art is approved.
+    // one plan many boards (80). Approved by the owner 2026-12-13 with the earlier plates as pictures.
     minor: '0.21',
     date: 'Dec 2026',
     summary: 'Your heart rate beside your work, a study coach, Analytics in chapters, your own layout',
