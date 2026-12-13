@@ -4829,3 +4829,11 @@ Typecheck clean; all tests pass.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+## [2026-12-14] — 0.21.2 published
+
+**Type:** Chore
+**PRs/Commits:** #355 (fixes), #356 (release), tag `v0.21.2`
+**Files changed:** `docs/08-history/HISTORY.md`
+**Summary:**
+- v0.21.2 published with the Windows installer, `latest.yml`, the web app and the owner's Mac `.dmg` (arm64). First release on Electron 45; CI packaging passed. Full suite 446 files passed at prepare. The server follow workflow was started for the web version.
