@@ -113,7 +113,7 @@ function ResetGlyph() {
 const QUICK_LABEL: Readonly<Record<PresetId, string>> = { laptop: 'Laptop', 'calendar-first': 'Calendar' };
 
 const quickBtn: React.CSSProperties = {
-  flex: '1 1 0', minWidth: 0, height: 30, padding: '0 8px', border: 'none', borderRadius: ctlRadius(8),
+  flex: 'none', height: 28, padding: '0 9px', border: 'none', borderRadius: 8,
   background: SURFACE.fill, color: 'var(--ink)', cursor: 'pointer',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   fontFamily: READ, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', letterSpacing: 0, textTransform: 'none',
@@ -191,7 +191,7 @@ export function LayoutMenu() {
           aria-label="Layouts"
           data-testid="layout-menu-list"
           className="kw-card"
-          style={{ ...cardBox, width: 340, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: Z.popover }}
+          style={{ ...cardBox, width: 392, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: Z.popover }}
         >
           {LAYOUT_OPTIONS.map((o, i) => {
             const on = o.id === choice;
@@ -208,7 +208,8 @@ export function LayoutMenu() {
                   className="krnl-layout-option"
                   style={{
                     width: '100%', minHeight: 52, padding: '8px 10px', border: 'none', borderRadius: 'max(0px, calc(var(--k-pop-radius, 14px) - 8px))',
-                    background: on ? SURFACE.sel : 'transparent', color: 'var(--ink)', cursor: 'pointer',
+                    // No fill when chosen: the check says it (owner: the chosen row looked greyed out).
+                    background: 'transparent', color: 'var(--ink)', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', gap: 12, fontFamily: READ, textAlign: 'left',
                     // The top bar keeps its words on one line; a menu row wraps.
                     whiteSpace: 'normal', letterSpacing: 0, textTransform: 'none',
@@ -226,13 +227,7 @@ export function LayoutMenu() {
                 </div>
                 {o.group === 'yours' && (
                   // One click: My layout back as it came, or a ready-made layout (the Arrange bar's own drawings).
-                  <div role="group" aria-label="My layout: quick layouts" data-testid="layout-quick" style={{ display: 'flex', gap: 6, padding: '2px 10px 8px' }}>
-                    <button type="button" data-testid="layout-arrange"
-                      title="Arrange: the Station empties, and you drag your windows down from the bar"
-                      onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
-                      style={{ ...quickBtn, background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))' }}>
-                      Arrange
-                    </button>
+                  <div role="group" aria-label="My layout: quick layouts" data-testid="layout-quick" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px 10px 58px' }}>
                     {LAYOUT_PRESETS.map((p) => (
                       <button key={p.id} type="button" role="menuitem" data-testid={`layout-preset-${p.id}`} className="krnl-layout-quick"
                         title={`${p.label}: ${p.hint}`}
@@ -243,8 +238,14 @@ export function LayoutMenu() {
                     ))}
                     <button type="button" role="menuitem" data-testid="layout-reset" className="krnl-layout-quick" aria-label="Reset My layout"
                       title="Reset: My layout back as it came (Laptop, the Calendar zoomed in)"
-                      onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }} style={{ ...quickBtn, flex: 'none', width: 30, padding: 0, color: 'var(--ink-2)' }}>
+                      onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }} style={{ ...quickBtn, width: 28, padding: 0, color: 'var(--ink-2)' }}>
                       <ResetGlyph />
+                    </button>
+                    <button type="button" data-testid="layout-arrange"
+                      title="Arrange: the Station empties, and you drag your windows down from the bar"
+                      onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
+                      style={{ ...quickBtn, marginLeft: 'auto', padding: '0 12px', background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))' }}>
+                      Arrange
                     </button>
                   </div>
                 )}

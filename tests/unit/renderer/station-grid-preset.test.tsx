@@ -101,7 +101,7 @@ describe('The layout menu (Decision 60, F11)', () => {
     render(<LayoutMenu />);
     fireEvent.click(screen.getByTestId('layout-menu'));
     const quick = screen.getByTestId('layout-quick');
-    expect([...quick.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Arrange', 'Laptop', 'Calendar', 'Reset My layout']);
+    expect([...quick.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Laptop', 'Calendar', 'Reset My layout', 'Arrange']);
     // The same drawing the Arrange bar uses (PresetGlyph): one box per window, the Calendar tinted.
     for (const id of ['laptop', 'calendar-first']) {
       const rects = screen.getByTestId(`layout-preset-${id}`).querySelectorAll('svg rect');
