@@ -204,3 +204,15 @@ describe('own words that hold a Google event title stay visible (0.21.1)', () =>
     expect(hideGoogleInText('GenAI 12:00', g)).not.toContain('12:00');
   });
 });
+
+describe('KRNL0’s own fields never hide a record (0.21.1)', () => {
+  it('a to-do whose tag shares a word with a Google event stays; the Google event still goes', async () => {
+    const { googleDataOf, hideGoogleInValue } = await import('../../../src/shared/calsync/googlePrivacy');
+    const g = googleDataOf({ calendarLinks: [{ kind: 'google', name: 'Uni', events: [{ title: 'study' }] }], nodes: [] });
+    const out = hideGoogleInValue([
+      { id: 'a1', text: 'GenAI VL', tag: 'study', tagSource: 'auto' },
+      { id: 'e1', title: 'study', startAt: '2026-12-13T10:00' },
+    ], g) as Array<Record<string, unknown>>;
+    expect(out).toEqual([{ id: 'a1', text: 'GenAI VL', tag: 'study', tagSource: 'auto' }]);
+  });
+});

@@ -146,9 +146,17 @@ const hits = (re: RegExp | null, s: string, own?: RegExp | null) => hitsRaw(re, 
 const renamed = (re: RegExp | null, s: string) => (re ? s.replace(re, GOOGLE_CALENDAR_LABEL) : s);
 
 /** An object that carries Google event data itself (its own strings, not its children's). */
+/**
+ * KRNL0's own fields: its tags, colours, kinds, ids and dates are the app's words, never Google's
+ * (0.21.1: a to-do tagged "study" was dropped whole from `todo list --json` because a Google event
+ * shared the word). Only text fields are checked for a Google event title.
+ */
+const OWN_KEYS = new Set(['tag', 'tagSource', 'tags', 'kind', 'color', 'colour', 'unit', 'status', 'role', 'source', 'view', 'mode']);
+const isOwnKey = (k: string): boolean => OWN_KEYS.has(k) || /(?:^id|Id|Ids|At|On|Ms|Min|Sec)$/.test(k);
+
 function isGoogleRecord(o: Record<string, unknown>, g: GoogleData, m: Matchers): boolean {
   if (typeof o['id'] === 'string' && g.habitIds.has(o['id'])) return true;
-  for (const v of Object.values(o)) if (typeof v === 'string' && hits(m.events, v, m.own)) return true;
+  for (const [k, v] of Object.entries(o)) if (!isOwnKey(k) && typeof v === 'string' && hits(m.events, v, m.own)) return true;
   return false;
 }
 
@@ -162,7 +170,7 @@ function hideValue(v: unknown, g: GoogleData, m: Matchers): unknown {
   }
   if (isObj(v)) {
     const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) out[k] = hideValue(x, g, m);
+    for (const [k, x] of Object.entries(v)) out[k] = typeof x === 'string' && isOwnKey(k) ? x : hideValue(x, g, m);
     // A Google calendar keeps its row (so it can be renamed, hidden or removed) but none of its events.
     if (v['kind'] === 'google' && Array.isArray(v['events'])) out['events'] = [];
     if (v['kind'] === 'google' && Array.isArray(v['map'])) out['map'] = [];
