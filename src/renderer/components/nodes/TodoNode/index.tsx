@@ -1,4 +1,6 @@
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
+import { cardIsHere, showCardHere } from '../../Canvas/cardBoards';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { beginCalendarDrag } from '../CalendarNode/calendarDrag';
 import { useDismissOutside } from '../../ui/useDismissOutside';
@@ -35,6 +37,8 @@ import { scheduleTaskAt, setTaskReminder, showTask, unscheduleTask } from '../..
 import { doneLabel, markDoneAsPlanned, plannedEndMs, wontDoItem } from '../../../store/planActions';
 import { parseQuickAdd, type QuickAdd } from '../../../../shared/quickAdd';
 import { effectiveDraft, type PlanDraft, type PlanOverrides } from './PlanAddCard';
+import { AddFab, usePhoneAdd, useShellAddMark } from '../../ui/PhoneAdd';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 
 export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TOTAL }: NodeProps<TodoState, TodoConfig>) {
@@ -44,6 +48,11 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
   // Add-task input — two-phase FSM (phase 'name' → 'duration' → dispatch)
   const [inputPhase, setInputPhase] = useState<'name' | 'duration'>('name');
   const [inputFocused, setInputFocused] = useState(false);
+  // phone-web F3b — on a phone the add row waits behind a green + and closes after each add.
+  const phoneAdd = usePhoneAdd();
+  useShellAddMark(phoneAdd && inputFocused);
+  // phone-web F3c — on a phone the name row is the page's title row.
+  const phoneTop = usePhoneTop();
   const [pendingName, setPendingName] = useState('');
   const [durationValue, setDurationValue] = useState('');
   const [durationInvalid, setDurationInvalid] = useState(false);
@@ -221,8 +230,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     setDurationValue('');
     setDurationInvalid(false);
     setInputPhase('name');
-    // NF3: re-focus after submit so successive entries require no click
-    setInputFocused(true);
+    // NF3: re-focus after submit so successive entries require no click (a phone puts the + back)
+    setInputFocused(!phoneAdd);
   };
 
   // Quick add: "Call mom tomorrow at 5pm" → the day, time and length are read
@@ -254,7 +263,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     setPendingName('');
     setPlanOv({});
     setInputPhase('name');
-    setInputFocused(true);
+    setInputFocused(!phoneAdd);
   };
   const addTyped = () => {
     const name = pendingName.trim();
@@ -279,7 +288,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
     });
     setPendingName('');
     setInputPhase('name');
-    setInputFocused(true);
+    setInputFocused(!phoneAdd);
   };
 
   const handleAddKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -475,6 +484,12 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         ...(hasTaskNode ? [timer] : []),
       ]),
       ...(taskId ? [{ label: 'Show', icon: <MenuIcon name="show" />, hint: w.day ? 'card + Calendar' : 'card', onSelect: () => { void showTask(taskId); } }] : []),
+      // Decision 80 — its card is on another board: put it on this one too,
+      // in the middle of the view.
+      ...(taskId && !cardIsHere(taskId) ? [{ label: 'Show card here', icon: <MenuIcon name="plus" />, onSelect: () => {
+        const v = useBoardStore.getState().viewport;
+        showCardHere(taskId, { x: (window.innerWidth / 2 - v.x) / v.zoom - 120, y: (window.innerHeight / 2 - v.y) / v.zoom - 60 });
+      } }] : []),
     ];
     return [
       // A plan whose time has passed counts on that day ("Done on Mon 16").
@@ -533,8 +548,10 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         handleRowContextMenu(e, item.id, item.taskNodeId !== null)
       }
       style={{
+        // One line per plan (owner, 2026-12-11: rows split into two when the
+        // window was small): the name takes what the meta leaves.
         display: 'flex',
-        flexWrap: 'wrap',
+        flexWrap: 'nowrap',
         alignItems: 'center',
         gap: '2px 8px',
         padding: '4px 14px',
@@ -593,7 +610,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         title={archived ? 'Restore to list' : undefined}
       >
         {item.done && (
-          <span className="task-check__mark"><LineGlyph name="check" size={12} weight={3} /></span>
+          <span className="task-check__mark"><LineGlyph name="check" size={9} weight={3.4} /></span>
         )}
       </button>
 
@@ -625,9 +642,9 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           onDoubleClick={() => !item.done && startEdit(item.id, item.text)}
           onClick={(e) => e.stopPropagation()}
           style={{
-            // Decision 40 — a long name wraps at word breaks; the meta moves
-            // under it as one group. Nothing is cut off.
-            flex: '1 1 120px',
+            // Decision 40 — nothing is cut off: a long name wraps inside its own
+            // column at word breaks; the meta stays on the row's right.
+            flex: '1 1 0',
             minWidth: 0,
             fontFamily: 'var(--font-sans)',
             fontSize: 12.5,
@@ -809,12 +826,12 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         {/* window-frame.md — the standard header row. */}
         <div className="krnl-node-header kw-head">
           <span data-testid="todo-header" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <span className="kw-dot" style={{ color: 'var(--cyan)', background: 'var(--cyan)' }} />
-            <WindowName>Todos</WindowName>
-            <span className="kw-ctx" data-testid="todo-open-count">{undoneCount}</span>
+            <WindowIcon kind="todo" />
+            <WindowName phoneSub={<>{undoneCount} open{overdueCount > 0 ? <>, <b className="kw-page-warn">{overdueCount} overdue</b></> : null}</>}>Todos</WindowName>
+            {!phoneTop && <span className="kw-ctx" data-testid="todo-open-count">{undoneCount}</span>}
             {/* PR8 — overdue count badge in rust. Only visible when at least
                 one undone item's scheduled-end has passed. */}
-            {overdueCount > 0 && (
+            {overdueCount > 0 && !phoneTop && (
               <span
                 data-testid="todo-overdue-badge"
                 style={{
@@ -836,6 +853,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           {/* One Done list (engagement.md F7): no "archive" step in the UI.
               Today's done items sit in "Done today"; earlier days fold below.
               `todo.archiveDone` stays for the CLI. */}
+          <PhoneTopEnd />
         </div>
 
         {/* Item list */}
@@ -913,6 +931,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
               onApply={(next) => addPlan(q.text, { day: next.day, time: next.time, lengthMin: next.lengthMin, deadline: next.deadline, remindMin: next.remindMin })}
               onClose={() => { setPendingName(''); setPlanOv({}); setInputFocused(false); }}
               anchorAbove={r ? { left: r.left + 8, top: r.top } : { left: 8, top: window.innerHeight - 60 }}
+              anchorEl={() => addRowRef.current}
               // The card shows the values; the button just says what it does.
               primaryLabel="Add ↵"
             />
@@ -921,7 +940,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
 
         {/* F4: add-task row — "add task" placeholder swaps to input on click, ↵ always visible */}
         {/* window-frame.md — the standard footer row. */}
-        <div className="todo-add kw-foot" ref={addRowRef}>
+        <div className={`todo-add kw-foot${phoneAdd ? (inputFocused ? ' kw-foot--sheet' : ' kw-foot--away') : ''}`} ref={addRowRef}>
           {inputFocused ? (
             <input
               ref={inputRef}
@@ -966,6 +985,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
                 ...(durationInvalid ? { borderBottom: '1px solid var(--rust)' } : {}),
               }}
             />
+          ) : phoneAdd ? (
+            <AddFab label="Add a plan" testId="phone-add-plan" onOpen={() => setInputFocused(true)} />
           ) : (
             <span
               data-testid="add-task-placeholder"
@@ -1088,7 +1109,7 @@ function SectionToggle({
           textAlign: 'left',
         }}
       >
-        <span style={{ display: 'inline-block', width: 8, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.12s' }}><LineGlyph name="chevron" size={9} /></span>
+        <span style={{ display: 'inline-block', width: 8, ['--m-turn' as string]: open ? '90deg' : '0deg', rotate: 'var(--m-turn)', transition: '--m-turn 0.12s' }}><LineGlyph name="chevron" size={9} /></span>
         {label} ({count})
       </button>
       {action && (

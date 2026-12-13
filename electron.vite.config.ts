@@ -12,6 +12,8 @@ export default defineConfig({
     // (an installed app's client: not secret). Empty = Google sign-in not set up.
     define: {
       __KRNL0_GOOGLE_CLIENT__: JSON.stringify({ id: process.env.KRNL0_GOOGLE_CLIENT_ID ?? '', secret: process.env.KRNL0_GOOGLE_CLIENT_SECRET ?? '' }),
+      // Decision 76: the shared Google Health client (its own Cloud project, apart from the calendar's).
+      __KRNL0_HEALTH_CLIENT__: JSON.stringify({ id: process.env.KRNL0_HEALTH_CLIENT_ID ?? '', secret: process.env.KRNL0_HEALTH_CLIENT_SECRET ?? '' }),
     },
     build: {
       rollupOptions: {
@@ -40,6 +42,15 @@ export default defineConfig({
         '@shared': resolve(__dirname, 'src/shared'),
         '@brain': resolve(__dirname, 'src/brain'),
         '@voice': resolve(__dirname, 'src/voice'),
+      }
+    },
+    // Two pages: the app, and the startup splash's own small window (launch-experience F1).
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          splash: resolve(__dirname, 'src/renderer/splash.html'),
+        }
       }
     },
     server: {

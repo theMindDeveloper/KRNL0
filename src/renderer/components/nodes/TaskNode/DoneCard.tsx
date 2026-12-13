@@ -104,7 +104,7 @@ export function DoneCard({ taskId, state, trackedSec, celebrate, onReopen, onCon
             aria-label="Mark undone"
             title="Reopen"
           >
-            <span className="task-check__mark"><LineGlyph name="check" size={12} weight={3} /></span>
+            <span className="task-check__mark"><LineGlyph name="check" size={9} weight={3.4} /></span>
           </button>
           {celebrate && (
             <span aria-hidden className="task-done-burst">

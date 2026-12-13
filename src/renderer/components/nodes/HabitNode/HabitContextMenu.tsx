@@ -14,6 +14,8 @@ import type { Habit, HabitColor } from './types';
 import { HABIT_COLORS } from './types';
 import { HabitIcon, HABIT_ICON_IDS, habitIconId } from './HabitIcon';
 import { Z } from '../../ui/layers';
+import { ROW, SURFACE, ctlRadius, menuSurface } from '../../ui/surface';
+import { useFollowAnchor } from '../../ui/followAnchor';
 
 interface Props {
   habit: Habit;
@@ -56,6 +58,8 @@ export function HabitContextMenu({
   extraItems,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  // Stays on its habit while the canvas pans and zooms (ui/followAnchor.ts).
+  useFollowAnchor(ref, true, { onGone: onClose });
   const inputRef = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState(false);
   // Escape unmounts the input, and its blur would commit the typed draft.
@@ -137,12 +141,8 @@ export function HabitContextMenu({
         maxHeight: vh - 16,
         overflowY: 'auto',
         boxSizing: 'border-box',
-        // Same shell as the shared ContextMenu.
-        background: 'var(--paper)',
-        border: '1px solid var(--paper-3)',
-        borderRadius: 6,
-        boxShadow: 'var(--shadow-1)',
-        padding: 8,
+        // Same shell as the shared ContextMenu (ui/surface.ts).
+        ...menuSurface(),
         zIndex: Z.contextMenu,
         fontFamily: 'var(--font-sans)',
       }}
@@ -179,10 +179,10 @@ export function HabitContextMenu({
               flex: 1,
               minWidth: 0,
               fontSize: 13,
-              padding: '2px 4px',
-              background: 'var(--paper-2)',
-              border: '1px solid var(--paper-3)',
-              borderRadius: 3,
+              padding: '3px 8px',
+              background: SURFACE.fill,
+              border: '1px solid transparent',
+              borderRadius: ctlRadius(6),
               color: 'var(--ink-2)',
               fontFamily: 'var(--font-sans)',
               outline: 'none',
@@ -212,7 +212,7 @@ export function HabitContextMenu({
           {extraItems.map((it) => (
             <MenuItem key={it.label} label={it.label} {...(it.icon ? { icon: it.icon } : {})} {...(it.hint ? { trailing: <span style={{ fontSize: 11, color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' }}>{it.hint}</span> } : {})} {...(it.testId ? { testId: it.testId } : {})} onClick={() => { it.onClick(); onClose(); }} />
           ))}
-          <div style={{ margin: '4px -8px 4px', borderTop: '1px solid var(--paper-2)' }} />
+          <div style={{ margin: '4px 8px', borderTop: `1px solid ${ROW.rule}` }} />
         </>
       )}
       <MenuItem
@@ -243,7 +243,7 @@ export function HabitContextMenu({
               height: 12,
               borderRadius: 3,
               background: `var(--pick-${habit.color ?? 'acid'})`,
-              border: '1px solid var(--paper-3)',
+              border: '1px solid transparent',
             }}
           />
         }
@@ -276,7 +276,7 @@ export function HabitContextMenu({
                   height: 18,
                   borderRadius: 3,
                   background: `var(--pick-${c})`,
-                  border: selected ? '2px solid var(--paper)' : '1px solid var(--paper-3)',
+                  border: selected ? `2px solid ${SURFACE.bg}` : '1px solid transparent',
                   outline: selected ? '1px solid var(--ink-3)' : 'none',
                   padding: 0,
                   cursor: 'pointer',
@@ -334,8 +334,8 @@ export function HabitContextMenu({
                   display: 'grid',
                   placeItems: 'center',
                   borderRadius: 3,
-                  background: selected ? 'var(--paper-2)' : 'transparent',
-                  border: selected ? '1px solid var(--ink-3)' : '1px solid transparent',
+                  background: selected ? SURFACE.sel : 'transparent',
+                  border: '1px solid transparent',
                   cursor: 'pointer',
                   color: selected ? 'var(--ink)' : 'var(--ink-2)',
                   lineHeight: 1,
@@ -359,9 +359,9 @@ export function HabitContextMenu({
               gridColumn: 'span 8',
               padding: '4px',
               marginTop: 4,
-              background: 'transparent',
-              border: '1px dashed var(--paper-3)',
-              borderRadius: 3,
+              background: SURFACE.fill,
+              border: 'none',
+              borderRadius: ctlRadius(6),
               color: 'var(--ink-3)',
               fontFamily: 'var(--font-mono)',
               fontSize: 11,
@@ -415,8 +415,8 @@ export function HabitContextMenu({
               fontSize: 12,
               lineHeight: 1.4,
               color: 'var(--ink-2)',
-              background: 'var(--paper-2)',
-              border: '1px solid var(--paper-3)',
+              background: SURFACE.fill,
+              border: '1px solid transparent',
               borderRadius: 3,
               outline: 'none',
               caretColor: 'var(--acid)',
@@ -429,7 +429,7 @@ export function HabitContextMenu({
               style={{
                 padding: '3px 8px',
                 background: 'transparent',
-                border: '1px dashed var(--paper-3)',
+                border: '1px solid transparent',
                 borderRadius: 3,
                 color: 'var(--ink-3)',
                 fontFamily: 'var(--font-mono)',
@@ -447,7 +447,7 @@ export function HabitContextMenu({
               }}
               style={{
                 padding: '3px 10px',
-                background: 'var(--paper-2)',
+                background: SURFACE.fill,
                 border: '1px solid var(--acid)',
                 borderRadius: 3,
                 color: 'var(--acid-ink, var(--acid))',
@@ -465,7 +465,7 @@ export function HabitContextMenu({
 
       {onUnpinLane && (
         <>
-          <div style={{ margin: '4px -8px 0', borderTop: '1px solid var(--paper-2)' }} />
+          <div style={{ margin: '4px 8px 0', borderTop: `1px solid ${ROW.rule}` }} />
           <MenuItem
             label="Remove canvas card"
             icon="canvas"
@@ -479,7 +479,7 @@ export function HabitContextMenu({
           <div
             style={{
               margin: '4px -8px 0',
-              borderTop: '1px solid var(--paper-2)',
+              borderTop: `1px solid ${ROW.rule}`,
             }}
           />
           <MenuItem
@@ -500,7 +500,7 @@ export function HabitContextMenu({
       <div
         style={{
           margin: '4px -8px 0',
-          borderTop: '1px solid var(--paper-2)',
+          borderTop: `1px solid ${ROW.rule}`,
         }}
       />
       {onArchive && (
@@ -560,10 +560,10 @@ function MenuItem({
         alignItems: 'center',
         gap: 8,
         width: '100%',
-        padding: '6px 6px',
+        padding: '7px 8px',
         background: 'transparent',
         border: 'none',
-        borderRadius: 3,
+        borderRadius: ROW.radius,
         cursor: disabled ? 'default' : 'pointer',
         fontFamily: 'var(--font-sans)',
         fontSize: 12,
@@ -577,7 +577,7 @@ function MenuItem({
       }}
       onMouseEnter={(e) => {
         if (disabled) return;
-        (e.currentTarget as HTMLButtonElement).style.background = 'var(--paper-2)';
+        (e.currentTarget as HTMLButtonElement).style.background = ROW.hover;
       }}
       onMouseLeave={(e) => {
         (e.currentTarget as HTMLButtonElement).style.background = 'transparent';

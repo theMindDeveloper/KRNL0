@@ -2062,7 +2062,7 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
   transition: opacity 200ms ease-out 120ms;
 }
 .dk-nuke-cover-label {
-  transition: opacity 200ms ease-in;
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .dk-nuke-label {
@@ -2269,53 +2269,80 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
 }
 
 /* ============================================================
-   Window swap by hold-and-carry (motherDrag.ts) — you hold the window
-   (it follows the pointer, tilting in 3D), its slot stays as an empty
-   outline, the window under the pointer lights up with "Swap here", and
-   on drop both fly to their new places. Transform / opacity only.
+   Window swap by hold-and-carry (motherDrag.ts) — you hold a copy of the
+   window (it rises and casts a soft shadow, and follows the pointer), its
+   slot stays as an empty well, the window under the pointer lights up with
+   "Swap here", and on drop the two trade places at once.
+   Nothing here animates a window's opacity, transform or filter (the zoom
+   blur, windowNoLayers.test.ts): the well is a plain colour, the label eases
+   through --m-in. Only the copy in <body> moves on the GPU.
    ============================================================ */
+/* The slot you took the window from: an empty well. */
 .mother-frame[data-mother-dragging='true'] {
-  opacity: 0.18;
-  outline: 2px dashed color-mix(in srgb, var(--acid) 80%, transparent);
-  outline-offset: -2px;
+  background: color-mix(in srgb, var(--node-bg, var(--paper)) 38%, transparent) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 14%, transparent) !important;
 }
-.mother-frame[data-drop-target='true'] {
-  outline: 2px solid var(--acid);
-  outline-offset: -2px;
-}
-.mother-frame[data-drop-target='true'] {
-  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--acid) 8%, transparent) !important;
+.mother-frame[data-mother-dragging='true'] > * { visibility: hidden; }
+/* Takes the pointer during a carry, so windows underneath do not hover. */
+.krnl-carry-shield { position: fixed; inset: 0; z-index: 8999; cursor: grabbing; }
+/* The window it would swap with: drawn above it (motherDrag.ts), never on it. */
+.krnl-swap-mark { position: fixed; z-index: 9000; pointer-events: none; }
+.krnl-swap-mark__ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  border-radius: var(--k-mother-radius, 8px);
+  box-shadow: inset 0 0 0 2px var(--acid);
 }
 .krnl-swap-label {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 50;
-  transform: translate(-50%, -50%);
-  padding: 7px 14px;
-  border-radius: 8px;
+  position: fixed;
+  z-index: 9000; /* behind the held window (9001), over the target (owner, 2026-12-13) */
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
   background: var(--acid);
-  color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--ink-on-bright, #11130c);
+  font-family: var(--font-read, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.45);
+  --m-in: 1;
+  opacity: var(--m-in);
+  transform: translate(-50%, -50%) scale(calc(0.9 + 0.1 * var(--m-in)));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mother-frame[data-mother-dragging='true'] {
-    transition: opacity 160ms ease;
-  }
-  .krnl-swap-label {
-    animation: krnl-swap-pop 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
+  .krnl-swap-label { animation: krnl-swap-pop 150ms cubic-bezier(0.23, 1, 0.32, 1); }
 }
-@keyframes krnl-swap-pop {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+@keyframes krnl-swap-pop { from { --m-in: 0; } }
+
+/* The held copy: the window's own shape (the copy keeps its corners and
+   colours), lifted on a soft shadow drawn in the same corner shape. */
+.krnl-swap-ghost__lift {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--k-mother-radius, 8px);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.22),
+    0 18px 36px -10px rgba(0, 0, 0, 0.5),
+    0 44px 80px -24px rgba(0, 0, 0, 0.55);
 }
+html[data-theme='light'] .krnl-swap-ghost__lift {
+  box-shadow:
+    0 1px 3px rgba(20, 22, 28, 0.12),
+    0 16px 32px -10px rgba(20, 22, 28, 0.24),
+    0 40px 72px -24px rgba(20, 22, 28, 0.26);
+}
+html[data-dock="tonal"] .krnl-swap-ghost__lift { border-radius: 30px; }
+html[data-dock="cinema"] .krnl-swap-ghost__lift { border-radius: 0; }
 
 /* ============================================================
    BLUEPRINT chassis — technical drafting board
@@ -3997,3 +4024,34 @@ body { counter-reset: krnl-mother; }
   outline: 2px solid var(--rust);
   outline-offset: 2px;
 }
+
+/* Owner, 2026-12-10: the grips should not sit over the windows all the time,
+   yet people must still find them. Hidden at rest; moving over a window shows
+   its grip (that is how you discover it); on the grip itself it lights up; a
+   keyboard focus shows it too. */
+.station-drag-handle { opacity: 0; }
+:is(.station-cell, .mother-frame):hover > .station-drag-handle { opacity: 0.6; }
+.station-drag-handle:hover, .station-drag-handle:focus-visible, .station-drag-handle[data-dragging='true'] { opacity: 1; }
+@media (hover: none) { .station-drag-handle { opacity: 0.5; } }
+
+/* The divider between Station windows: a short rounded grip in the gap, in the
+   window's own ink, instead of a full-height white line (owner, 2026-12-10). */
+.station-splitter[data-split-dir="row"]::after { top: 50%; bottom: auto; left: 3px; width: 4px; height: 40px; transform: translateY(-50%); border-radius: 2px; }
+.station-splitter[data-split-dir="column"]::after { left: 50%; right: auto; top: 3px; height: 4px; width: 40px; transform: translateX(-50%); border-radius: 2px; }
+.station-splitter::after { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.station-splitter[data-separator="active"]::after { background: var(--acid-ink, var(--acid)); }
+
+
+/* The time picker's columns (TimeField.tsx). No scroll bar: a column of
+   numbers is plainly a thing that scrolls. It scrolls freely (no snapping). */
+.tf-wheel-wrap { position: relative; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.tf-wheel {
+  scrollbar-width: none; box-sizing: border-box; overscroll-behavior: contain;
+}
+.tf-wheel::-webkit-scrollbar { display: none; }
+.tf-wheel__item { margin: 0 4px; transition: background 70ms; }
+.tf-wheel__item:active { background: color-mix(in srgb, var(--ink) 16%, transparent) !important; }
+.tf-wheel__item:not([data-on]):hover { background: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+/* The drum effect is set per number in TimeField.tsx (it knows when the list is
+   at its start or end, which CSS alone cannot). */
+.tf-wheel { padding-block: 6px; }

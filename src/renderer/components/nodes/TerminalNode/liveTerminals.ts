@@ -9,6 +9,7 @@
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
 import type { PtySize } from './fitGuard';
+import type { TermMeta } from './session';
 
 export interface LiveTerminal {
   term: Terminal;
@@ -26,6 +27,12 @@ export interface LiveTerminal {
   onCommand: (command: string, args?: Record<string, unknown>) => void;
   /** The mounted component's saved shell (`krnl term setShell`). */
   shell: () => string | undefined;
+  /** The shell's folder / busy / title, kept across mounts. */
+  meta: TermMeta;
+  /** The mounted component's listener for meta changes (null while detached). */
+  onMeta: ((meta: TermMeta) => void) | null;
+  /** Ends the current shell (if any) and starts a new one. */
+  restart: (() => void) | null;
 }
 
 const live = new Map<string, LiveTerminal>();

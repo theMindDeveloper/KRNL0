@@ -135,17 +135,32 @@ describe('F6 — a class change never re-checks the whole page', () => {
     }
     return out;
   };
-  it('no :has() in the app tests a class with [class*=], [class^=] or [class$=]', () => {
+  // Decision 83 (measured in the built app, 2026-12-13): with the app's :has() rules on the
+  // page, adding or removing any element they name (a div, an svg, a button, a chart part)
+  // anywhere on the board restyled the whole board, 45-100 ms each: opening a card, switching
+  // a chapter or a habit view, the clock's hand, a pan or zoom starting. With none: under 1 ms.
+  // A parent that changes with its contents gets a class from its component instead.
+  it('no :has() anywhere in the app CSS (Decision 83)', () => {
     for (const file of cssFiles(join(root, 'src/renderer'))) {
       const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-      const bad = css.match(/:has\([^{]*\[class[*^$|~]?=/g);
-      expect(bad, file).toBeNull();
+      expect(css.match(/:has\(/g), file).toBeNull();
+    }
+  });
+  it('no :has() in a style written from a component either (Decision 83)', () => {
+    const { readdirSync, statSync } = require('fs') as typeof import('fs');
+    const code = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f);
+      return statSync(p).isDirectory() ? code(p) : /\.tsx?$/.test(p) && !/\.test\./.test(p) ? [p] : [];
+    });
+    for (const file of code(join(root, 'src/renderer'))) {
+      const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      expect(src.match(/[\w\])]:has\(/g), file).toBeNull();
     }
   });
   it('the one-line rule and the dev guard name the same wrap parts', async () => {
     const { WRAP_PARTS } = await import('../../../src/renderer/dev/overflowGuard');
     const css = read('src/renderer/styles/tokens.css');
-    const m = css.match(/:where\(:not\(:has\(([^)]*)\)\):not\(\[data-wrap\]\)\)/);
+    const m = css.match(/:where\(:not\(\[data-wrap\]\)\) :where\(([^)]*)\) \{\s*white-space: normal;/);
     expect(m?.[1]).toBe(WRAP_PARTS);
   });
 });

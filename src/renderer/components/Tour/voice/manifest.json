@@ -197,14 +197,14 @@
       "welcome"
     ]
   },
-  "ff5a646e": {
-    "text": "You're in Advanced mode. You can switch here: Settings, then Mode. Advanced connects tasks, categories and focus, and the Easy and Advanced tour shows you the difference.",
-    "tours": [
-      "welcome"
-    ]
-  },
   "ead21b11": {
     "text": "The timer records what you really do. Let's record a short session together. It only takes a few seconds!",
+    "tours": [
+      "pomo"
+    ]
+  },
+  "bf62c030": {
+    "text": "Any name works, not only a task: a game, a call, a walk. Names you used come back as you type, even from their first letters. The kind button files the time under Play, Study, or a kind you make.",
     "tours": [
       "pomo"
     ]
@@ -335,6 +335,12 @@
       "calendar"
     ]
   },
+  "50c7d7cf": {
+    "text": "Or drag across empty hours. Time that has passed asks what it was, and logs it. Time ahead asks: a task, an event, or something that repeats. It lands on the edge of the block next to it. Hold Alt to place it freely.",
+    "tours": [
+      "calendar"
+    ]
+  },
   "28bda096": {
     "text": "On a day, but no set time? Drop it in the \"any time\" strip under the day names, and drag it into the hours later to give it a time.",
     "tours": [
@@ -413,6 +419,12 @@
       "clock"
     ]
   },
+  "2bd0f7bb": {
+    "text": "Or drag round the dial over empty time. The past asks what it was, the future adds a task or an event. Keep going past twelve, and the dial turns to the other half of the day.",
+    "tours": [
+      "clock"
+    ]
+  },
   "e5adb065": {
     "text": "Press \"Week\" to see your last seven days as clocks!",
     "tours": [
@@ -461,8 +473,8 @@
       "routines"
     ]
   },
-  "87372e1d": {
-    "text": "Click add an event at the bottom of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.",
+  "6f2d56ac": {
+    "text": "Click the field at the top of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.",
     "tours": [
       "routines"
     ]
@@ -503,6 +515,42 @@
       "routines"
     ]
   },
+  "c73851bc": {
+    "text": "Your iPhone, Google, work or school calendar can sit on this Calendar too, beside your plans. And your plans can go to your phone.",
+    "tours": [
+      "calendars"
+    ]
+  },
+  "b524f574": {
+    "text": "The Calendar's menu has Other calendars. Here is its card: each calendar with a switch to show or hide it.",
+    "tours": [
+      "calendars"
+    ]
+  },
+  "f36997dc": {
+    "text": "Press Add a calendar.",
+    "tours": [
+      "calendars"
+    ]
+  },
+  "6e1fece0": {
+    "text": "Pick where your calendar is. For your iPhone, choose Apple and sign in with your Apple ID and an app password: the card shows how to make one in a minute. Google opens its own sign-in. Then tick the calendars to show, and your plans go to your phone too.",
+    "tours": [
+      "calendars"
+    ]
+  },
+  "f29f5bd7": {
+    "text": "Once a calendar is added, its events sit on your week as outlined cards with a little link mark, next to your own. Click one to see where it comes from, or copy it in to make it yours.",
+    "tours": [
+      "calendars"
+    ]
+  },
+  "891d3873": {
+    "text": "Export saves your events and planned tasks as one file, for any calendar app. Import brings a file's events in as your own events, never as tasks.",
+    "tours": [
+      "calendars"
+    ]
+  },
   "e590d258": {
     "text": "This menu picks how your windows are arranged: My layout, or the Free canvas.",
     "tours": [
@@ -523,12 +571,6 @@
   },
   "095b2d04": {
     "text": "The window buttons in the top bar show or hide a window.",
-    "tours": [
-      "layout"
-    ]
-  },
-  "cf16d84b": {
-    "text": "Want to start over? Reset, in this menu, brings back the Timer, the Clock and the To-do, over a full-width Calendar.",
     "tours": [
       "layout"
     ]
@@ -647,62 +689,92 @@
       "plans-change"
     ]
   },
-  "05022cdb": {
-    "text": "One more thing. You can keep separate boards, one for each part of your life. Every board has its own plans, calendar, habits and timer. Open this to see them.",
-    "tours": [
-      "plans-change"
-    ]
-  },
   "d77a617b": {
     "text": "Analytics turns your recorded time into answers!",
     "tours": [
       "analytics"
     ]
   },
-  "4382c907": {
-    "text": "Each icon is a page: summary, activity, hours, and more. The name shows next to them.",
+  "2883a8e5": {
+    "text": "Open the Overview.",
     "tours": [
       "analytics"
     ]
   },
-  "e1c434f0": {
-    "text": "Open the \"Hours\" page.",
+  "4212484f": {
+    "text": "Every chapter opens with four colourful cards: here your focus, the tasks you finished, your habit check-ins and your sessions, each with how it changed from the period before.",
     "tours": [
       "analytics"
     ]
   },
-  "093a6afc": {
-    "text": "Every row is a day of the week, and every column an hour. The stronger the colour, the more you recorded then. It shows when you usually work.",
+  "e94e6e4f": {
+    "text": "Each column is one of your days, morning at the top. The slim bars are when you focused, the dots are tasks you finished, and the bars on top are each day's total.",
     "tours": [
       "analytics"
     ]
   },
-  "b3845bc4": {
-    "text": "Advanced mode adds three pages: \"Planned versus spent\", \"Time by tag\" and \"Time per task\". You can switch here: Settings, then Mode.",
+  "b3e4f3b4": {
+    "text": "Point at a day to see its numbers, and click it to open the day: every session, its task, and your habits.",
     "tours": [
       "analytics"
     ]
   },
-  "3cb42f0a": {
-    "text": "Each icon is a page: summary, activity, hours, time per task, and more. The name shows next to them.",
+  "95ad73c7": {
+    "text": "Open Rhythm.",
     "tours": [
       "analytics"
     ]
   },
-  "3e498944": {
-    "text": "Open the \"Time per task\" page.",
+  "54e6a430": {
+    "text": "Your week as a board of lights: a row for each weekday, a light for each hour. The bigger the light, the more you focused then. Your best hour is ringed.",
     "tours": [
       "analytics"
     ]
   },
-  "7e48174e": {
-    "text": "Every row is a task, in its own colour, and every square is a day, with the minutes in it. On the right: worked, over planned. Below: time per tag.",
+  "7a73ae3d": {
+    "text": "Switch to your year, a dot for every day, or to how your days spread.",
     "tours": [
       "analytics"
     ]
   },
-  "bd4f78b9": {
-    "text": "\"Planned versus spent\" puts each task's estimate next to the time you really spent.",
+  "6c50e60a": {
+    "text": "Open Habits.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "93d39112": {
+    "text": "Every habit is a string of beads, one bead a day. A streak melts into one bar, so you see at once how long it held.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "6e16ee47": {
+    "text": "In the settings you can compare with the period before, and choose which charts to show.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "ab394fed": {
+    "text": "Advanced mode adds two chapters: Time, where your hours went by tag and task, and Plans, planned against spent. You can switch here: Settings, then Mode.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "ec5bb924": {
+    "text": "Open Time.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "e398223c": {
+    "text": "Your time flows from each tag into its tasks. The wider the stream, the more time. Log shows each task, day by day.",
+    "tours": [
+      "analytics"
+    ]
+  },
+  "8744136e": {
+    "text": "Plans puts each task's estimate next to the time you really spent: a ring where you planned it, a dot where you ended up.",
     "tours": [
       "analytics"
     ]
@@ -761,26 +833,20 @@
       "modes"
     ]
   },
-  "dac063b5": {
-    "text": "\"Planned versus spent\": each task's estimate, next to the time you really spent on it.",
+  "0d8ea8b8": {
+    "text": "Analytics gets Plans: each task's estimate, next to the time you really spent on it.",
     "tours": [
       "modes"
     ]
   },
-  "f2c12dc2": {
-    "text": "\"Time by tag\": where your hours went. Code, study, health, and more.",
+  "9010f757": {
+    "text": "And Time: where your hours went, from each tag into its tasks.",
     "tours": [
       "modes"
     ]
   },
-  "713bb299": {
-    "text": "Back in Easy, those pages are gone. The overview stays: planned, worked, breaks, tasks done, and habits.",
-    "tours": [
-      "modes"
-    ]
-  },
-  "9f8e7f68": {
-    "text": "The app has two modes, on the same board, with the same data. Only what you see changes. You're in Advanced mode right now.",
+  "8d58d178": {
+    "text": "Back in Easy, those two chapters are gone. Your days, your rhythm and your habits stay.",
     "tours": [
       "modes"
     ]
@@ -845,8 +911,8 @@
       "board"
     ]
   },
-  "fe598dae": {
-    "text": "Up here is the name of your board. A board is a whole space of its own, with its own to-dos, habits, calendar, timer history and analytics. Nothing is shared between boards.",
+  "034fa57d": {
+    "text": "Up here is the name of your board. Your plan is the same on every board: to-dos, habits, calendar, timer and analytics. A board holds what you put on it: cards, notes and drawings.",
     "tours": [
       "boards"
     ]
@@ -857,14 +923,14 @@
       "boards"
     ]
   },
-  "e764412f": {
-    "text": "Every line is one board, with how many plans and habits it holds. The tick marks the one you're in. Press another one, and the whole app moves there.",
+  "89bd15e5": {
+    "text": "Every line is one board, with what's on it. The tick marks the one you're in. Press another one, and you're there at once.",
     "tours": [
       "boards"
     ]
   },
-  "a86a89e5": {
-    "text": "The two small buttons on a line rename a board, or delete it. The board you're in can't be deleted, and neither can your last one.",
+  "3be673ed": {
+    "text": "The two small buttons on a line rename a board, or delete it. Deleting a board takes its notes and drawings with it. Your tasks stay.",
     "tours": [
       "boards"
     ]
@@ -875,20 +941,20 @@
       "boards"
     ]
   },
-  "5e17fb84": {
-    "text": "Give it a name, then choose. \"Start empty\" gives you a clean space. \"Copy my habits\" brings your habits along, starting from zero. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.",
+  "ba59292d": {
+    "text": "Give it a name. It starts with no cards or notes, and your plan is already there. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.",
     "tours": [
       "boards"
     ]
   },
-  "539497ee": {
-    "text": "One timer runs at a time. If it's still running in another board, a note appears up here, and one press takes you back to it. Reminders reach you from every board, with the board's name.",
+  "42049d7c": {
+    "text": "A card can be on more than one board. Right-click a task card, then Boards, to show it on another board too. Each board has its own spot for it, and its own wires.",
     "tours": [
       "boards"
     ]
   },
-  "8b706560": {
-    "text": "That's boards! One per project, or one for work and one for home. You can also ask me to make one.",
+  "499f8645": {
+    "text": "That's boards! One per course or project, and one plan for your whole day. You can also ask me to make one.",
     "tours": [
       "boards"
     ]
@@ -929,6 +995,108 @@
       "sync"
     ]
   },
+  "42364c3d": {
+    "text": "Settings, Backups, shows every copy of this board: one while you work, one a day for two weeks, one before every update, and the ones you make.",
+    "tours": [
+      "backups"
+    ]
+  },
+  "36dee075": {
+    "text": "Press Back up now: a copy of the board as it is right now.",
+    "tours": [
+      "backups"
+    ]
+  },
+  "ead06394": {
+    "text": "To go back, hold Load on a copy. The board as it is now is kept as a copy first, so you can always undo it. With your own server, its last fifty versions are listed too.",
+    "tours": [
+      "backups"
+    ]
+  },
+  "28352ff8": {
+    "text": "Settings, Connected services, lets other apps and screens show your day: an e-ink screen in the hall, Home Assistant, or a friend's own screen backend. They can only read, never change anything.",
+    "tours": [
+      "services"
+    ]
+  },
+  "8babe21e": {
+    "text": "Each app or screen gets its own key, one per row: what it reads, and when it last read. If it says off, your server needs one command first: copy it, run it on the server, and restart it.",
+    "tours": [
+      "services"
+    ]
+  },
+  "bdc0e201": {
+    "text": "Press New key.",
+    "tours": [
+      "services"
+    ]
+  },
+  "e69ed888": {
+    "text": "Name it after the screen, and tick what it may read: today, the week, or only the timer. It never reads notes, links, files or other boards.",
+    "tours": [
+      "services"
+    ]
+  },
+  "db0f1964": {
+    "text": "Make the key shows it once, with the address. Paste both into Terminus or your own backend. When it reads for the first time, the box says it works. Hold to delete a key any time, and it stops at once.",
+    "tours": [
+      "services"
+    ]
+  },
+  "89739d38": {
+    "text": "Health reads your Fitbit Air, or any watch on Google Health, and puts your heart rate next to your work sessions.",
+    "tours": [
+      "health"
+    ]
+  },
+  "5784f69d": {
+    "text": "Before you connect, this button walks you through it: every step on one list first, then one at a time, with a picture of each Google page and what to click. About five minutes, once. Your health data stays with you: on this computer, and on your own kernel zero server if you have one. Once connected, your watch and its settings live here.",
+    "tours": [
+      "health"
+    ]
+  },
+  "3554242b": {
+    "text": "Once connected, four views. Now follows the session you are in: the light on the watch shows your effort right now. Today shows how hard the day was on you. Patterns shows your calmest hours, your usual stretch without a break, and how sleep shows up in your work.",
+    "tours": [
+      "health"
+    ]
+  },
+  "66b47358": {
+    "text": "Each card answers one question. Click one and it opens over the window with the details.",
+    "tours": [
+      "health"
+    ]
+  },
+  "6fa8e7c1": {
+    "text": "The Coach view: what kernel zero has learned about your days, what it is trying now, and what came of each idea. It offers at most one idea a day, and checks on your own days whether it helped.",
+    "tours": [
+      "health"
+    ]
+  },
+  "65d7e054": {
+    "text": "In Now, the ring beside the watch counts the time since your last real break. The box below says one thing: a break is due, an idea to try, or how did that block go, in one tap.",
+    "tours": [
+      "health"
+    ]
+  },
+  "ed38d418": {
+    "text": "Live heart rate: in the same place, turn it on once, and while a session runs, kernel zero reads your watch every second over Bluetooth, straight from this computer. It lets go when you pause or stop.",
+    "tours": [
+      "health"
+    ]
+  },
+  "5e3de047": {
+    "text": "The assistant can read a short summary of this, but it asks you once first. Once you're connected, you can change your answer here.",
+    "tours": [
+      "health"
+    ]
+  },
+  "8ef04eda": {
+    "text": "With your own kernel zero server, Health follows you: your other computers and your phone's browser show the same days, and it all works offline too. When your server can, this card also offers to let it keep reading your watch while this computer is off.",
+    "tours": [
+      "health"
+    ]
+  },
   "b64a60c8": {
     "text": "The Terminal runs a real shell. Everything in the app can also be done with kernel commands. Try \"kernel help\"!",
     "tours": [
@@ -945,60 +1113,6 @@
     "text": "\"Claude code\" starts Claude Code in the terminal, ready to work on your board. It runs without asking permission for each step.",
     "tours": [
       "terminal"
-    ]
-  },
-  "c73851bc": {
-    "text": "Your iPhone, Google, work or school calendar can sit on this Calendar too, beside your plans. And your plans can go to your phone.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "b524f574": {
-    "text": "The Calendar's menu has Other calendars. Here is its card: each calendar with a switch to show or hide it.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "f36997dc": {
-    "text": "Press Add a calendar.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "6e1fece0": {
-    "text": "Pick where your calendar is. For your iPhone, choose Apple and sign in with your Apple ID and an app password: the card shows how to make one in a minute. Google opens its own sign-in. Then tick the calendars to show, and your plans go to your phone too.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "f29f5bd7": {
-    "text": "Once a calendar is added, its events sit on your week as outlined cards with a little link mark, next to your own. Click one to see where it comes from, or copy it in to make it yours.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "891d3873": {
-    "text": "Export saves your events and planned tasks as one file, for any calendar app. Import brings a file's events in as your own events, never as tasks.",
-    "tours": [
-      "calendars"
-    ]
-  },
-  "bf62c030": {
-    "text": "Any name works, not only a task: a game, a call, a walk. Names you used come back as you type, even from their first letters. The kind button files the time under Play, Study, or a kind you make.",
-    "tours": [
-      "pomo"
-    ]
-  },
-  "50c7d7cf": {
-    "text": "Or drag across empty hours. Time that has passed asks what it was, and logs it. Time ahead asks: a task, an event, or something that repeats. It lands on the edge of the block next to it. Hold Alt to place it freely.",
-    "tours": [
-      "calendar"
-    ]
-  },
-  "2bd0f7bb": {
-    "text": "Or drag round the dial over empty time. The past asks what it was, the future adds a task or an event. Keep going past twelve, and the dial turns to the other half of the day.",
-    "tours": [
-      "clock"
     ]
   }
 }

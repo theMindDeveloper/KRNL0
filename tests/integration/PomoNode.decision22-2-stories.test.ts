@@ -286,8 +286,8 @@ describe('Story 1 — Per-task START / STOP shortcut (Decision 22.2 Fix 1)', () 
     const ps = getPomoState();
     expect(ps.status).toBe('paused');
     expect(ps.activeTaskId).toBe('task-a');
-    // PAUSE writes no history record — that's only on cancel/complete.
-    expect(ps.history).toHaveLength(0);
+    // health-biometrics F70 (amends Decision 22.1): PAUSE records the work so far once.
+    expect(ps.history).toHaveLength(1);
     // pausedElapsedMs reflects the ~30s elapsed at pause time.
     expect(ps.pausedElapsedMs).toBeGreaterThanOrEqual(28_000);
     expect(ps.pausedElapsedMs).toBeLessThanOrEqual(32_000);
@@ -695,7 +695,7 @@ describe('Story 5 — Todo-family theming (Decision 22.2 Fix 5)', () => {
     }
   });
 
-  it('T5.4: TodoNode renders header bullet with color var(--cyan) (was --rust)', () => {
+  it('T5.4: TodoNode header starts with the Todo icon', () => {
     const node: Node<TodoState> = {
       id: 'todo-1',
       kind: 'todo',
@@ -712,13 +712,9 @@ describe('Story 5 — Todo-family theming (Decision 22.2 Fix 5)', () => {
         onSelect: vi.fn(),
       }),
     );
-    // The header bullet span inside [data-testid="todo-header"]
+    // The header's mark is the Todo icon; its colour is set by .kw-icon[data-icon='todo'] (window-frame.css).
     const header = screen.getByTestId('todo-header');
-    const bullet = header.querySelector('span');
-    expect(bullet).not.toBeNull();
-    expect(bullet!.style.color).toBe('var(--cyan)');
-    // Must NOT be --rust
-    expect(bullet!.style.color).not.toBe('var(--rust)');
+    expect(header.querySelector('svg.kw-icon')?.getAttribute('data-icon')).toBe('todo');
   });
 
   it('T5.5: TodoNode MotherFrame uses the default border color (no always-on cyan)', () => {

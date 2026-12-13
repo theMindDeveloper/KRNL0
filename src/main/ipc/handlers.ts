@@ -15,7 +15,7 @@ import { loadBoardFrom, saveBoardTo, seedBoard, migrateBoard, RendererRevGuard, 
 import { recoveriesThisRun } from '../persistence/recovery';
 import { backupNow, listBoardBackups, restoreBoardBackup } from '../persistence/backups';
 import { notifyBoardChanged, windowViewSize } from '../boardIo';
-import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
+import { ackBoardsNotice, BOARDS_DIRNAME, createBoard, deleteBoard, listBoards, mergeSeparateBoards, readBoardsIndex, renameBoard, switchBoard } from '../persistence/boards';
 import { mergeBoards } from '../../shared/boardMerge';
 import { renderMotd } from '../rpc/motd';
 import {
@@ -200,11 +200,44 @@ function hasOpenRenderer(): boolean {
   return getMainWindow() !== null;
 }
 
+/** Runs one `krnl` command in the main process (the renderer's sys:run, and the coach service's due commands). */
+export async function runSys(argv: string[]): Promise<{ ok: boolean; message: string }> {
+  const updater = getUpdater();
+  const pocket = getPocket();
+  const sync = getSync();
+  const calendars = getCalendars();
+  const facade = new SysFacade({
+    ...(sync ? { sync } : {}),
+    ...(calendars ? { calendars } : {}),
+    // Decision 73: the window's own calls (and the app's own coach actions) show Google calendar data (the window shows it anyway).
+    showGoogleData: true,
+    boardPath: BOARD_PATH,
+    hasOpenRenderer,
+    onBoardChanged: notifyBoardChanged,
+    onBoardSwitch: switchBoardAndReload,
+    viewSize: windowViewSize,
+    ...(cliDispatchFn ? { cliDispatch: cliDispatchFn } : {}),
+    ...(updater ? { updater } : {}),
+    ...(pocket ? { pocket } : {}),
+    appState: appStatePort,
+  });
+  try {
+    const result = await facade.run(argv);
+    return { ok: result.ok, message: result.message ?? '' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('board:load', async (event) => {
-    // The list of boards exists before the first load (this is also where
-    // canvases become boards, once).
-    try { readBoardsIndex(BOARD_DIR); } catch (err) { console.warn('[boards] index not ready:', err instanceof Error ? err.message : err); }
+    // The list of boards exists before the first load, and separate boards
+    // from an older version join the one plan, once (Decision 80, boards.md F10).
+    try {
+      readBoardsIndex(BOARD_DIR);
+      const { merged } = mergeSeparateBoards(BOARD_DIR);
+      if (merged.length > 0) console.log(`[boards] merged into one plan: ${merged.join(', ')}`);
+    } catch (err) { console.warn('[boards] index not ready:', err instanceof Error ? err.message : err); }
     const afterSwitch = boardsSwitching;
     boardsSwitching = false;
     const board = loadBoard();
@@ -339,33 +372,7 @@ export function registerHandlers(rpcServer?: RpcServer): void {
   ipcMain.handle('boards:switch', (_event, ref: unknown) => switchBoardAndReload(typeof ref === 'string' ? ref : undefined));
   ipcMain.handle('boards:ackNotice', () => { ackBoardsNotice(BOARD_DIR); });
 
-  ipcMain.handle('sys:run', async (_event, argv: string[]) => {
-    const updater = getUpdater();
-    const pocket = getPocket();
-    const sync = getSync();
-    const calendars = getCalendars();
-    const facade = new SysFacade({
-      ...(sync ? { sync } : {}),
-      ...(calendars ? { calendars } : {}),
-      // Decision 73: the window's own calls show Google calendar data (the window shows it anyway).
-      showGoogleData: true,
-      boardPath: BOARD_PATH,
-      hasOpenRenderer,
-      onBoardChanged: notifyBoardChanged,
-      onBoardSwitch: switchBoardAndReload,
-      viewSize: windowViewSize,
-      ...(cliDispatchFn ? { cliDispatch: cliDispatchFn } : {}),
-      ...(updater ? { updater } : {}),
-      ...(pocket ? { pocket } : {}),
-            appState: appStatePort,
-    });
-    try {
-      const result = await facade.run(argv);
-      return { ok: result.ok, message: result.message ?? '' };
-    } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) };
-    }
-  });
+  ipcMain.handle('sys:run', async (_event, argv: string[]) => runSys(argv));
 
   // cli:dispatch — main→renderer command dispatch for renderer-coupled commands.
   // Used by Phase 2 CLI commands (viewport/undo/redo/theme/marquee/node.move).
@@ -476,6 +483,15 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? (process.platform === 'win32' ? 'Path' : 'PATH');
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
     if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${env[pathKey] ?? ''}`;
+    // Decision 82 — Claude Code's native installer puts it in ~/.local/bin and
+    // adds that to PATH for new terminals only: an install made while KRNL0
+    // runs is found without a restart.
+    const claudeBin = join(homedir(), '.local', 'bin');
+    try {
+      if (existsSync(claudeBin) && !(env[pathKey] ?? '').toLowerCase().includes(claudeBin.toLowerCase())) {
+        env[pathKey] = `${env[pathKey] ?? ''}${process.platform === 'win32' ? ';' : ':'}${claudeBin}`;
+      }
+    } catch { /* no home folder */ }
     if (rpcServer) {
       env['KRNL0_RPC_SOCKET'] = rpcServer.socketPath;
       env['KRNL0_RPC_TOKEN'] = rpcServer.token;
@@ -772,7 +788,7 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const motd = process.env['KRNL0_NO_MOTD'] === '1'
       ? ''
       : renderMotd({ version: APP_VERSION, sessionId, cols, rows });
-    return { sessionId, motd };
+    return { sessionId, motd, cwd };
   });
 
   // pty:write — send keystrokes directly to the PTY (not stdin.write)

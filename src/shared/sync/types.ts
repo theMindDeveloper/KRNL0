@@ -34,7 +34,12 @@ export type PutResult =
 export interface PutOptions {
   /** 'empty': this device emptied the board on purpose (a reset, or every item removed by hand). */
   intent?: 'empty';
+  /** krnl0-server S16: keep no history of this document (data the app merges itself). */
+  history?: 'latest';
 }
+
+/** krnl0-server S16: a delete that also removes the document's history and its copies in backups (the owner's forget). */
+export interface DeleteOptions { purge?: boolean }
 
 /** One stored revision of a document on the server (Decision 71 F9). */
 export interface DocRevision {
@@ -91,7 +96,7 @@ export interface SyncTransport {
   listDocs(): Promise<DocListing[]>;
   getDoc(name: string): Promise<RemoteDoc>;
   putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult>;
-  deleteDoc(name: string, baseRev: number): Promise<DeleteResult>;
+  deleteDoc(name: string, baseRev: number, opts?: DeleteOptions): Promise<DeleteResult>;
   appendTimelog(boardId: string, items: TimelogItem[]): Promise<void>;
   queryTimelog(boardId: string, fromMonth: string, toMonth: string): Promise<Record<string, Json[]>>;
   listTimelog(): Promise<Array<{ id: string; months: string[] }>>;
@@ -106,7 +111,8 @@ export interface SyncTransport {
 
 export interface ConnectHandlers {
   /** `serverTime` is NaN when the transport could not learn it. */
-  onOpen(info: { connectionId: string; serverTime: number; receivedAt: number }): void;
+  /** `features`: what the server offers beyond protocol 1 (krnl0-server S16: 'data' = it keeps health and coach documents). */
+  onOpen(info: { connectionId: string; serverTime: number; receivedAt: number; features?: readonly string[] }): void;
   onNotice(n: Notice): void;
   onPong?(info: { serverTime: number; sentAt: number; receivedAt: number }): void;
   /** `retrying`: the transport tries again by itself. Otherwise sync must stop (auth, protocol). */
@@ -150,7 +156,40 @@ export interface SyncHost {
   assets(): Array<{ id: string; ext: string }>;
   readAsset(id: string): { ext: string; bytes: Uint8Array } | null;
   writeAsset(id: string, ext: string, bytes: Uint8Array): void;
+  /** Decision 77: health and the coach's log (absent: this device does not sync them). */
+  data?: DataHost;
 }
+
+/**
+ * Decision 77: the device's health and coach files as documents
+ * (`shared/health/mirror.ts` names them and merges them). Writes from sync
+ * are silent (no echo upload) and tell open windows the data changed.
+ */
+export interface DataHost {
+  /** Names of the data documents this device has. */
+  list(): string[];
+  /** A cheap marker that changes when the local copy changes (size and time); null when there is none. */
+  version(name: string): string | null;
+  /** The local body; null when there is none. Throws DocUnreadableError when it cannot be read. */
+  read(name: string): Json | null;
+  write(name: string, body: Json): void;
+  remove(name: string): void;
+  /** The newest forget known on this device (ISO), or null. */
+  forgottenAt(): string | null;
+  /**
+   * A forget on another device (F9): remove what this device holds from
+   * before `at` (minutes before that moment, nights up to that day, and the
+   * coach log's health words). Returns the documents removed whole.
+   */
+  dropBefore(at: string): string[];
+  /** True while the local copy must not travel (demo data): sync leaves data documents alone. */
+  paused?(): boolean;
+  /** False for a document this device does not keep (the website keeps only recent days). Default: every one. */
+  wants?(name: string): boolean;
+}
+
+/** What this device last agreed with the server about a data document: the revision and the local file's version then. */
+export interface DataAgreed { rev: number; ver: string | null }
 
 export interface DocBase {
   rev: number;
@@ -173,6 +212,9 @@ export interface SyncStore {
   /** The last measured offset to the server's clock, for a start without the server. */
   clockOffset(): number | null;
   setClockOffset(ms: number): void;
+  /** Decision 77: data documents (no base body is kept for them). */
+  dataAgreed?(name: string): DataAgreed | null;
+  setDataAgreed?(name: string, agreed: DataAgreed | null): void;
 }
 
 export type SyncState =

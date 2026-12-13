@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { voicePlayer } from './VoicePlayer';
 import { CloseButton } from '../ui/CloseButton';
 import { Z } from '../ui/layers';
+import { SCRIM } from '../ui/surface';
 import { normalizeStartInput } from '../../../shared/scheduleAt';
 
 export const MAX_COMMANDER_TASKS = 5;
@@ -68,7 +69,7 @@ export function Commander({ onClose, onLaunch }: CommanderProps) {
         inset: 0,
         zIndex: Z.commander,
         // Owner, 2026-12-08: no blur anywhere; the board behind is only dimmed.
-        background: 'rgba(0, 0, 0, 0.35)',
+        background: SCRIM,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

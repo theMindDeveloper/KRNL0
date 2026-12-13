@@ -12,7 +12,7 @@
 //
 // Pure: used by the renderer's spawn paths and by the sys CLI.
 
-import { MOTHER_ROW_START_X, motherRowXs, motherSizeOf } from './motherLayout';
+import { MOTHER_ROW_START_X, motherPlaces, motherSizeOf } from './motherLayout';
 
 export interface PlaceNode {
   id: string;
@@ -66,14 +66,14 @@ export function motherRowYOf(nodes: readonly PlaceNode[]): number {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-/** The windows of the row where the canvas draws them. */
+/** The windows of the row where the canvas draws them (in columns). */
 export function drawnMotherBoxes(nodes: readonly PlaceNode[], isHidden: (n: PlaceNode) => boolean = defaultHidden): Box[] {
   const row = nodes.filter((n) => n.isMother && !isHidden(n)).slice().sort((a, b) => posOf(a).x - posOf(b).x);
   if (row.length === 0) return [];
   const startX = Math.min(...row.map((n) => posOf(n).x), MOTHER_ROW_START_X);
-  const xs = motherRowXs(row, startX);
-  const y = motherRowYOf(nodes);
-  return row.map((n) => { const s = motherSizeOf(n); return { x: xs.get(n.id)!, y, w: s.width, h: s.height }; });
+  // Columns: a window may stand under another (motherLayout.ts).
+  const at = motherPlaces(row, startX, motherRowYOf(nodes), nodes.filter((n) => n.isMother));
+  return row.map((n) => { const s = motherSizeOf(n); const p = at.get(n.id)!; return { x: p.x, y: p.y, w: s.width, h: s.height }; });
 }
 
 const touches = (a: Box, b: Box, gap: number): boolean =>

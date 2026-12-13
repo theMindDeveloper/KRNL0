@@ -34,8 +34,9 @@ export function PlannedNowChip({ state, easy, onCommand }: {
   return (
     <div
       data-testid="pomo-planned-now"
-      className="nodrag"
-      style={{ alignSelf: 'center', maxWidth: '100%', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 2, height: 36, padding: '0 4px 0 4px', borderRadius: 999, background: 'var(--paper-2)', fontFamily: 'var(--font-read)' }}
+      // The class (not the test id) is what window-frame.css looks for.
+      className="nodrag pomo-planned-now"
+      style={{ order: 1, alignSelf: 'center', maxWidth: '100%', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 2, height: 36, padding: '0 4px 0 4px', borderRadius: 999, background: 'var(--paper-2)', fontFamily: 'var(--font-read)' }}
     >
       <button
         type="button"

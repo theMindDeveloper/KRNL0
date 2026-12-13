@@ -200,7 +200,6 @@ function AudioPlayer({ url, tone }: { url: string; tone: string }) {
         style={{
           width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center',
           background: tone, color: '#0e1012', boxShadow: `0 6px 18px color-mix(in srgb, ${tone} 45%, transparent)`,
-          transition: 'transform 120ms ease',
         }}
       >
         <Svg size={18}>{playing ? <><path d="M9 5v14M15 5v14" strokeWidth={3} /></> : <path d="M8 5l11 7-11 7z" fill="currentColor" />}</Svg>
@@ -224,13 +223,14 @@ function AudioPlayer({ url, tone }: { url: string; tone: string }) {
           step={0.1}
           value={t}
           onChange={(e) => { const a = ref.current; if (a) a.currentTime = Number(e.target.value); }}
-          style={{ width: '100%', accentColor: tone, height: 4 }}
+          // The app-wide slider (tokens.css, Decision 81), filled in this clip's colour.
+          style={{ width: '100%', '--range-fill': tone, '--st-fill': `${dur ? (t / dur) * 100 : 0}%` } as React.CSSProperties}
         />
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: error ? 'var(--rust)' : 'var(--ink-3)' }}>
           {error ? "Can't play this audio format here" : `${fmt(t)} / ${fmt(dur)}`}
         </span>
       </div>
-      <style>{'@keyframes krnl-audio-bar { from { transform: scaleY(0.55); } to { transform: scaleY(1); } }'}</style>
+      <style>{'@keyframes krnl-audio-bar { from { --m-bar: 0.55; } to { --m-bar: 1; } }'}</style>
     </div>
   );
 }
@@ -282,7 +282,7 @@ function Centered({ children }: { children: ReactNode }) {
 function Spinner() {
   return (
     <>
-      <style>{'@keyframes krnl-spin { to { transform: rotate(360deg); } }'}</style>
+      <style>{'@keyframes krnl-spin { from { --m-turn: 0deg; } to { --m-turn: 360deg; } }'}</style>
       <span aria-label="Loading" style={{ width: 22, height: 22, borderRadius: 999, border: '2px solid rgba(255,255,255,0.15)', borderTopColor: '#fff', animation: 'krnl-spin 0.8s linear infinite' }} />
     </>
   );

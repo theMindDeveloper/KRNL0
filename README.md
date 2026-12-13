@@ -6,7 +6,7 @@
 
 <br /><br />
 
-<img src="docs/assets/krnl0-logo.png" alt="KRNL0 logo: a dark voxel cube with its centre voxel lit acid green" width="128" />
+<img src="docs/assets/krnl0-logo.png" alt="KRNL0 logo: a lime green cube of eight rounded tiles" width="128" />
 
 # KRNL0
 

@@ -5,6 +5,8 @@
 // (node positions, pomo state, etc.) do not re-render this component.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DateNav } from '../../ui/DateNav';
 import { beginCalendarDrag, registerCalendarSurface, type CalendarSurface } from './calendarDrag';
 import { useBoardStore } from '../../../store/boardStore';
 import { dayOnlyPlans } from './dayOnly';
@@ -24,6 +26,7 @@ import type { Habit, HabitSchedule, IsoDow } from '../HabitNode/types';
 import { LineGlyph } from '../../ui/LineGlyph';
 import { allDayOn, linksOf, partOnDay, type CalendarLink, type LinkedEvent } from '../../../../shared/calsync/types';
 import { LinkedEmptyHint, LinkedInfoCard, linkedLook } from './OtherCalendars';
+import { useCalPhoneTop } from './phoneTop';
 
 interface ScheduledTask {
   id: string;
@@ -61,6 +64,12 @@ interface MonthViewProps {
   state: CalendarState;
   config: CalendarConfig;
   onCommand: (command: string, args?: Record<string, unknown>) => void;
+  /** The Calendar header's slot: the month's arrows and name go there (no row of their own). */
+  navSlot?: HTMLElement | null;
+  /** A narrow header: the short label ("Dec 2026"). */
+  navCompact?: boolean;
+  /** A tight header has no Today: pressing the date goes back (set only while away). */
+  navToday?: (() => void) | undefined;
 }
 
 // Week day header labels (Monday-start).
@@ -137,7 +146,7 @@ function formatMonthLabel(anchor: Date): string {
   return anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-export function MonthView({ state, config, onCommand }: MonthViewProps) {
+export function MonthView({ state, config, onCommand, navSlot, navCompact = false, navToday }: MonthViewProps) {
   const anchor = parseAnchorDate(state.anchorDate);
   // Re-renders at midnight, so the today cell moves with the clock.
   const todayYMD = useLocalDay();
@@ -164,6 +173,8 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
   const showHabits = config?.showHabits !== false && calendarLayersOf(state).habits;
   const cells = useMemo(() => buildMonthGrid(anchor), [state.anchorDate]);
   const monthLabel = formatMonthLabel(anchor);
+  // phone-web F3c — the phone's top row says the month; the view switch sits between the arrows.
+  const phoneSwitch = useCalPhoneTop(monthLabel, undefined, todayYMD.slice(0, 7) !== `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, '0')}`, () => onCommand('calendar.setAnchor', { date: todayYMD }));
   // Determine which month's days belong to this calendar page.
   const currentMonth = anchor.getMonth();
   const currentYear = anchor.getFullYear();
@@ -381,16 +392,30 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
         userSelect: 'none',
       }}
     >
+      {/* phone-web F3c: on a phone the view switch sits between the arrows; elsewhere the header's date nav. */}
+      {phoneSwitch ? <>
       {/* window-frame.md — the standard time row. */}
       <div className="kw-range" style={{ justifyContent: 'center' }}>
         <button type="button" className="kw-btn" onClick={handlePrev} data-testid="month-prev" aria-label="Previous month">
           <LineGlyph name="chevronLeft" size={13} />
         </button>
-        <span data-testid="month-label" className="kw-range__label" style={{ minWidth: 110, textAlign: 'center' }}>{monthLabel}</span>
+        {phoneSwitch ?? <span data-testid="month-label" className="kw-range__label" style={{ minWidth: 110, textAlign: 'center' }}>{monthLabel}</span>}
         <button type="button" className="kw-btn" onClick={handleNext} data-testid="month-next" aria-label="Next month">
           <LineGlyph name="chevron" size={13} />
         </button>
       </div>
+      </> : <>
+      {/* window-frame.md — the month's arrows and name: in the Calendar's header
+          (owner, 2026-12-10: two lines at most), or a row of their own without one. */}
+      {(() => {
+        const label = navCompact ? anchor.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : monthLabel;
+        // The month's name in the header; its arrows at the two ends of the weekday row (below).
+        if (navSlot && !navCompact) return createPortal(<DateNav bare label={label} onPrev={handlePrev} onNext={handleNext} prevLabel="Previous month" nextLabel="Next month" minLabel={navCompact ? '5em' : '7.5em'} testIds={{ label: 'month-label' }} />, navSlot);
+        const pill = <DateNav label={label} onPrev={handlePrev} onNext={handleNext} prevLabel="Previous month" nextLabel="Next month" minLabel={navCompact ? '5em' : '7.5em'} testIds={{ prev: 'month-prev', next: 'month-next', label: 'month-label' }} {...(navToday ? { onLabel: navToday } : {})} />;
+        // A narrow month: no room at the row's ends, so the arrows stay in the header.
+        return navSlot ? createPortal(pill, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{pill}</div>;
+      })()}
+      </>}
 
       {/* PR7 — Today's tasks strip. Sits between the month header and the
           weekday row so today's agenda is visible without hunting the grid
@@ -463,19 +488,26 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
         );
       })()}
 
-      {/* Weekday header row */}
+      {/* Weekday header row — with the month's arrows at its two ends (owner, 2026-12-10). */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
           padding: '4px 6px 2px',
           gap: 2,
+          position: 'relative',
+          minHeight: 30,
+          alignItems: 'center',
         }}
       >
-        {WEEKDAY_LABELS.map((day) => (
+        {navSlot && !navCompact && <button type="button" className="cal-rowarrow" style={{ left: 6 }} data-testid="month-prev" aria-label="Previous month" title="Previous month" onClick={handlePrev}><LineGlyph name="chevronLeft" size={12} /></button>}
+        {navSlot && !navCompact && <button type="button" className="cal-rowarrow" style={{ right: 6 }} data-testid="month-next" aria-label="Next month" title="Next month" onClick={handleNext}><LineGlyph name="chevron" size={12} /></button>}
+        {WEEKDAY_LABELS.map((day, di) => (
           <div
             key={day}
             style={{
+              paddingLeft: navSlot && !navCompact && di === 0 ? 26 : undefined,
+              paddingRight: navSlot && !navCompact && di === 6 ? 26 : undefined,
               fontFamily: 'var(--font-mono)',
               fontSize: 11,
               color: 'var(--ink-3)',
@@ -647,7 +679,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
                     minHeight: 0,
                     overflowY: 'auto',
                     overflowX: 'hidden',
-                    scrollbarWidth: 'thin',
+                    
                     // Decision 60 — no fade at the bottom (it read as a blur): the list scrolls, crisp.
                     ...(scrolls ? { paddingBottom: 4 } : {}),
                     position: 'relative',
@@ -658,6 +690,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
                     <div
                       key={task.id}
                       data-testid="month-task-chip"
+                      data-cal-item={task.id}
                       title={`${task.text} · click for details, drag to another day`}
                       onPointerDown={(e) => {
                         e.stopPropagation();
@@ -689,6 +722,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
                     <div
                       key={`day-${d.id}`}
                       data-testid={d.kind === 'deadline' ? 'month-deadline-chip' : 'month-day-only-chip'}
+                      data-cal-item={d.id}
                       title={d.kind === 'deadline' ? `Deadline: ${d.text}` : `${d.text} — this day, any time. Drag it to another day, or into the hours of the week view.`}
                       onPointerDown={d.kind === 'plan' ? (e) => {
                         e.stopPropagation();
@@ -722,6 +756,7 @@ export function MonthView({ state, config, onCommand }: MonthViewProps) {
                         key={`ln-${link.id}-${ev.id}`}
                         type="button"
                         data-testid="month-linked-chip"
+                        data-cal-item={ev.id}
                         title={`${ev.title} · from ${link.name}`}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => { e.stopPropagation(); setLinkedInfo({ link, ev, x: e.clientX, y: e.clientY }); }}

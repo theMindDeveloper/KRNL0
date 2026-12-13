@@ -1,11 +1,12 @@
 // Pick a due day: quick answers first (today, tomorrow, Friday, next week),
 // then the next five weeks as a small grid. App-styled, never a native picker.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFollowAnchor } from './followAnchor';
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
 import { addDays } from '../../../shared/due';
-import { floatingSurface, popRadiusSm } from './surface';
+import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from './surface';
 
 interface Props {
   x: number;
@@ -40,11 +41,15 @@ export function DuePicker({ x, y, today, value, onPick, onClose, canClear = true
   const W = 252;
   const left = Math.max(8, Math.min(x, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - 300));
+  // Stays on what it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const ref = useRef<HTMLDivElement>(null);
+  useFollowAnchor(ref, true, { at: { x, y }, onGone: onClose });
 
   return createPortal(
     <>
       <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
       <div
+        ref={ref}
         data-testid="due-picker"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
@@ -75,7 +80,7 @@ export function DuePicker({ x, y, today, value, onPick, onClose, canClear = true
                 onClick={() => onPick(d)}
                 style={{
                   height: 26, borderRadius: 6, padding: 0, cursor: past ? 'default' : 'pointer', fontFamily: 'var(--font-mono)', fontSize: 11.5,
-                  border: d === today ? '1px solid var(--paper-3)' : '1px solid transparent',
+                  border: d === today ? `1px solid ${SURFACE.ctl}` : '1px solid transparent',
                   background: on ? 'var(--acid)' : 'transparent', color: on ? 'var(--ink-on-bright, #111)' : past ? 'var(--ink-4)' : 'var(--ink-2)',
                   opacity: past ? 0.45 : 1, fontWeight: on ? 700 : 500,
                 }}
@@ -87,7 +92,7 @@ export function DuePicker({ x, y, today, value, onPick, onClose, canClear = true
         </div>
         {value !== null && canClear && (
           <button type="button" data-testid="due-clear" onClick={() => onPick(null)}
-            style={{ alignSelf: 'flex-start', height: 26, padding: '0 10px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>
+            style={{ alignSelf: 'flex-start', height: 26, padding: '0 10px', borderRadius: ctlRadius(7), border: 'none', background: SURFACE.fill, color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>
             No due date
           </button>
         )}

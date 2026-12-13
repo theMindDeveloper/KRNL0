@@ -3,14 +3,15 @@
 // length picker and fine stepper, one save button, and a row of actions.
 // Stays on screen; Esc closes, Enter saves.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { createPortal } from 'react-dom';
 import { toneVarForTask } from '../../../utils/taskColor';
 import { TimeField } from '../../ui/TimeField';
 import { CloseButton } from '../../ui/CloseButton';
 import { Z } from '../../ui/layers';
 import { LineGlyph } from '../../ui/LineGlyph';
-import { floatingSurface } from '../../ui/surface';
+import { ROW, SURFACE, ctlRadius, floatingSurface } from '../../ui/surface';
 
 export interface TaskPopupTask {
   id: string;
@@ -79,6 +80,10 @@ export function TaskPopup(p: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [p, dirty]);
 
+  // The card stays on its block while the canvas pans and zooms (ui/followAnchor.ts).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, true, { onGone: p.onClose });
+
   const left = Math.max(8, Math.min(p.x + 6, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(p.y + 8, window.innerHeight - 340));
 
@@ -86,6 +91,7 @@ export function TaskPopup(p: Props) {
     <>
       <div onClick={p.onClose} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
       <div
+        ref={cardRef}
         data-testid="calendar-task-popup"
         role="dialog"
         data-owns-keys="true"
@@ -99,7 +105,7 @@ export function TaskPopup(p: Props) {
           animation: 'krnl-pop-in 140ms ease-out',
         }}
       >
-        <style>{'@keyframes krnl-pop-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }'}</style>
+        <style>{'@keyframes krnl-pop-in { from { --m-in: 0; } to { --m-in: 1; } }'}</style>
 
         {/* Header: colour dot, name, when */}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 12px 12px 16px' }}>
@@ -138,7 +144,7 @@ export function TaskPopup(p: Props) {
 
           <div style={field}>
             <span style={fieldLabel}>Length</span>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${QUICK.length}, 1fr)`, gap: 2, padding: 2, borderRadius: 9, background: 'var(--paper-2)', border: '1px solid var(--paper-3)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${QUICK.length}, 1fr)`, gap: 2, padding: 2, borderRadius: 9, background: SURFACE.fill, border: '1px solid transparent' }}>
               {QUICK.map((m) => (
                 <button key={m} type="button" onClick={() => p.onDuration(String(m))} style={seg(dur === m)}>{fmtLen(m)}</button>
               ))}
@@ -166,7 +172,7 @@ export function TaskPopup(p: Props) {
         </div>
 
         {/* Actions */}
-        <div style={{ display: 'grid', gridTemplateColumns: p.onDelete ? '1fr 1fr' : '1fr 1fr 1fr', gap: 6, padding: '10px 12px', borderTop: '1px solid var(--paper-3)', background: 'var(--paper-2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: p.onDelete ? '1fr 1fr' : '1fr 1fr 1fr', gap: 6, padding: '10px 12px', borderTop: `1px solid ${ROW.rule}`, background: SURFACE.fill }}>
           {p.onActivate && <button type="button" data-testid="calendar-task-activate" onClick={p.onActivate} style={actionBtn}>
             <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9l7.5-4.5z" /></svg>
             {p.timerLabel ?? 'Focus on it'}
@@ -196,11 +202,11 @@ const field: React.CSSProperties = { display: 'flex', flexDirection: 'column', g
 const fieldLabel: React.CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--ink-4)' };
 const input: React.CSSProperties = {
   fontFamily: 'var(--font-mono)', fontSize: 14, padding: '7px 9px', borderRadius: 8, height: 34,
-  border: '1px solid var(--paper-3)', background: 'var(--paper-2)', color: 'var(--ink)', boxSizing: 'border-box',
+  border: '1px solid transparent', background: SURFACE.fill, color: 'var(--ink)', boxSizing: 'border-box',
   fontVariantNumeric: 'tabular-nums', width: '100%', display: 'flex', alignItems: 'center',
 };
 const stepBtn: React.CSSProperties = {
-  width: 34, height: 34, flexShrink: 0, borderRadius: 8, border: '1px solid var(--paper-3)', background: 'var(--paper-2)',
+  width: 34, height: 34, flexShrink: 0, borderRadius: 8, border: '1px solid transparent', background: SURFACE.fill,
   color: 'var(--ink-2)', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0,
 };
 const seg = (on: boolean): React.CSSProperties => ({
@@ -212,12 +218,11 @@ const seg = (on: boolean): React.CSSProperties => ({
 });
 // The app's primary button (same tokens as the habit swap dialog and Settings).
 const primaryBtn: React.CSSProperties = {
-  height: 36, borderRadius: 9, border: 'none', background: 'var(--btn-primary-bg)',
+  height: 36, borderRadius: ctlRadius(9), border: 'none', background: 'var(--btn-primary-bg)',
   color: 'var(--btn-primary-fg)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 650,
-  transition: 'opacity 120ms',
 };
 const actionBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden',
-  padding: '7px 6px', borderRadius: 8, border: '1px solid var(--paper-3)', background: 'var(--paper)',
+  padding: '7px 6px', borderRadius: ctlRadius(8), border: 'none', background: SURFACE.fill,
   color: 'var(--ink)', cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 550,
 };

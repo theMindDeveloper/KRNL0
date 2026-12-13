@@ -1,12 +1,15 @@
 export type SysCommand =
+  | { kind: 'health'; sub: string | undefined; args: string[] }
+  | { kind: 'coach'; sub: string | undefined; args: string[] }
   // Audit #52 — window actions that had no command (commands/window.ts).
   | { kind: 'window'; sub: 'list'; json: boolean }
   | { kind: 'window'; sub: 'show' | 'hide'; name: string | undefined }
   | { kind: 'window'; sub: 'swap'; a: string | undefined; b: string | undefined }
   | { kind: 'window'; sub: 'move'; name: string | undefined; side: string | undefined; target: string | undefined }
   | { kind: 'window'; sub: 'size'; name: string | undefined; width: number | undefined; height: number | undefined }
+  | { kind: 'window'; sub: 'preset'; name: string | undefined }
   | { kind: 'pomoLabel'; text: string | undefined; tag: string | undefined }
-  | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined }
+  | { kind: 'analyticsSet'; view: string | undefined; range: number | undefined; metric: string | undefined; year: number | undefined; chapter?: string | undefined; chart?: string | undefined; compare?: string | undefined; offset?: number | undefined; emphasis?: string | undefined }
   | { kind: 'mediaTitle'; id: string | undefined; title: string | undefined }
   | { kind: 'imageAlt'; id: string | undefined; alt: string | undefined }
   | { kind: 'board'; sub: 'show' | 'summary' | 'stats'; json: boolean }
@@ -60,6 +63,8 @@ export type SysCommand =
   | { kind: 'clock'; sub: 'now' }
   | { kind: 'clock'; sub: 'week'; arg: string | undefined }
   | { kind: 'cal'; sub: 'zoom'; zoom: number | undefined }
+  | { kind: 'cal'; sub: 'search'; query: string; json: boolean }
+  | { kind: 'cal'; sub: 'goto'; query: string }
   | { kind: 'cal'; sub: 'layers'; layer: string | undefined; on: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'lineup'; refs: string[]; json: boolean }
   // Decision 64 — other calendars (calendar-sync F21)
@@ -88,6 +93,7 @@ export type SysCommand =
   | { kind: 'boards'; sub: 'new'; name: string | undefined; copyHabits: boolean }
   | { kind: 'boards'; sub: 'switch' | 'delete'; ref: string | undefined }
   | { kind: 'boards'; sub: 'rename'; ref: string | undefined; name: string | undefined }
+  | { kind: 'card'; sub: 'show' | 'hide'; ref: string | undefined; board: string | undefined }
   | { kind: 'canvas'; sub: 'list'; json: boolean }
   | { kind: 'canvas'; sub: 'add'; name: string | undefined }
   | { kind: 'canvas'; sub: 'switch' | 'delete'; ref: string | undefined }
@@ -102,6 +108,7 @@ export type SysCommand =
   | { kind: 'edge'; sub: 'remove'; id: string | undefined }
   | { kind: 'edge'; sub: 'add'; from: string | undefined; to: string | undefined }
   | { kind: 'edge'; sub: 'enable' | 'disable'; id: string | undefined }
+  | { kind: 'edge'; sub: 'label'; id: string | undefined; label: string }
   | { kind: 'info'; json: boolean }
   | { kind: 'update'; sub: 'status' | 'check'; json: boolean }
   | { kind: 'update'; sub: 'install' | 'open' }
@@ -134,6 +141,7 @@ export type SysCommand =
   | { kind: 'share'; sub: 'list'; json: boolean }
   | { kind: 'app'; sub: 'status' | 'backups'; json: boolean }
   | { kind: 'app'; sub: 'celebrations'; on: boolean | undefined }
+  | { kind: 'app'; sub: 'ai-tools'; on: boolean | undefined }
   | { kind: 'settings'; sub: 'show'; json: boolean }
   | { kind: 'settings'; sub: 'mode'; mode: string | undefined }
   | { kind: 'settings'; sub: 'layout'; layout: string | undefined }
@@ -243,6 +251,8 @@ export type SysCommand =
   | { kind: 'analytics'; sub: 'cards'; json: boolean }
   | { kind: 'analytics'; sub: 'hide' | 'unhide'; card: string | undefined }
   | { kind: 'analytics'; sub: 'reset-cards' }
+  // Decision 74 — the read standard (flags parsed in commands/analyticsReads.ts).
+  | { kind: 'analytics'; sub: 'read'; read: string; args: string[] }
   | { kind: 'log'; sub: 'tail'; limit: number | undefined; json: boolean }
   | { kind: 'log'; sub: 'stats'; json: boolean }
   | { kind: 'theme'; sub: 'show'; json: boolean }
@@ -298,6 +308,8 @@ const BOOLEAN_FLAGS = new Set([
   // These swallowed the next word (`habit rest --off Run` read "--off" as the habit).
   // (--note takes a value in `show`; `text look --note` reads its id below.)
   'sticky', 'off', 'yes', 'link', 'bypass',
+  // health setup --find, health connect --wait
+  'find', 'wait',
 ]);
 
 /**
@@ -349,6 +361,8 @@ export class SysParser {
       if (sub === 'list' || sub === undefined) return { kind: 'window', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'show' || sub === 'hide') return { kind: 'window', sub, name: rest[0] };
       if (sub === 'swap') return { kind: 'window', sub: 'swap', a: rest[0], b: rest[1] };
+      // Decision 79 — a ready-made layout.
+      if (sub === 'preset') return { kind: 'window', sub: 'preset', name: rest.join(' ') || undefined };
       // Decision 70 — beside another window, or along the screen's edge.
       if (sub === 'move') return { kind: 'window', sub: 'move', name: rest[0], side: rest[1]?.toLowerCase(), target: rest[2]?.toLowerCase() };
       if (sub === 'size') {
@@ -359,7 +373,7 @@ export class SysParser {
     if (cmd === 'pomo' && sub === 'label') return { kind: 'pomoLabel', text: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined, tag: flag(rest, 'tag') };
     if (cmd === 'analytics' && sub === 'set') {
       const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
-      return { kind: 'analyticsSet', view: flag(rest, 'view'), range: num(flag(rest, 'range')), metric: flag(rest, 'metric'), year: num(flag(rest, 'year')) };
+      return { kind: 'analyticsSet', view: flag(rest, 'view'), range: num(flag(rest, 'range')), metric: flag(rest, 'metric'), year: num(flag(rest, 'year')), chapter: flag(rest, 'chapter'), chart: flag(rest, 'chart'), compare: flag(rest, 'compare'), offset: num(flag(rest, 'offset')), emphasis: flag(rest, 'emphasis') };
     }
     if (cmd === 'media' && sub === 'title') return { kind: 'mediaTitle', id: rest[0], title: rest.slice(1).find((w) => !w.startsWith('--')) };
     if (cmd === 'image' && sub === 'alt') return { kind: 'imageAlt', id: rest[0], alt: rest.slice(1).find((w) => !w.startsWith('--')) };
@@ -374,13 +388,19 @@ export class SysParser {
       if (sub === 'save' || sub === 'load') {
         return { kind: 'board', sub, path: rest[0] };
       }
-      // Separate boards (Decision 49). Names may contain spaces.
+      // Boards of the one plan (Decision 80). Names may contain spaces.
       const bWords = rest.filter((w) => !w.startsWith('--'));
       const bJoin = (ws: string[]): string | undefined => (ws.length ? ws.join(' ') : undefined);
       if (sub === 'list') return { kind: 'boards', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'new' || sub === 'add') return { kind: 'boards', sub: 'new', name: bJoin(bWords), copyHabits: hasFlag(rest, 'copy-habits') };
       if (sub === 'switch' || sub === 'delete') return { kind: 'boards', sub, ref: bJoin(bWords) };
       if (sub === 'rename') return { kind: 'boards', sub: 'rename', ref: bWords[0], name: bJoin(bWords.slice(1)) };
+    }
+
+    // Decision 80 — a card on several boards: card show|hide <task|habit> [board].
+    if (cmd === 'card' && (sub === 'show' || sub === 'hide')) {
+      const cWords = rest.filter((w) => !w.startsWith('--'));
+      return { kind: 'card', sub, ref: cWords[0], board: cWords.length > 1 ? cWords.slice(1).join(' ') : undefined };
     }
 
     if (cmd === 'node') {
@@ -531,7 +551,12 @@ export class SysParser {
         if (v !== undefined && v !== 'on' && v !== 'off') return { kind: 'invalid', message: 'Usage: app celebrations [on|off]' };
         return { kind: 'app', sub: 'celebrations', on: v === undefined ? undefined : v === 'on' };
       }
-      return { kind: 'invalid', message: `Unknown subcommand: app ${sub}. Try: app status | backups | celebrations [on|off]` };
+      if (sub === 'ai-tools') {
+        const v = rest[0];
+        if (v !== undefined && v !== 'on' && v !== 'off') return { kind: 'invalid', message: 'Usage: app ai-tools [on|off]' };
+        return { kind: 'app', sub: 'ai-tools', on: v === undefined ? undefined : v === 'on' };
+      }
+      return { kind: 'invalid', message: `Unknown subcommand: app ${sub}. Try: app status | backups | celebrations [on|off] | ai-tools [on|off]` };
     }
 
     if (cmd === 'settings') {
@@ -741,6 +766,8 @@ export class SysParser {
       if (sub === 'import') return { kind: 'cal', sub: 'import', file: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined, dryRun: hasFlag(rest, 'dry-run'), json: hasFlag(rest, 'json') };
       if (sub === 'lineup') return { kind: 'cal', sub: 'lineup', refs: rest.filter((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
       if (sub === 'layers') return { kind: 'cal', sub: 'layers', layer: rest.find((r) => !r.startsWith('--')), on: rest.filter((r) => !r.startsWith('--'))[1], json: hasFlag(rest, 'json') };
+      if (sub === 'search') return { kind: 'cal', sub: 'search', query: rest.filter((r) => !r.startsWith('--')).join(' '), json: hasFlag(rest, 'json') };
+      if (sub === 'goto') return { kind: 'cal', sub: 'goto', query: rest.filter((r) => !r.startsWith('--')).join(' ') };
       if (sub === 'zoom') {
         const z = rest[0] !== undefined ? Number(rest[0]) : NaN;
         return { kind: 'cal', sub: 'zoom', zoom: Number.isFinite(z) ? z : undefined };
@@ -903,6 +930,8 @@ export class SysParser {
       if (sub === 'remove') return { kind: 'edge', sub: 'remove', id: rest[0] };
       if (sub === 'enable') return { kind: 'edge', sub: 'enable', id: rest[0] };
       if (sub === 'disable') return { kind: 'edge', sub: 'disable', id: rest[0] };
+      // The name shown on a connection; no text clears it.
+      if (sub === 'label') return { kind: 'edge', sub: 'label', id: rest[0], label: rest.slice(1).join(' ') };
       if (sub === 'add') {
         return {
           kind: 'edge', sub: 'add',
@@ -1141,8 +1170,18 @@ export class SysParser {
       }
     }
 
+    // Decision 76 — Google Health × study sessions (flags parsed in commands/health.ts).
+    if (cmd === 'health') return { kind: 'health', sub, args: rest };
+
+    // Decision 75 — the study coach (flags parsed in commands/coach.ts).
+    if (cmd === 'coach') return { kind: 'coach', sub, args: rest };
+
     // Decision 29 — analytics reads
     if (cmd === 'analytics') {
+      // Decision 74 — the read standard (brief, days, sessions, …).
+      if (sub !== undefined && ['brief', 'days', 'sessions', 'tasks', 'habits', 'tags', 'patterns', 'series', 'timeline', 'explain'].includes(sub)) {
+        return { kind: 'analytics', sub: 'read', read: sub, args: rest };
+      }
       if (sub === 'show') {
         const rangeRaw = flag(rest, 'range');
         return {

@@ -14,6 +14,7 @@ import {
   type DocListing,
   type DocRevision,
   type PutOptions,
+  type DeleteOptions,
   type Json,
   type Notice,
   type PutResult,
@@ -125,6 +126,7 @@ export class NodeTransport implements SyncTransport {
   async putDoc(name: string, baseRev: number, body: Json, opts?: PutOptions): Promise<PutResult> {
     // Decision 71: an older server ignores the header; a newer one needs it to accept an empty board.
     const headers: Record<string, string> = opts?.intent ? { 'X-KRNL0-Intent': opts.intent } : {};
+    if (opts?.history === 'latest') headers['X-KRNL0-History'] = 'latest';
     const r = await this.call('PUT', `/api/v1/docs/${encodeURIComponent(name)}`, { json: { baseRev, body }, headers });
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
@@ -154,8 +156,8 @@ export class NodeTransport implements SyncTransport {
     throw new SyncError('server', err.message ?? `restore ${name}: ${r.status}`);
   }
 
-  async deleteDoc(name: string, baseRev: number): Promise<DeleteResult> {
-    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}`);
+  async deleteDoc(name: string, baseRev: number, opts?: DeleteOptions): Promise<DeleteResult> {
+    const r = await this.call('DELETE', `/api/v1/docs/${encodeURIComponent(name)}?baseRev=${baseRev}${opts?.purge ? '&purge=1' : ''}`);
     const j = jsonOf(r);
     if (r.status === 200) return { ok: true, rev: j.rev as number };
     const err = (j.error ?? {}) as { code?: string; rev?: number; body?: Json; deleted?: boolean };
@@ -226,14 +228,15 @@ export class NodeTransport implements SyncTransport {
         }
       };
       sock.on('open', () => {
-        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'desktop', version: this.appVersion }));
+        // Decision 77 / krnl0-server S16: this app syncs health and coach documents, so it asks to hear of them.
+        sock.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL, client: 'desktop', version: this.appVersion, features: ['data'] }));
       });
       sock.on('message', (data) => {
         let msg: Record<string, unknown>;
         try { msg = JSON.parse(String(data)) as Record<string, unknown>; } catch { return; }
         if (msg.type === 'hello') {
           delay = 1000;
-          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now() });
+          handlers.onOpen({ connectionId: String(msg.connectionId), serverTime: Number(msg.serverTime ?? Number.NaN), receivedAt: Date.now(), features: Array.isArray(msg.features) ? (msg.features as unknown[]).filter((f): f is string => typeof f === 'string') : [] });
           pingTimer = setInterval(() => { lastPing = Date.now(); if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: 'ping' })); }, 25_000);
         } else if (msg.type === 'change') {
           handlers.onNotice(msg as unknown as Notice);

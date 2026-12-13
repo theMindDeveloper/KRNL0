@@ -2,10 +2,11 @@
 // notification. App-styled chips; fires while the plan is on the Calendar,
 // window open or closed to the tray.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFollowAnchor } from './followAnchor';
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
-import { floatingSurface, popRadiusSm } from './surface';
+import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from './surface';
 
 const LEADS: Array<[number, string]> = [[0, 'At the start'], [5, '5 min before'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 h before']];
 
@@ -24,10 +25,14 @@ export function RemindPicker({ x, y, value, onPick, onClose }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const W = 240;
+  // Stays on what it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const ref = useRef<HTMLDivElement>(null);
+  useFollowAnchor(ref, true, { at: { x, y }, onGone: onClose });
   return createPortal(
     <>
       <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
       <div
+        ref={ref}
         data-testid="remind-picker"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
@@ -50,7 +55,7 @@ export function RemindPicker({ x, y, value, onPick, onClose }: Props) {
         </div>
         {value !== null && (
           <button type="button" data-testid="remind-off" onClick={() => onPick(null)}
-            style={{ alignSelf: 'flex-start', height: 26, padding: '0 10px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>
+            style={{ alignSelf: 'flex-start', height: 26, padding: '0 10px', borderRadius: ctlRadius(7), border: 'none', background: SURFACE.fill, color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>
             No reminder
           </button>
         )}

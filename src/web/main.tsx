@@ -87,6 +87,8 @@ async function boot(): Promise<void> {
   // Decision 68 — one touch rule (installed before any touch begins) and cards above the on-screen keyboard.
   installTouchGuard();
   installKeyboardLift();
+  // Dev only: the UI rule guard (words stay in their controls, nothing is cut at an edge).
+  if (import.meta.env.DEV) void import('../renderer/dev/overflowGuard').then((m) => m.startOverflowGuard());
   const el = document.getElementById('root');
   if (!el) throw new Error('Missing #root element');
   const root = createRoot(el);

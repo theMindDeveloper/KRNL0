@@ -6,7 +6,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from '../ui/layers';
-import { CloseButton } from '../ui/CloseButton';
+import { CloseIcon } from '../DayMoments/cards';
+import { SunriseTile } from '../DayMoments/scenes';
 import { Switch } from '../ui/Switch';
 import { closeFeedback, useLaunchStore } from '../../launch/launchStore';
 import { useEventLog } from '../../store/eventLog';
@@ -92,12 +93,15 @@ export function FeedbackDialog() {
     <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={closeFeedback} data-testid="feedback-dialog">
       <div className="ln-dialog" role="dialog" aria-modal="true" aria-labelledby="ln-fb-title" onClick={(e) => e.stopPropagation()}
         style={{ width: 560, display: 'flex', flexDirection: 'column' }}>
-        <div className="ln-row" style={{ padding: '24px 24px 0' }}>
-          <h2 id="ln-fb-title" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Send feedback</h2>
-          <span className="ln-meta">· goes straight to the person who builds KRNL0</span>
-          <span style={{ flex: 1 }} />
-          <CloseButton onClick={closeFeedback} label="Close" />
-        </div>
+        {/* The day moments' morning sky as the header band (DayMoments/cards.tsx family). */}
+        <header className="dm-bandhead">
+          <SunriseTile />
+          <div className="dm-bandhead__words">
+            <h2 id="ln-fb-title" className="dm-headline">Send feedback</h2>
+            <span className="dm-scene__date">Goes straight to the person who builds KRNL0.</span>
+          </div>
+          <button type="button" aria-label="Close" className="dm-x dm-x--sky" onClick={closeFeedback}><CloseIcon /></button>
+        </header>
 
         <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', minHeight: 0 }}>
           <div className="ln-field">

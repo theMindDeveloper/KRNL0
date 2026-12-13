@@ -7,7 +7,7 @@
  * tests are brittle under jsdom; the timer pathway is exercised by F3b.
  */
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import React from 'react';
 
@@ -60,8 +60,8 @@ describe('TextNode — F1 empty state', () => {
   });
 });
 
-describe('TextNode — F2 click to edit', () => {
-  it('clicking the body mounts a textarea', () => {
+describe('TextNode — F2 double-click to edit', () => {
+  it('double-clicking the body mounts a textarea', () => {
     render(
       <TextNode
         node={fixture({ text: 'hi' })}
@@ -70,7 +70,7 @@ describe('TextNode — F2 click to edit', () => {
         onSelect={noop}
       />,
     );
-    fireEvent.click(screen.getByTestId('text-node-body'));
+    fireEvent.doubleClick(screen.getByTestId('text-node-body'));
     const ta = screen.getByTestId('text-node-textarea') as HTMLTextAreaElement;
     expect(ta).toBeTruthy();
     expect(ta.value).toBe('hi');
@@ -88,7 +88,7 @@ describe('TextNode — F3b autosave on blur', () => {
         onSelect={noop}
       />,
     );
-    fireEvent.click(screen.getByTestId('text-node-body'));
+    fireEvent.doubleClick(screen.getByTestId('text-node-body'));
     const ta = screen.getByTestId('text-node-textarea');
     fireEvent.change(ta, { target: { value: 'updated' } });
     fireEvent.blur(ta);
@@ -107,7 +107,7 @@ describe('TextNode — F4 escape cancels', () => {
         onSelect={noop}
       />,
     );
-    fireEvent.click(screen.getByTestId('text-node-body'));
+    fireEvent.doubleClick(screen.getByTestId('text-node-body'));
     const ta = screen.getByTestId('text-node-textarea');
     fireEvent.change(ta, { target: { value: 'edited' } });
     fireEvent.keyDown(ta, { key: 'Escape' });
@@ -122,7 +122,7 @@ describe('TextNode — F4 escape cancels', () => {
       const { rerender } = render(
         <TextNode node={fixture({ text: 'before' })} selected={false} onCommand={onCommand} onSelect={noop} />,
       );
-      fireEvent.click(screen.getByTestId('text-node-body'));
+      fireEvent.doubleClick(screen.getByTestId('text-node-body'));
       fireEvent.change(screen.getByTestId('text-node-textarea'), { target: { value: 'edited' } });
       act(() => { vi.advanceTimersByTime(500); });
       expect(onCommand).toHaveBeenCalledWith('text.setText', { text: 'edited' });
@@ -191,8 +191,8 @@ describe('TextNode — F6 size source-of-truth', () => {
   });
 });
 
-describe('TextNode — Decision 50: a note has no connectors', () => {
-  it('createNodeAdapter wraps TextNode without connector dots', () => {
+describe('TextNode — notes and shapes connect (owner, 2026-12-11; was Decision 50)', () => {
+  it('createNodeAdapter wraps TextNode with a connector dot on each side', () => {
     const Adapter = createNodeAdapter(TextNode);
     render(
       <Adapter
@@ -211,8 +211,8 @@ describe('TextNode — Decision 50: a note has no connectors', () => {
         }}
       />,
     );
-    expect(screen.queryByTestId('rf-handle-target-left')).toBeNull();
-    expect(screen.queryByTestId('rf-handle-source-right')).toBeNull();
+    expect(screen.queryByTestId('rf-handle-target-left')).not.toBeNull();
+    expect(screen.queryByTestId('rf-handle-source-right')).not.toBeNull();
   });
 });
 
@@ -250,5 +250,49 @@ describe('TextNode — Enter on the canvas', () => {
     expect(screen.queryByTestId('text-node-textarea')).toBeNull();
     act(() => requestTextEdit('text-1'));
     expect(screen.getByTestId('text-node-textarea')).toBeTruthy();
+  });
+});
+
+describe('Edit mode — the style bar shows only after a double-click', () => {
+  beforeEach(async () => {
+    const { exitEditMode } = await import('../../../src/renderer/store/editMode');
+    exitEditMode();
+  });
+  afterEach(async () => {
+    const { exitEditMode } = await import('../../../src/renderer/store/editMode');
+    act(() => exitEditMode());
+  });
+
+  it('a plain click (selection) shows no toolbar and does not open the text', () => {
+    render(<TextNode node={fixture({ text: 'hello', look: { kind: 'rect', color: '#a8e6ff' } })} selected onCommand={noop} onSelect={noop} />);
+    fireEvent.click(screen.getByTestId('text-node-body'));
+    expect(screen.queryByTestId('text-look-bar')).toBeNull();
+    expect(screen.queryByTestId('text-node-textarea')).toBeNull();
+  });
+
+  it('double-click enters edit mode: the bar shows; leaving edit mode (drag start, pane click, Escape) hides it', async () => {
+    const { exitEditMode } = await import('../../../src/renderer/store/editMode');
+    render(<TextNode node={fixture({ text: 'hello', look: { kind: 'rect', color: '#a8e6ff' } })} selected onCommand={noop} onSelect={noop} />);
+    fireEvent.doubleClick(screen.getByTestId('text-node-body'));
+    expect(screen.getByTestId('text-look-bar')).toBeTruthy();
+    act(() => exitEditMode());
+    expect(screen.queryByTestId('text-look-bar')).toBeNull();
+  });
+
+  it('edit mode of another item never shows this one\'s bar', async () => {
+    const { enterEditMode } = await import('../../../src/renderer/store/editMode');
+    render(<TextNode node={fixture({ text: 'hello' })} selected onCommand={noop} onSelect={noop} />);
+    act(() => enterEditMode('other'));
+    expect(screen.queryByTestId('text-look-bar')).toBeNull();
+    act(() => enterEditMode('text-1'));
+    expect(screen.getByTestId('text-look-bar')).toBeTruthy();
+  });
+
+  it('the shared rule: no toolbar on plain selection, none unselected', async () => {
+    const { showsToolbar } = await import('../../../src/renderer/store/editMode');
+    expect(showsToolbar(true, false)).toBe(false);
+    expect(showsToolbar(false, true)).toBe(false);
+    expect(showsToolbar(undefined, true)).toBe(false);
+    expect(showsToolbar(true, true)).toBe(true);
   });
 });

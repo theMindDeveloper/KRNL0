@@ -1,10 +1,11 @@
 // Small popovers from a habit's right-click menu: "Times a week…" and
 // "Amount a day…". App-styled; Esc or a click outside closes them.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { createPortal } from 'react-dom';
 import { Z } from '../../ui/layers';
-import { floatingSurface, popRadiusSm } from '../../ui/surface';
+import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from '../../ui/surface';
 
 function Shell({ x, y, h, testId, onClose, children }: { x: number; y: number; h: number; testId: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -12,10 +13,14 @@ function Shell({ x, y, h, testId, onClose, children }: { x: number; y: number; h
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // Stays on the habit it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const ref = useRef<HTMLDivElement>(null);
+  useFollowAnchor(ref, true, { at: { x, y }, onGone: onClose });
   return createPortal(
     <>
       <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
       <div
+        ref={ref}
         data-testid={testId}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
@@ -37,7 +42,7 @@ const pill = (on: boolean): React.CSSProperties => ({
   minWidth: 34, height: 30, borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 650,
   border: `1px solid ${on ? 'var(--acid)' : 'var(--paper-3)'}`, background: on ? 'color-mix(in srgb, var(--acid) 18%, transparent)' : 'transparent', color: 'var(--ink)',
 });
-const quiet: React.CSSProperties = { height: 28, padding: '0 10px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 };
+const quiet: React.CSSProperties = { height: 28, padding: '0 10px', borderRadius: ctlRadius(7), border: 'none', background: SURFACE.fill, color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 };
 
 /** "Times a week…" — 1–6, or no target. */
 export function TargetPopover({ x, y, value, onPick, onClose }: { x: number; y: number; value: number | null; onPick: (n: number | null) => void; onClose: () => void }) {
@@ -77,7 +82,7 @@ export function AmountPopover({ x, y, target, unit, onSave, onClose }: {
         placeholder="unit, e.g. glasses, pages, km"
         maxLength={24}
         onChange={(e) => setU(e.target.value)}
-        style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--paper-3)', background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, outline: 'none' }}
+        style={{ height: 30, padding: '0 10px', borderRadius: ctlRadius(8), border: '1px solid transparent', background: SURFACE.fill, color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, outline: 'none' }}
       />
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <button type="button" data-testid="habit-amount-off" onClick={() => onSave(null)} style={{ ...quiet, height: 30 }}>Plain tick</button>

@@ -8,6 +8,19 @@
 // `?fixture=<name>` picks the board. Fixtures are built relative to "today" so
 // the week/day views always have something to show.
 
+import { pulseOf } from '../../shared/health/pulse';
+import { makeDemo } from '../../shared/health/synthetic';
+import { buildHealthReport } from '../../shared/health/engine';
+import { buildDayDetail } from '../../shared/health/dayDetail';
+import { LIVE_ID, meaningOf } from '../../shared/health/meaning';
+import type { LiveSpanInput } from '../../shared/health/window';
+import { coachOf, type CoachMoment } from '../../shared/coach';
+import { demoCoachInput } from '../../shared/coach/demo';
+import { addDaysYMD, localYMD } from '../../shared/ymd';
+import { LiveHr, type LiveStore } from '../../main/health/liveHr';
+import { FakeRadio, FAKE_DEVICE } from '../../main/health/fakeRadio';
+import type { HealthState } from '../../shared/health/types';
+
 type Json = Record<string, unknown>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -160,6 +173,8 @@ function stressBoard(): Json {
     span('r7', at(10, 0, -3), at(10, 50, -3), 'work', 't-read-b', 'Read chapter B'),
     span('r8', at(15, 0, -4), at(16, 10, -4), 'work', null, ''),
   ];
+  // Decision 76 — the Health window (hidden until the toolbar shows it; `?health=show` shows it).
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'today', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: new URLSearchParams(location.search).get('health') !== 'show' } });
   nodes.push({
     // Decision 32 — analytics is the seventh mother (slot 'main').
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
@@ -222,6 +237,7 @@ function richBoard(): Json {
 function freshBoard(): Json {
   seq = 0;
   const nodes = mothers();
+  nodes.push({ id: 'mother-health', kind: 'health', position: { x: 2520, y: 0 }, isMother: true, state: { view: 'today', rangeDays: 30, stage: 'lime' }, config: { stationSlot: 'bottom-right-pre', stationHidden: true } });
   nodes.push({
     id: 'mother-analytics', kind: 'analytics', position: { x: 1960, y: 0 }, isMother: true,
     state: { view: 'estimates', rangeDays: 7, metric: 'taskCount', width: 540, height: 540, hiddenCards: [], pinnedCards: [], settingsOpen: false },
@@ -233,7 +249,146 @@ function freshBoard(): Json {
   };
 }
 
-const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard };
+/** `?fixture=analytics` — the rich board plus two months of a student's days
+ *  (Decision 78 render checks): sessions at real hours, tasks ticked, habits. */
+function analyticsBoard(): Json {
+  const b = richBoard();
+  const nodes = b['nodes'] as Json[];
+  let s = 11;
+  const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const tasks: Array<[string, string, number, string]> = [
+    ['a-thesis', 'Thesis chapter 3', 600, 'study'], ['a-lit', 'Literature review', 300, 'study'], ['a-stats', 'Problem set 7', 180, 'study'],
+    ['a-lab', 'Lab report draft', 240, 'writing'], ['a-clean', 'Data cleaning script', 150, 'code'], ['a-read', 'Deep Work, ch. 4–6', 180, 'reading'],
+    ['a-reply', 'Reply to supervisor', 30, 'admin'], ['a-plan', 'Plan next week', 45, 'admin'],
+  ];
+  const todo = nodes.find((n) => n['id'] === 'mother-todo')!;
+  const items = ((todo['state'] as Json)['items'] ?? []) as Json[];
+  for (const [id, text, plan, tag] of tasks) addTask(nodes, items, id, text, plan, undefined, { tag });
+  const prof: Array<[number, number, number]> = [[10.5, 2, 3], [8, 3, 4], [8.5, 2, 3], [14, 0, 1], [9, 2, 3], [13, 0, 1], [19, 0, 1]];
+  const history: Json[] = [];
+  const completions: Json[] = [];
+  for (let back = 60; back >= 1; back--) {
+    const day = new Date(); day.setDate(day.getDate() - back);
+    const p = prof[(day.getDay() + 6) % 7]!;
+    let n = p[1] + Math.floor(rnd() * (p[2] - p[1] + 1)), t = p[0] + rnd() * 0.9;
+    for (let k = 0; k < n && t < 22.4; k++) {
+      const len = (22 + rnd() * 88) / 60;
+      const task = rnd() < 0.14 ? null : tasks[Math.floor(Math.pow(rnd(), 1.4) * tasks.length)]!;
+      const st = new Date(day); st.setHours(0, 0, 0, 0); st.setTime(st.getTime() + t * 3_600_000);
+      const en = new Date(st.getTime() + len * 3_600_000);
+      history.push(span(`an-${back}-${k}`, st, en, 'work', task ? task[0] : null, task ? task[1] : ''));
+      if (task && rnd() < 0.5) completions.push({ taskId: task[0], text: task[1], plannedMin: task[2], completedAt: en.toISOString(), tag: task[3] });
+      t += len + (8 + rnd() * 40) / 60;
+    }
+  }
+  const pomo = nodes.find((n) => n['id'] === 'mother-pomo')!;
+  (pomo['state'] as Json)['history'] = [...history, ...((pomo['state'] as Json)['history'] as Json[])];
+  b['completions'] = [...completions, ...((b['completions'] as Json[]) ?? [])];
+  const habit = nodes.find((n) => n['id'] === 'mother-habit')!;
+  const pick = (pr: number[]) => Array.from({ length: 60 }, (_, i) => i).filter((back) => { const d = new Date(); d.setDate(d.getDate() - back); return rnd() < pr[(d.getDay() + 6) % 7]!; }).map((back) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  const habits = ((habit['state'] as Json)['habits'] as Json[]);
+  habits[0]!['log'] = pick([0.85, 0.1, 0.85, 0.15, 0.2, 0.8, 0.1]);
+  habits[1]!['log'] = pick([0.8, 0.85, 0.8, 0.6, 0.7, 0.85, 0.9]);
+  habits[3]!['log'] = pick([0.6, 0.65, 0.6, 0.25, 0.55, 0.4, 0.5]);
+  const an = nodes.find((n) => n['id'] === 'mother-analytics');
+  if (an) an['state'] = { ...(an['state'] as Json), view: 'overview', rangeDays: 30 };
+  return b;
+}
+
+/** `?fixture=drag` — a full Free canvas for drag-latency checks: the rich
+ *  board plus 40 notes / stickies / shapes, 12 images, 3 frames. */
+function dragBoard(): Json {
+  const b = richBoard();
+  b['layoutMode'] = 'canvas';
+  const nodes = b['nodes'] as Json[];
+  const looks = [undefined, { kind: 'sticky', color: '#ffe28a' }, { kind: 'rect', color: '#a8e6ff' }, { kind: 'ellipse', color: '#ffb3c7' }, { kind: 'diamond', color: '#b9f5a8' }];
+  for (let i = 0; i < 40; i++) {
+    const look = looks[i % looks.length];
+    nodes.push({ id: `n-${i}`, kind: 'text', position: { x: -1400 + (i % 10) * 300, y: 900 + Math.floor(i / 10) * 200 }, isMother: false, state: { text: `Note ${i}\nsome words here`, width: 240, height: 140, ...(look ? { look } : {}) }, config: {} });
+  }
+  for (let i = 0; i < 12; i++) {
+    nodes.push({ id: `img-${i}`, kind: 'image', position: { x: -1400 + (i % 6) * 320, y: 1800 + Math.floor(i / 6) * 260 }, isMother: false, state: { assetId: null, naturalWidth: 400, naturalHeight: 300, mimeType: 'image/png', width: 280, height: 210 }, config: {} });
+  }
+  for (let i = 0; i < 3; i++) {
+    nodes.push({ id: `fr-${i}`, kind: 'frame', position: { x: 600 + i * 520, y: 1800 }, isMother: false, state: { label: `Frame ${i}`, width: 480, height: 400, childIds: [] }, config: { tint: 'neutral' } });
+  }
+  return b;
+}
+
+const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard, drag: dragBoard };
+
+// Demo health data through the real engine (shared/health), for render checks.
+/** The guided setup's preview state (when the key appears, when Connect finished). */
+const syncMock: { state: { running: boolean; since: number; ok?: boolean; message?: string } | null; subs: Set<(s: unknown) => void> } = { state: null, subs: new Set() };
+const setupMock = { keyAt: 0, connectedAt: 0 };
+
+// health-biometrics F63-F69: live heart rate from the fake source, through the real controller.
+// `?live=on` has the watch picked and on (a session then reads it); `?live=drop` also drops the link 45 s in.
+const liveSubs = { view: new Set<(v: unknown) => void>(), sample: new Set<(v: unknown) => void>(), found: new Set<(v: unknown) => void>() };
+let liveState: HealthState = { v: 1, connected: true };
+const liveStore: LiveStore = {
+  readState: () => liveState,
+  patchState: (patch) => { liveState = { ...liveState, ...patch } as HealthState; return liveState; },
+  readDay: () => null,
+  writeDay: () => undefined,
+};
+let previewLive: LiveHr | null = null;
+function liveCtl(): LiveHr {
+  if (previewLive) return previewLive;
+  const q = new URLSearchParams(location.search).get('live');
+  if (q === 'on' || q === 'drop') liveState = { ...liveState, live: { on: true, device: FAKE_DEVICE } };
+  const ctl = new LiveHr({ store: () => liveStore, now: () => Date.now(), setTimer: (fn, ms) => window.setTimeout(fn, ms), clearTimer: (h) => window.clearTimeout(h as number), emit: (v) => liveSubs.view.forEach((f) => f(v)) });
+  ctl.setRadio(new FakeRadio(ctl, { drop: q === 'drop' }));
+  ctl.onFound((l) => liveSubs.found.forEach((f) => f(l)));
+  ctl.onReading((smp) => liveSubs.sample.forEach((f) => f(smp)));
+  previewLive = ctl;
+  return ctl;
+}
+const sub = (set: Set<(v: unknown) => void>) => (cb: (v: unknown) => void) => { set.add(cb); return () => { set.delete(cb); }; };
+
+function previewHealth(date: string, rangeDays: number, off: boolean, live?: LiveSpanInput | null): unknown {
+  const now = Date.now();
+  const today = localYMD(new Date(now));
+  const from = addDaysYMD(today, -(Math.max(14, rangeDays) - 1));
+  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  const daily = { v: 1 as const, days: demo.daily };
+  // `?busy=1`: a full day today, eight sessions with long names (render checks of lists and cards)
+  if (new URLSearchParams(location.search).get('busy') === '1') {
+    const names = ['Organic chemistry reaction mechanisms review', 'Linear algebra problem set, chapter 7 proofs', 'Thesis draft: methods section rewrite', 'Statistics lecture notes and exercises', 'Literature review for the seminar paper', 'Exam practice: past papers from 2023', 'Fix parser bug in the course project', 'Reading: chapter 4 of the history book'];
+    const day0 = new Date(now); day0.setHours(6, 30, 0, 0);
+    demo.spans = demo.spans.filter((s) => localYMD(new Date(s.start)) !== today);
+    names.forEach((label, i) => { const start = day0.getTime() + i * 55 * 60_000; if (start + 40 * 60_000 < now) demo.spans.push({ id: `busy-${i}`, taskId: null, label, tag: ['study', 'writing', 'code', 'reading'][i % 4]!, kind: 'work', start, end: start + 40 * 60_000 }); });
+  }
+  const liveSpan = live ? [{ id: LIVE_ID, taskId: live.taskId, label: live.label, tag: live.tag ?? 'study', kind: 'work' as const, start: live.start, end: now }] : [];
+  const report = buildHealthReport({ days: demo.days, daily, spans: [...demo.spans, ...liveSpan], from, to: today, now });
+  const stages: Record<string, { deep: number | null; rem: number | null; light: number | null }> = {};
+  for (const d of report.days) { const sl = demo.daily[d.date]?.sleep; stages[d.date] = { deep: sl?.deepMin ?? null, rem: sl?.remMin ?? null, light: sl?.lightMin ?? null }; }
+  return {
+    // `?health=signedout`: stored days, but signed out (the device card offers Connect / Own project)
+    state: off ? { v: 1, connected: false } : new URLSearchParams(location.search).get('health') === 'signedout' && !setupMock.connectedAt ? { v: 1, connected: false } : { v: 1, connected: true, mode: 'shared', account: 'student@gmail.com', scopes: ['metrics', 'activity', 'sleep', 'settings'], devices: [{ id: 'd1', model: 'Fitbit Air', battery: 82, lastSyncTime: new Date(now - 4 * 60_000).toISOString() }], lastSyncAt: new Date(now - 4 * 60_000).toISOString() },
+    storedDays: off ? 0 : demo.days.length,
+    report,
+    day: buildDayDetail({ days: demo.days, daily, spans: demo.spans, report, date, now }),
+    meaning: meaningOf(report, date, now, daily, [...demo.spans, ...liveSpan]),
+    stages,
+    // F51: the newest demo minute, a few minutes old (`?pulse=none` hides it)
+    pulse: off || new URLSearchParams(location.search).get('pulse') === 'none' ? null : pulseOf(demo.days, report.baseline, now),
+  };
+}
+
+function previewCoach(moment: string, live?: { start: number; label: string; tag: string | null } | null): unknown {
+  const now = Date.now();
+  const pick = new URLSearchParams(location.search).get('coach');
+  // `?coach=nudge`: the running block has gone on for 95 minutes without a real break
+  const running = live ? { start: pick === 'nudge' ? now - 95 * 60_000 : live.start, label: live.label, tag: live.tag } : null;
+  const input = demoCoachInput({ now, moment: moment as CoachMoment, running, withNights: new URLSearchParams(location.search).get('health') !== 'off' });
+  // `?coach=rating`: a block ended four minutes ago
+  if (pick === 'rating' && !running) input.spans = [...input.spans, { id: 'just', kind: 'work', start: now - 29 * 60_000, end: now - 4 * 60_000, tag: 'writing', taskId: null, label: 'Thesis chapter', manual: false, targetMin: 25, completed: true }];
+  const out = coachOf(input);
+  if (pick === 'exp') return { ...out, suggestions: out.suggestions.filter((s) => s.kind === 'SC-03'), rateBlock: null };
+  if (pick === 'none') return { ...out, suggestions: [], rateBlock: null, checks: out.checks.filter((c) => c.design !== 'abab') };
+  return out;
+}
 
 export function installPreviewBridge(): void {
   const name = new URLSearchParams(location.search).get('fixture') ?? 'stress';
@@ -257,6 +412,20 @@ export function installPreviewBridge(): void {
       el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
     }, 4500);
   }
+  // `?pomo=run` — a work session running for 42 minutes (the Health window's Now view).
+  if (new URLSearchParams(location.search).get('pomo') === 'run') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'running', startedAt: new Date(Date.now() - 42 * 60_000).toISOString(), label: 'Exam practice', sessionWorkSec: 0 };
+  }
+  // `?pomo=long`: a timer left running for 5 h (F75); `?pomo=break`: on a 5-minute break for 2 minutes (F76)
+  if (new URLSearchParams(location.search).get('pomo') === 'long') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'running', startedAt: new Date(Date.now() - 300 * 60_000).toISOString(), label: 'Exam practice', sessionWorkSec: 0 };
+  }
+  if (new URLSearchParams(location.search).get('pomo') === 'break') {
+    const pomo = ((board as Json)['nodes'] as Json[]).find((n) => n['kind'] === 'pomo');
+    if (pomo) pomo['state'] = { ...(pomo['state'] as Json), status: 'break', startedAt: new Date(Date.now() - 2 * 60_000).toISOString(), breakMin: 5, label: 'Exam practice' };
+  }
   // `?mode=easy` — show the board in Easy mode (render checks).
   if (new URLSearchParams(location.search).get('mode') === 'easy') (board as Json)['uiMode'] = 'easy';
   const noop = async () => {};
@@ -265,9 +434,33 @@ export function installPreviewBridge(): void {
     boardSave: async (data: unknown) => { board = data; },
     boardReset: async () => (board = build()),
     boardSaveViewport: noop,
-    ptyCreate: async () => ({ sessionId: 'preview', motd: 'preview mode — no shell' }),
+    ptyCreate: async () => ({ sessionId: 'preview', motd: 'preview mode — no shell', cwd: 'C:/Users/you/Documents/krnl0' }),
     ptyWrite: noop, ptyResize: noop, ptyKill: noop,
-    onPtyData: () => () => {}, onPtyExit: () => () => {},
+    // Render checks: a sample session with the short prompt (OSC 7), `krnl` output in the
+    // app's colours and enough lines to scroll. `?term=ended` ends the shell.
+    onPtyData: (_id: string, cb: (d: string) => void) => {
+      const P = '\x1b]7;file://localhost/C:/Users/you/Documents/krnl0\x07\x1b[92m\u203a\x1b[0m ';
+      const lines = [
+        P + 'krnl todo list',
+        '\x1b[31m!\x1b[0m Study math       \x1b[34m09:00\x1b[0m \x1b[90m1h\x1b[0m',
+        '\x1b[31m!\x1b[0m Read chapter A   \x1b[90m45m\x1b[0m',
+        '\x1b[90m·\x1b[0m Read chapter B   \x1b[90m30m\x1b[0m',
+        '\x1b[90m·\x1b[0m Summarize notes  \x1b[90m30m\x1b[0m',
+        '\x1b[90m·\x1b[0m Call with Sam    \x1b[34m10:15\x1b[0m',
+        '\x1b[90m·\x1b[0m Email            \x1b[34m14:00\x1b[0m',
+        '\x1b[90m  7 open · 2 overdue\x1b[0m', '',
+        P + 'krnl pomo start', '\x1b[32m✓\x1b[0m Timer started \x1b[90m· 25:00\x1b[0m', '',
+        P + 'git status', 'On branch \x1b[36mmain\x1b[0m', '\x1b[32mnothing to commit\x1b[0m', '',
+        P,
+      ];
+      const t = setTimeout(() => cb(lines.join('\r\n')), 400);
+      return () => clearTimeout(t);
+    },
+    onPtyExit: (_id: string, cb: () => void) => {
+      if (new URLSearchParams(location.search).get('term') !== 'ended') return () => {};
+      const t = setTimeout(cb, 900);
+      return () => clearTimeout(t);
+    },
     assetWrite: async () => ({ assetId: 'none', ext: 'png' }),
     assetRead: async () => null,
     assetDelete: noop,
@@ -299,7 +492,73 @@ export function installPreviewBridge(): void {
     } : {}),
     clipboardReadText: async () => '',
     clipboardWriteText: noop,
-    sysRun: async () => ({ ok: false, message: 'preview mode — no krnl' }),
+    sysRun: async (argv: string[]) => (argv[0] === 'coach' ? { ok: true, message: `Preview: krnl ${argv.join(' ')}` } : { ok: false, message: 'preview mode — no krnl' }),
+    // Decision 76 — the Health window on demo data (`?health=off` shows the not-connected state).
+    healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),
+    // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
+    coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),
+    // the guided setup (health-biometrics F45-F50): `?shared=1` has a shared key, `?gcloud=1` has gcloud;
+    // the key "appears" in Downloads 5 s into the key step, and Connect flips to connected 4 s later.
+    healthConnect: async (which?: string) => {
+      const q = new URLSearchParams(location.search);
+      if (which !== 'own' && q.get('shared') !== '1') return { ok: false, reason: 'notSetUp', message: 'No shared key in this build.' };
+      setupMock.connectedAt = Date.now();
+      return { ok: true, message: 'Preview: connected.' };
+    },
+    // F53: a sync that takes a moment, told to the window like the real one (`?syncfail=1` fails it)
+    healthSync: async () => {
+      const since = Date.now();
+      syncMock.state = { running: true, since };
+      syncMock.subs.forEach((f) => f(syncMock.state));
+      await new Promise((r) => setTimeout(r, 2200));
+      const fail = new URLSearchParams(location.search).get('syncfail') === '1';
+      syncMock.state = fail ? { running: false, since, ok: false, message: 'Google Health: the service is not answering right now.' } : { running: false, since, ok: true, message: 'Synced 2 days (31 h of heart rate) and 1 night.' };
+      syncMock.subs.forEach((f) => f(syncMock.state));
+      return { ok: !fail, message: syncMock.state.message ?? '' };
+    },
+    healthSyncState: async () => syncMock.state,
+    onHealthSyncState: (cb: (s: unknown) => void) => { syncMock.subs.add(cb); return () => { syncMock.subs.delete(cb); }; },
+    healthDisconnect: async () => ({ ok: true, message: 'Preview: signed out.' }),
+    healthClients: async () => ({ shared: new URLSearchParams(location.search).get('shared') === '1', own: null }),
+    healthFindClient: async (since?: number) => {
+      if (since === undefined) return setupMock.keyAt && Date.now() > setupMock.keyAt ? { ok: true, message: 'found' } : { ok: false, message: 'No key file in Downloads yet.' };
+      setupMock.keyAt ||= Date.now() + 5000;
+      return Date.now() > setupMock.keyAt ? { ok: true, message: 'Found client_secret_preview.json' } : { ok: false, message: 'No key file in Downloads yet.' };
+    },
+    healthGcloud: async () => (new URLSearchParams(location.search).get('gcloud') === '1' ? { installed: true, account: 'you@example.com' } : { installed: false, account: null }),
+    healthGcloudSetup: async () => { await new Promise((r) => setTimeout(r, 1200)); return { ok: true, message: 'Made the project krnl0-health-3f9a and turned on the Google Health API.', project: 'krnl0-health-3f9a' }; },
+    healthOpenConsole: noop,
+    healthAssistantConsent: async () => true,
+    // health-server-sync F21: the server's Google Health sync (?server=off|on|needs|none in the address)
+    healthServer: async (op: 'status' | 'on' | 'off') => {
+      const mode = new URLSearchParams(location.search).get('server') ?? 'off';
+      if (mode === 'none') return { ok: true, message: '', data: { server: null } };
+      const signedIn = op === 'on' ? true : op === 'off' ? false : mode === 'on';
+      const server = { on: true, engineProblem: null, signedIn: mode === 'needs' ? false : signedIn, mode: signedIn ? 'shared' : null, needsSignIn: mode === 'needs', lastRunAt: signedIn ? new Date(Date.now() - 4 * 60_000).toISOString() : null, ok: signedIn ? true : null, message: null, sessionUntil: null, nextRunAt: null, running: false };
+      return { ok: true, message: op === 'on' ? 'Your KRNL0 server now syncs Google Health, also while this computer is off.' : op === 'off' ? 'Your KRNL0 server no longer syncs Google Health; this computer does.' : '', data: { server } };
+    },
+    onHealthChanged: () => () => {},
+    healthLive: async (op: string, arg?: unknown) => {
+      const ctl = liveCtl();
+      switch (op) {
+        case 'samples': return ctl.sessionSamples();
+        case 'found': return ctl.foundDevices();
+        case 'on': return ctl.setOn(true);
+        case 'off': return ctl.setOn(false);
+        case 'scan': ctl.scan(); return ctl.view();
+        case 'choose': { const d = arg as { id?: unknown; name?: unknown } | null; if (d && typeof d.id === 'string' && typeof d.name === 'string') ctl.choose({ id: d.id, name: d.name }); return ctl.view(); }
+        case 'endTest': ctl.endTest(); return ctl.view();
+        default: return ctl.view();
+      }
+    },
+    healthLiveReport: noop,
+    healthLiveSession: (running: boolean) => { liveCtl().setSession(running); },
+    onHealthLive: sub(liveSubs.view),
+    onHealthLiveSample: sub(liveSubs.sample),
+    onHealthLiveFound: sub(liveSubs.found),
+    onHealthAssistantConsentRequested: () => () => {},
+    healthConfirm: async () => ({ ok: true, message: '' }),
+    onHealthConfirmRequested: () => () => {},
   };
   window.krnl = bridge as unknown as KrnlBridge;
 }

@@ -4,8 +4,10 @@ import { mkdirSync, copyFileSync, existsSync, chmodSync } from 'fs';
 import { readFile, stat } from 'fs/promises';
 import { tmpdir } from 'os';
 import { createServer, type Server } from 'http';
-import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload } from './ipc/handlers';
-import { initAppState, registerAppStateHandlers, trackActivity } from './appState';
+import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload, runSys } from './ipc/handlers';
+import { getAppPrefs, initAppState, onAppPrefsChange, registerAppStateHandlers, trackActivity } from './appState';
+import { connectionFilePath, publishConnection, withdrawConnection } from './aiConnect';
+import { isSplashOpen, openSplash, revealWhenReady, splashStep } from './splashWindow';
 import { initTaskbar } from './taskbar';
 import {
   registerAssetHandlers,
@@ -17,6 +19,8 @@ import { initUpdater } from './updater';
 import { initSync } from './sync';
 import { notifyBoardChanged, BOARD_PATH } from './boardIo';
 import { initCalendars } from './calendars';
+import { initHealth, liveEffortNow } from './health';
+import { initCoach } from './coach';
 import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import { attachMainWindow, initPocket, registerPocketSettings, setPocketPort } from './pocket';
 import { startReminders } from './reminders';
@@ -203,9 +207,12 @@ let rendererPort = 0;
 function createWindow(): BrowserWindow {
   Menu.setApplicationMenu(null);
 
+  // Behind the splash the window loads hidden and shows once its board is on screen.
+  const withSplash = isSplashOpen();
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
+    show: !withSplash,
     // Below this the top bar's right-hand buttons (Help, Settings) no longer fit beside the board name.
     minWidth: 600,
     minHeight: 420,
@@ -233,6 +240,7 @@ function createWindow(): BrowserWindow {
     void win.loadURL(rendererUrl());
   }
 
+  if (withSplash) revealWhenReady(win);
   setMainWindow(win);
   attachMainWindow(win);
   trackActivity(win);
@@ -300,14 +308,26 @@ app.whenReady().then(async () => {
   // A Microsoft Store (MSIX) package already has its own identity from the
   // package; overriding it would split the taskbar icon and notifications.
   if (process.platform === 'win32' && !process.windowsStore) {
-    app.setAppUserModelId('com.theminddevlab.krnl0');
+    // A dev run has its own ID: sharing the installed app's makes Windows show the
+    // installed app's taskbar icon, so a new logo could not be seen before release.
+    app.setAppUserModelId(app.isPackaged ? 'com.theminddevlab.krnl0' : 'com.theminddevlab.krnl0.dev');
   }
+
+  // launch-experience F1: the splash card first, before anything else loads.
+  openSplash({
+    url: process.env['NODE_ENV'] === 'development' ? rendererUrl().replace(/\/(\?.*)?$/, '/splash.html') : undefined,
+    file: join(__dirname, '../renderer/splash.html'),
+    icon: resolveWindowIcon(),
+  });
 
   setupCliDir();
 
   // Decision 38: before anything can load or save the board — copy it aside
   // when this version differs from the last one that opened it.
-  initAppState(getBoardDir());
+  const launch = initAppState(getBoardDir());
+  splashStep(launch.backupFile
+    ? { step: `Board backed up for ${launch.version}`, progress: 0.14 }
+    : { step: 'Checking your board…', progress: 0.12 });
   registerAppStateHandlers();
 
   // TNF1: RPC server starts before any window opens.
@@ -315,6 +335,19 @@ app.whenReady().then(async () => {
   rpcServer = createRpcServer(boardPath, getCliDispatch);
 
   registerHandlers(rpcServer);
+  // Decision 84: AI tools on this computer reach this app through krnl from any folder, while Settings › AI tools is on.
+  const connectFile = connectionFilePath(process.env, app.isPackaged);
+  if (connectFile) {
+    const rpc = rpcServer;
+    const follow = (on: boolean): void => {
+      if (on) publishConnection({ file: connectFile, socket: rpc.socketPath, token: rpc.token, version: app.getVersion(), cliDir: process.env['KRNL0_CLI_DIR'] ?? '' });
+      else withdrawConnection(connectFile);
+    };
+    let was = getAppPrefs().aiTools;
+    follow(was);
+    onAppPrefsChange((s) => { if (s.aiTools !== was) { was = s.aiTools; follow(was); } });
+    app.on('will-quit', () => withdrawConnection(connectFile));
+  }
   // Decision 35 / time-log F4: one-time backfill of the time log from the
   // board, before the window (and so any renderer append) exists.
   backfillTimeLogAtStartup();
@@ -328,6 +361,10 @@ app.whenReady().then(async () => {
   initSync({ boardDir: getBoardDir(), notifyBoardChanged, switchToBoard: (id) => switchBoardAndReload(id).ok });
   // Decision 64: calendar links of the open board, checked every 15 minutes.
   initCalendars({ boardPath: () => BOARD_PATH, boardDir: getBoardDir, notifyBoardChanged });
+  // Decision 76: Google Health (heart rate, sleep, steps), synced every 15 minutes once connected.
+  initHealth({ boardPath: () => BOARD_PATH, runSys });
+  // Decision 75: the study coach for the Health window (the CLI is `krnl coach`).
+  initCoach({ boardPath: () => BOARD_PATH, runSys, liveEffort: () => liveEffortNow() });
 
   // Only the packaged path needs the local renderer server; dev uses Vite.
   if (process.env['NODE_ENV'] !== 'development') {
@@ -350,6 +387,7 @@ app.whenReady().then(async () => {
   // Review 4.1 — plan reminders, window open or closed to the tray.
   startReminders();
 
+  splashStep({ step: 'Loading the app…', progress: 0.24 });
   createWindow();
 
   app.on('activate', () => {

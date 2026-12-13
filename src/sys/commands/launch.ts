@@ -1,6 +1,6 @@
 // Launch-experience commands (launch-experience.md F7, F15, F19, F23, F24):
 //   krnl whatsnew [show]        krnl catchup [show]       krnl share streak|sessions|list
-//   krnl feedback ["title"]     krnl app status|backups|celebrations on|off
+//   krnl feedback ["title"]     krnl app status|backups|celebrations on|off|ai-tools on|off
 // Read-only parts run headless against board.json; anything that opens a
 // dialog goes to the open window through cliDispatch.
 
@@ -67,6 +67,7 @@ export function appStatus(port: AppStatePort, json: boolean): SysResult {
     `  folder: ${info.backupDir}`,
     `Before this launch: ${info.awayMs === null ? 'first run' : describeAway(info.awayMs)}`,
     `Celebrations: ${info.prefs.celebrations ? 'on' : 'off'}`,
+    `AI tools: ${info.prefs.aiTools ?? true ? 'on (krnl works from any folder on this computer)' : 'off (krnl works only in KRNL0\'s Terminal)'}`,
     `What's new seen: ${info.prefs.whatsNewSeen ?? 'not yet'}`,
   ];
   return { ok: true, message: lines.join('\n'), data: info };
@@ -93,4 +94,20 @@ export function appCelebrations(port: AppStatePort, on: boolean | undefined): Sy
   }
   port.setPrefs({ celebrations: on });
   return { ok: true, message: on ? 'Celebrations on: milestone cards will show.' : 'Celebrations off: no milestone cards.', data: { celebrations: on } };
+}
+
+/** Decision 84: `krnl app ai-tools [on|off]` — krnl from any folder on this computer. */
+export function appAiTools(port: AppStatePort, on: boolean | undefined): SysResult {
+  if (on === undefined) {
+    const cur = port.launch()?.prefs.aiTools ?? true;
+    return { ok: true, message: `AI tools are ${cur ? 'on: krnl works from any folder on this computer.' : "off: krnl works only in KRNL0's Terminal."}`, data: { aiTools: cur } };
+  }
+  port.setPrefs({ aiTools: on });
+  return {
+    ok: true,
+    message: on
+      ? 'AI tools on: Claude Code, Codex and other tools on this computer can use KRNL0 through krnl, from any folder.'
+      : "AI tools off: krnl works only in KRNL0's Terminal. Tools elsewhere can no longer connect.",
+    data: { aiTools: on },
+  };
 }

@@ -25,6 +25,7 @@
  * per-task session checkpoint, extended task.toggle and task.delete cascades.
  */
 
+import { healthSet } from '../nodes/HealthNode/types';
 import { useBoardStore, pushHistory } from '../../store/boardStore';
 import { isBlockColor } from '../../utils/taskColor';
 import { blockedByOtherBoard } from '../../store/boardsInfo';
@@ -202,6 +203,11 @@ import type { TermState, TermConfig } from '../nodes/TerminalNode/types';
 // ── Analytics (Issue #134) ────────────────────────────────────────────
 import {
   analyticsSetView,
+  analyticsSetChapter,
+  analyticsSetChapterView,
+  analyticsSetCompare,
+  analyticsSetOffset,
+  analyticsSetEmphasis,
   analyticsSetRangeDays,
   analyticsSetMetric,
   analyticsSetYear,
@@ -212,6 +218,13 @@ import {
   analyticsResetCardLayout,
 } from '../nodes/AnalyticsNode/commands';
 import { isValidYMD } from '../../../shared/ymd';
+import { activeCanvasOf, positionOn } from '../../../shared/canvas';
+
+/** Where a card sits on the open board (a card shown here: its spot here, Decision 80). */
+function spotHere(n: Node): { x: number; y: number } {
+  const b = useBoardStore.getState().board;
+  return b ? positionOn(n, activeCanvasOf(b)) : n.position;
+}
 
 // ── dispatch ──────────────────────────────────────────────────────────
 
@@ -249,6 +262,11 @@ type Args = Record<string, unknown>;
 interface DispatchResult {
   state?: Node['state'];
   config?: Node['config'];
+}
+
+/** The pure part of a command, for a window that shows its own choice at once (quickState.ts). */
+export function previewCommand(node: Node, command: string, args: Args): DispatchResult | null {
+  return applyCommand(node, command, args);
 }
 
 function applyCommand(node: Node, command: string, args: Args): DispatchResult | null {
@@ -541,6 +559,11 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
       }
       break;
     }
+    // Decision 76 — the Health window keeps only its view, range and stage.
+    case 'health': {
+      if (command === 'health.set') return { state: healthSet(s as never, (args ?? {}) as Record<string, unknown>) as never };
+      break;
+    }
     // Issue #134 — AnalyticsNode commands. Pure FSM, no side effects.
     case 'analytics': {
       switch (command) {
@@ -553,6 +576,11 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         case 'analytics.togglePinCard':     return { state: analyticsTogglePinCard(s as never, args as never) };
         case 'analytics.setSettingsOpen':   return { state: analyticsSetSettingsOpen(s as never, args as never) };
         case 'analytics.resetCardLayout':   return { state: analyticsResetCardLayout(s as never) };
+        case 'analytics.setChapter':        return { state: analyticsSetChapter(s as never, args as never) };
+        case 'analytics.setChapterView':    return { state: analyticsSetChapterView(s as never, args as never) };
+        case 'analytics.setCompare':        return { state: analyticsSetCompare(s as never, args as never) };
+        case 'analytics.setOffset':         return { state: analyticsSetOffset(s as never, args as never) };
+        case 'analytics.setEmphasis':       return { state: analyticsSetEmphasis(s as never, args as never) };
       }
       break;
     }
@@ -1032,8 +1060,8 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
         // TASK_H + GAP_Y ≈ 200 for layer-down). Previously 252 / 160 which
         // produced visibly cramped chains.
         position: {
-          x: node.position.x + (seq - 1) * 300,
-          y: node.position.y + 200,
+          x: spotHere(node).x + (seq - 1) * 300,
+          y: spotHere(node).y + 200,
         },
         isMother: false,
         state: childState,
@@ -1132,7 +1160,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
         id: newNodeId,
         kind: 'todo.task',
         // ADR 0004 §2 — one card width to the right, same y.
-        position: { x: node.position.x + 252, y: node.position.y },
+        position: { x: spotHere(node).x + 252, y: spotHere(node).y },
         isMother: false,
         state: newState,
         config: { showDuration: true },

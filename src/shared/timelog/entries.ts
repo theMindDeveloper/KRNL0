@@ -24,6 +24,8 @@ const spanClosed = z.object({
   endedAt: isoString,
   /** Added after the fact (F7b), not recorded live. */
   manual: z.boolean().optional(),
+  /** The timer's length when a pomodoro work span closed (study-coach F4, O7). Absent in observe mode and on older entries. */
+  targetMin: z.number().positive().optional(),
 });
 
 const spanEdited = z.object({

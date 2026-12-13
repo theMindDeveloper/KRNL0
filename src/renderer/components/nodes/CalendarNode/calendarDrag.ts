@@ -16,7 +16,7 @@
 // everything else here is shared.
 
 import { holdToDraw } from './holdToDraw';
-import { calendarGhost, endCarry, ghostTimes, moveCarry, setCalendarGhost, startCarry, type CarryShow, type GhostSpec } from './DropGhost';
+import { calendarGhost, endCarry, endLift, ghostTimes, hideLift, moveCarry, moveLift, setCalendarGhost, startCarry, startLift, type CarryShow, type GhostSpec, type LiftBox } from './DropGhost';
 import { afterPaint } from '../../../utils/afterPaint';
 
 export type DragKind = 'task' | 'event' | 'habit';
@@ -82,6 +82,12 @@ export interface CalendarSurface {
   measure?(): void;
   /** The drag is over: drop those measurements. */
   release?(): void;
+  /**
+   * Where the ghost of a block at `origin` is drawn on screen (from the
+   * measurements, no layout read): the lifted block starts there and keeps
+   * that offset to the pointer. Null: not shown here (no lift).
+   */
+  liftBox?(origin: DragOrigin): LiftBox | null;
 }
 
 // ── The target rule (pure, tested) ───────────────────────────────────────────
@@ -253,6 +259,11 @@ interface Active {
   cap?: { el: Element; id: number; cursor: string };
   /** Picked up by a held finger (Decision 68): where, and on what. Lifted there without moving, it is the long-press menu instead. */
   touchHold?: { x: number; y: number; el: unknown };
+  /** What the surfaces were last told (they are told only on a change). */
+  hoverKey?: string | undefined;
+  previewKey?: string | undefined;
+  /** The block lifted at the pointer (moved on the Calendar). */
+  lift?: boolean;
 }
 
 let active: Active | null = null;
@@ -363,23 +374,45 @@ function targetAt(a: Active, s: CalendarSurface, slot: { day: string; min: numbe
 
 const ours = () => calendarGhost()?.testId === 'calendar-drag-ghost';
 
+/** What `hover` is told: only which strip or month cell is under the pointer (not the minute). */
+const hoverKey = (slot: Slot | null): string =>
+  !slot ? '' : 'min' in slot ? 'hours' : 'anyTime' in slot ? `any:${slot.anyTime}` : `month:${slot.monthDay}`;
+
+/**
+ * Owner, 2026-12-13 ("moving it from a day to another day is really
+ * laggy"): a block moved on the Calendar is lifted and follows the pointer
+ * 1:1, every frame, at the spot it was grabbed by; the snapped ghost stays
+ * where it will land (the landing mark, with its time line). Snapping never
+ * holds the hand back, and the drop still lands exactly on the mark. Not for
+ * a habit (its boxes move themselves) or an edge pulled (the block stretches).
+ */
+const lifts = (a: Active): boolean => a.mode === 'move' && !!a.origin && a.item.kind !== 'habit' && !!a.lift;
+
 function paint(): void {
   const a = active;
   if (!a) return;
   a.raf = 0;
   const s = surfaceAt(a.x, a.y);
   const slot = s?.slotAt(a.x, a.y) ?? null;
-  if (a.over && a.over !== s) { a.over.preview?.(a.item, null, a.origin); a.over.hover?.(null); }
+  if (a.over && a.over !== s) { a.over.preview?.(a.item, null, a.origin); a.over.hover?.(null); a.hoverKey = undefined; a.previewKey = undefined; }
   a.over = s;
-  s?.hover?.(slot);
+  // Decision 63 (performance, owner 2026-12-13) — the surfaces are told only
+  // what changed: a Calendar re-drew itself on each of these calls before.
+  const hk = hoverKey(slot);
+  if (s && hk !== a.hoverKey) { a.hoverKey = hk; s.hover?.(slot); }
   if (s && slot && 'min' in slot) {
     const t = targetAt(a, s, slot);
-    setCalendarGhost(ghostFor(a.item, t, a.mode));
-    s.preview?.(a.item, t, s === a.home ? a.origin : null, a.mode);
+    const lifted = lifts(a);
+    const g = ghostFor(a.item, t, a.mode);
+    setCalendarGhost(lifted ? { ...g, landing: true } : g);
+    const pk = `${t.day}|${t.startMin}|${t.endMin}`;
+    if (pk !== a.previewKey) { a.previewKey = pk; s.preview?.(a.item, t, s === a.home ? a.origin : null, a.mode); }
+    if (lifted) moveLift(a.x, a.y, g.times); else hideLift();
     moveCarry(a.x, a.y, true);
   } else {
     if (ours()) setCalendarGhost(null);
-    s?.preview?.(a.item, null, a.origin);
+    if (s && a.previewKey !== '') { a.previewKey = ''; s.preview?.(a.item, null, a.origin); }
+    hideLift();
     moveCarry(a.x, a.y, false);
   }
 }
@@ -403,6 +436,9 @@ function begin(a: Active): void {
       try { window.getSelection()?.removeAllRanges(); } catch { /* none */ }
     }
   }
+  // The lifted block: where its ghost is drawn now, read from the measurements just taken.
+  const box = a.mode === 'move' && a.origin && a.item.kind !== 'habit' ? a.home?.liftBox?.(a.origin) ?? null : null;
+  a.lift = !!box && startLift(box, a.x0, a.y0, a.item.tone, a.item.name, ghostFor(a.item, a.origin!, 'move').mark);
   a.home?.setCarried?.(a.item.id, a.mode);
   startCarry(a.item.tone, a.show);
   a.onStart?.();
@@ -414,6 +450,7 @@ function finishVisuals(a: Active, keep: boolean): void {
     if (!a.external) { letPointerGo(a); document.body.style.userSelect = ''; }
   }
   releaseGeometry();
+  if (a.lift) { endLift(); a.lift = false; }
   if (a.raf) { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(a.raf); a.raf = 0; }
   a.over?.hover?.(null);
   a.onEnd?.();

@@ -92,8 +92,8 @@ describe('F8–F10 — close the day', () => {
   });
 
   it('morning line: yesterday, a fresh start, nothing on a new board', () => {
-    expect(morningLine(day({ date: '2026-11-05', done: 4, focusMin: 190 }), '2026-11-06', {}, true)).toBe('yesterday: 4 done · 3h 10m');
-    expect(morningLine(day({ date: '2026-11-05' }), '2026-11-06', {}, true)).toBe("new day, let's go");
+    expect(morningLine(day({ date: '2026-11-05', done: 4, focusMin: 190 }), '2026-11-06', {}, true)).toBe('Yesterday: 4 done, 3h 10m recorded.');
+    expect(morningLine(day({ date: '2026-11-05' }), '2026-11-06', {}, true)).toBe("A new day. Let's go.");
     expect(morningLine(day({ done: 4 }), '2026-11-06', {}, false)).toBeNull();
     expect(morningLine(day({ done: 4 }), '2026-11-06', { morning: '2026-11-06' }, true)).toBeNull();
   });

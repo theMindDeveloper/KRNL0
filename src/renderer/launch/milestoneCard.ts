@@ -7,8 +7,7 @@
 // and scaled up. Only a habit name and numbers — never tasks or times of day.
 
 import { formatFocused, type Milestone } from './milestones';
-import logoUrl from '../assets/launch/logo.webp';
-import cubeUrl from '../assets/launch/cube-paper.webp';
+import markUrl from '../assets/brand/shift.svg';
 
 export type CardFormat = 'square' | 'story';
 
@@ -58,12 +57,15 @@ function fit(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => 
   return size;
 }
 
+/** The mark's own proportions (96 x 110). */
+const MARK_RATIO = 96 / 110;
+
 function brand(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, x: number, y: number, size: number, color: string, text: number): void {
-  if (logo) ctx.drawImage(logo, x, y, size, size);
+  if (logo) ctx.drawImage(logo, x, y, size * MARK_RATIO, size);
   ctx.fillStyle = color;
-  ctx.font = `700 ${text}px ${MONO}`;
+  ctx.font = `760 ${text * 1.15}px 'Geist Brand', Geist, sans-serif`;
   ctx.textBaseline = 'middle';
-  ctx.fillText('KRNL0', x + size + 10, y + size / 2 + 1);
+  ctx.fillText('KRNL0', x + size * MARK_RATIO + 8, y + size / 2 + 1);
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -79,13 +81,13 @@ function tracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   }
 }
 
-function streakSquare(ctx: CanvasRenderingContext2D, m: Extract<Milestone, { kind: 'streak' }>, logo: HTMLImageElement | null, cube: HTMLImageElement | null, date: Date): void {
+function streakSquare(ctx: CanvasRenderingContext2D, m: Extract<Milestone, { kind: 'streak' }>, logo: HTMLImageElement | null, date: Date): void {
   // 400 × 400 design units.
   ctx.fillStyle = C.cream;
   ctx.fillRect(0, 0, 400, 400);
   ctx.fillStyle = 'rgba(26,22,16,.2)';
   for (let y = 8; y < 400; y += 16) for (let x = 8; x < 400; x += 16) { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill(); }
-  if (cube) ctx.drawImage(cube, 400 - 22 - 96, 22, 96, 96);
+  if (logo) ctx.drawImage(logo, 400 - 28 - 84 * MARK_RATIO, 28, 84 * MARK_RATIO, 84);
   brand(ctx, logo, 28, 28, 24, C.sepia, 13);
 
   const num = String(m.value);
@@ -239,11 +241,11 @@ export async function drawMilestoneCard(m: Milestone, format: CardFormat = 'squa
   canvas.height = story ? 1920 : 1080;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
-  const [logo, cube] = await Promise.all([loadImage(logoUrl), loadImage(cubeUrl)]);
+  const logo = await loadImage(markUrl);
   ctx.scale(story ? 1080 / 225 : 1080 / 400, story ? 1920 / 400 : 1080 / 400);
   if (m.kind === 'sessions') sessionsSquare(ctx, m, logo);
   else if (story) streakStory(ctx, m, logo, date);
-  else streakSquare(ctx, m, logo, cube, date);
+  else streakSquare(ctx, m, logo, date);
   return canvas;
 }
 

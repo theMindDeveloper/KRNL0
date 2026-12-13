@@ -373,7 +373,8 @@ describe('Pomodoro v2 — user-reported bug scenarios (Decision 22.1)', () => {
       expect(ps.status).toBe('paused');
       expect(ps.pausedElapsedMs).toBeGreaterThanOrEqual(9_000);
       expect(ps.pausedElapsedMs).toBeLessThanOrEqual(11_000);
-      expect(ps.history).toHaveLength(0);
+      // health-biometrics F70 (amends Decision 22.1): the work so far is recorded at the pause
+      expect(ps.history).toHaveLength(1);
     });
 
     it('C2: Given a paused pomo with 10s elapsed, when pomo.resume dispatched, then status=running, the 10s span is recorded and carried in sessionWorkSec', () => {

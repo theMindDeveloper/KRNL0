@@ -9,10 +9,10 @@
 // Today on a phone (design "KRNL0 phone Today", direction A, 2026-11-22) fits
 // one screen: the date and one line, the Clock with the day's plans as arcs,
 // the day's items as small chips, and one compact Timer card. Todos have their
-// own tab; Insights and Canvas sit under More. Focus: the Timer on its own.
+// own tab; Insights, Health and Canvas sit under More. Focus: the Timer on its own.
 // The open view is this browser's own (sessionStorage), never synced.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNodesInitialized, useReactFlow } from '@xyflow/react';
 import { CANVAS_FIT_PADDING } from '../Canvas/fitPadding';
 import { useBoardStore } from '../../store/boardStore';
@@ -33,10 +33,12 @@ import { Popover, TimerPill, WindowSlots, useSlots } from './WindowSlots';
 import type { MotherKind } from './MotherWindow';
 import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/minHour';
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
-import logo from '../../assets/launch/logo.webp';
+import { PhoneAddContext } from '../ui/PhoneAdd';
+import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
+import logo from '../../assets/brand/shift.svg';
 import './mobile.css';
 
-type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'canvas' | 'more';
+type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'health' | 'canvas' | 'more';
 
 const VIEWS: ReadonlyArray<{ id: View; phone: string; tablet: string; d: string }> = [
   { id: 'today', phone: 'Today', tablet: 'Today', d: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 9h16M8 3v4M16 3v4M12 14h.01' },
@@ -44,17 +46,19 @@ const VIEWS: ReadonlyArray<{ id: View; phone: string; tablet: string; d: string 
   { id: 'calendar', phone: 'Calendar', tablet: 'Week', d: 'M4 5h16v15H4zM4 9h16M9.5 9v11M14.5 9v11' },
   { id: 'habits', phone: 'Habits', tablet: 'Habits', d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17l2 2 4-4' },
   { id: 'insights', phone: 'Insights', tablet: 'Insights', d: 'M5 20V10M10 20V4M15 20v-7M20 20v-4' },
+  // Decision 77 phase B: Health (what the computers synced), under More on a phone, in the iPad's rail
+  { id: 'health', phone: 'Health', tablet: 'Health', d: 'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z' },
   { id: 'canvas', phone: 'Canvas', tablet: 'Canvas', d: 'M4 5h6v5H4zM14 14h6v5h-6zM10 7.5h3a2 2 0 0 1 2 2V14' },
   { id: 'more', phone: 'More', tablet: 'More', d: 'M4.5 12h1M11.5 12h1M18.5 12h1' },
 ];
 const viewOf = (id: View) => VIEWS.find((v) => v.id === id)!;
-/** The phone's tab bar and the sideways phone's rail; Insights and Canvas open from More. */
+/** The phone's tab bar and the sideways phone's rail; Insights, Health and Canvas open from More. */
 const PHONE_TABS: View[] = ['today', 'todos', 'calendar', 'habits', 'more'];
 type Shell = Exclude<FormFactor, 'desktop'>;
 /** Phone and sideways phone: small screens, More holds the rest. */
 const small = (ff: Shell): boolean => ff !== 'tablet';
 /** The iPad's rail (its Today already holds the Plans). */
-const TABLET_RAIL: View[] = ['today', 'calendar', 'habits', 'insights', 'canvas'];
+const TABLET_RAIL: View[] = ['today', 'calendar', 'habits', 'insights', 'health', 'canvas'];
 
 const VIEW_KEY = 'krnl0-web-view';
 const readView = (): View => {
@@ -243,36 +247,7 @@ function phoneDayLine(a: DayAgenda): string {
   const base = dayLine(a);
   if (!a.focus) return base;
   const { item, state } = a.focus;
-  return `${base} · ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
-}
-
-/** The day's timed items, small, in one row (every one readable: the row scrolls sideways). */
-function DayChips({ items, onOpenCalendar }: { items: AgendaItem[]; onOpenCalendar: () => void }) {
-  if (items.length === 0) {
-    return (
-      <div className="m-daychips" data-testid="m-day">
-        <button type="button" className="m-daychip m-daychip--quiet" onClick={onOpenCalendar} data-testid="m-day-calendar">Nothing timed today · Calendar</button>
-      </div>
-    );
-  }
-  return (
-    <div className="m-daychips" data-testid="m-day" role="list" aria-label="Your day">
-      {items.map((it, i) => (
-        <button
-          key={it.id}
-          type="button"
-          role="listitem"
-          className={`m-daychip${it.done ? ' m-daychip--done' : ''}`}
-          onClick={onOpenCalendar}
-          {...(i === 0 ? { 'data-testid': 'm-day-calendar' } : {})}
-        >
-          <span className="m-dot" style={{ background: toneOf(it) }} />
-          <span className="m-num">{hhmm(it.startMin)}</span>
-          <span>{it.title}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return `${base}, ${state === 'now' ? 'now' : 'next'} ${item.title} at ${hhmm(item.startMin)}`;
 }
 
 /** One compact Timer (design A): what it reads, what it is for, and one button. Its full window is Focus. */
@@ -316,21 +291,27 @@ function TimerCard({ onFocus }: { onFocus: () => void }) {
   );
 }
 
-function PhoneToday({ onFocus, onOpenCalendar }: { onFocus: () => void; onOpenCalendar: () => void }) {
+function PhoneToday({ onFocus }: { onFocus: () => void }) {
   const { agenda } = useDayAgenda();
   const now = new Date();
   return (
     <div className="m-today-a m-enter" data-testid="m-today">
+      {/* phone-web F3c — the page's top row: what today is, then the board and the gear. */}
       <header className="m-headline">
-        <h1>
-          <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>{' '}
-          <span className="m-headline__date">{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</span>
-        </h1>
+        <div className="m-headline__row">
+          <h1>
+            {/* The same words and order as every phone top (the Calendar's "Friday 11 December"). */}
+            <span>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</span>{' '}
+            <span className="m-headline__date">{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</span>
+          </h1>
+          <PhoneTopEnd />
+        </div>
         <p className="m-headline__line" data-testid="m-today-line">{phoneDayLine(agenda)}</p>
       </header>
-      {/* The Clock shows the day's plans as arcs: your day on the clock. */}
-      <div className="m-today-a__clock"><MotherWindow kind="clock" label="Clock" /></div>
-      <DayChips items={agenda.items} onOpenCalendar={onOpenCalendar} />
+      {/* The Clock shows the day's plans as arcs and lists them under the dial
+          (owner, 2026-12-11: no row of chips between the Clock and the Timer). */}
+      {/* The Clock here is a card on the page, not the page: it keeps its own header. */}
+      <div className="m-today-a__clock"><PhoneTopContext.Provider value={null}><MotherWindow kind="clock" label="Clock" /></PhoneTopContext.Provider></div>
       <TimerCard onFocus={onFocus} />
     </div>
   );
@@ -338,6 +319,7 @@ function PhoneToday({ onFocus, onOpenCalendar }: { onFocus: () => void; onOpenCa
 
 const MORE_ROWS: Array<{ id: View; hint: string }> = [
   { id: 'insights', hint: 'Where your time went' },
+  { id: 'health', hint: 'Heart rate, nights and effort' },
   { id: 'canvas', hint: 'Your board, free to arrange' },
 ];
 
@@ -399,15 +381,24 @@ function DockToday({ onFocus }: { onFocus: () => void }) {
   );
 }
 
+/** Decision 83 — the body's padding follows what it holds, named here instead of found with :has() (mobile.css). */
+function bodyKinds(view: View, ff: Shell): string {
+  if (view === 'today' || view === 'more') return ff === 'phone' ? ' m-body--today-a' : '';
+  if (view === 'calendar') return small(ff) ? ' m-body--fill m-body--cal' : ' m-body--fill';
+  if (view === 'canvas') return ' m-body--fill m-body--canvas';
+  return ' m-body--fill';
+}
+
 function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell; onFocus: () => void; onOpenCalendar: () => void }) {
   switch (view) {
     case 'more':
-    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} onOpenCalendar={onOpenCalendar} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
+    case 'today': return ff === 'phone' ? <PhoneToday onFocus={onFocus} /> : ff === 'dock' ? <DockToday onFocus={onFocus} /> : <TabletToday />;
     case 'todos': return <div className="m-fill m-enter" data-testid="m-todos"><MotherWindow kind="todo" label="Todos" /></div>;
     case 'calendar': return <CalendarView ff={ff} />;
     case 'habits': return <div className="m-fill m-enter"><MotherWindow kind="habit" label="Habits" /></div>;
     case 'insights': return <div className="m-fill m-enter"><MotherWindow kind="analytics" label="Insights" /></div>;
-    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} /></div>;
+    case 'health': return <div className="m-fill m-enter" data-testid="m-health"><MotherWindow kind="health" label="Health" /></div>;
+    case 'canvas': return <div className="m-fill m-canvas" data-testid="m-canvas"><EmbeddedCanvasCell /><FitOnFirstOpen phone={small(ff)} />{ff === 'phone' && <div className="m-float-top"><PhoneTopEnd /></div>}</div>;
   }
 }
 
@@ -490,10 +481,16 @@ export function MobileShell({ ff }: { ff: Shell }) {
     return () => window.removeEventListener('krnl:open-settings', open);
   }, []);
 
+  // phone-web F3c — the phone's top: the board (and the sync state only when it needs you) and one gear, in every view's top row.
+  // One value per form factor, so the windows below do not redraw on every change here (a hook: above the early return).
+  const phoneTop = useMemo<PhoneTop | null>(() => ff === 'phone'
+    ? { board: <><SaveSyncBadge onlyWhenNeeded /><BoardSwitcher compact /></>, openSettings: () => setSettings(true) }
+    : null, [ff]);
+
   if (!boardReady) return <div className="m-shell" />;
 
-  // On a phone, Insights and Canvas live under More: the More tab stays marked there.
-  const tabOf = (v: View): View => (small(ff) && (v === 'insights' || v === 'canvas') ? 'more' : v);
+  // On a phone, Insights, Health and Canvas live under More: the More tab stays marked there.
+  const tabOf = (v: View): View => (small(ff) && (v === 'insights' || v === 'health' || v === 'canvas') ? 'more' : v);
   const nav = (small(ff) ? PHONE_TABS : TABLET_RAIL).map(viewOf).map((v) => (
     <button
       key={v.id}
@@ -530,6 +527,9 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
   return (
     <MothersElsewhereContext.Provider value={true}>
+    {/* phone-web F3b — a phone's add rows wait behind a green + above the island. */}
+    <PhoneAddContext.Provider value={ff === 'phone'}>
+    <PhoneTopContext.Provider value={phoneTop}>
     <div className={`m-shell m-shell--${ff}`} data-testid={`m-shell-${ff}`}>
       {ff !== 'phone' && (
         <nav className="m-rail" aria-label="Views">
@@ -542,22 +542,19 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       <div className="m-main">
         {/* A phone on its side has no room for a header: the rail and More hold it all. */}
-        {ff !== 'dock' && <header className="m-head">
-          {ff === 'phone' && <img src={logo} alt="KRNL0" className="m-logo" />}
-          {ff === 'tablet' && (
-            <div className="m-head__title">
-              <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-              <p>{todayLine}</p>
-            </div>
-          )}
+        {/* phone-web F3c — a phone has no app line: each view's own top row holds the board and the gear. */}
+        {ff === 'tablet' && <header className="m-head">
+          <div className="m-head__title">
+            <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+            <p>{todayLine}</p>
+          </div>
           <BoardSwitcher />
           {/* The app's own saved badge, on the left as in the top bar: saved and synced. */}
           <SaveSyncBadge />
           <span className="m-spacer" />
-          {ff === 'tablet' && view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
-          {ff === 'phone' && settingsButton}
+          {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
         </header>}
-        <main className="m-body">
+        <main className={`m-body${bodyKinds(view, ff)}`}>
           {/* A phone on its side is too short to fit a day: an hour keeps 20 px and the hours scroll. */}
           <CalendarMinHourContext.Provider value={ff === 'dock' ? DOCK_MIN_HOUR : 0}>
             <ViewBody view={view} ff={ff} onFocus={() => setFocus(true)} onOpenCalendar={openCalendarToday} />
@@ -570,6 +567,8 @@ export function MobileShell({ ff }: { ff: Shell }) {
 
       {settings && <SettingsModal theme={theme} onTheme={chooseTheme} onClose={() => setSettings(false)} />}
     </div>
+    </PhoneTopContext.Provider>
+    </PhoneAddContext.Provider>
     </MothersElsewhereContext.Provider>
   );
 }

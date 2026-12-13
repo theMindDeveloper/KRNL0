@@ -14,7 +14,9 @@
 //   habit → 1 listener.
 
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { useDismissOutside } from '../../ui/useDismissOutside';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { LineGlyph } from '../../ui/LineGlyph';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +67,8 @@ import { Z } from '../../ui/layers';
 import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
 import { floatingSurface, popRadiusSm } from '../../ui/surface';
+import { AddFab, usePhoneAdd, useShellAddMark } from '../../ui/PhoneAdd';
+import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 function getISOWeek(date: Date): number {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -118,6 +122,16 @@ export function HabitNode({
 }: NodeProps<HabitState, HabitConfig>) {
   const { state, config } = node;
   const [newName, setNewName] = useState('');
+  // phone-web F3b — on a phone the add row waits behind a green + (open: the row
+  // shows as a sheet above the island) and closes after each add.
+  const phoneAdd = usePhoneAdd();
+  // phone-web F3c — on a phone the name row is the page's title row (with
+  // today's count), the Week / Month / Year switch is row 2, and the gear
+  // opens these settings or the app's.
+  const phoneTop = usePhoneTop();
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  useShellAddMark(phoneAdd && phoneOpen);
+  const addShown = !phoneAdd || phoneOpen;
   // Enter asks first (HabitAddAsk): habit or routine, then when. Nothing is
   // added with settings the user did not choose. null = the card is closed.
   const [ask, setAsk] = useState<{ left: number; right: number; top: number } | null>(null);
@@ -167,6 +181,9 @@ export function HabitNode({
   const [targetEdit, setTargetEdit] = useState<{ habitId: string; value: number | null; x: number; y: number } | null>(null);
   // Edit how an existing habit / routine repeats (menu → "Edit repeat…").
   const [editRepeat, setEditRepeat] = useState<{ habitId: string; value: RepeatValue; x: number; y: number } | null>(null);
+  // Stays on the habit it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const editRepeatRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(editRepeatRef, !!editRepeat, { at: editRepeat && { x: editRepeat.x, y: editRepeat.y }, onGone: () => setEditRepeat(null) });
 
   // Which habits already have a pinned lane? Used to disable the menu item.
   // Return a sorted array via useShallow so identity is stable when contents
@@ -196,6 +213,7 @@ export function HabitNode({
     if (e.key === 'Escape') {
       // Same as the Todo add field: Escape abandons what was typed.
       setNewName('');
+      setPhoneOpen(false);
       return;
     }
     if (e.key === 'Enter') {
@@ -214,6 +232,7 @@ export function HabitNode({
     }
     setNewName('');
     setAsk(null);
+    setPhoneOpen(false);
   };
 
   const onToggleCell = useCallback(
@@ -267,7 +286,7 @@ export function HabitNode({
     const d = draftOf(h);
     const daysHint = d.mode === 'week' ? `${d.perWeek}× a week` : d.days.length === 7 ? 'every day' : d.days.map((x) => 'MTWTFSS'[x - 1]).join(' ');
     return [
-      { label: 'Days & time…', icon: 'repeat' as const, hint: `${daysHint}${d.time ? ` ${d.time}` : ''}`, testId: 'habit-menu-days', onClick: () => setEditCard({ habitId: h.id, name: h.name, draft: d, anchor: { left: at.x, right: at.x + 330, top: at.y + 300 } }) },
+      { label: 'Days & time…', icon: 'repeat' as const, hint: `${daysHint}${d.time ? ` ${d.time}` : ''}`, testId: 'habit-menu-days', onClick: () => setEditCard({ habitId: h.id, name: h.name, draft: d, anchor: { left: at.x, right: at.x + 330, top: at.y + 300 }, at }) },
       // A day already done needs no rest (the tick wins on screen anyway).
       ...((h.rest ?? []).includes(today)
         ? [{ label: 'Undo rest today', icon: 'undo' as const, onClick: () => onCommand('habit.setRest', { id: h.id, date: today, rest: false }) }]
@@ -275,7 +294,7 @@ export function HabitNode({
         : [{ label: 'Rest today', icon: 'rest' as const, hint: 'keeps streak', testId: 'habit-menu-rest', onClick: () => onCommand('habit.setRest', { id: h.id, date: today, rest: true }) }]),
     ];
   };
-  const [editCard, setEditCard] = useState<{ habitId: string; name: string; draft: CardDraft; anchor: { left: number; right: number; top: number } } | null>(null);
+  const [editCard, setEditCard] = useState<{ habitId: string; name: string; draft: CardDraft; anchor: { left: number; right: number; top: number }; at: { x: number; y: number } } | null>(null);
   const saveEditCard = (a: AddAnswer) => {
     if (!editCard) return;
     onCommand('habit.setSchedule', { habitId: editCard.habitId, schedule: a.schedule });
@@ -304,11 +323,11 @@ export function HabitNode({
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 6, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         {/* Header */}
         {/* window-frame.md — the standard header: name, then views, then the menu. */}
-        <div className="krnl-node-header kw-head">
-          <span className="kw-dot" style={{ background: 'var(--rust)' }} />
+        <div className="krnl-node-header kw-head kw-head--views">
+          <WindowIcon kind="habit" />
           {/* window-frame.md — the name, then one fact. */}
-          <WindowName>Habits</WindowName>
-          <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>
+          <WindowName phoneSub={`${habitsOnly.filter((x) => x.log.includes(today)).length} of ${habitsOnly.length} done today`}>Habits</WindowName>
+          {!phoneTop && <span className="kw-ctx" data-testid="habit-header-context" style={{ flex: 1 }}>{titleByView[view]}</span>}
           {/* Week · Month · Year right here, not inside Settings. */}
           <span role="tablist" aria-label="Habit view" data-testid="habit-view-switch" className="nodrag kw-views">
             {HABIT_VIEWS.map((v) => (
@@ -319,7 +338,7 @@ export function HabitNode({
               </button>
             ))}
           </span>
-          <button
+          {!phoneTop && <button
             type="button"
             aria-label="habit panel settings"
             aria-expanded={settingsOpen}
@@ -328,13 +347,13 @@ export function HabitNode({
             className="kw-btn"
           >
             <SettingsIcon name="settings" size={12} />
-          </button>
+          </button>}
+          <PhoneTopEnd options={{ label: 'Habits options', open: () => setSettingsOpen(true) }} />
         </div>
 
         {/* Body */}
-        {/* nowheel: the wheel scrolls a long habit list instead of zooming the
-            canvas — without it the habits below the fold were out of reach. */}
-        <div ref={bodyRef} className="nowheel" style={{ padding: '14px 16px', position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        {/* No nowheel: CanvasFlow gives the wheel to the list only while it really scrolls. */}
+        <div ref={bodyRef} style={{ padding: '14px 16px', position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
           {view === 'week' && (
             <WeekView
               habits={habitsOnly}
@@ -412,9 +431,12 @@ export function HabitNode({
             Todo's "add task" row (UI rule: the add row of a list is always its
             last row, dashed top rule, mono text, ↵ hint). */}
         {/* window-frame.md — the standard footer row. */}
-        <div className="habit-add kw-foot">
-            <div ref={addRowRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+        <div className={`habit-add kw-foot${phoneAdd ? (phoneOpen ? ' kw-foot--sheet' : ' kw-foot--away') : ''}`}>
+            {!addShown && <AddFab label="Add a habit" testId="phone-add-habit" onOpen={() => setPhoneOpen(true)} />}
+            {addShown && <div ref={addRowRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
             <input
+              autoFocus={phoneAdd}
+              onBlur={() => { if (phoneAdd && !newName.trim() && !ask) setPhoneOpen(false); }}
               type="text"
               placeholder="add a habit"
               aria-label="Add a habit"
@@ -459,11 +481,11 @@ export function HabitNode({
               }}
             />
             <span aria-hidden className="kw-kbd">↵</span>
-            </div>
+            </div>}
             {ask && newName.trim() && (
-              <HabitAddAsk simple={easy} name={newName.trim()} anchor={ask} onAdd={addAnswered} onCancel={() => { setAsk(null); setNewName(''); }} taken={takenNames}
+              <HabitAddAsk simple={easy} name={newName.trim()} anchor={ask} follow={{ target: () => addRowRef.current }} onAdd={addAnswered} onCancel={() => { setAsk(null); setNewName(''); setPhoneOpen(false); }} taken={takenNames}
                 archivedMatch={(() => { const h = state.habits.find((x) => x.archived && x.name.trim().toLowerCase() === newName.trim().toLowerCase()); return h ? { id: h.id, name: h.name } : null; })()}
-                onRestore={(id) => { onCommand('habit.unarchive', { id }); setNewName(''); setAsk(null); }}
+                onRestore={(id) => { onCommand('habit.unarchive', { id }); setNewName(''); setAsk(null); setPhoneOpen(false); }}
                 onCalendar={() => {
                   setAsk(null);
                   const cal = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'calendar' && n.isMother);
@@ -471,7 +493,7 @@ export function HabitNode({
                 }} />
             )}
             {editCard && (
-              <HabitAddAsk simple={easy} name={editCard.name} anchor={editCard.anchor} initial={editCard.draft} saveLabel="Save"
+              <HabitAddAsk simple={easy} name={editCard.name} anchor={editCard.anchor} follow={{ at: editCard.at }} initial={editCard.draft} saveLabel="Save"
                 onAdd={saveEditCard} onCancel={() => setEditCard(null)} />
             )}
           </div>
@@ -523,6 +545,7 @@ export function HabitNode({
       )}
       {editRepeat && createPortal(
         <div
+          ref={editRepeatRef}
           data-testid="habit-edit-repeat"
           onMouseDown={(e) => e.stopPropagation()}
           style={{
@@ -534,7 +557,7 @@ export function HabitNode({
           <RepeatEditor value={editRepeat.value} onChange={(v) => setEditRepeat((cur) => (cur ? { ...cur, value: v } : cur))} testIdPrefix="habit-edit" />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
             <button type="button" onClick={() => setEditRepeat(null)}
-              style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12.5 }}>Cancel</button>
+              style={{ height: 32, padding: '0 12px', borderRadius: 'var(--k-ctl-radius, 8px)', border: 'none', background: 'var(--k-pop-fill)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12.5 }}>Cancel</button>
             <button type="button" data-testid="habit-edit-save" disabled={!isRepeatValid(editRepeat.value)} onClick={saveEditRepeat}
               style={{ height: 32, padding: '0 14px', borderRadius: 8, border: 'none', background: 'var(--btn-primary-bg)', color: 'var(--btn-primary-fg)', cursor: 'pointer', fontSize: 12.5, fontWeight: 650, opacity: isRepeatValid(editRepeat.value) ? 1 : 0.4 }}>Save</button>
           </div>
@@ -916,7 +939,7 @@ const WeekRow = memo(function WeekRow({
             onClick={(e) => { e.stopPropagation(); onRest(habit.id, repairDay); }}
             onMouseDown={(e) => e.stopPropagation()}
             title={`Sick, away or a planned break: mark ${repairLabel} as a rest day and keep the streak`}
-            style={{ height: 22, padding: '0 8px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', fontFamily: 'var(--font-mono)', fontSize: 11, flexShrink: 0 }}
+            style={{ height: 22, padding: '0 8px', borderRadius: 6, cursor: 'pointer', border: 'none', background: 'var(--paper-2)', color: 'var(--ink-2)', fontFamily: 'var(--font-mono)', fontSize: 11, flexShrink: 0 }}
           >
             Rest day
           </button>

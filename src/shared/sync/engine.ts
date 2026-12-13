@@ -8,6 +8,7 @@ import { mergeBoards, type MergeOptions } from '../boardMerge';
 import { restoreDevice, sameContent, stripDevice, withDeviceNodeKeys } from './shape';
 import { latestWins, noteEdits, splitStamps, stampsFor, withStamps } from './stamps';
 import { isBlankBoard } from './blank';
+import { dataDocOrder, HEALTH_FORGOTTEN, isDataDoc, isForgettable, mergeDataDoc, sameData } from '../health/mirror';
 import {
   DocUnreadableError,
   SyncError,
@@ -26,6 +27,8 @@ export interface EngineOptions {
   host: SyncHost;
   store: SyncStore;
   debounceMs?: number;
+  /** Decision 77: wait after the last write to a health or coach file before sending it (F6). */
+  dataDebounceMs?: number;
   /** Merges in a row on one document before sync pauses it (NF4). */
   maxConflicts?: number;
   onStatus?: (s: SyncStatus) => void;
@@ -46,6 +49,7 @@ export class SyncEngine {
   private readonly host: SyncHost;
   private readonly store: SyncStore;
   private readonly debounceMs: number;
+  private readonly dataDebounceMs: number;
   private readonly maxConflicts: number;
   private readonly now: () => number;
 
@@ -60,6 +64,10 @@ export class SyncEngine {
   private refusedAssets = new Set<string>();
   private readOnly = new Set<string>();
   private connected = false;
+  /** krnl0-server S16: the server keeps health and coach documents (null until it said). */
+  private serverData: boolean | null = null;
+  /** What the server said it offers in its last hello. */
+  private features: readonly string[] = [];
   private running = false;
   private connectionId: string | null = null;
   private closeLive: (() => void) | null = null;
@@ -73,6 +81,7 @@ export class SyncEngine {
     this.host = opts.host;
     this.store = opts.store;
     this.debounceMs = opts.debounceMs ?? 300;
+    this.dataDebounceMs = opts.dataDebounceMs ?? 3000;
     this.maxConflicts = opts.maxConflicts ?? 8;
     this.now = opts.now ?? Date.now;
   }
@@ -84,10 +93,12 @@ export class SyncEngine {
     this.running = true;
     this.setState('connecting');
     this.closeLive = this.t.connect({
-      onOpen: ({ connectionId, serverTime }) => {
+      onOpen: ({ connectionId, serverTime, features }) => {
         this.connectionId = connectionId;
         this.t.setConnectionId(connectionId);
         this.connected = true;
+        this.serverData = features?.includes('data') === true;
+        this.features = features ?? [];
         this.retryDelay = 1000;
         // The engine's own clock, the one its stamps use (F10, F21).
         if (Number.isFinite(serverTime)) this.measured(serverTime - this.now());
@@ -170,6 +181,18 @@ export class SyncEngine {
   /** The device changed a document (board save, CLI, board list). Debounced. */
   changed(name: string): void {
     if (!this.running) return;
+    if (isDataDoc(name)) {
+      if (!this.syncsData()) return;
+      this.debounce(`data:${name}`, () => this.enqueue('data', async () => {
+        if (name === HEALTH_FORGOTTEN) {
+          // A forget made here (F9): the marker goes up, then every health document is purged.
+          this.noticeOwnForget();
+          if (this.store.flag('health-forget-pending')) return this.purgeRemoteHealth();
+        }
+        return this.reconcileData(name);
+      }), this.dataDebounceMs);
+      return;
+    }
     this.paused.delete(name);
     this.pauseReasons.delete(name);
     this.conflictsInRow.delete(name);
@@ -210,10 +233,10 @@ export class SyncEngine {
 
   // ── Scheduling ──────────────────────────────────────────────────────────
 
-  private debounce(key: string, fn: () => void): void {
+  private debounce(key: string, fn: () => void, ms = this.debounceMs): void {
     const prev = this.timers.get(key);
     if (prev) clearTimeout(prev);
-    this.timers.set(key, setTimeout(() => { this.timers.delete(key); fn(); }, this.debounceMs));
+    this.timers.set(key, setTimeout(() => { this.timers.delete(key); fn(); }, ms));
     this.refresh();
   }
 
@@ -281,7 +304,12 @@ export class SyncEngine {
 
   private onNotice(n: Notice): void {
     if (n.by !== null && n.by === this.connectionId) return; // our own write (NF4)
-    if (n.kind === 'doc') {
+    if (n.kind === 'doc' && isDataDoc(n.name)) {
+      if (!this.syncsData() || this.host.data!.wants?.(n.name) === false) return;
+      const agreed = this.store.dataAgreed?.(n.name) ?? null;
+      if (agreed && agreed.rev >= n.rev) return;
+      void this.enqueue('data', () => this.reconcileData(n.name, { rev: n.rev, deleted: n.deleted }));
+    } else if (n.kind === 'doc') {
       const base = this.store.getBase(n.name);
       if (base && base.rev >= n.rev) return;
       void this.enqueue(n.name, () => this.reconcile(n.name, { rev: n.rev, deleted: n.deleted }));
@@ -318,6 +346,7 @@ export class SyncEngine {
     jobs.push(this.enqueue('timelog', () => this.seedAndFlushTimelog()));
     jobs.push(this.enqueue('timelog-pull', () => this.pullAllTimelog()));
     jobs.push(this.enqueue('assets', () => this.syncAssets()));
+    if (this.syncsData()) jobs.push(this.enqueue('data', () => this.syncAllData(listing)));
     await Promise.allSettled(jobs);
     if (!this.hadNetworkError) {
       this.status = { ...this.status, lastSyncedAt: this.now() };
@@ -509,6 +538,208 @@ export class SyncEngine {
     if (reason) this.pauseReasons.set(name, reason);
     this.opts.log?.(reason ? 'sync paused' : 'sync paused after repeated conflicts', { doc: name, ...(reason ? { reason } : {}) });
     this.setState('paused', reason ?? 'Sync paused — tap to retry.');
+  }
+
+  // ── Health and the coach's log (Decision 77) ───────────────────────────
+  //
+  // Merged by content (shared/health/mirror.ts), so no base body is kept:
+  // only the agreed revision and the local file's version then. Every data
+  // job runs on one chain ('data'), one document at a time: a year of days
+  // goes up in the background without crowding the boards.
+
+  private syncsData(): boolean {
+    // F12: only with a server that keeps health (an older one would hand it to older apps); else it stays here
+    return this.serverData === true && !!this.host.data && !!this.store.dataAgreed && !!this.store.setDataAgreed && !this.host.data.paused?.();
+  }
+
+  /** F12: whether the server keeps health and coach documents; null until it said. */
+  serverKeepsData(): boolean | null { return this.serverData; }
+
+  /** krnl0-server S16/S17: the server said it offers this ('healthSync': it syncs Google Health). */
+  serverHasFeature(name: string): boolean { return this.features.includes(name); }
+
+  /**
+   * F5: compares every local data document with what was last agreed and
+   * sends what changed. Catches writes no observer saw (the krnl CLI in
+   * another process: a forget, a sync) and is cheap (file size and time).
+   */
+  scanData(): void {
+    if (!this.running || !this.connected || !this.syncsData()) return;
+    void this.enqueue('data', async () => {
+      this.noticeOwnForget();
+      if (this.store.flag('health-forget-pending')) await this.purgeRemoteHealth();
+      const data = this.host.data!;
+      for (const name of data.list().sort(dataDocOrder)) {
+        if (!this.connected) return;
+        const a = this.store.dataAgreed!(name);
+        if (!a || a.ver !== data.version(name)) await this.reconcileDataSafely(name);
+      }
+    });
+  }
+
+  /** F9: a forget made on this device (the window, or the CLI in another process) shows as a new local marker. */
+  private noticeOwnForget(): void {
+    const data = this.host.data!;
+    const at = data.forgottenAt();
+    if (!at || this.store.flag(`health-forgotten:${at}`)) return;
+    const ver = data.version(HEALTH_FORGOTTEN);
+    const agreed = this.store.dataAgreed!(HEALTH_FORGOTTEN);
+    if (ver !== null && agreed?.ver !== ver) {
+      this.store.setFlag('health-forget-pending', true);
+      this.store.setFlag(`health-forgotten:${at}`, true); // this device's own files are already gone
+    }
+  }
+
+  /** The owner forgot their health data on this device (F9): purge the server's copies, now or when it is back. */
+  forgetHealth(): void {
+    if (!this.syncsData()) return;
+    this.store.setFlag('health-forget-pending', true);
+    if (!this.running) return;
+    void this.enqueue('data', () => this.purgeRemoteHealth());
+  }
+
+  /** F9: the marker first (other devices drop their copies before the deletes reach them), then every health document with its history and backups. */
+  private async purgeRemoteHealth(): Promise<void> {
+    if (!this.store.flag('health-forget-pending')) return;
+    await this.reconcileData(HEALTH_FORGOTTEN);
+    const listing = await this.t.listDocs();
+    for (const d of listing) {
+      if (!isForgettable(d.name) || d.deleted) continue;
+      let rev = d.rev;
+      for (let round = 0; round < 3; round++) {
+        const r = await this.t.deleteDoc(d.name, rev, { purge: true });
+        if (r.ok) { this.store.setDataAgreed!(d.name, { rev: r.rev, ver: null }); break; }
+        if (r.reason === 'missing') { this.store.setDataAgreed!(d.name, null); break; }
+        if (r.deleted) { this.store.setDataAgreed!(d.name, { rev: r.rev, ver: null }); break; }
+        rev = r.rev; // written since the listing: delete that revision
+      }
+    }
+    this.store.setFlag('health-forget-pending', false);
+  }
+
+  /** Catch-up for data documents (F5): the forget marker first, then today, then the rest. */
+  private async syncAllData(listing: Array<{ name: string; rev: number; deleted?: boolean }>): Promise<void> {
+    const data = this.host.data!;
+    this.noticeOwnForget();
+    if (this.store.flag('health-forget-pending')) await this.purgeRemoteHealth();
+    const remote = new Map(listing.filter((d) => isDataDoc(d.name)).map((d) => [d.name, d]));
+    const hintOf = (name: string): { rev: number; deleted: boolean } => {
+      const r = remote.get(name);
+      return r ? { rev: r.rev, deleted: !!r.deleted } : { rev: 0, deleted: false };
+    };
+    await this.reconcileData(HEALTH_FORGOTTEN, hintOf(HEALTH_FORGOTTEN));
+    this.applyForget();
+    const names = [...new Set([...remote.keys(), ...data.list()])].filter((n) => n !== HEALTH_FORGOTTEN && data.wants?.(n) !== false).sort(dataDocOrder);
+    for (const name of names) {
+      if (!this.connected) return;
+      await this.reconcileDataSafely(name, hintOf(name));
+    }
+  }
+
+  /** One document of a pass: a damaged file is left alone (Decision 71 F6) and the pass goes on. */
+  private async reconcileDataSafely(name: string, hint?: { rev: number; deleted: boolean }): Promise<void> {
+    try {
+      await this.reconcileData(name, hint);
+    } catch (err) {
+      if (!(err instanceof DocUnreadableError)) throw err;
+      this.opts.log?.('sync skipped an unreadable health file', { doc: name, error: err.message });
+    }
+  }
+
+  /** F9: a forget seen from another device: drop what this device wrote before it (once per forget). */
+  private applyForget(): void {
+    const at = this.host.data!.forgottenAt();
+    if (!at || this.store.flag(`health-forgotten:${at}`)) return;
+    const dropped = this.host.data!.dropBefore(at);
+    for (const name of dropped) {
+      const agreed = this.store.dataAgreed!(name);
+      // Already gone on the server (the forgetting device purged it): nothing to delete there.
+      if (agreed && agreed.ver !== null) this.store.setDataAgreed!(name, { rev: agreed.rev, ver: null });
+    }
+    this.store.setFlag(`health-forgotten:${at}`, true);
+    if (dropped.length) this.opts.log?.('health dropped after a forget on another device', { at, files: dropped.length });
+  }
+
+  /**
+   * Brings one data document into agreement (F2–F5): send what changed here,
+   * fetch what changed there, merge when both did. Never pauses: a document
+   * that keeps conflicting is left for the next catch-up.
+   */
+  private async reconcileData(name: string, hint?: { rev: number; deleted: boolean }): Promise<void> {
+    const data = this.host.data!;
+    const getAgreed = (): ReturnType<NonNullable<SyncStore['dataAgreed']>> => this.store.dataAgreed!(name);
+    const setAgreed = (a: { rev: number; ver: string | null } | null): void => this.store.setDataAgreed!(name, a);
+    const forgottenAt = (): string | null => data.forgottenAt();
+    let fetch = false;
+    for (let round = 0; ; round++) {
+      if (round > this.maxConflicts) { this.opts.log?.('health sync gave up for now', { doc: name }); return; }
+      const agreed = getAgreed();
+      const ver = data.version(name);
+
+      if (fetch || (ver !== null && agreed && agreed.ver === ver && hint && hint.rev > agreed.rev)) {
+        // The server has something newer: take it, merged with ours.
+        fetch = false;
+        const r = await this.t.getDoc(name);
+        if (r.deleted) {
+          // A delete alone never removes health data here: only the forget marker does (F9).
+          // What this device still has is newer than the forget, or an older app's mistake: it goes back up.
+          if (data.version(name) !== null) { setAgreed({ rev: r.rev, ver: '' }); continue; }
+          setAgreed({ rev: r.rev, ver: null });
+          return;
+        }
+        if (r.body === null) { if (ver === null) setAgreed(null); else { setAgreed(null); continue; } return; }
+        const local = data.read(name);
+        const merged = local === null ? r.body : mergeDataDoc(name, local, r.body, { forgottenAt: forgottenAt() });
+        // Read and write with no wait in between: a minute the app wrote meanwhile is never overwritten.
+        if (local === null || !sameData(merged, local)) data.write(name, merged);
+        if (sameData(merged, r.body)) { setAgreed({ rev: r.rev, ver: data.version(name) }); if (name === HEALTH_FORGOTTEN) this.applyForget(); return; }
+        setAgreed({ rev: r.rev, ver: '' }); // our part of the merge goes up next round
+        continue;
+      }
+
+      if (ver === null) {
+        if (agreed && agreed.ver !== null) {
+          // Gone here, but not forgotten (only a forget deletes on the server, F9):
+          // a lost or moved-aside file is fetched back.
+          setAgreed({ rev: agreed.rev, ver: null });
+          fetch = true;
+          continue;
+        }
+        const remoteRev = hint ? hint.rev : agreed ? agreed.rev + 1 : 1;
+        if (hint?.deleted) { setAgreed({ rev: hint.rev, ver: null }); return; }
+        if (remoteRev > (agreed?.rev ?? 0)) { fetch = true; continue; }
+        return;
+      }
+
+      if (agreed && agreed.ver === ver) {
+        if (hint?.deleted && hint.rev > agreed.rev) {
+          // Deleted there but still here (not forgotten): it goes back up (F9).
+          setAgreed({ rev: hint.rev, ver: '' });
+          continue;
+        }
+        return; // nothing changed on either side
+      }
+
+      // Changed here: send it on top of what we last agreed.
+      const sent = data.read(name);
+      if (sent === null) continue;
+      const r = await this.t.putDoc(name, agreed?.rev ?? 0, sent, { history: 'latest' });
+      // `ver` is the version read before sending: a write meanwhile shows as changed and goes up next.
+      if (r.ok) { setAgreed({ rev: r.rev, ver }); if (name === HEALTH_FORGOTTEN) this.applyForget(); return; }
+      if (r.reason !== 'conflict') { this.opts.log?.('health sync refused', { doc: name, reason: r.reason }); return; }
+      if (r.deleted || r.body === null) {
+        // Deleted there (a forget elsewhere, or gone): ours is newer than our last agreement, so it goes up as new.
+        setAgreed({ rev: r.rev, ver: '' });
+        continue;
+      }
+      // Merge with the file as it is now (the app may have written a minute while we waited).
+      const local = data.read(name);
+      if (local === null) { setAgreed({ rev: r.rev, ver: '' }); continue; }
+      const merged = mergeDataDoc(name, local, r.body, { forgottenAt: forgottenAt() });
+      if (!sameData(merged, local)) data.write(name, merged);
+      if (sameData(merged, r.body)) { setAgreed({ rev: r.rev, ver: data.version(name) }); return; }
+      setAgreed({ rev: r.rev, ver: '' });
+    }
   }
 
   // ── Time log ────────────────────────────────────────────────────────────

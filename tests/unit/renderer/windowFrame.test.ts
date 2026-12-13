@@ -25,10 +25,12 @@ describe('Every window uses the standard header', () => {
 });
 
 describe('Views sit in the header as one switch', () => {
-  it('Calendar: DAY / WEEK / MONTH / YEAR in the header, no tabs at the bottom', () => {
+  it('Calendar: DAY / WEEK / MONTH / YEAR as one "Week ▾" menu in the header (owner pick C+, 2026-12-10)', () => {
     const s = src('CalendarNode/index.tsx');
     expect(s).toContain('data-testid="calendar-view-switch"');
-    expect(s).toContain('kw-views');
+    expect(s).toContain('aria-haspopup="menu"');
+    for (const v of ['day', 'week', 'month', 'year']) expect(s).toContain(`'${v}'`);
+    expect(s).toContain('testId: `calendar-view-${view}`');
     expect(s).not.toContain('View toggle buttons');
   });
   it('Clock: one switch (DAY / BIG CLOCK / WEEK), not loose buttons', () => {
@@ -46,16 +48,23 @@ describe('The thing you do sits in the footer', () => {
   it('Todo, Habits, Calendar and the Timer each have the standard footer row', () => {
     expect(src('TodoNode/index.tsx')).toContain('todo-add kw-foot');
     expect(src('HabitNode/index.tsx')).toContain('habit-add kw-foot');
-    expect(src('CalendarNode/WeekView.tsx')).toContain('className="kw-foot"');
+    // The Calendar adds from its header field (owner pick C+, 2026-12-10); only the
+    // phone keeps a footer row, behind its green + (phone-web F3b).
+    expect(src('CalendarNode/WeekView.tsx')).not.toContain('className="kw-foot"');
+    expect(src('CalendarNode/WeekView.tsx')).toContain("className={`kw-foot ${calAdding ? 'kw-foot--sheet' : 'kw-foot--away'}`}");
     expect(src('PomoNode/index.tsx')).toContain('kw-foot pomo-foot');
   });
-  it('the Calendar adds from its footer, not from a + in the time row', () => {
-    const s = src('CalendarNode/WeekView.tsx');
-    // Decision 58 — the footer is a field like Todo's; "add a plan" opens it.
-    const foot = s.slice(s.indexOf('className="kw-foot"'));
+  it('the Calendar adds from one field in its header that also searches (owner pick C+, 2026-12-10); a phone adds behind its +', () => {
+    const s = src('CalendarNode/index.tsx');
+    const head = s.slice(s.indexOf('krnl-node-header kw-head'));
+    expect(head.slice(0, 8000)).toContain('data-testid="calendar-add-input"');
+    expect(s).toContain('searchCalendar(');
+    const w = src('CalendarNode/WeekView.tsx');
+    expect(w).not.toContain('data-testid="calendar-new"');
+    // phone-web F3b — the phone's own row: a field while adding, the + otherwise.
+    const foot = w.slice(w.indexOf("className={`kw-foot ${calAdding"));
     expect(foot.slice(0, 5000)).toContain('data-testid="calendar-add-input"');
-    expect(foot.slice(0, 5000)).toContain('data-testid="calendar-new"');
-    expect(s.split('data-testid="calendar-new"').length - 1).toBe(1);
+    expect(foot.slice(0, 5000)).toContain('testId="phone-add-event"');
   });
   it('"log past time" is a button in the Timer footer, not a link under START', () => {
     const s = src('PomoNode/PomoTimeLinks.tsx');
@@ -118,12 +127,14 @@ describe('One name per window; no second summary rows (window-frame.md)', () => 
   it('the Timer shows one progress row (the session dots), not two counters', () => {
     expect(src('PomoNode/index.tsx')).not.toContain('CycleCounter');
   });
-  it('Analytics: pages are a row of icons in the time row, the current one named (owner, 2026-11-20)', () => {
-    expect(src('AnalyticsNode/index.tsx')).toContain('<div className="kw-range an-toolbar" style={toolbarStyle}>');
-    const nav = src('AnalyticsNode/PageNav.tsx');
-    expect(nav).toContain('data-testid={`analytics-page-${p.id}`}');
-    expect(nav).toContain('data-testid="analytics-page-label"');
-    expect(nav).not.toContain('AppSelect');
+  it('Analytics: the chapters are worded tabs in the time row, then Done and Focus (Decision 78)', () => {
+    const s = src('AnalyticsNode/index.tsx');
+    // the layout standard shared with Health (window-frame.css .kw-toolbar, .kw-tabs, .kw-tot)
+    expect(s).toContain('<div className="kw-range an-toolbar kw-toolbar" style={toolbarStyle}>');
+    expect(s).toContain('className="an-tabs kw-tabs nodrag"');
+    expect(s).toContain('role="tablist" aria-label="Chapters"');
+    expect(s).toContain('data-testid={`analytics-chapter-${c.id}`}');
+    expect(s).not.toContain('AppSelect');
   });
   it('Clock: named Clock; no week rings and no "now" box under the dial', () => {
     const s = src('ClockNode/index.tsx');
@@ -200,7 +211,7 @@ describe('Cards are a list you read; the Timer is a clock first (window-frame.md
     expect(d).toContain('data-testid="pomo-observe-today"');
     expect(d).toContain('export function TimerClock(');
     expect(d).not.toContain("'work today'");
-    expect(read('styles/window-frame.css')).toContain('.pomo-body[data-idle="true"] .pomo-what:has(> [data-testid="pomo-planned-now"])');
+    expect(read('styles/window-frame.css')).toContain('.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-now"]');
   });
 });
 
@@ -213,7 +224,7 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(css).toContain('.kw-btn.clock-day-today {');
   });
   it('the Timer body fills its window in both layouts, so nothing is left empty under START', () => {
-    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0 }}>");
+    expect(read('components/nodes/PomoNode/index.tsx')).toContain("gap: bodyGap, flex: '1 1 auto', minHeight: 0,");
   });
   it('a card shows a time range as "start – end" after the field, not a grey "to" before it', () => {
     const c = read('components/nodes/CalendarNode/EventCard.tsx');
@@ -228,9 +239,10 @@ describe('Aligned and unified (owner list, 2026-11-20)', () => {
     expect(p).toContain("aria-label=\"Kind of work\"");
     expect(p).toContain("fontFamily: 'var(--font-read)'");
   });
-  it('the Year view has the standard time row and names its colours', () => {
+  it('the Year view puts its arrows and year in the header, Today is the header\'s, and it names its colours', () => {
     const y = read('components/nodes/CalendarNode/YearView.tsx');
-    expect(y).toContain('data-testid="calendar-year-today"');
+    expect(y).toContain('createPortal(nav, navSlot)');
+    expect(read('components/nodes/CalendarNode/index.tsx')).toContain("'week-today'");
     expect(y).toContain('data-testid="calendar-year-legend"');
   });
 });
@@ -254,8 +266,9 @@ describe('The window standard: one header, time row and footer (owner pick, 2026
     expect(css).toContain('.kw-action { height: 34px; border: 0;');
   });
   it('a header is the name, then one fact: Todos and Habits no longer put the fact inside the name', () => {
-    expect(read('components/nodes/TodoNode/index.tsx')).toContain('<WindowName>Todos</WindowName>');
-    expect(read('components/nodes/HabitNode/index.tsx')).toContain('<WindowName>Habits</WindowName>');
+    // The name is just the name (a phone's one line under it is a separate prop, phone-web F3c).
+    expect(read('components/nodes/TodoNode/index.tsx')).toMatch(/>Todos<\/WindowName>/);
+    expect(read('components/nodes/HabitNode/index.tsx')).toMatch(/>Habits<\/WindowName>/);
   });
   it('the slot badge over a window header in the Free layout is not drawn', () => {
     expect(read('components/nodes/MotherFrame/index.tsx')).toContain('const SHOW_SLOT_BADGE: boolean = false;');
@@ -320,7 +333,7 @@ describe('Two styles, one clock, no small extras (owner, 2026-11-20)', () => {
   });
 });
 
-describe('Separate boards (Decision 49, boards.md)', () => {
+describe('Boards of one plan (Decision 80, boards.md)', () => {
   const root = join(process.cwd(), 'src');
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
   it('the top bar shows the board menu, not the canvas menu', () => {
@@ -330,15 +343,13 @@ describe('Separate boards (Decision 49, boards.md)', () => {
     expect(bar).not.toContain('<BoardSwitcher quiet');
     expect(bar).not.toContain('<CanvasSwitcher');
   });
-  it('the menu has no explanatory note, and a new board asks: empty, or copy my habits', () => {
+  it('a new board only needs a name: the plan, habits and timer are shared, so there is no choice to make', () => {
     const m = read('renderer/components/TopBar/BoardSwitcher.tsx');
-    expect(m).toContain("'Start empty'");
-    expect(m).toContain("'Copy my habits'");
-    expect(m).not.toMatch(/on every (canvas|board)/i);
+    expect(m).not.toContain("'Copy my habits'");
+    expect(m).toContain('The new board starts with no cards or notes.');
   });
-  it('one timer at a time: the Timer checks the other boards before it starts', () => {
-    expect(read('renderer/components/nodes/PomoNode/index.tsx')).toContain("(state.status === 'idle' || state.status === 'done') && blockedByOtherBoard()");
-    expect(read('renderer/components/TopBar/BoardSwitcher.tsx')).toContain('data-testid="board-recording-chip"');
+  it('one timer for every board: no "recording in another board" chip', () => {
+    expect(read('renderer/components/TopBar/BoardSwitcher.tsx')).not.toContain('board-recording-chip');
   });
   it('the window cannot save its old board over the new one while a switch is in flight', () => {
     const h = read('main/ipc/handlers.ts');
@@ -347,7 +358,7 @@ describe('Separate boards (Decision 49, boards.md)', () => {
   });
   it('krnl has the board commands', () => {
     const reg = read('shared/cli/commandRegistry.ts');
-    for (const u of ['board list [--json]', 'board new <name> [--copy-habits]', 'board switch <id|name>', 'board rename <id|name> <new name>', 'board delete <id|name>']) expect(reg).toContain(u);
+    for (const u of ['board list [--json]', 'board new <name>', 'board switch <id|name>', 'board rename <id|name> <new name>', 'board delete <id|name>', 'card show <task|habit> [board]', 'card hide <task|habit> [board]']) expect(reg).toContain(u);
   });
 });
 
@@ -381,7 +392,8 @@ describe('The Timer clock, the layout switch and a flat Analytics header (owner,
   const read = (f: string): string => readFileSync(join(root, f), 'utf8');
   it('the time is set in the clock font, grows with the window, and its colon is two drawn dots centred on the digits', () => {
     const d = read('components/nodes/PomoNode/ObserveDash.tsx');
-    expect(d).toContain("text.length > 5 ? 'clamp(44px, 14cqw, 112px)' : 'clamp(60px, 20cqw, 152px)'");
+    // Owner, 2026-12-11: the size follows the width and the free height (--pomo-time-room).
+    expect(d).toContain("text.length > 5 ? 'clamp(44px, min(20cqw, var(--pomo-time-room, 124px) * 0.9), 200px)' : 'clamp(60px, min(28cqw, var(--pomo-time-room, 168px) * 0.9), 260px)'");
     expect(d).toContain("alignItems: 'center', fontFamily: 'var(--font-clock)'");
     expect(d).toContain("'pomo-colon' : 'pomo-colon-h'} role=\"presentation\"");
     // Every colon is drawn, the one after the hours too (owner, 2026-11-21).

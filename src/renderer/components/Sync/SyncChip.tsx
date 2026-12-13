@@ -29,22 +29,25 @@ const hostOf = (origin: string | null): string => {
   try { return origin ? new URL(origin).host : ''; } catch { return origin ?? ''; }
 };
 
+// Its type, size and spacing are the top bar's (themes-2026.css "krnl-id").
 const badgeStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)',
-  fontSize: 11,
-  letterSpacing: '0.04em',
   userSelect: 'none',
   whiteSpace: 'nowrap',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 5,
-  marginRight: 10,
-  // One width for every label ("saved" … "saved · signed out"), so the bar never shifts when it changes.
-  minWidth: '19ch',
-  justifyContent: 'flex-start',
+  gap: 6,
 };
 
-export function SaveSyncBadge() {
+/** The badge's mark: a tick while all is well, a dot when something needs a look. */
+function StateMark({ tone }: { tone: string }) {
+  return tone === 'acid'
+    ? <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+    : <span aria-hidden style={{ width: 6, height: 6, borderRadius: 999, background: 'currentColor' }} />;
+}
+
+/** `onlyWhenNeeded` (the phone's top): nothing while all is saved and in sync;
+ *  the badge shows only when something is happening or needs you. */
+export function SaveSyncBadge({ onlyWhenNeeded = false }: { onlyWhenNeeded?: boolean } = {}) {
   useSyncBridge();
   useServerUpdateWatch();
   const info = useSyncStore((s) => s.info);
@@ -76,12 +79,13 @@ export function SaveSyncBadge() {
     setOpen(false);
   };
 
+  if (onlyWhenNeeded && (!info || (look.tone === 'acid' && !updatePip))) return null;
   // No sync service in this window (tests, old builds): the plain badge.
   if (!info) {
     return (
       <span data-testid="topbar-live-badge" className="krnl-sync-badge" title={SAVED_TITLE} style={{ ...badgeStyle, color: TONE.acid }}>
-        <span aria-hidden style={{ width: 6, height: 6, borderRadius: 999, background: 'currentColor' }} />
-        <span className="krnl-badge-label">saved</span>
+        <StateMark tone="acid" />
+        <span className="krnl-badge-label" data-quiet="">saved</span>
       </span>
     );
   }
@@ -110,10 +114,10 @@ export function SaveSyncBadge() {
         aria-expanded={open}
         title={title}
         onClick={() => setOpen((v) => !v)}
-        style={{ ...badgeStyle, color: TONE[look.tone], height: 26, padding: '0 6px', margin: '0 4px 0 -6px', border: 0, borderRadius: 6, background: open ? 'var(--paper-3)' : 'transparent', cursor: 'pointer' }}
+        style={{ ...badgeStyle, color: TONE[look.tone], height: 28, minWidth: 28, justifyContent: 'center', padding: '0 7px', margin: 0, border: 0, borderRadius: 999, fontFamily: 'inherit', background: open ? 'var(--paper-3)' : 'transparent', cursor: 'pointer' }}
       >
-        <span aria-hidden style={{ width: 6, height: 6, borderRadius: 999, background: 'currentColor' }} />
-        <span className="krnl-badge-label">{look.label}</span>
+        <StateMark tone={look.tone} />
+        <span className="krnl-badge-label" data-quiet={look.tone === 'acid' ? '' : undefined}>{look.label}</span>
         {updatePip && <span data-testid="server-update-pip" aria-label="Server update available" style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--amber)', marginLeft: 2 }} />}
       </button>
 

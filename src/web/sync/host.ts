@@ -6,12 +6,14 @@
 //   tl:<boardId>   the time log of a board (entries, any order)
 //   a:<id>         a picture or file { ext, bytes }
 //   aside:<id>:<t> a board another device deleted, kept here (F7)
+//   h:<doc>        Decision 77: health and coach documents (sync/data.ts)
 
 import { migrateBoard, seedBoard } from '../../shared/boardMigrate';
 import { docName } from '../../shared/sync/shape';
 import { monthKeyOf, sortEntries, type TimeLogEntry } from '../../shared/timelog';
 import type { Json, SyncHost } from '../../shared/sync/types';
 import type { Kv } from './kv';
+import { WebDataHost } from './data';
 
 const isObject = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -56,13 +58,18 @@ export class WebHost implements SyncHost {
   private timelog = new Map<string, Map<string, Json>>();
   private files = new Map<string, { ext: string; bytes: Uint8Array }>();
   private events: WebHostEvents = { activeChanged: () => {}, activeSwitched: () => {} };
+  /** Decision 77: the owner's health and the coach's log, as the computers sent them. */
+  readonly data: WebDataHost;
 
-  constructor(private readonly kv: Kv) {}
+  constructor(private readonly kv: Kv) {
+    this.data = new WebDataHost(kv);
+  }
 
   on(events: Partial<WebHostEvents>): void { this.events = { ...this.events, ...events }; }
 
   /** Fills memory from what this browser stored. */
   load(all: Map<string, unknown>): void {
+    this.data.load(all);
     for (const [k, v] of all) {
       if (k === 'idx' && isObject(v) && Array.isArray(v.boards)) this.index = v as Index;
       else if (k.startsWith('b:')) this.boards.set(k.slice(2), v as Json);

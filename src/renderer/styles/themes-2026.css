@@ -13,27 +13,23 @@ html:is([data-dock="tonal"], [data-dock="cinema"]) [data-testid="statusbar"] { f
 html:is([data-dock="tonal"], [data-dock="cinema"]) ::selection { background: color-mix(in srgb, var(--acid) 30%, transparent); color: var(--ink); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :is(input, textarea) { caret-color: var(--acid-ink, var(--acid)); }
 html:is([data-dock="tonal"], [data-dock="cinema"]) :focus-visible { outline-color: var(--acid-ink, var(--acid)); }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { opacity: 0.3; transition: opacity 140ms ease-out; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { opacity: 0.9; }
+/* Grips: hidden at rest, shown when you move over the window (owner, 2026-12-10). */
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle { --m-fade: 0; opacity: var(--m-fade); transition: --m-fade 140ms ease-out; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) :is(.station-cell, .mother-frame):hover > .station-drag-handle { --m-fade: 0.6; }
+html:is([data-dock="tonal"], [data-dock="cinema"]) .station-drag-handle:hover { --m-fade: 0.9; }
 html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame { border-color: transparent !important; }
-/* Each window its own colour (owner: "the app should have multiple colours"). */
-html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-clock"] .kw-dot { background: var(--k-dot-1) !important; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-pomo"] .kw-dot { background: var(--k-dot-2) !important; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-todo"] .kw-dot { background: var(--k-dot-3) !important; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-calendar"] .kw-dot { background: var(--k-dot-4) !important; }
-html:is([data-dock="tonal"], [data-dock="cinema"]) .mother-frame[data-tour="mother-habit"] .kw-dot { background: var(--k-dot-5) !important; }
 
 /* ═══ Tonal — soft shapes on a calm ground ═══════════════════════════════════
    Big soft windows, full pills, controls that sit in tone steps, a neutral
    pill for the main action, the input as a pill of its own, round figures in
    a minute ring for the Timer (PillTime). Signature: everything is a soft
    container, your colours included: an event is a tonal container of its
-   colour; a window's dot is its own colour. */
+   colour; a window's icon is its own colour. */
+/* The control sizes (--k-ctl-h, --k-seg-h, --k-foot-inset) are tokens in each style's manifest (window-frame.md, "Sizes per style"). */
 html[data-dock="tonal"] .kw-head { height: 52px; padding: 0 12px 0 22px; border-bottom: 0; }
 html[data-dock="tonal"] .kw-title { font-size: 15px; font-weight: 580; letter-spacing: 0; }
-html[data-dock="tonal"] .kw-dot { width: 9px; height: 9px; }
-html[data-dock="tonal"] .kw-views { height: 36px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
-html[data-dock="tonal"] .kw-views > button { height: 30px; line-height: 30px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
+html[data-dock="tonal"] .kw-views { height: 34px; padding: 3px; gap: 2px; border-radius: 999px; background: var(--paper-2); }
+html[data-dock="tonal"] .kw-views > button { height: 28px; line-height: 28px; padding: 0 14px; border-radius: 999px; color: var(--ink-3); font-weight: 500; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-views > button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 html[data-dock="tonal"] .kw-views > button[aria-pressed='true'],
 html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: var(--k-sel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -41,15 +37,28 @@ html[data-dock="tonal"] .kw-views > button[aria-selected='true'] { background: v
 html[data-dock="tonal"] .kw-btn { width: auto; height: 34px; min-width: 34px; border-radius: 999px; background: var(--paper-2); transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-btn:hover { background: var(--paper-3); }
 html[data-dock="tonal"] .kw-btn:active { border-radius: 12px; }
-html[data-dock="tonal"] .kw-btn:not(:has(> svg:only-child)) { padding: 0 14px; }
+html[data-dock="tonal"] .kw-btn--word { padding: 0 14px; }
 html[data-dock="tonal"] .kw-kbd { background: var(--paper-2); }
 /* A slim row of controls (the Calendar's week arrows, the Clock's day and AM/PM)
    keeps its own height: its keys and switches shrink to fit it instead of
    being cut at the top and bottom (owner, 2026-12-09: "clipping on tonal"). */
 html[data-dock="tonal"] .kw-range .kw-btn { height: 26px; min-width: 26px; background: var(--paper-2); }
-html[data-dock="tonal"] .kw-range .kw-btn:not(:has(> svg:only-child)) { padding: 0 11px; }
+html[data-dock="tonal"] .kw-range .kw-btn--word { padding: 0 11px; }
 html[data-dock="tonal"] .kw-range .kw-views { height: 28px; padding: 2px; }
 html[data-dock="tonal"] .kw-range .kw-views > button { height: 24px; line-height: 24px; padding: 0 11px; }
+/* A narrow window (owner, 2026-12-11: the settings button half off the edge):
+   the header's pill spacing follows the header's own width (it is the
+   container, so 100cqi is its width), smoothly, never at one jump. The wide
+   look is unchanged from about 440 px; the dot gives back some of its inset. */
+html[data-dock="tonal"] .kw-head > .kw-views > button { padding: 0 clamp(4px, calc((100cqi - 260px) / 10), 14px); }
+/* Nothing is cut at an edge (window-frame.md): in a narrow window the time
+   row's buttons and the header's switch give up their roomy padding first. */
+@container (max-width: 320px) {
+  html[data-dock="tonal"] .kw-range .kw-btn--word { padding: 0 7px; }
+  html[data-dock="tonal"] .kw-range .kw-views > button { padding: 0 7px; }
+}
+@container (max-width: 260px) { html[data-dock="tonal"] .kw-head > .kw-views > button { padding: 0 3px; } }
+html[data-dock="tonal"] .kw-head > .kw-icon { margin-left: clamp(-10px, calc((100cqi - 340px) / 4), -2px); }
 html[data-dock="tonal"] .kw-action { height: 42px; padding: 0 22px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-weight: 540; transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), border-radius 240ms cubic-bezier(0.2, 0, 0, 1); }
 html[data-dock="tonal"] .kw-action:hover { background: var(--paper-3); }
 html[data-dock="tonal"] .kw-action:active { border-radius: 16px; }
@@ -79,7 +88,7 @@ html[data-dock="tonal"] .cal-linked { border-radius: 9px !important; }
    a pill or a circle; a tile inside a card is the card's curve minus its gap. */
 html[data-dock="tonal"] :is([data-testid="task-node-root"], [data-testid="habit-lane-root"]) { border-radius: 22px !important; }
 html[data-dock="tonal"] [data-testid="event-card-date"] { border-radius: 12px !important; }
-html[data-dock="tonal"] .krnl-frame-node { border-radius: 26px !important; }
+html[data-dock="tonal"] .krnl-frame-node { border-radius: 30px !important; --frame-head-y: 18px; --frame-head-x: 28px; }
 html[data-dock="tonal"] :is(.pomo-btn, [data-testid="pomo-discard"], .task-card-action, [data-testid="event-card-skip"], [data-testid="event-card-show"], .kw-kbd) { border-radius: 999px !important; }
 
 /* ═══ Digital (id `cinema`) — a sharp pro studio ═════════════════════════════
@@ -94,14 +103,15 @@ html[data-dock="cinema"] :is(.mother-frame, .mother-frame *, .react-flow__node, 
 html[data-dock="cinema"] .mother-frame { box-shadow: 0 0 0 1px var(--k-cin-seam) !important; }
 html[data-dock="cinema"] .kw-head { height: 32px; padding: 0 6px 0 10px; background: var(--k-cin-head); border-bottom: 1px solid var(--k-cin-headline); }
 html[data-dock="cinema"] .kw-title { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink-2); }
-html[data-dock="cinema"] .kw-dot { width: 8px; height: 8px; }
+html[data-dock="cinema"] .kw-icon { width: 16px; height: 16px; }
 html[data-dock="cinema"] .kw-views { height: 24px; padding: 2px; gap: 1px; background: var(--k-cin-well); }
 html[data-dock="cinema"] .kw-views > button { height: 20px; line-height: 20px; padding: 0 9px; font-size: 11.5px; color: var(--ink-3); }
 html[data-dock="cinema"] .kw-views > button:hover { color: var(--ink); }
 html[data-dock="cinema"] .kw-views > button[aria-pressed='true'],
 html[data-dock="cinema"] .kw-views > button[aria-selected='true'] { background: var(--k-cin-sel); color: var(--k-cin-sel-ink); font-weight: 600; }
 html[data-dock="cinema"] .kw-btn { width: auto; height: 24px; min-width: 24px; }
-html[data-dock="cinema"] .kw-btn:not(:has(> svg:only-child)) { padding: 0 9px; }
+html[data-dock="cinema"] .kw-head > .kw-views > button { padding: 0 clamp(4px, calc((100cqi - 220px) / 14), 9px); }
+html[data-dock="cinema"] .kw-btn--word { padding: 0 9px; }
 html[data-dock="cinema"] .kw-btn:hover { background: var(--k-cin-hover); }
 html[data-dock="cinema"] .kw-kbd { background: var(--k-cin-kbd); }
 /* The week arrows and Today: plain keys that light on hover, like a toolbar. */
@@ -136,3 +146,80 @@ html[data-dock="cinema"] .cal-block[data-plan-state='missed']:not([data-time-ope
 html[data-dock="cinema"] :is(.kw-action, .pomo-btn, .pomo-foot button) { height: 30px !important; min-height: 30px !important; }
 /* Square inside popups and cards too: their fields, chips and day dots (owner: "round"). */
 html[data-dock="cinema"] :is(.kw-card, .krnl-popover, [role="dialog"]) :is(*, *::before, *::after) { border-radius: 0 !important; }
+/* The Timer's buttons sit on the same line as the add fields beside it: the
+   same 12 px above the window's edge (owner, 2026-12-10: "on another y-axis"). */
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(48px + var(--k-foot-inset)); padding-bottom: var(--k-foot-inset); box-sizing: border-box; }
+html[data-dock="tonal"] .pomo-foot.pomo-foot--tall { padding-bottom: calc(8px + var(--k-foot-inset)); }
+
+
+/* ── Tonal: continuous corners (owner, 2026-12-10: "Apple angles") ──────────────
+   Apple's shape: a 30 px arc in the middle of the corner (the old 26 px round
+   corner's size, which an eased corner needs to read as large), eased into
+   the straight edge over 60% more length (no kink where the line meets the curve).
+   A 9-slice mask (its SVG has an exact size: without one the browser assumes
+   300 × 150 and the corners bulge). A chosen window's ring is drawn inside it,
+   as the mask would hide one outside. */
+/* The curve is drawn by the window's background only (::before, which holds nothing), never as a
+   mask on the window itself: a mask on a window that holds a scroll box makes Chromium draw the
+   whole window into a texture of its own as soon as the box scrolls, and on the zoomed Free canvas
+   that texture is stretched: every scrolled card and list went soft (owner, 2026-12-13: "a huge
+   blur when you scroll down"). The window's content is clipped by its paint containment at the
+   arc's 30 px radius; windowNoLayers.test.ts fails on a mask anywhere but a pseudo-element. */
+html[data-dock="tonal"] .mother-frame { border-radius: var(--k-mother-radius, 30px) !important; background: transparent !important; }
+html[data-dock="tonal"] .mother-frame::before { content: ''; position: absolute; inset: -1px; z-index: -1; pointer-events: none; background: var(--mf-bg, var(--node-bg)); -webkit-mask-box-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='black'/%3E%3C/svg%3E") 48.000 / 48.000px stretch; }
+html[data-dock="tonal"] .react-flow__node.selected:is(.krnl-kind-pomo, .krnl-kind-todo, .krnl-kind-habit, .krnl-kind-calendar, .krnl-kind-clock, .krnl-kind-analytics, .krnl-kind-terminal) > div:not(.react-flow__handle) { box-shadow: none !important; }
+/* The ring follows the window's own curve (owner, 2026-12-12: a square ring
+   was cut thin at the corners by the mask). Same path as the mask, stroked:
+   half the 4 px stroke falls outside and is cut, 2 px shows inside. */
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame { outline: none !important; }
+html[data-dock="tonal"] .krnl-swap-mark__ring { border-radius: 0; box-shadow: none; }
+html[data-dock="tonal"] .react-flow__node.selected .mother-frame::after,
+html[data-dock="tonal"] .krnl-swap-mark__ring::after,
+html[data-dock="tonal"] .mother-frame[data-mother-dragging='true']::after {
+  /* display / opacity: chassis.css hides every window's ::after (an old hover glow). */
+  content: ''; display: block !important; opacity: 1 !important; position: absolute; inset: 0; z-index: 6; pointer-events: none; background: var(--acid);
+  -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116.000' height='116.000' viewBox='0 0 116.000 116.000'%3E%3Cpath d='M48.000,0 L68.000,0 c16.802,0 25.202,0 31.620,3.270 a30.000,30.000 0 0 1 13.110,13.110 c3.270,6.417 3.270,14.818 3.270,31.620 L116.000,68.000 c0,16.802 0,25.202 -3.270,31.620 a30.000,30.000 0 0 1 -13.110,13.110 c-6.417,3.270 -14.818,3.270 -31.620,3.270 L48.000,116.000 c-16.802,0 -25.202,0 -31.620,-3.270 a30.000,30.000 0 0 1 -13.110,-13.110 c-3.270,-6.417 -3.270,-14.818 -3.270,-31.620 L0,48.000 c0,-16.802 0,-25.202 3.270,-31.620 a30.000,30.000 0 0 1 13.110,-13.110 c6.417,-3.270 14.818,-3.270 31.620,-3.270 Z' fill='none' stroke='black' stroke-width='4'/%3E%3C/svg%3E") 48.000 / 48.000px stretch;
+}
+/* The empty slot of a carried window (motherDrag.ts): the same curved ring, quiet. */
+html[data-dock="tonal"] .mother-frame[data-mother-dragging='true'] { box-shadow: none !important; }
+html[data-dock="tonal"] .mother-frame.mother-frame[data-mother-dragging='true']::after { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+
+/* Tonal footer: one height for the add field and the Timer's buttons (44), 12 px
+   from the window's sides and bottom, and corners that nest in the window's:
+   its radius (26) minus the gap (12). */
+/* One radius for everything that sits at the window's bottom: the window's (30) minus the gap (12). */
+html[data-dock="tonal"] .kw-foot:not(.pomo-foot) { height: 44px; border-radius: var(--k-inner-radius); }
+html[data-dock="tonal"] .pomo-foot:not(.pomo-foot--tall) { height: calc(44px + var(--k-foot-inset)); }
+html[data-dock="tonal"] .pomo-foot :is(button, .kw-action, .pomo-btn) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }
+
+/* A footer that holds buttons, not a field (Health's connect and setup steps, like the Timer's):
+   no pill behind it, the buttons are the pills, in the same place and size (owner, 2026-12-12:
+   the lime button sat in a second grey frame). */
+html[data-dock="tonal"] .kw-foot.hw-foot { background: transparent; padding: 0; }
+html[data-dock="tonal"] .kw-foot.hw-foot :is(button, .kw-action) { height: 44px !important; min-height: 44px !important; border-radius: var(--k-inner-radius) !important; }
+
+/* The canvas's own tools, zoom keys and map take the theme's shapes too (owner, 2026-12-13). */
+html[data-dock="tonal"] [data-testid="dock"] { border: 0 !important; border-radius: 999px !important; background: var(--node-bg) !important; padding: 6px !important; }
+html[data-dock="tonal"] [data-testid="dock"] :is([data-testid^="dock-btn-"], [data-testid="dock-grip"]) { border-radius: 999px !important; }
+html[data-dock="tonal"] [data-testid="dock-shape-menu"] { border: 0 !important; border-radius: 16px !important; background: var(--node-bg) !important; }
+html[data-dock="tonal"] [data-testid^="dock-shape-"]:is(button) { border-radius: 12px !important; }
+html[data-dock="tonal"] .react-flow__controls { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 999px; background: var(--node-bg); box-shadow: none; overflow: hidden; }
+html[data-dock="tonal"] .react-flow__controls button { width: 32px; height: 32px; box-sizing: border-box; border: 0; border-radius: 999px; background: transparent; }
+html[data-dock="tonal"] .react-flow__controls button:hover { background: var(--paper-3); }
+html[data-dock="tonal"] .react-flow__minimap { border: 0; border-radius: 16px; background: var(--node-bg); }
+html[data-dock="cinema"] :is([data-testid="dock"], [data-testid="dock"] *, .react-flow__controls, .react-flow__controls button, .react-flow__minimap) { border-radius: 0 !important; }
+
+/* Free canvas: no bar across the top. The canvas runs to the window's edge and only the three islands float on it (owner, 2026-12-13). */
+html[data-dock="tonal"] [data-testid="topbar"][data-floating] { position: absolute; top: 0; left: 0; right: 0; background: transparent !important; pointer-events: none; }
+html[data-dock="tonal"] [data-testid="topbar"][data-floating] > * { pointer-events: auto; }
+html[data-dock="tonal"] [data-testid="topbar"][data-floating] > div:last-child { justify-self: end; padding: 0 2px; }
+
+/* Top left: mark, name, board and saved state read as one line, in one typeface (owner, 2026-12-13). */
+.krnl-id { height: 36px; font-family: 'Geist Brand', 'Geist', system-ui, sans-serif; }
+.krnl-id [data-testid="topbar-brand"] { padding-right: 12px; border-right: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); line-height: 1; }
+.krnl-id .krnl-wordmark { letter-spacing: -0.03em; }
+.krnl-id [data-testid="topbar-canvas-switcher"]:not([data-compact]) { background: transparent !important; font-family: inherit !important; font-size: 14px !important; font-weight: 520 !important; color: var(--ink-2) !important; height: 28px !important; }
+.krnl-id [data-testid="topbar-canvas-switcher"]:not([data-compact]):hover { background: color-mix(in srgb, var(--ink) 8%, transparent) !important; color: var(--ink) !important; }
+.krnl-id .krnl-sync-badge { font-size: 13px; font-weight: 500; }
+.krnl-id .krnl-badge-label[data-quiet] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html[data-dock="tonal"] .krnl-id { padding: 0 4px 0 12px; border-radius: 999px; background: var(--node-bg); }

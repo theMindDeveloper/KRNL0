@@ -62,6 +62,7 @@ const INITIAL_DIMS_BY_KIND: Record<string, { width: number; height: number }> = 
   'image':       { width: 240, height: 180 },
   'frame':       { width: 360, height: 240 },
   'analytics':   { width: 540, height: 540 },
+  'health':      { width: 540, height: 700 }, // Decision 76: taller, so every view fits (F20)
   'media':       { width: 480, height: 300 },
 };
 
@@ -91,7 +92,7 @@ export function toRfNode(
   // 2026-05-18: Analytics is no longer user-resizable — always lock to its
   // initial 540×540 box regardless of any state.width/height left over from
   // older boards. Internal scroll handles overflow.
-  const lockSize = node.kind === 'analytics';
+  const lockSize = node.kind === 'analytics' || node.kind === 'health';
   // Decision 60 — a window with its own size (the Calendar, resized on the canvas).
   const canvasSize = node.isMother && (RESIZABLE_MOTHERS.has(node.kind) || (node.config as { canvasSize?: unknown } | undefined)?.canvasSize) ? motherSizeOf(node) : undefined;
   const w = canvasSize ? canvasSize.width : lockSize ? initialDims?.width : stateAny.width ?? initialDims?.width;
@@ -139,22 +140,29 @@ export function toRfNode(
 
 // ── toRfEdge ──────────────────────────────────────────────────────────────────
 
+/** Where a wire between two task cards stands in its chain. */
+export type WireFlow = 'walked' | 'next' | 'ahead';
+
 export function toRfEdge(
   edge: Edge,
   srcKind: string,
-  tgtKind: string
+  tgtKind: string,
+  flow?: WireFlow,
 ): RFEdge {
-  // #173 (owner, 2026-12-03): connections are only drawn, so every one is the
-  // same plain line, whatever kinds it joins (no "task flow" look).
-  void srcKind;
-  void tgtKind;
+  // A wire to or from a note or a shape ends in an arrow (owner, 2026-12-11:
+  // "to see what is happening"): in a diagram the direction is the point.
+  // Between task cards the wire shows the way through the chain instead
+  // (owner, 2026-12-11): walked (both done), next (done → open, a light runs
+  // to the open card) or ahead (neither done yet).
+  const arrow = srcKind === 'text' || tgtKind === 'text';
+  const label = typeof edge.args?.['label'] === 'string' ? (edge.args['label'] as string) : '';
   return {
     id: edge.id,
     source: edge.from.nodeId,
     target: edge.to.nodeId,
     type: 'default',
     animated: false,
-    data: { edge },
+    data: { edge, arrow, label, ...(flow ? { flow } : {}) },
   };
 }
 
@@ -187,11 +195,11 @@ export function createNodeAdapter<S = unknown, C = unknown>(
   function NodeAdapter(props: RFNodeProps<KrnlRFNode>) {
     const { data, selected } = props;
     const { node, onCommand, onSelect, slotIndex, slotTotal } = data;
-    // Only task cards connect (owner, 2026-11-20): a wire means "this task
-    // comes after that one". Notes, images, frames, media, habit and event
-    // cards and every window have no connector dots. Wires already stored
-    // between other cards stay in the board file; they are just not drawn.
-    const showHandles = node.kind === 'todo.task';
+    // Task cards connect (owner, 2026-11-20): a wire means "this task comes
+    // after that one". Notes, stickies and shapes connect too (owner,
+    // 2026-12-11), for brainstorming diagrams. Images, frames, media, habit
+    // and event cards and every window have no connector dots.
+    const showHandles = node.kind === 'todo.task' || node.kind === 'text';
     return (
       <>
         {showHandles && (

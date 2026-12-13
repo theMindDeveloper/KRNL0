@@ -11,6 +11,7 @@ import { CalendarNode } from './CalendarNode';
 import { ClockNode } from './ClockNode';
 import { FrameNode } from './FrameNode';
 import { AnalyticsMother } from './AnalyticsNode/AnalyticsMother';
+import { HealthMother } from './HealthNode';
 import { UnknownNode } from './UnknownNode';
 import type { NodeProps } from './types';
 import { createNodeAdapter } from '../Canvas/rfAdapters';
@@ -42,6 +43,7 @@ const NODE_REGISTRY_RAW: Record<string, AnyNodeComponent> = {
   clock: ClockNode as AnyNodeComponent,
   frame: FrameNode as AnyNodeComponent,
   analytics: AnalyticsMother as AnyNodeComponent,
+  health: HealthMother as AnyNodeComponent,
   media: MediaNode as AnyNodeComponent,
 };
 export const NODE_REGISTRY: Record<string, AnyNodeComponent> = Object.fromEntries(
@@ -71,6 +73,7 @@ export const NODE_TYPES: Record<string, ComponentType<RFNodeProps<KrnlRFNode>>> 
   clock:          createNodeAdapter(ClockNode as AnyNodeComponent),
   frame:          createNodeAdapter(FrameNode as AnyNodeComponent),
   analytics:      createNodeAdapter(AnalyticsMother as AnyNodeComponent),
+  health:         createNodeAdapter(HealthMother as AnyNodeComponent),
   media:          createNodeAdapter(MediaNode as AnyNodeComponent),
   // A window kind this KRNL0 does not know (made by a newer KRNL0, server-updates F9):
   // a quiet card instead of React Flow's blank default box. Its data is kept as it is.

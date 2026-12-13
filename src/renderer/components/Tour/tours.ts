@@ -207,6 +207,7 @@ const CLOCK = '[data-tour="mother-clock"]';
 const HABIT = '[data-tour="mother-habit"]';
 const ANALYTICS = '[data-tour="mother-analytics"]';
 const TERM = '[data-tour="mother-term"]';
+const HEALTH = '[data-tour="mother-health"]';
 const ORB = '[aria-label^="AI assistant"]';
 const GEAR = '[data-testid="topbar-settings"]';
 const BOARDS = '[data-testid="topbar-canvas-switcher"]';
@@ -223,8 +224,8 @@ const EXAMPLE_MISSED_TEXT = 'Example: Read chapter 2';
 const EXAMPLE_PLAN_TEXT = 'Example: Read chapter 3';
 const MODE = '[role="radiogroup"][aria-label="Easy or Advanced"]';
 const LAYOUT_MENU = '[data-testid="layout-menu"]';
-// The Calendar's field: its button, or the field itself while you type in it.
-const EVENT_FIELD = '[data-testid="calendar-new"], [data-testid="calendar-add-input"]';
+// The Calendar's field in its header (it searches and adds).
+const EVENT_FIELD = '[data-testid="calendar-add-input"]';
 
 export const TOURS: readonly Tour[] = [
   // engagement.md F12 — one story through the whole loop. The orb's first
@@ -368,9 +369,11 @@ export const TOURS: readonly Tour[] = [
     id: 'routines',
     title: 'Events — once or every week',
     summary: 'An appointment once, a class every week; never ticked',
+    // The "type it" step moved to the header field (2026-12-10): its clip is to record.
+    voicePending: true,
     steps: [
       { say: "An appointment, an exam, a class, a shift: those are events. They happen, and they're never ticked or missed. Habits are the things you tick.", node: 'mother-calendar', target: CAL, badge: 'JUST HAPPENS', text: 'An appointment, an exam, a class, a shift: those are **events**. They happen; they are never ticked or "missed". **Habits** are the things you tick.' },
-      { say: "Click add an event at the bottom of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'TYPE IT', text: 'Click **add an event** at the bottom of the Calendar and type **Dentist fri 15:00**. Press **Enter**: it is on Friday at 15:00.', waitFor: { board: oneTimeAdded }, hint: 'Waiting for a new event…' },
+      { say: "Click the field at the top of the Calendar, and type Dentist, Friday, and a time. Press Enter, and it's on your Calendar.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'TYPE IT', text: 'Click the **field at the top** of the Calendar and type **Dentist fri 15:00**. Press **Enter**: it is on Friday at 15:00.', waitFor: { board: oneTimeAdded }, hint: 'Waiting for a new event…' },
       { say: "Now type Class, with no time. Its card opens. Pick Repeats, its days and its time, and press Enter.", node: 'mother-calendar', target: EVENT_FIELD, badge: 'EVERY WEEK', text: 'Now type **Class** with no time. Its card opens: pick **Repeats**, its days and time, and press **Enter**.', waitFor: { board: repeatingAdded }, hint: 'Waiting for a repeating event…' },
       { say: "Each event has a card on the board too. Its page shows the next date, with Skip this one, and Show, which takes you straight to it.", target: '[data-card="event"]', badge: 'ON THE BOARD', text: 'Each event has a **card on the board** too: its page shows the **next date**, with **Skip this one** and **Show**, which takes you straight to it on the Calendar.' },
       { say: "On the Calendar, an event is a calm card with its time and room, and your plans sit beside it. The menu button in the header lists them all, and can hide them.", onlyIn: 'advanced', node: 'mother-calendar', target: CAL, event: 'krnl:calendar-show-routines', badge: 'ON YOUR WEEK', text: 'On the Calendar an event is a calm card with its time and room; your plans sit beside it. The **menu** button in the Calendar\'s header lists them all and can hide them.' },
@@ -445,39 +448,41 @@ export const TOURS: readonly Tour[] = [
       { say: "A done card stays on the board until tomorrow morning, so you can see your day. Want it gone now? Press \"Archive\". It leaves the board and the done list, and Analytics keeps it.", target: '[data-testid="done-card-archive"]', badge: 'PRESS', text: 'A done card stays on the board **until tomorrow morning**, so you see your day. Want it gone now? Press **Archive**: it leaves the board and **Done today**, and Analytics keeps it.', waitFor: { board: archived }, hint: 'Waiting for Archive… (or Skip)' },
       { onlyIn: 'advanced', say: "When done cards leave is up to you. Settings, then Finished cards: overnight, after an hour, or keep them.", press: GEAR, target: '[data-testid="settings-finished"]', badge: 'WHEN THEY GO', text: 'When done cards leave is up to you: **Settings → Finished cards** — overnight, after an hour, or keep them.' },
       { say: "Away for a day or more? \"Welcome back\" opens with the plans you missed. Tick what you did, and it counts on its own day. Then move the rest, or choose \"Won't do\". Close moves nothing.", text: "Away for a day or more? **Welcome back** opens with the plans you missed. **Tick** what you did (it counts on its own day), then **Move** or **Won't do** the rest. **Close** moves nothing." },
-      { onlyIn: 'advanced', say: "One more thing. You can keep separate boards, one for each part of your life. Every board has its own plans, calendar, habits and timer. Open this to see them.", target: '[data-testid="topbar-canvas-switcher"]', badge: 'BOARDS', text: "One more: you can keep **separate boards**, one for each part of your life. Every board has its own **plans, Calendar, habits and timer**. Open this to see them." },
       { say: "That's how your days stay true. Done on its day, won't do, and archive. Every tour is in my menu.", target: ORB, badge: 'ASK ME', text: "That's how your days stay true: **done on its day**, **won't do**, **archive**. Every tour is in my menu." },
     ],
   },
   {
     id: 'analytics',
-    // Decision 72 — the Poster layout's new lines wait for the owner's check
+    // Decision 78 — five chapters; the new lines wait for the owner's check
     // before their voice is recorded.
     voicePending: true,
     examples: ['plan', 'recorded'],
     title: 'Analytics — where the time went',
-    summary: 'Pages, big answers, time per task, planned vs spent',
-    summaryEasy: 'Pages: your summary, activity and hours',
+    summary: 'Five chapters: your days, your rhythm, your time, your plans, your habits',
+    summaryEasy: 'Your days, your rhythm and your habits',
     steps: [
       { say: "Analytics turns your recorded time into answers!", node: 'mother-analytics', target: ANALYTICS, badge: 'ANALYTICS', text: 'Analytics turns your **recorded time** into answers.' },
-      { say: "Open the Summary page.", node: 'mother-analytics', target: '[data-testid="analytics-page-summary"]', badge: 'CLICK', text: 'Open the **Summary** page.', waitFor: { click: '[data-testid="analytics-page-summary"]' }, hint: 'Waiting for the Summary icon…' },
-      { say: "Every page opens with a row of its key numbers. Here: how long you focused in the last thirty days, the tasks you finished, your habit check-ins and your sessions. Rest on a number to compare it with the thirty days before.", node: 'mother-analytics', target: '[data-testid="analytics-summary-figures"]', badge: 'KEY NUMBERS', text: 'Every page opens with **a row of its key numbers**. Here: your **focus**, tasks done, check-ins and sessions in the last 30 days. Rest on a number to compare it with the 30 days before.' },
-      { say: "Each measure keeps its own colour on every page: focus, tasks done, habit check-ins and sessions. A colour means the same thing everywhere.", node: 'mother-analytics', target: '[data-page-id="summary"] .an-page__lead .an-figures', badge: 'ONE COLOUR EACH', text: 'Each measure keeps **its own colour** on every page: focus, tasks done, habit check-ins, sessions. A colour means the same thing everywhere.' },
-      { say: "Open the Activity page.", node: 'mother-analytics', target: '[data-testid="analytics-page-activity"]', badge: 'CLICK', text: 'Open the **Activity** page.', waitFor: { click: '[data-testid="analytics-page-activity"]' }, hint: 'Waiting for the Activity icon…' },
-      { say: "Pick what the big chart shows: tasks, habits, focus or sessions. The chart and the numbers above it follow that measure.", node: 'mother-analytics', target: '[data-page-id="activity"] .an-metrics', badge: 'PICK ONE', text: 'Pick what the big chart shows: **tasks, habits, focus or sessions**. The chart and the numbers above it follow that measure.' },
-      { say: "Each icon is a page: summary, activity, hours, time per task, and more. The name shows next to them.", onlyIn: 'advanced', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, time per task, and more. The name shows next to them.' },
-      { say: "Each icon is a page: summary, activity, hours, and more. The name shows next to them.", onlyIn: 'easy', target: '[data-testid="analytics-page-nav"]', badge: 'PAGES', text: '**Each icon is a page** — summary, activity, hours, and more. The name shows next to them.' },
-      { say: "Open the \"Time per task\" page.", onlyIn: 'advanced', target: '[data-testid="analytics-page-log"]', badge: 'CLICK', text: 'Open the **Time per task** page.', waitFor: { click: '[data-testid="analytics-page-log"]' }, hint: 'Waiting for the Time per task icon…' },
-      { say: "Every row is a task, in its own colour, and every square is a day, with the minutes in it. On the right: worked, over planned. Below: time per tag.", onlyIn: 'advanced', target: '[data-testid="time-log-heatmap"]', node: 'mother-analytics', badge: 'TIME PER TASK', text: '**Every row is a task** in its own colour, **every square a day** with the minutes in it. On the right: **worked / planned**. Below: time per tag.' },
-      { say: "\"Planned versus spent\" puts each task's estimate next to the time you really spent.", onlyIn: 'advanced', target: '[data-testid="analytics-page-estimates"]', badge: 'PLANNED VS SPENT', text: '**Planned vs spent** puts each task\u2019s estimate next to the time you really spent.' },
-      { say: "Open the \"Hours\" page.", onlyIn: 'easy', target: '[data-testid="analytics-page-hours"]', badge: 'CLICK', text: 'Open the **Hours** page.', waitFor: { click: '[data-testid="analytics-page-hours"]' }, hint: 'Waiting for the Hours icon…' },
-      { say: "Every row is a day of the week, and every column an hour. The stronger the colour, the more you recorded then. It shows when you usually work.", onlyIn: 'easy', target: '[data-card-id="overview.dowHour"]', node: 'mother-analytics', badge: 'HOURS', text: '**Every row is a day of the week**, every column an hour: the stronger the colour, the more you recorded then. It shows **when** you usually work.' },
-      { say: "Advanced mode adds three pages: \"Planned versus spent\", \"Time by tag\" and \"Time per task\". You can switch here: Settings, then Mode.", onlyIn: 'easy', press: GEAR, target: MODE, badge: 'IN ADVANCED', text: '**Advanced** mode adds three pages: **Planned vs spent**, **Time by tag** and **Time per task**. Switch here, in **Settings → Mode**.' },
+      { say: "Open the Overview.", node: 'mother-analytics', target: '[data-testid="analytics-chapter-overview"]', badge: 'CLICK', text: 'Open the **Overview**.', waitFor: { click: '[data-testid="analytics-chapter-overview"]' }, hint: 'Waiting for the Overview tab…' },
+      { say: "Every chapter opens with four colourful cards: here your focus, the tasks you finished, your habit check-ins and your sessions, each with how it changed from the period before.", node: 'mother-analytics', target: '[data-testid="analytics-cards"]', badge: 'KEY NUMBERS', text: 'Every chapter opens with **four cards**: here your **focus**, tasks done, check-ins and sessions, each with **how it changed** from the period before.' },
+      { say: "Each column is one of your days, morning at the top. The slim bars are when you focused, the dots are tasks you finished, and the bars on top are each day's total.", node: 'mother-analytics', target: '[data-testid="analytics-day-columns"]', badge: 'YOUR DAYS', text: '**Each column is a day**, morning at the top: **slim bars** when you focused, **dots** for tasks you finished, and each day\u2019s **total** on top.' },
+      { say: "Point at a day to see its numbers, and click it to open the day: every session, its task, and your habits.", node: 'mother-analytics', target: '[data-testid="analytics-day-columns"]', badge: 'CLICK A DAY', text: '**Point** at a day for its numbers; **click** it to open the day: every session, its task, your habits.' },
+      { say: "Open Rhythm.", node: 'mother-analytics', target: '[data-testid="analytics-chapter-rhythm"]', badge: 'CLICK', text: 'Open **Rhythm**.', waitFor: { click: '[data-testid="analytics-chapter-rhythm"]' }, hint: 'Waiting for the Rhythm tab…' },
+      { say: "Your week as a board of lights: a row for each weekday, a light for each hour. The bigger the light, the more you focused then. Your best hour is ringed.", node: 'mother-analytics', target: '[data-testid="analytics-light-board"]', badge: 'WHEN', text: 'Your week as **a board of lights**: a row per weekday, a light per hour. **Bigger means more focus**; your best hour is ringed.' },
+      { say: "Switch to your year, a dot for every day, or to how your days spread.", node: 'mother-analytics', target: '[data-testid="analytics-rhythm-view"]', badge: 'MORE VIEWS', text: 'Switch to **your year** (a dot a day) or to **how your days spread**.' },
+      { say: "Open Time.", onlyIn: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-chapter-time"]', badge: 'CLICK', text: 'Open **Time**.', waitFor: { click: '[data-testid="analytics-chapter-time"]' }, hint: 'Waiting for the Time tab…' },
+      { say: "Your time flows from each tag into its tasks. The wider the stream, the more time. Log shows each task, day by day.", onlyIn: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-chapter-time"]', badge: 'WHERE IT WENT', text: 'Your time **flows from each tag into its tasks**: the wider, the more time. **Log** shows each task, day by day.' },
+      { say: "Plans puts each task's estimate next to the time you really spent: a ring where you planned it, a dot where you ended up.", onlyIn: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-chapter-plans"]', badge: 'PLANNED VS SPENT', text: '**Plans**: a **ring** where you planned each task, a **dot** where you ended up. Red means it took longer.' },
+      { say: "Open Habits.", node: 'mother-analytics', target: '[data-testid="analytics-chapter-habits"]', badge: 'CLICK', text: 'Open **Habits**.', waitFor: { click: '[data-testid="analytics-chapter-habits"]' }, hint: 'Waiting for the Habits tab…' },
+      { say: "Every habit is a string of beads, one bead a day. A streak melts into one bar, so you see at once how long it held.", node: 'mother-analytics', target: '[data-testid="analytics-chapter-habits"]', badge: 'HABITS', text: 'Every habit is **a string of beads**, one a day. **A streak melts into one bar**, so you see how long it held.' },
+      { say: "In the settings you can compare with the period before, and choose which charts to show.", node: 'mother-analytics', target: '[data-testid="analytics-gear"]', badge: 'SETTINGS', text: 'In the **settings**: **compare with the period before**, and choose which charts to show.' },
+      { say: "Advanced mode adds two chapters: Time, where your hours went by tag and task, and Plans, planned against spent. You can switch here: Settings, then Mode.", onlyIn: 'easy', press: GEAR, target: MODE, badge: 'IN ADVANCED', text: '**Advanced** mode adds two chapters: **Time** (your hours by tag and task) and **Plans** (planned vs spent). Switch here, in **Settings → Mode**.' },
     ],
   },
   {
     id: 'modes',
     // Easy is retired (2026-11-25): no board is Easy, so this tour is never listed.
+    // Decision 78 rewrote its three Analytics lines (chapters, not pages): voice pending.
+    voicePending: true,
     onlyIn: 'easy',
     examples: ['plan', 'recorded'],
     title: 'Easy and Advanced',
@@ -495,9 +500,9 @@ export const TOURS: readonly Tour[] = [
       { say: "Plans get deadlines, like \"by Friday\", and reminders. A card's \"Add next\" plans what comes right after it, and a line shows the order.", mode: 'advanced', target: '[data-testid="task-node-root"]', badge: 'NEW IN ADVANCED', text: 'Plans get **deadlines** ("by Friday") and **reminders**. A card\'s **Add next** plans what comes right after it, and a line shows the order.' },
       { say: "The Calendar gets layers: show or hide recorded time, habits and events, and a zoom for the hours.", mode: 'advanced', node: 'mother-calendar', target: '[data-testid="week-legend"]', badge: 'NEW IN ADVANCED', text: 'The Calendar gets **layers** — show or hide recorded time, habits and events — and a zoom for the hours.' },
       { say: "And there is more: separate boards, frames to group cards, the Terminal with Claude Code, and weekly targets and goals for your habits!", mode: 'advanced', target: '[data-testid="topbar-canvas-switcher"]', badge: 'NEW IN ADVANCED', text: 'And there is more: **separate boards**, **frames** to group cards, the **Terminal** with Claude Code, and weekly targets and goals for habits.' },
-      { say: "\"Planned versus spent\": each task's estimate, next to the time you really spent on it.", mode: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-page-estimates"]', badge: 'NEW PAGE', text: '**Planned vs spent**: each task\u2019s estimate next to the time you really spent on it.' },
-      { say: "\"Time by tag\": where your hours went. Code, study, health, and more.", mode: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-page-tags"]', badge: 'NEW PAGE', text: '**Time by tag**: where your hours went — Code, Study, Health…' },
-      { say: "Back in Easy, those pages are gone. The overview stays: planned, worked, breaks, tasks done, and habits.", mode: 'easy', node: 'mother-analytics', target: '[data-testid="analytics-page-nav"]', badge: 'EASY', text: 'Back in **Easy** — those pages are gone. The overview stays: **planned, worked, breaks, tasks done, habits**.' },
+      { say: "Analytics gets Plans: each task's estimate, next to the time you really spent on it.", mode: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-chapter-plans"]', badge: 'NEW CHAPTER', text: '**Plans**: each task\u2019s estimate next to the time you really spent on it.' },
+      { say: "And Time: where your hours went, from each tag into its tasks.", mode: 'advanced', node: 'mother-analytics', target: '[data-testid="analytics-chapter-time"]', badge: 'NEW CHAPTER', text: '**Time**: where your hours went, from each tag into its tasks.' },
+      { say: "Back in Easy, those two chapters are gone. Your days, your rhythm and your habits stay.", mode: 'easy', node: 'mother-analytics', target: '[data-testid="analytics-chapters"]', badge: 'EASY', text: 'Back in **Easy** — those two chapters are gone. **Your days, your rhythm and your habits** stay.' },
       { say: "So, which one do you want? You can come back here any time: Settings, then Mode.", press: GEAR, target: MODE, badge: 'PICK ONE', text: 'Which one do you want? You can **come back here any time** — Settings → Mode.', choices: [{ label: 'Keep Easy', mode: 'easy' }, { label: 'Use Advanced', mode: 'advanced' }] },
     ],
   },
@@ -519,22 +524,23 @@ export const TOURS: readonly Tour[] = [
       { say: "That's the board! Ask me to show something, add a note, or tidy up. I can change it for you.", target: ORB, badge: 'ASK ME', text: 'That’s the board. **Ask me** to show something, add a note or tidy up: I can change it for you.' },
     ],
   },
-  // boards.md F12 — separate boards, by opening the menu and the New board form.
-  // Advanced only: in Easy the menu appears once a second board exists.
+  // boards.md (Decision 80) — one plan, many boards: the menu, New board, and
+  // a card on several boards. New lines: the voice waits for the owner's check.
   {
     id: 'boards',
     onlyIn: 'advanced',
-    title: 'Separate boards',
-    summary: 'One board per project, each with its own plans, habits and time',
+    voicePending: true,
+    title: 'Boards',
+    summary: 'One plan for your day, a board for each course or project',
     steps: [
-      { say: "Up here is the name of your board. A board is a whole space of its own, with its own to-dos, habits, calendar, timer history and analytics. Nothing is shared between boards.", target: BOARDS, badge: 'YOUR BOARD', text: 'Up here is the name of your **board**. A board is a whole space of its own: its own **todos, habits, calendar, timer history and analytics**. Nothing is shared between boards.' },
+      { say: "Up here is the name of your board. Your plan is the same on every board: to-dos, habits, calendar, timer and analytics. A board holds what you put on it: cards, notes and drawings.", target: BOARDS, badge: 'YOUR BOARD', text: 'Up here is the name of your **board**. Your **plan** is the same on every board: todos, habits, calendar, timer and analytics. A board holds **what you put on it**: cards, notes and drawings.' },
       { say: "Press the name to open your boards.", target: BOARDS, badge: 'PRESS', text: 'Press the **name** to open your boards.', waitFor: { click: BOARDS }, hint: 'Waiting for a press on the name…' },
-      { say: "Every line is one board, with how many plans and habits it holds. The tick marks the one you're in. Press another one, and the whole app moves there.", target: '[data-testid="board-menu"]', badge: 'YOUR BOARDS', text: 'Every line is one board, with how many **plans and habits** it holds. The **tick** marks the one you are in. Press another and the whole app moves there.' },
-      { say: "The two small buttons on a line rename a board, or delete it. The board you're in can't be deleted, and neither can your last one.", target: '[data-testid="board-menu"]', badge: 'RENAME · DELETE', text: 'The two small buttons on a line **rename** a board or **delete** it. The board you are in cannot be deleted, and neither can your last one.' },
+      { say: "Every line is one board, with what's on it. The tick marks the one you're in. Press another one, and you're there at once.", target: '[data-testid="board-menu"]', badge: 'YOUR BOARDS', text: 'Every line is one board, with **what is on it**. The **tick** marks the one you are in. Press another and you are there at once.' },
+      { say: "The two small buttons on a line rename a board, or delete it. Deleting a board takes its notes and drawings with it. Your tasks stay.", target: '[data-testid="board-menu"]', badge: 'RENAME · DELETE', text: 'The two small buttons on a line **rename** a board or **delete** it. Deleting takes its **notes and drawings**; your **tasks stay**.' },
       { say: "Now press \"New board\".", target: '[data-testid="board-new"]', badge: 'PRESS', text: 'Now press **New board**.', waitFor: { click: '[data-testid="board-new"]' }, hint: 'Waiting for New board…' },
-      { say: "Give it a name, then choose. \"Start empty\" gives you a clean space. \"Copy my habits\" brings your habits along, starting from zero. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.", target: '[data-testid="board-new-form"]', badge: 'TWO WAYS', text: 'Name it, then choose: **Start empty**, or **Copy my habits** (the same habits, starting from zero). Creating it takes you straight there and ends this tour. Or press **Next** to keep looking.' },
-      { say: "One timer runs at a time. If it's still running in another board, a note appears up here, and one press takes you back to it. Reminders reach you from every board, with the board's name.", target: BOARDS, badge: 'ONE TIMER', text: '**One timer at a time.** If it is still running in another board, a note appears up here; one press takes you back. **Reminders** reach you from every board, with the board’s name.' },
-      { say: "That's boards! One per project, or one for work and one for home. You can also ask me to make one.", target: ORB, badge: 'ASK ME', text: 'That’s boards: one per project, or one for work and one for home. You can also **ask me** to make one.' },
+      { say: "Give it a name. It starts with no cards or notes, and your plan is already there. Creating it takes you straight there, so this tour ends. Or press Next to keep looking.", target: '[data-testid="board-new-form"]', badge: 'NAME IT', text: 'Give it a **name**. It starts with no cards or notes, and your **plan is already there**. Creating it takes you straight there and ends this tour. Or press **Next** to keep looking.' },
+      { say: "A card can be on more than one board. Right-click a task card, then Boards, to show it on another board too. Each board has its own spot for it, and its own wires.", target: BOARDS, badge: 'ONE CARD, MORE BOARDS', text: 'A card can be on **more than one board**. Right-click a task card, then **Boards**, to show it on another board too. Each board has **its own spot** for it, and its own wires.' },
+      { say: "That's boards! One per course or project, and one plan for your whole day. You can also ask me to make one.", target: ORB, badge: 'ASK ME', text: 'That’s boards: one per **course or project**, and **one plan** for your whole day. You can also **ask me** to make one.' },
     ],
   },
   // Decision 51 — your own KRNL0 server: saved here, synced, on your phone.
@@ -579,6 +585,28 @@ export const TOURS: readonly Tour[] = [
       { say: "Press New key.", press: GEAR, target: SERVICE_NEW, badge: 'PRESS', text: 'Press **New key**.', waitFor: { click: SERVICE_NEW }, hint: 'Waiting for New key…' },
       { say: "Name it after the screen, and tick what it may read: today, the week, or only the timer. It never reads notes, links, files or other boards.", press: SERVICE_NEW, target: '[data-testid="services-new-form"]', badge: 'NAME · WHAT IT READS', text: 'Name it after the screen and tick what it may read: **Today**, **Week** or only the **Timer**. It never reads notes, links, files or other boards.' },
       { say: "Make the key shows it once, with the address. Paste both into Terminus or your own backend. When it reads for the first time, the box says it works. Hold to delete a key any time, and it stops at once.", press: SERVICE_NEW, target: '[data-testid="services-make"]', badge: 'SHOWN ONCE', text: '**Make the key** shows it **once**, with the address: paste both into Terminus or your own backend. When it reads for the first time, the box says **it works**. **Hold to delete** a key any time and it stops at once.' },
+    ],
+  },
+  {
+    // Decision 76 — the Health window. Works connected or not: a step whose
+    // part is missing (no views before connecting) rings the window instead;
+    // the watch step rings the setup button before connecting (F45-F46).
+    id: 'health',
+    desktopOnly: true,
+    voicePending: true,
+    title: 'Health — your body while you work',
+    summary: 'Your watch, your sessions, your nights',
+    steps: [
+      { say: "Health reads your Fitbit Air, or any watch on Google Health, and puts your heart rate next to your work sessions.", node: 'mother-health', target: HEALTH, badge: 'HEALTH', text: 'Health reads your **Fitbit Air** (or any watch on Google Health) and puts your **heart rate next to your work sessions**.' },
+      { say: "Before you connect, this button walks you through it: every step on one list first, then one at a time, with a picture of each Google page and what to click. About five minutes, once. Your health data stays with you: on this computer, and on your own kernel zero server if you have one. Once connected, your watch and its settings live here.", node: 'mother-health', target: '[data-testid="health-connect"], [data-testid="health-device"]', badge: 'YOUR WATCH', text: 'Before you connect, this button **walks you through it**: every step first, then **one at a time with a picture** of each Google page. About **five minutes, once**. Your data **stays with you**: this computer, and your own KRNL0 server if you have one. Once connected, your watch lives here.' },
+      { say: "Once connected, four views. Now follows the session you are in: the light on the watch shows your effort right now. Today shows how hard the day was on you. Patterns shows your calmest hours, your usual stretch without a break, and how sleep shows up in your work.", node: 'mother-health', target: '[data-testid="health-views"]', badge: 'FOUR VIEWS', text: 'Once connected, four views. **Now** follows the session you are in: the **light on the watch** shows your effort right now. **Today**: how hard the day was on you. **Patterns**: your calmest hours, your usual stretch without a break, how sleep shows up in your work.' },
+      { say: "Each card answers one question. Click one and it opens over the window with the details.", node: 'mother-health', target: '[data-testid="health-stats"]', badge: 'CLICK A CARD', text: '**Each card answers one question.** Click one and it opens over the window with the details.' },
+      { say: "The Coach view: what kernel zero has learned about your days, what it is trying now, and what came of each idea. It offers at most one idea a day, and checks on your own days whether it helped.", node: 'mother-health', target: '[data-testid="health-views"]', event: 'krnl:health-view-coach', badge: 'COACH', text: '**Coach**: what KRNL0 has **learned about your days**, what it is **trying**, and **what came of each idea**. At most **one idea a day**, checked on your own days.' },
+      { say: "In Now, the ring beside the watch counts the time since your last real break. The box below says one thing: a break is due, an idea to try, or how did that block go, in one tap.", node: 'mother-health', target: '[data-testid="health-coachbox"]', event: 'krnl:health-view-now', badge: 'ONE THING', text: 'In **Now**, the **ring** beside the watch counts the time since your **last real break**. The box says **one thing**: a break is due, an idea to try, or **how did that block go**, in one tap.' },
+      { say: "Live heart rate: in the same place, turn it on once, and while a session runs, kernel zero reads your watch every second over Bluetooth, straight from this computer. It lets go when you pause or stop.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'LIVE', text: '**Live heart rate**: set it up once here, and while a session runs KRNL0 reads your watch **every second over Bluetooth**, straight from this computer. It **lets go** when you pause or stop.' },
+      { say: "The assistant can read a short summary of this, but it asks you once first. Once you're connected, you can change your answer here.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'ASSISTANT', text: 'The assistant can read **a short summary** of this, but **asks you once** first. Once connected, change your answer here.' },
+      // health-server-sync F1-F27 (Decision 77): Health through the owner's own server.
+      { say: "With your own kernel zero server, Health follows you: your other computers and your phone's browser show the same days, and it all works offline too. When your server can, this card also offers to let it keep reading your watch while this computer is off.", node: 'mother-health', target: '[data-testid="health-device"]', badge: 'YOUR SERVER', text: 'With your own **KRNL0 server**, Health **follows you**: your other computers and your **phone** show the same days, and it all **works offline**. When your server can, this card also offers to let it keep reading your watch **while this computer is off**.' },
     ],
   },
   {

@@ -1,110 +1,70 @@
-// Startup splash controller (launch-experience.md F1–F3).
+// Startup splash, renderer side (launch-experience.md F1–F3).
 //
-// The splash itself is plain HTML in index.html so it paints before any
-// script loads. This fills in what is really happening — the board loading,
-// the backup after an update, the canvas opening — and removes it the moment
-// the board is on screen. It never waits for show: the only hold is for a
-// simulated launch (KRNL0_SIMULATE_*), so a preview can be looked at.
+// The splash is its own small window (src/renderer/splash.html, opened by
+// src/main/splashWindow.ts); this window loads hidden behind it. This file
+// reports what is really happening — the board loading, the backup after an
+// update, the canvas opening — and says "ready" the moment the board is on
+// screen, which shows this window and closes the splash. It never waits for
+// show: the only hold is for a simulated launch (KRNL0_SIMULATE_*), so a
+// preview can be looked at. Without the desktop bridge (web, phone, browser
+// preview) every call does nothing: there is no splash window there.
 
-import cubeOpen from './assets/launch/cube-open.webp';
 import type { LaunchInfo } from '../shared/appState';
 
-const SEGMENTS = 30;
 /** A simulated launch holds the splash this long so it can be seen. */
 const PREVIEW_HOLD_MS = 2600;
 
-type StepState = 'wait' | 'ok';
-
-let removed = false;
+let done = false;
 let holdUntil = 0;
 let pendingHide: ReturnType<typeof setTimeout> | null = null;
 
-const el = (id: string): HTMLElement | null => document.getElementById(id);
-
-function setProgress(fraction: number): void {
-  const bar = el('bs-bar');
-  if (!bar) return;
-  const on = Math.round(Math.max(0, Math.min(1, fraction)) * SEGMENTS);
-  Array.from(bar.children).forEach((seg, i) => seg.classList.toggle('on', i < on));
-  bar.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
-  const t = el('bs-time');
-  if (t) t.textContent = `${(performance.now() / 1000).toFixed(1)} s`;
+function report(step: string, progress: number): void {
+  if (done) return;
+  window.krnl?.splashStep?.({ step, progress });
 }
 
-/** Add or update one line of the checklist. */
-export function splashStep(id: string, label: string, state: StepState, value?: string, before?: string): void {
-  const list = el('bs-steps');
-  if (!list || removed) return;
-  let row = list.querySelector<HTMLElement>(`[data-step="${id}"]`);
-  if (!row) {
-    row = document.createElement('div');
-    row.className = 'bs-step';
-    row.dataset['step'] = id;
-    row.innerHTML = '<i>›</i><b></b><u></u><em></em>';
-    const anchor = before ? list.querySelector(`[data-step="${before}"]`) : null;
-    list.insertBefore(row, anchor);
-  }
-  const b = row.querySelector('b');
-  const em = row.querySelector('em');
-  if (b) b.textContent = label;
-  if (em) {
-    em.textContent = state === 'ok' ? (value ?? 'ok') : '···';
-    em.className = state === 'wait' ? 'wait' : '';
-  }
-}
-
-function shortPath(dir: string): string {
-  const home = /^(?:[A-Za-z]:)?[\\/](?:Users|home)[\\/][^\\/]+/.exec(dir);
-  return (home ? `~${dir.slice(home[0].length)}` : dir).replace(/\\/g, '/');
-}
-
-/** Launch info arrived: version, backup and the board folder. */
+/** Launch info arrived: the version, and the backup made after an update. */
 export function splashLaunch(info: LaunchInfo): void {
-  if (removed) return;
+  if (done) return;
   if (info.simulated) holdUntil = performance.now() + PREVIEW_HOLD_MS;
-  const kicker = el('bs-kicker');
   const updated = info.previousVersion !== null && (info.kind === 'feature' || info.kind === 'patch');
-  if (kicker) {
-    kicker.textContent = updated
-      ? `◆ Updated · ${info.previousVersion ?? ''} → ${info.version}`
-      : `◆ Booting · v${info.version}`;
-  }
-  const path = el('bs-path');
-  if (path) path.textContent = shortPath(info.backupDir.replace(/[\\/]backups$/, ''));
-  if (updated) {
-    const cube = el('bs-cube') as HTMLImageElement | null;
-    if (cube) cube.src = cubeOpen;
-    if (info.backupFile) splashStep('backup', 'backup saved', 'ok', 'board copied', 'board');
-    const what = el('bs-what');
-    if (what) what.textContent = `getting your board ready for ${info.version}`;
-  }
-  setProgress(0.2);
+  if (updated) report(`Getting your board ready for ${info.version}…`, 0.4);
+  else report('Reading board.json…', 0.4);
 }
 
-/** The board is loaded: show what is on it. */
+/** The board is loaded: say what is on it, then the canvas. */
 export function splashBoard(counts: { mothers: number; nodes: number; wires: number }): void {
-  splashStep('board', 'board.json', 'ok');
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  splashStep('counts', `${plural(counts.mothers, 'mother')} · ${plural(counts.nodes, 'node')} · ${plural(counts.wires, 'wire')}`, 'ok');
-  splashStep('canvas', 'canvas', 'wait');
-  setProgress(0.66);
+  report(`Board loaded: ${plural(counts.nodes, 'node')}, ${plural(counts.wires, 'wire')}`, 0.7);
+  report('Drawing the canvas…', 0.84);
 }
 
-/** The canvas painted: finish and fade out. */
+/** The canvas painted: show the window (after a simulated launch's hold). */
 export function hideSplash(): void {
-  if (removed || pendingHide) return;
-  splashStep('canvas', 'canvas', 'ok');
-  setProgress(1);
-  const wait = Math.max(120, holdUntil - performance.now());
-  pendingHide = setTimeout(removeNow, wait);
+  if (done || pendingHide) return;
+  const wait = Math.max(0, holdUntil - performance.now());
+  if (wait === 0) removeNow();
+  else pendingHide = setTimeout(removeNow, wait);
 }
 
-/** Remove at once (load error, or a view that never shows the board). */
+/**
+ * Two frames after the board is set — the canvas has painted — then hideSplash.
+ * A window still hidden behind the splash window gets no animation frames
+ * (Chromium only draws what is on screen), so a short timer stands in for
+ * them there; on screen the frames come first. Returns a cancel function.
+ */
+export function hideSplashAfterPaint(fallbackMs = 250): () => void {
+  let raf = 0;
+  let fired = false;
+  const go = (): void => { if (!fired) { fired = true; hideSplash(); } };
+  raf = requestAnimationFrame(() => { raf = requestAnimationFrame(go); });
+  const timer = setTimeout(go, fallbackMs);
+  return () => { fired = true; cancelAnimationFrame(raf); clearTimeout(timer); };
+}
+
+/** Show the window at once (load error, or a view that never shows the board). */
 export function removeNow(): void {
-  if (removed) return;
-  removed = true;
-  const root = el('boot-splash');
-  if (!root) return;
-  root.classList.add('is-out');
-  setTimeout(() => root.remove(), 260);
+  if (done) return;
+  done = true;
+  window.krnl?.splashReady?.();
 }

@@ -8,7 +8,11 @@
 //
 //   [ui-rule] text spills out of "New chat" (orb-chat-new)
 //
-// Never runs in a packaged build (index.tsx imports it behind import.meta.env.DEV).
+// It also warns for any part of a window that is cut by the edge of the box
+// that clips it, and for chart labels that touch (findCuts, below).
+//
+// Never runs in a packaged build (index.tsx and the web app's main.tsx import
+// it behind import.meta.env.DEV). In the page: window.__krnlCuts() lists them now.
 
 export interface Spill {
   label: string;
@@ -66,10 +70,79 @@ export function findSpills(root: ParentNode = document): Spill[] {
   return out;
 }
 
+// ── Nothing is cut at an edge (frame rule, docs/04-visual-system/window-frame.md) ──
+// A window scrolls and rounds its corners, so whatever reaches past the
+// nearest box that clips it (overflow other than visible) is cut: a card's
+// ring, a chart's highlight, a label. A box that scrolls on an axis may hold
+// more than it shows on that axis; that is scrolling, not a cut.
+
+export interface Cut { what: string; testId: string; problem: 'cut by an edge' | 'labels touch' }
+
+/** More than this beyond a hidden edge is a list scrolled by script, not a cut. */
+const SCROLLED = 40;
+/** Where the windows and the phone shell are; the guard looks only inside them. */
+export const CUT_ROOTS = '.mother-frame, .m-shell, .kw-card';
+
+function clipperOf(el: Element, stop: Element): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const st = getComputedStyle(p);
+    if (st.overflowX !== 'visible' || st.overflowY !== 'visible') return p;
+    if (p === stop) return null;
+  }
+  return null;
+}
+const nameOf = (el: Element): string => ((el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40) || el.tagName.toLowerCase());
+
+/** Parts of a window that reach past the box that clips them, and chart labels that touch. */
+export function findCuts(root: ParentNode = document): Cut[] {
+  const out: Cut[] = [];
+  for (const top of root.querySelectorAll(CUT_ROOTS)) {
+    for (const el of top.querySelectorAll<Element>('*')) {
+      if (el.closest('[data-cut-ok]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const st = getComputedStyle(el);
+      if (st.visibility === 'hidden' || Number(st.opacity) === 0 || st.position === 'fixed') continue;
+      const clip = clipperOf(el, top);
+      // The canvas pans: a window half off the screen is not cut.
+      if (!clip || clip.matches('.react-flow, .react-flow__renderer, .react-flow__pane')) continue;
+      const c = clip.getBoundingClientRect(), cs = getComputedStyle(clip);
+      // A box that scrolls on an axis holds the rest out of sight on purpose:
+      // overflow auto or scroll with more than it shows, or a list scrolled by
+      // script (hidden, holding more than SCROLLED px beyond its edge, or moved).
+      // A few pixels past a hidden edge is a cut.
+      const scrolls = (o: string, more: number, at: number): boolean => more > 1 && (o === 'auto' || o === 'scroll' || more > SCROLLED || at > 0);
+      const scrollsX = scrolls(cs.overflowX, clip.scrollWidth - clip.clientWidth, clip.scrollLeft);
+      const scrollsY = scrolls(cs.overflowY, clip.scrollHeight - clip.clientHeight, clip.scrollTop);
+      const pastX = !scrollsX && (r.left < c.left - 1.5 || r.right > c.right + 1.5);
+      const pastY = !scrollsY && (r.top < c.top - 1.5 || r.bottom > c.bottom + 1.5);
+      // Only a part that is partly in sight is cut; one wholly outside is hidden on purpose.
+      const inSight = r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom;
+      if ((pastX || pastY) && inSight) out.push({ what: nameOf(el), testId: el.getAttribute('data-testid') ?? '', problem: 'cut by an edge' });
+    }
+    const labels = [...top.querySelectorAll('svg text')].map((t) => ({ t, r: t.getBoundingClientRect() })).filter((o) => o.r.width > 0);
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        const a = labels[i]!.r, b = labels[j]!.r;
+        if (a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
+          out.push({ what: `${nameOf(labels[i]!.t)} and ${nameOf(labels[j]!.t)}`, testId: '', problem: 'labels touch' });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 const warned = new Set<string>();
 
 export function startOverflowGuard(everyMs = 4000): () => void {
   const check = () => {
+    for (const c of findCuts()) {
+      const key = `cut|${c.testId}|${c.what}|${c.problem}`;
+      if (warned.has(key)) continue;
+      warned.add(key);
+      console.warn(`[ui-rule] ${c.problem === 'labels touch' ? `labels touch: ${c.what}` : `"${c.what}"${c.testId ? ` (${c.testId})` : ''} is cut by an edge`} — see docs/04-visual-system/window-frame.md, "Nothing is cut at an edge"`);
+    }
     for (const s of findSpills()) {
       const key = `${s.testId}|${s.label}|${s.problem}`;
       if (warned.has(key)) continue;
@@ -77,6 +150,8 @@ export function startOverflowGuard(everyMs = 4000): () => void {
       console.warn(`[ui-rule] text ${s.problem === 'wraps' ? 'wraps inside' : s.problem === 'spills' ? 'spills out of' : 'is cut off in'} "${s.label}"${s.testId ? ` (${s.testId})` : ''} — see docs/04-visual-system/design-tokens.md, "text never touches an edge"`);
     }
   };
-  const id = window.setInterval(() => { window.requestIdleCallback(check, { timeout: 1000 }); }, everyMs);
+  (window as unknown as { __krnlCuts?: () => Cut[] }).__krnlCuts = () => findCuts();
+  const idle = (fn: () => void): void => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 1000 }); else fn(); };
+  const id = window.setInterval(() => idle(check), everyMs);
   return () => window.clearInterval(id);
 }

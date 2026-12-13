@@ -7,6 +7,7 @@
 // labelled row each for Time and Goal. One fixed height, nothing jumps.
 
 import { pickerOpen } from '../../ui/Popover';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { HabitSchedule, IsoDow } from './types';
@@ -90,9 +91,12 @@ interface Props {
   /** easy-mode D20 — Easy: name, days and a time. Times a week and the goal
    *  are Advanced; a habit that already has them keeps them (shown, kept on Save). */
   simple?: boolean;
+  /** On the Free canvas the card rides on what it was opened from (ui/followAnchor.ts): the add row
+   *  (`target`), or the spot a menu was opened at (`at`). */
+  follow?: { target?: () => Element | null; at?: { x: number; y: number } };
 }
 
-export function HabitAddAsk({ name, anchor, onAdd, onCancel, taken, archivedMatch, onRestore, onCalendar, initial, saveLabel, simple = false }: Props) {
+export function HabitAddAsk({ name, anchor, onAdd, onCancel, taken, archivedMatch, onRestore, onCalendar, initial, saveLabel, simple = false, follow }: Props) {
   const dup = !initial && (taken?.has(name.trim().toLowerCase()) ?? false);
   const [d, setD] = useState<CardDraft>(initial ?? DEFAULT_CARD);
   const set = (patch: Partial<CardDraft>) => setD((cur) => ({ ...cur, ...patch }));
@@ -131,6 +135,11 @@ export function HabitAddAsk({ name, anchor, onAdd, onCancel, taken, archivedMatc
   const vh = window.innerHeight;
   const left = Math.max(8, Math.min(anchor.right - W, vw - W - 8));
   const top = Math.max(8, Math.min(anchor.top - h - 8, vh - h - 8));
+  // Hangs from the add row's top-right corner (or the menu's spot) while the canvas pans and zooms.
+  useFollowAnchor(ref, true, follow?.target
+    // Its bottom-right corner 8 px above the add row's top-right (its height is measured once drawn).
+    ? { target: follow.target, hang: { at: { x: 1, y: 0 }, origin: { x: W, y: h + 8 } } }
+    : { at: follow?.at ?? { x: Math.round(anchor.right), y: Math.round(anchor.top) }, onGone: onCancel });
   const toggleDay = (dow: IsoDow) => set({ days: d.days.includes(dow) ? d.days.filter((x) => x !== dow) : [...d.days, dow] });
 
   // ── the controls ─────────────────────────────────────────────────────────
@@ -239,7 +248,7 @@ export function HabitAddAsk({ name, anchor, onAdd, onCancel, taken, archivedMatc
         <div data-testid="habit-ask-archived" style={{ display: 'flex' }}>
           <button type="button" data-testid="habit-ask-restore" onClick={() => onRestore(archivedMatch.id)}
             title={`"${archivedMatch.name}" is in your archive: restore it with its history`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, maxWidth: '100%', padding: '0 9px', borderRadius: 999, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 11, fontFamily: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, maxWidth: '100%', padding: '0 9px', borderRadius: 999, border: '1px solid transparent', background: 'var(--k-pop-fill)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 11, fontFamily: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <MenuIcon name="restart" size={12} />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Restore "{archivedMatch.name}" from the archive</span>
           </button>

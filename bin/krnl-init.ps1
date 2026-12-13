@@ -57,3 +57,23 @@ if ($env:KRNL0_CLAUDE_HOME -and (Test-Path -LiteralPath $env:KRNL0_CLAUDE_HOME))
         }
     }
 }
+
+# 3) A short prompt (owner, 2026-12-10): "›" in the accent instead of
+#    "PS C:\Users\...\krnl0>". The folder is in the window's header instead:
+#    the prompt reports it with OSC 7, which also tells the window that the
+#    last command has finished. Only PowerShell's own default prompt is
+#    replaced; a prompt from your profile (oh-my-posh, starship, ...) stays.
+#    Opt out: KRNL0_KEEP_PROMPT=1.
+$__krnlIsDefaultPrompt = $true
+try {
+    $__krnlPrompt = (Get-Command prompt -CommandType Function -ErrorAction Stop).ScriptBlock.ToString()
+    $__krnlIsDefaultPrompt = $__krnlPrompt -match 'PS \$\(\$executionContext'
+} catch { }
+if ($__krnlIsDefaultPrompt -and $env:KRNL0_KEEP_PROMPT -ne '1') {
+    function prompt {
+        $e = [char]27
+        $where = (Get-Location).ProviderPath -replace '\\', '/'
+        "$e]7;file://localhost/$where$([char]7)$e[92m$([char]0x203A)$e[0m "
+    }
+}
+Remove-Variable __krnlIsDefaultPrompt, __krnlPrompt -ErrorAction SilentlyContinue

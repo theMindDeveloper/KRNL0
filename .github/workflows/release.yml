@@ -112,6 +112,9 @@ jobs:
         env:
           KRNL0_GOOGLE_CLIENT_ID: ${{ secrets.KRNL0_GOOGLE_CLIENT_ID }}
           KRNL0_GOOGLE_CLIENT_SECRET: ${{ secrets.KRNL0_GOOGLE_CLIENT_SECRET }}
+          # Decision 76 — the shared Google Health client (its own Cloud project). Unset = only "your own project" works.
+          KRNL0_HEALTH_CLIENT_ID: ${{ secrets.KRNL0_HEALTH_CLIENT_ID }}
+          KRNL0_HEALTH_CLIENT_SECRET: ${{ secrets.KRNL0_HEALTH_CLIENT_SECRET }}
 
       # Package via electron-builder. GitHub renders unset secrets as the
       # empty string, and electron-builder treats CSC_LINK="" as "user

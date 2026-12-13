@@ -108,6 +108,7 @@ The CLI must let a Claude operator answer all of the following without reading `
 - `krnl edge add --from <ref:event> --to <ref:command>` — both refs resolved via `resolveRef`. Event/command names are validated against the node's event/command surface (e.g. `task.next`, `task.activate`, `pomo.start`). Unknown event/command → exit 1 with hint listing valid names.
 - `krnl edge remove <ref>` — remove by edge id (prefix-matched).
 - `krnl edge disable <ref>` / `krnl edge enable <ref>` — flip `enabled` flag.
+- `krnl edge label <ref> [name]` — the name shown on a connection (`args.label`); no name clears it. The same as double-clicking the wire.
 
 ### 5.4 Per-kind read commands (full visibility into mother-node state)
 

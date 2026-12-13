@@ -10,9 +10,11 @@
 //     as Log past time (names you used come back, a kind pill), Log <length>.
 // Enter adds, Esc or a click away cancels. Right-click keeps the exact-time cards.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { createPortal } from 'react-dom';
 import { Z } from '../../ui/layers';
+import { SURFACE, floatingSurface, popRadius } from '../../ui/surface';
 import { pickerOpen } from '../../ui/Popover';
 import { useOneOverlay } from '../../ui/oneOverlay';
 import { DoingList, type DoingChoice } from '../PomoNode/DoingPicker';
@@ -97,7 +99,10 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
   ];
   const left = Math.max(8, Math.min(x, window.innerWidth - CARD_W - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - (past ? 260 : 220)));
-  const seg = (on: boolean): React.CSSProperties => ({ flex: 1, height: 24, border: 'none', borderRadius: 6, cursor: 'pointer', background: on ? 'var(--paper-3)' : 'transparent', color: on ? 'var(--ink)' : 'var(--ink-3)', fontFamily: 'var(--font-read)', fontSize: 12 });
+  // Stays beside the box it was dragged out of while the canvas pans and zooms (ui/followAnchor.ts).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, true, { at: { x, y }, loose: true, onGone: onClose });
+  const seg = (on: boolean): React.CSSProperties => ({ flex: 1, height: 24, border: 'none', borderRadius: 6, cursor: 'pointer', background: on ? SURFACE.ctl : 'transparent', color: on ? 'var(--ink)' : 'var(--ink-3)', fontFamily: 'var(--font-read)', fontSize: 12 });
 
   return createPortal(
     <>
@@ -105,12 +110,13 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
       <div
         role="dialog"
         aria-label={past ? 'Log this time' : mode === 'task' ? 'New task' : 'New event'}
+        ref={cardRef}
         data-testid="cal-drag-card"
         data-owns-keys="true"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
           position: 'fixed', left, top, zIndex: Z.popup, width: CARD_W, boxSizing: 'border-box', padding: past ? 4 : 10,
-          display: 'flex', flexDirection: 'column', gap: 8, borderRadius: 12, background: 'var(--paper)', border: '1px solid var(--paper-3)', boxShadow: 'var(--shadow-2)', fontFamily: 'var(--font-read)',
+          display: 'flex', flexDirection: 'column', gap: 8, ...floatingSurface(popRadius(14)), fontFamily: 'var(--font-read)',
         }}
       >
         <div data-testid="cal-drag-when" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: past ? '6px 8px 0' : '0 4px', fontSize: 12.5 }}>
@@ -133,9 +139,9 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
               placeholder="Name it"
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); add(); } if (e.key === 'Escape') onClose(); }}
-              style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 8, border: 'none', background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 13, fontWeight: 600, outline: 'none' }}
+              style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 8, border: 'none', background: SURFACE.fill, color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 13, fontWeight: 600, outline: 'none' }}
             />
-            <div role="tablist" aria-label="What it is" style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 8, background: 'var(--paper-2)' }}>
+            <div role="tablist" aria-label="What it is" style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 8, background: SURFACE.fill }}>
               {kinds.map(({ k, label, icon }) => (
                 <button key={k} type="button" role="tab" aria-selected={mode === k} data-testid={`cal-drag-${k}`} onClick={() => setMode(k)}
                   title={k === 'task' ? 'A task: in Todo, you tick it, Pomo can focus on it' : k === 'once' ? 'An event: it just happens, once' : 'An event on the days you pick'}
@@ -152,7 +158,7 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
                   return (
                     <button key={d} type="button" aria-label={NAMES[i]} aria-pressed={on} data-testid={`cal-drag-day-${d}`}
                       onClick={() => setDays((xs) => (on ? xs.filter((v) => v !== d) : [...xs, d].sort()))}
-                      style={{ width: 30, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-read)', fontSize: 12, fontWeight: 600, background: on ? 'var(--btn-primary-bg)' : 'var(--paper-2)', color: on ? 'var(--btn-primary-fg)' : 'var(--ink-3)' }}>
+                      style={{ width: 30, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-read)', fontSize: 12, fontWeight: 600, background: on ? 'var(--btn-primary-bg)' : SURFACE.fill, color: on ? 'var(--btn-primary-fg)' : 'var(--ink-3)' }}>
                       {l}
                     </button>
                   );
@@ -160,7 +166,7 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
               </div>
             )}
             <button type="button" data-testid="cal-drag-add" disabled={!canAdd} onClick={add}
-              style={{ height: 32, border: 'none', borderRadius: 8, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? 'var(--btn-primary-bg)' : 'var(--paper-2)', color: canAdd ? 'var(--btn-primary-fg)' : 'var(--ink-4)', fontFamily: 'var(--font-read)', fontSize: 13, fontWeight: 600 }}>
+              style={{ height: 32, border: 'none', borderRadius: 8, cursor: canAdd ? 'pointer' : 'default', background: canAdd ? 'var(--btn-primary-bg)' : SURFACE.fill, color: canAdd ? 'var(--btn-primary-fg)' : 'var(--ink-4)', fontFamily: 'var(--font-read)', fontSize: 13, fontWeight: 600 }}>
               {mode === 'task' ? <>Add task <span style={{ fontWeight: 500, opacity: 0.72 }}>· to Todo</span></> : 'Add event'}
             </button>
           </>

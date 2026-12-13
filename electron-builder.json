@@ -28,7 +28,11 @@
   "mac": {
     "target": "dmg",
     "icon": "build/icon.icns",
-    "artifactName": "${productName}-${version}-${arch}.${ext}"
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "extendInfo": {
+      "NSBluetoothAlwaysUsageDescription": "KRNL0 reads your heart rate from your watch over Bluetooth while a session runs, if you turn on live heart rate in Health.",
+      "NSBluetoothPeripheralUsageDescription": "KRNL0 reads your heart rate from your watch over Bluetooth while a session runs, if you turn on live heart rate in Health."
+    }
   },
   "win": {
     "target": "nsis",

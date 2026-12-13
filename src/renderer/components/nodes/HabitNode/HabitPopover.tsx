@@ -56,11 +56,11 @@ export function HabitPopover({ view, onSetView, onClose, ended = [], onRestart, 
         top: 36,
         right: 8,
         width: 220,
-        background: 'var(--node-bg)',
-        border: '1px solid var(--paper-3)',
-        borderRadius: 6,
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        padding: 10,
+        background: 'var(--k-pop-bg)',
+        border: '1px solid var(--k-pop-line)',
+        borderRadius: 'var(--k-pop-radius-sm)',
+        boxShadow: 'var(--k-pop-shadow)',
+        padding: 12,
         zIndex: 15,
         fontFamily: 'var(--font-sans)',
         // Never taller than the window it sits in (it was cut off at the bottom).
@@ -73,23 +73,22 @@ export function HabitPopover({ view, onSetView, onClose, ended = [], onRestart, 
       <div
         style={{
           color: 'var(--ink-4)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: '0.04em',
+          fontFamily: 'var(--font-read)',
+          fontSize: 12,
           lineHeight: 1.5,
         }}
       >
         Right-click a habit or routine to rename, recolour, change its icon, archive or delete it.
       </div>
       {ended.length > 0 && (
-        <div data-testid="habit-ended" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--paper-2)' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink-4)', marginBottom: 6 }}>Ended routines</div>
+        <div data-testid="habit-ended" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--k-pop-line)' }}>
+          <div style={{ fontFamily: 'var(--font-read)', fontSize: 11.5, fontWeight: 600, color: 'var(--ink-4)', marginBottom: 6 }}>Ended routines</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 132, overflowY: 'auto' }}>
             {ended.map((r) => (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--ink-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${r.name} · ended ${r.endsOn}`}>{r.name}</span>
                 <button type="button" data-testid={`habit-restart-${r.id}`} onClick={() => onRestart?.(r.id)}
-                  style={{ height: 24, padding: '0 8px', borderRadius: 6, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', fontSize: 11, cursor: 'pointer' }}>
+                  style={{ height: 24, padding: '0 10px', borderRadius: 'var(--k-ctl-radius, 6px)', border: 'none', background: 'var(--k-pop-ctl)', color: 'var(--ink)', fontSize: 11, cursor: 'pointer' }}>
                   Restart
                 </button>
               </div>
@@ -98,9 +97,9 @@ export function HabitPopover({ view, onSetView, onClose, ended = [], onRestart, 
         </div>
       )}
       {archived.length > 0 && (
-        <div data-testid="habit-archived" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--paper-2)' }}>
+        <div data-testid="habit-archived" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--k-pop-line)' }}>
           <button type="button" data-testid="habit-archived-toggle" aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)}
-            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 6, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink-3)', marginBottom: showArchived ? 6 : 0 }}>
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 6, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-read)', fontSize: 11.5, fontWeight: 600, color: 'var(--ink-3)', marginBottom: showArchived ? 6 : 0 }}>
             <span style={{ flex: 1, textAlign: 'left' }}>Archived ({archived.length})</span>
             <span style={{ textTransform: 'none', letterSpacing: 0, color: 'var(--ink-2)' }}>{showArchived ? 'Hide' : 'Show'}</span>
           </button>
@@ -111,11 +110,11 @@ export function HabitPopover({ view, onSetView, onClose, ended = [], onRestart, 
                   {r.name}<span style={{ color: 'var(--ink-4)', fontFamily: 'var(--font-mono)', fontSize: 11 }}> · {r.days}d</span>
                 </span>
                 <button type="button" data-testid={`habit-unarchive-${r.id}`} onClick={() => onUnarchive?.(r.id)}
-                  style={{ height: 24, padding: '0 8px', borderRadius: 6, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', fontSize: 11, cursor: 'pointer' }}>
+                  style={{ height: 24, padding: '0 10px', borderRadius: 'var(--k-ctl-radius, 6px)', border: 'none', background: 'var(--k-pop-ctl)', color: 'var(--ink)', fontSize: 11, cursor: 'pointer' }}>
                   Restore
                 </button>
                 <button type="button" data-testid={`habit-delete-forever-${r.id}`} title="Delete for good (history too)" aria-label={`Delete ${r.name} for good`} onClick={() => onDeleteForever?.(r.id)}
-                  style={{ height: 24, width: 24, padding: 0, borderRadius: 6, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--rust)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
+                  style={{ height: 24, width: 24, padding: 0, borderRadius: 'var(--k-ctl-radius, 6px)', border: 'none', background: 'var(--k-pop-ctl)', color: 'var(--rust)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></svg>
                 </button>
               </div>

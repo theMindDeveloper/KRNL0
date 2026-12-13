@@ -10,7 +10,7 @@ describe('per-device window keys in sync', () => {
   it('are never uploaded', () => {
     const out = stripDevice('board:b1', board({ view: 'week', stationSlot: 'top-right-lower', stationHidden: false, canvasSize: { width: 900, height: 900 } })) as { nodes: Array<{ config: Record<string, unknown> }> };
     expect(out.nodes[0]!.config).toEqual({ view: 'week' });
-    expect(NODE_CONFIG_DEVICE_KEYS).toEqual(['stationSlot', 'stationHidden', 'canvasSize']);
+    expect(NODE_CONFIG_DEVICE_KEYS).toEqual(['stationSlot', 'stationHidden', 'canvasSize', 'canvasUnder']);
   });
 
   it('the server\'s copy never overwrites this device\'s; other config still syncs', () => {

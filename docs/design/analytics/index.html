@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KRNL0 Analytics</title>
+<meta name="claude:search" content="A working design of the Analytics window of a day-planning app, shown at its real window sizes in dark and light. Five chapters: your days as columns of focus by time of day, a weekday-by-hour board of lights, a river from tags to tasks, planned against spent per task, and habits as strings of beads. Everything can be pointed at and clicked.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#0f0f10; --page-ink:#e9e9e9; --page-ink-2:#a3a3a3; --page-line:rgba(255,255,255,.09);
+}
+:root[data-theme="light"]{ --page:#e8dfc0; --page-ink:#1a1612; --page-ink-2:#554b38; --page-line:rgba(26,22,18,.14); }
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--page-ink);font-family:Geist,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{max-width:1880px;margin:0 auto;padding:40px 40px 80px}
+.page h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 6px}
+.page .lede{color:var(--page-ink-2);font-size:14.5px;line-height:1.55;max-width:76ch;margin:0 0 22px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 26px}
+.bar button{font:inherit;font-size:13px;height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--page-line);background:transparent;color:var(--page-ink);cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--page-ink);color:var(--page)}
+.stage{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.frame-cap{font-size:12.5px;color:var(--page-ink-2);margin:0 0 10px}
+.cov{margin-top:56px;max-width:1180px}
+.cov h2{font-size:18px;font-weight:600;margin:0 0 6px}
+.cov p{color:var(--page-ink-2);font-size:14px;margin:0 0 14px;line-height:1.5}
+.cov table{border-collapse:collapse;width:100%;font-size:13px}
+.cov th,.cov td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--page-line);vertical-align:top}
+.cov th{color:var(--page-ink-2);font-weight:500}
+.cov td:first-child{white-space:nowrap}
+
+/* ── The window ─────────────────────────────────────────────────────── */
+.win{
+  --bg:#181818; --raise:#202020; --paper2:#141414; --paper3:#262626; --ink:#f2f2f2; --ink2:#d9d9d9; --ink3:#a8a8a8; --ink4:#7c7c7c;
+  --line:rgba(255,255,255,.085); --line2:rgba(255,255,255,.14); --track:rgba(255,255,255,.055);
+  --focus:#c9f158; --focus-2:#9cc23c; --tasks:#5fd4ee; --habits:#b49cfb; --sessions:#f0b850; --over:#ee8466; --brk:#5fb8a8;
+  --accent:#c9f158; --on-accent:#141414; --ring:#c9f158; --on-c:#141414;
+  --cf:#c9f158; --ct:#62d6f0; --ch:#b9a2ff; --cs:#f5bd52; --co:#f28b6c; --cb:#63c9b4; --cg:#d6d6d6;
+  position:relative;background:var(--bg);color:var(--ink);border-radius:8px;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px #070707,0 24px 48px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;font-family:Geist,ui-sans-serif,system-ui,sans-serif;font-size:13px;line-height:1.35
+}
+:root[data-theme="light"] .win{
+  --bg:#f6efd0; --raise:#efe6c4; --paper2:#ebe1c2; --paper3:#d9cba0; --ink:#1a1612; --ink2:#38302a; --ink3:#554b38; --ink4:#7a6e55;
+  --line:rgba(26,22,18,.11); --line2:rgba(26,22,18,.2); --track:rgba(26,22,18,.06);
+  --focus:#456313; --focus-2:#6f8f2e; --tasks:#1694b5; --habits:#6a3c9b; --sessions:#a5701f; --over:#c8553d; --brk:#2f7d72;
+  --accent:#3f5c0a; --on-accent:#f6efd0; --ring:#3f5c0a; --on-c:#fbf6e2;
+  box-shadow:0 0 0 1px rgba(26,22,18,.18),0 18px 40px rgba(60,40,10,.18)
+}
+.win button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+.win button:focus-visible,.win [tabindex]:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:5px}
+.w-head{height:40px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}
+.w-dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.w-title{font-size:13.5px;font-weight:600}
+.w-sp{flex:1}
+.seg{display:flex;padding:2px;border-radius:8px;background:var(--paper2)}
+.seg button{height:24px;padding:0 9px;border-radius:6px;font-size:12.5px;color:var(--ink3)}
+.seg button[aria-pressed="true"]{background:var(--paper3);color:var(--ink);font-weight:600}
+.ibtn{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--ink3)}
+.ibtn:hover{color:var(--ink);background:var(--track)}
+.w-tabs{flex:none;display:flex;align-items:center;gap:2px;padding:4px 12px 6px;border-bottom:1px solid var(--line);font-size:12.5px;white-space:nowrap}
+.w-tabs [role=tab]{height:26px;padding:0 9px;border-radius:6px;color:var(--ink3)}
+.w-tabs [role=tab]:hover{color:var(--ink)}
+.w-tabs [role=tab][aria-selected="true"]{background:var(--paper3);color:var(--ink);font-weight:600}
+.w-tot{margin-left:auto;display:flex;gap:12px;color:var(--ink3)}
+.w-tot b{color:var(--ink);font-weight:600}
+.w-body{flex:1;min-height:0;position:relative;padding:12px 14px 12px}
+
+/* stat row */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.scard{--c:var(--cg);position:relative;min-width:0;padding:10px 11px 9px;border-radius:14px;background:var(--c);color:#141414;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 6px 16px -8px color-mix(in oklab,var(--c) 70%,transparent);display:flex;flex-direction:column;gap:1px;overflow:hidden}
+.scard .l{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:500;color:rgba(20,20,20,.74);white-space:nowrap;min-width:0}
+.scard .l span{overflow:hidden;text-overflow:ellipsis}
+.scard .ic{flex:none;width:18px;height:18px;border-radius:6px;background:rgba(20,20,20,.13);color:#141414;display:grid;place-items:center}
+.scard .v{font-size:20px;font-weight:650;letter-spacing:-.02em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;color:#141414}
+.scard .c{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:450;color:rgba(20,20,20,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}
+.scard .c svg{flex:none}
+
+/* chapter body */
+.ch{display:flex;flex-direction:column;height:100%;min-height:0}
+.ch-head{display:flex;align-items:center;gap:8px;margin:12px 0 8px;min-height:24px}
+.ch-head .t{font-size:13.5px;font-weight:600;white-space:nowrap}
+.ch-head .sp{flex:1}
+.mini-seg{display:flex;padding:2px;border-radius:7px;background:var(--paper2)}
+.mini-seg button{height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;color:var(--ink3)}
+.mini-seg button[aria-pressed="true"]{background:var(--paper3);color:var(--ink);font-weight:600}
+.period{display:flex;align-items:center;gap:2px;font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.period button{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;color:var(--ink3)}
+.period button:hover{background:var(--track);color:var(--ink)}
+.period button[disabled]{opacity:.35;cursor:default}
+.tog{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2);height:22px}
+.tog .tr{width:22px;height:13px;border-radius:99px;background:var(--line2);position:relative;transition:background .18s}
+.tog .tr::after{content:"";position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;background:var(--bg);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.tog[aria-checked="true"] .tr{background:var(--focus)}
+.tog[aria-checked="true"] .tr::after{transform:translateX(9px)}
+.ch-main{flex:1;min-height:0;display:flex;gap:14px}
+.art{position:relative;flex:none}
+.art svg{display:block;overflow:visible}
+.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.fact{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fact .l{font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fact .v{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.sec-t{font-size:12px;font-weight:600;color:var(--ink2);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:11.5px;height:17px}
+.mrow .n{color:var(--ink3)}
+.mrow .n.b{color:var(--ink);font-weight:600}
+.mrow .tk{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+.mrow .tk i{display:block;height:100%;border-radius:99px}
+.mrow .val{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:11.5px;height:18px;align-items:center}
+.lrow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.lrow .val{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.key{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ink3)}
+.key span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.note{font-size:11.5px;color:var(--ink3);line-height:1.4}
+.hit{cursor:pointer}
+.legendbtn{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2);height:20px;padding:0 6px;border-radius:5px}
+.legendbtn[aria-pressed="false"]{color:var(--ink4)}
+.legendbtn:hover{background:var(--track)}
+
+/* day detail */
+.day h3{margin:0;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.day .sum{font-size:11.5px;color:var(--ink3);margin-top:2px}
+.srow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px;font-size:11.5px;align-items:center;height:18px}
+.srow .tm{color:var(--ink3);font-variant-numeric:tabular-nums}
+.srow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .d{color:var(--ink2);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{display:flex;align-items:center;gap:5px;height:20px;padding:0 7px 0 5px;border-radius:99px;font-size:11px;background:var(--track);color:var(--ink3)}
+.chip.on{color:var(--ink)}
+.chip i{width:9px;height:9px;border-radius:50%}
+.daynav{display:flex;gap:4px;margin-top:auto}
+.daynav button{height:24px;padding:0 8px;border-radius:6px;background:var(--paper2);font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:3px}
+.daynav button:hover{color:var(--ink)}
+
+
+.frow{display:grid;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.frow .fact{padding:0 10px;border-left:1px solid var(--line)}
+.frow .fact:first-child{padding-left:0;border-left:0}
+.keys{display:flex;gap:6px;margin-left:8px}
+.art .tip{position:absolute;z-index:4;display:flex;flex-direction:column;gap:1px;padding:7px 9px;border-radius:8px;background:var(--raise);border:1px solid var(--line2);box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:11.5px;color:var(--ink2);white-space:nowrap;pointer-events:none}
+.art .tip[hidden]{display:none}
+.art .tip b{font-size:13px;font-weight:600;color:var(--ink)}
+.art .tip .tip-sub{color:var(--ink3)}
+.art .card{position:absolute;right:0;top:0;z-index:3;width:min(236px,62%);max-height:100%;overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:11px 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line2);box-shadow:0 14px 36px rgba(0,0,0,.35);animation:sheet .24s cubic-bezier(.16,1,.3,1)}
+/* settings sheet */
+.sheet{position:absolute;inset:0;background:var(--bg);z-index:5;padding:14px 16px;display:flex;flex-direction:column;gap:10px;animation:sheet .22s cubic-bezier(.16,1,.3,1)}
+@keyframes sheet{from{opacity:0;transform:translateY(6px)}}
+.sheet .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px;overflow:hidden}
+.sheet .sw{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;height:22px;color:var(--ink2);width:100%}
+.hold{position:relative;overflow:hidden;height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--over)!important;color:var(--over)!important;font-size:12px}
+.hold i{position:absolute;inset:0;background:color-mix(in srgb,var(--over) 22%,transparent);transform-origin:left;transform:scaleX(0)}
+.hold:active i{transform:scaleX(1);transition:transform 1.2s linear}
+
+/* motion */
+.morph{transition:opacity .2s ease, transform .25s cubic-bezier(.16,1,.3,1)}
+@media (prefers-reduced-motion: reduce){ .win *{transition:none!important;animation:none!important} }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Analytics, redesigned</h1>
+  <p class="lede">Five chapters, each answering one question with one picture that fills the window. Overview: every day as a column of light, focus drawn at the hour it happened. Rhythm: your week as a board of lights, plus the year and the spread. Time: a river from tags into tasks, and the day-by-day log. Plans: each task from planned to spent. Habits: strings of beads, a streak fused into a bar. Point at anything for its numbers; click a day to open it. Shown at the window's real sizes, with sample data.</p>
+  <div class="bar" role="group" aria-label="Page controls">
+    <button data-theme-btn="dark" aria-pressed="true">Dark theme</button>
+    <button data-theme-btn="light" aria-pressed="false">Light theme</button>
+  </div>
+  <div class="stage" id="stage"></div>
+
+  <section class="cov" aria-labelledby="cov-h">
+    <h2 id="cov-h">Nothing lost: where every figure went</h2>
+    <p>Every number and chart of today's ten pages, and where it lives now.</p>
+    <table id="cov"></table>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ── Sample data: one realistic year of a student's board ──────────────── */
+const TODAY = new Date(2026, 11, 10);
+let seed = 11; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const TAGS = [
+  { id: 'thesis', label: 'Thesis', color: '#7ec8e3' },
+  { id: 'stats', label: 'Statistics', color: '#f0b850' },
+  { id: 'lab', label: 'Lab', color: '#5fd1b0' },
+  { id: 'reading', label: 'Reading', color: '#c3a6ff' },
+  { id: 'admin', label: 'Admin', color: '#f28fb0' },
+];
+const TASKS = [
+  { id: 't1', name: 'Thesis chapter 3', tag: 'thesis', plan: 600 },
+  { id: 't2', name: 'Literature review', tag: 'thesis', plan: 300 },
+  { id: 't3', name: 'Problem set 7', tag: 'stats', plan: 180 },
+  { id: 't4', name: 'Regression exercises', tag: 'stats', plan: 120 },
+  { id: 't5', name: 'Lab report draft', tag: 'lab', plan: 240 },
+  { id: 't6', name: 'Data cleaning script', tag: 'lab', plan: 150 },
+  { id: 't7', name: 'Deep Work, ch. 4–6', tag: 'reading', plan: 180 },
+  { id: 't8', name: 'Reply to supervisor', tag: 'admin', plan: 30 },
+  { id: 't9', name: 'Plan next week', tag: 'admin', plan: 45 },
+  { id: 't10', name: 'Grant form', tag: 'admin', plan: 60 },
+  { id: 't11', name: 'Slides for seminar', tag: 'thesis', plan: 120 },
+];
+const HABITS = [
+  { id: 'h1', name: 'Reading', color: '#c3a6ff', p: [.7, .75, .7, .5, .6, .8, .85] },
+  { id: 'h2', name: 'Run', color: '#5fd1b0', p: [.85, .1, .85, .15, .2, .8, .1] },
+  { id: 'h3', name: 'Journal', color: '#f0b850', p: [.6, .65, .6, .25, .55, .4, .5] },
+  { id: 'h4', name: 'No phone in bed', color: '#7ec8e3', p: [.45, .5, .5, .45, .35, .3, .55] },
+];
+const PROF = [[10.5, 2, 3], [8, 3, 4], [8.5, 2, 3], [14, 0, 1], [9, 2, 3], [13, 0, 1], [19, 0, 1]];
+const DAYS = [];
+for (let i = 0; i < 730; i++) {
+  const d = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - i);
+  const dow = (d.getDay() + 6) % 7, p = PROF[dow];
+  const season = i > 200 && i < 240 ? 0 : 1; // a summer break
+  let n = season ? p[1] + Math.floor(rnd() * (p[2] - p[1] + 1)) : (rnd() < .25 ? 1 : 0);
+  let t = p[0] + rnd() * .9;
+  const spans = [], done = [];
+  if (i === 0) { spans.push({ a: 9.15, b: 10.1, task: 't9' }); done.push({ t: 10.1, task: 't9' }); }
+  else for (let k = 0; k < n && t < 22.4; k++) {
+    const len = (22 + rnd() * 88) / 60;
+    const task = rnd() < .14 ? null : TASKS[Math.floor(Math.pow(rnd(), 1.4) * TASKS.length)].id;
+    spans.push({ a: t, b: Math.min(23.95, t + len), task });
+    if (task && rnd() < .5) done.push({ t: Math.min(23.95, t + len), task });
+    t += len + (8 + rnd() * 40) / 60;
+  }
+  const hab = HABITS.map((h) => (i === 0 ? h.id === 'h1' : rnd() < h.p[dow] * (season ? 1 : .6)));
+  const brk = spans.length > 1 ? (spans.length - 1) * (6 + rnd() * 8) : 0;
+  DAYS.push({ d, dow, spans, done, hab, brk, min: spans.reduce((a, s) => a + (s.b - s.a) * 60, 0) });
+}
+// DAYS[0] = today, DAYS[i] = i days ago.
+
+/* ── Helpers ───────────────────────────────────────────────────────────── */
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nf = new Intl.NumberFormat('en');
+const hm = (m) => { m = Math.round(m); if (m < 60) return m + 'm'; const r = m % 60; return nf.format(Math.floor(m / 60)) + 'h' + (r ? ' ' + String(r).padStart(2, '0') + 'm' : ''); };
+const clock = (t) => { const h = Math.floor(t), m = Math.round((t - h) * 60); return String(m === 60 ? h + 1 : h).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const hh = (h) => String(h % 24).padStart(2, '0') + ':00';
+const dShort = (x) => `${WD[x.dow]} ${x.d.getDate()} ${MON[x.d.getMonth()]}`;
+const dLong = (x, i) => (i === 0 ? 'Today' : i === 1 ? 'Yesterday' : `${WDL[x.dow]} ${x.d.getDate()} ${MONL[x.d.getMonth()]}`);
+const tagOf = (id) => TAGS.find((t) => t.id === id);
+const taskOf = (id) => TASKS.find((t) => t.id === id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
+const IC = {
+  focus: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.4 1.6M9.5 3h5"/>',
+  tasks: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  habits: '<path d="M12 21c-4 0-7-2.8-7-6.8 0-3.3 2.4-5.2 3.6-8.2.4 2 1.6 3.2 2.9 3.6C11 6.5 12.8 4.2 15 3c-.4 3 1.4 4.8 2.6 6.6.9 1.4 1.4 2.8 1.4 4.6 0 4-3 6.8-7 6.8z"/>',
+  sessions: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12.5l8 4 8-4"/><path d="M4 17l8 4 8-4"/>',
+  day: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  hour: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  wave: '<path d="M3 13h3.5l2.5-6 4 11 2.5-5H21"/>',
+  off: '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>',
+  tag: '<path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.4"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  plan: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  over: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/>',
+  pct: '<path d="M18.5 5.5l-13 13"/><circle cx="7" cy="7" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
+};
+const ICON = (k) => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
+const ARROW = (dir) => `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${dir})"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
+const CHEV = (l) => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="${l ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+const polar = (cx, cy, r, h) => { const a = (h / 24) * Math.PI * 2 - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+const arc = (cx, cy, r, h0, h1) => { const [x0, y0] = polar(cx, cy, r, h0), [x1, y1] = polar(cx, cy, r, h1); const large = (h1 - h0) > 12 ? 1 : 0; return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+const wedge = (cx, cy, r0, r1, h0, h1) => { const [a, b] = polar(cx, cy, r1, h0), [c, d] = polar(cx, cy, r1, h1), [e, f] = polar(cx, cy, r0, h1), [g, k] = polar(cx, cy, r0, h0); return `M${a.toFixed(2)} ${b.toFixed(2)}A${r1} ${r1} 0 0 1 ${c.toFixed(2)} ${d.toFixed(2)}L${e.toFixed(2)} ${f.toFixed(2)}A${r0} ${r0} 0 0 0 ${g.toFixed(2)} ${k.toFixed(2)}Z`; };
+
+/* ── Range maths ───────────────────────────────────────────────────────── */
+function slice(range, offset = 0) { return DAYS.slice(offset * range, offset * range + range); } // newest first
+function totals(days) {
+  return {
+    focus: days.reduce((a, x) => a + x.min, 0),
+    tasks: days.reduce((a, x) => a + x.done.length, 0),
+    checks: days.reduce((a, x) => a + x.hab.filter(Boolean).length, 0),
+    sessions: days.reduce((a, x) => a + x.spans.length, 0),
+    active: days.filter((x) => x.min > 0 || x.done.length || x.hab.some(Boolean)).length,
+  };
+}
+function change(now, was, f, few) {
+  const d = Math.round(now - was);
+  if (d === 0) return { t: 'same as before', r: '90deg' };
+  return { t: `${f ? f(Math.abs(d)) : nf.format(Math.abs(d))} ${d > 0 ? 'more' : few ? 'fewer' : 'less'}`, r: d > 0 ? '0deg' : '180deg' };
+}
+function streakOf(hi) { let best = 0, cur = 0, run = 0; for (let i = DAYS.length - 1; i >= 0; i--) { if (DAYS[i].hab[hi]) { run++; best = Math.max(best, run); } else run = 0; } for (let i = 0; i < DAYS.length && (DAYS[i].hab[hi] || i === 0); i++) if (DAYS[i].hab[hi]) cur++; return { best, cur }; }
+function bestDow(days) { const s = Array.from({ length: 7 }, () => ({ m: 0, n: 0, t: 0 })); days.forEach((x) => { s[x.dow].m += x.min; s[x.dow].n++; s[x.dow].t += x.done.length; }); return s.map((v) => ({ avg: v.m / Math.max(1, v.n), tasks: v.t })); }
+function byHour(days) { const h = Array(24).fill(0), t = Array(24).fill(0); days.forEach((x) => { x.spans.forEach((s) => { for (let k = Math.floor(s.a); k < Math.ceil(s.b); k++) h[k] += Math.max(0, Math.min(s.b, k + 1) - Math.max(s.a, k)) * 60; }); x.done.forEach((d) => t[Math.min(23, Math.floor(d.t))]++); }); return { h, t }; }
+
+/* ── One window instance ───────────────────────────────────────────────── */
+class Win {
+  constructor(host, w, h, cap) {
+    this.w = w; this.h = h;
+    this.s = { ch: 'overview', range: 30, off: 0, compare: false, ov: 'clock', meas: 'focus', rh: 'week', tm: 'flow', pl: 'target', pin: null, hov: null, settings: false, hidden: new Set(), emph: null, logWeek: 0 };
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<p class="frame-cap">${esc(cap)}</p>`;
+    this.el = document.createElement('div');
+    this.el.className = 'win'; this.el.style.width = w + 'px'; this.el.style.height = h + 'px';
+    wrap.appendChild(this.el); host.appendChild(wrap);
+    this.el.addEventListener('click', (e) => this.onClick(e));
+    this.el.addEventListener('pointermove', (e) => this.onMove(e));
+    this.el.addEventListener('pointerleave', () => { if (this.s.hov) { this.s.hov = null; this.paintHover(); } });
+    this.el.addEventListener('keydown', (e) => this.onKey(e));
+    this.render();
+  }
+  set(p) { Object.assign(this.s, p); this.render(); }
+  get short() { return this.h < 360; }
+  get wide() { return this.w >= 640; }
+
+  render() {
+    const s = this.s, days = slice(s.range, s.off), prev = slice(s.range, s.off + 1);
+    this.geo = null; s.hov = null; this._hk = null;
+    const T = totals(days);
+    const tabs = [['overview', 'Overview'], ['rhythm', 'Rhythm'], ['time', 'Time'], ['plans', 'Plans'], ['habits', 'Habits']];
+    this.el.innerHTML = `
+      <div class="w-head">
+        <span class="w-dot" aria-hidden="true"></span><span class="w-title">Analytics</span><span class="w-sp"></span>
+        <div class="seg" role="group" aria-label="Range">${[7, 30, 90, 365].map((r) => `<button data-a="range" data-v="${r}" aria-pressed="${s.range === r}">${r}d</button>`).join('')}</div>
+        <button class="ibtn" data-a="settings" aria-label="Settings" aria-expanded="${s.settings}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button>
+      </div>
+      <div class="w-tabs" role="tablist" aria-label="Chapters">
+        ${tabs.map(([k, l]) => `<button role="tab" data-a="ch" data-v="${k}" aria-selected="${s.ch === k}">${l}</button>`).join('')}
+        <span class="w-tot"><span>Done <b>${T.tasks}</b></span><span>Focus <b>${hm(T.focus)}</b></span></span>
+      </div>
+      <div class="w-body">${this.chapter(days, prev, T)}</div>
+      ${s.settings ? this.settings() : ''}
+      <div aria-live="polite" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${this.live || ''}</div>`;
+    this.paintHover();
+  }
+
+  statRow(items) {
+    const CARD = { 'var(--focus)': 'var(--cf)', 'var(--tasks)': 'var(--ct)', 'var(--habits)': 'var(--ch)', 'var(--sessions)': 'var(--cs)', 'var(--over)': 'var(--co)', 'var(--brk)': 'var(--cb)', 'var(--ink3)': 'var(--cg)' };
+    items = items.map((it) => ({ ...it, hue: CARD[it.hue] || it.hue }));
+    return `<div class="stats">${items.map((it) => `<div class="scard" style="--c:${it.hue}" title="${esc(it.tip || '')}"><span class="l"><span class="ic">${ICON(it.ic)}</span><span>${it.l}</span></span><span class="v">${it.v}</span>${this.short ? '' : `<span class="c">${it.c ? ARROW(it.c.r) + esc(it.c.t) : it.n ? esc(it.n) : '&nbsp;'}</span>`}</div>`).join('')}</div>`;
+  }
+  periodCtl(days) {
+    const s = this.s, a = days[days.length - 1].d, b = days[0].d;
+    const lab = s.range >= 365 ? `${MON[a.getMonth()]} ${a.getFullYear()} – ${MON[b.getMonth()]} ${b.getFullYear()}` : `${a.getDate()} ${MON[a.getMonth()]} – ${b.getDate()} ${MON[b.getMonth()]}`;
+    return `<span class="period"><button data-a="off" data-v="1" aria-label="Earlier ${s.range} days" ${(s.off + 2) * s.range > DAYS.length ? 'disabled' : ''}>${CHEV(1)}</button><span>${s.off === 0 && !this.wide ? (s.range === 7 ? 'This week' : 'Last ' + s.range + ' days') : lab}</span><button data-a="off" data-v="-1" aria-label="Later ${s.range} days" ${s.off === 0 ? 'disabled' : ''}>${CHEV(0)}</button></span>`;
+  }
+  compareCtl() { return `<button class="tog" role="switch" data-a="compare" aria-checked="${this.s.compare}" title="Compare with the ${this.s.range} days before"><span class="tr"></span>${this.s.compare ? 'Comparing' : 'Compare'}</button>`; }
+
+  chapter(days, prev, T) {
+    const s = this.s;
+    if (s.ch === 'overview') return this.overview(days, prev, T);
+    if (s.ch === 'rhythm') return this.rhythm(days, prev);
+    if (s.ch === 'time') return this.time(days, prev);
+    if (s.ch === 'plans') return this.plans(days, prev);
+    return this.habits(days, prev);
+  }
+
+  /* ── Overview: your days as columns of light, one per day ─────────── */
+  dims() { return { W: this.w - 28, H: this.h - 40 - 37 - 24, statH: this.short ? 68 : 78 }; }
+  factRow(items) { return `<div class="frow" style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">${items.map((f) => `<div class="fact" title="${esc(f.tip || '')}"><span class="l">${f.l}</span><span class="v">${f.v}</span></div>`).join('')}</div>`; }
+  overview(days, prev, T) {
+    const s = this.s, P = totals(prev), { W, H, statH } = this.dims();
+    const stats = this.statRow([
+      { l: 'Focus', hue: 'var(--focus)', ic: 'focus', v: hm(T.focus), c: change(T.focus, P.focus, hm), tip: `${hm(P.focus)} in the ${s.range} days before` },
+      { l: 'Tasks done', hue: 'var(--tasks)', ic: 'tasks', v: nf.format(T.tasks), c: change(T.tasks, P.tasks, null, 1), tip: `${P.tasks} in the ${s.range} days before` },
+      { l: 'Check-ins', hue: 'var(--habits)', ic: 'habits', v: nf.format(T.checks), c: change(T.checks, P.checks, null, 1), tip: `${P.checks} in the ${s.range} days before` },
+      { l: 'Sessions', hue: 'var(--sessions)', ic: 'sessions', v: nf.format(T.sessions), c: change(T.sessions, P.sessions, null, 1), tip: `${P.sessions} in the ${s.range} days before` },
+    ]);
+    const D = bestDow(days), bd = D.map((x) => x.avg).indexOf(Math.max(...D.map((x) => x.avg)));
+    const Hh = byHour(days), bh = Hh.h.indexOf(Math.max(...Hh.h));
+    const st = HABITS.map((h, k) => ({ h, ...streakOf(k) })).sort((a, b) => b.best - a.best)[0];
+    const facts = [
+      { l: 'Best day', v: WDL[bd], tip: `${hm(D[bd].avg)} of focus a day on ${WDL[bd]}s` },
+      { l: 'Best hour', v: hh(bh) },
+      { l: 'Active days', v: `${T.active} of ${days.length}` },
+      { l: 'Longest streak', v: `${st.best} days`, tip: `${st.h.name}, ${st.best} days in a row` },
+    ];
+    if (this.wide) facts.splice(2, 0, { l: 'Average day', v: hm(T.focus / days.length) }, { l: 'Most in a day', v: hm(Math.max(...days.map((x) => x.min))) });
+    const head = this.short ? '' : `<div class="ch-head"><span class="t">Your days</span>${this.keyBtns()}<span class="sp"></span>${this.periodCtl(days)}</div>`;
+    const chH = H - statH - (this.short ? 10 : 44) - (this.short ? 0 : 54);
+    return `<div class="ch">${stats}${head}<div style="${this.short ? 'margin-top:10px' : ''}">${this.dayColumns(days, prev, W, chH)}</div>${this.short ? '' : this.factRow(facts)}</div>`;
+  }
+  keyBtns() {
+    const s = this.s;
+    return `<span class="keys" role="group" aria-label="Bring a measure forward">${[['focus', 'Focus', 'width:6px;height:12px;border-radius:9px'], ['tasks', 'Task done', 'width:7px;height:7px;border-radius:50%']].map(([k, l, st]) => `<button class="legendbtn" data-a="emph" data-v="${k}" aria-pressed="${!s.emph || s.emph === k}"><span style="${st};background:${!s.emph || s.emph === k ? `var(--${k})` : 'var(--ink4)'}"></span>${l}</button>`).join('')}</span>`;
+  }
+  dayColumns(days, prev, W, H) {
+    const s = this.s, fold = s.range > 92;
+    let cols = [...days].reverse().map((x) => ({ days: [x] }));
+    let pcols = s.compare ? [...prev].reverse().map((x) => ({ days: [x] })) : null;
+    if (fold) { const f = (arr) => { const o = []; for (let i = 0; i < arr.length; i += 7) o.push({ days: arr.slice(i, i + 7).map((c) => c.days[0]) }); return o; }; cols = f(cols); pcols = pcols && f(pcols); }
+    const all = cols.flatMap((c) => c.days.flatMap((x) => x.spans)).concat(pcols ? pcols.flatMap((c) => c.days.flatMap((x) => x.spans)) : []);
+    let h0 = all.length ? Math.floor(Math.min(...all.map((sp) => sp.a))) : 8, h1 = all.length ? Math.ceil(Math.max(...all.map((sp) => sp.b))) : 20;
+    if (h1 - h0 < 10) { h1 = Math.min(24, h0 + 10); h0 = h1 - 10; }
+    const band = this.short ? 0 : 30;
+    const n = cols.length, aL = 28, aB = this.short ? 0 : 18, top = band + 4, pw = W - aL, ph = H - aB - top, pitch = pw / n;
+    const cw = Math.max(2, Math.min(14, pitch * (n > 60 ? .8 : .58))), y = (h) => top + (Math.min(h1, Math.max(h0, h)) - h0) / (h1 - h0) * ph;
+    let g = '';
+    const stepH = (h1 - h0) > 12 ? 3 : 2;
+    for (let h = Math.ceil(h0 / stepH) * stepH; h <= h1; h += stepH) g += `<line x1="${aL}" x2="${W}" y1="${y(h).toFixed(1)}" y2="${y(h).toFixed(1)}" stroke="var(--line)" stroke-width="1"/>` + (y(h) - band < 15 ? '' : `<text x="${aL - 7}" y="${(y(h) + 3.8).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink3)">${String(h % 24).padStart(2, '0')}</text>`);
+    if (band) {
+      const tots = cols.map((c) => c.days.reduce((a, x) => a + x.min, 0) / (fold ? c.days.length : 1)), mxT = Math.max(1, ...tots), avgT = tots.reduce((a, b) => a + b, 0) / n;
+      tots.forEach((v, i) => { const bh = v / mxT * (band - 8); g += `<rect x="${(aL + (i + .5) * pitch - cw / 2).toFixed(1)}" y="${(band - 2 - bh).toFixed(1)}" width="${cw.toFixed(1)}" height="${Math.max(v ? 1.5 : 0, bh).toFixed(1)}" rx="${Math.min(2, cw / 2)}" fill="var(--focus)" fill-opacity="${i === n - 1 && s.off === 0 ? 1 : .42}"/>`; });
+      g += `<line x1="${aL}" x2="${W}" y1="${(band - 2).toFixed(1)}" y2="${(band - 2).toFixed(1)}" stroke="var(--line2)"/><text x="${aL - 7}" y="${(band - 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink3)">${fold ? 'avg' : 'total'}</text>`;
+      this._avgT = avgT;
+    }
+    const todayX = aL + (n - .5) * pitch;
+    if (s.off === 0) g += `<rect x="${(todayX - pitch / 2 + 1).toFixed(1)}" y="${top - band}" width="${(pitch - 2).toFixed(1)}" height="${ph + band}" rx="4" fill="var(--ink)" fill-opacity=".05"/>`;
+    if (s.pin != null && !fold && !this.short) { const px = aL + (n - 1 - s.pin + .5) * pitch; g += `<rect x="${(px - pitch / 2 + 1).toFixed(1)}" y="1" width="${(pitch - 2).toFixed(1)}" height="${(ph + top - 1).toFixed(1)}" rx="5" fill="var(--ink)" fill-opacity=".07" stroke="var(--ink)" stroke-opacity=".55"/>`; }
+    const capsule = (cx, a, b, fill, op) => { const y0 = y(a), y1 = Math.max(y0 + cw * .6, y(b)); return `<rect x="${(cx - cw / 2).toFixed(1)}" y="${y0.toFixed(1)}" width="${cw.toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="${Math.min(cw / 2, 5).toFixed(1)}" fill="${fill}" fill-opacity="${op}"/>`; };
+    const fCol = s.emph === 'tasks' ? 'var(--ink4)' : 'var(--focus)', fOp = s.emph === 'tasks' ? .45 : 1;
+    cols.forEach((c, i) => {
+      const cx = aL + (i + .5) * pitch;
+      if (pcols && pcols[i] && !fold) pcols[i].days[0].spans.forEach((sp) => { const y0 = y(sp.a), y1 = Math.max(y0 + 3, y(sp.b)); g += `<rect x="${(cx - cw / 2 - 1.5).toFixed(1)}" y="${y0.toFixed(1)}" width="${(cw + 3).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="${Math.min(cw / 2 + 1.5, 6).toFixed(1)}" fill="none" stroke="var(--ink3)" stroke-opacity=".55" stroke-width="1"/>`; });
+      if (!fold) c.days[0].spans.forEach((sp) => { g += capsule(cx, sp.a, sp.b, fCol, fOp); });
+      else { const bins = Array((h1 - h0) * 4).fill(0); c.days.forEach((x) => x.spans.forEach((sp) => { for (let q = Math.max(0, Math.floor((sp.a - h0) * 4)); q < Math.min((h1 - h0) * 4, Math.ceil((sp.b - h0) * 4)); q++) bins[q]++; })); bins.forEach((v, q) => { if (v) g += `<rect x="${(cx - cw / 2).toFixed(1)}" y="${(top + q / ((h1 - h0) * 4) * ph).toFixed(1)}" width="${cw.toFixed(1)}" height="${(ph / ((h1 - h0) * 4) + .3).toFixed(1)}" fill="${fCol}" fill-opacity="${(fOp * (.15 + .85 * Math.min(1, v / 4))).toFixed(2)}"/>`; }); }
+      if (!fold && n <= 92) c.days[0].done.forEach((d) => { g += `<circle cx="${cx.toFixed(1)}" cy="${y(d.t).toFixed(1)}" r="${Math.max(2, Math.min(3.4, cw * .32)).toFixed(1)}" fill="${s.emph === 'focus' ? 'var(--ink4)' : 'var(--tasks)'}" stroke="var(--bg)" stroke-width="1.5"/>`; });
+    });
+    if (aB) {
+      const labs = []; cols.forEach((c, i) => { const x = c.days[0]; const last = i === n - 1; if (last) labs.push({ i, t: s.off === 0 ? 'Today' : `${x.d.getDate()} ${MON[x.d.getMonth()]}`, b: 1 }); else if (fold ? x.d.getDate() <= 7 : (x.dow === 0 && n <= 31) || (n > 31 && x.d.getDate() === 1)) labs.push({ i, t: fold || n > 31 ? MON[x.d.getMonth()] : `${x.d.getDate()} ${MON[x.d.getMonth()]}` }); });
+      let lastX = -1e9; const todayL = aL + (n - .5) * pitch - 30;
+      labs.forEach((l) => { const x = aL + (l.i + .5) * pitch; if (!l.b && (x - lastX < 44 || x > todayL - 6)) return; lastX = x; g += `<text x="${x.toFixed(1)}" y="${H - 4}" text-anchor="${l.b ? 'end' : 'middle'}" font-size="11" fill="${l.b ? 'var(--ink)' : 'var(--ink3)'}" font-weight="${l.b ? 600 : 400}"${l.b ? ` dx="${(pitch / 2).toFixed(1)}"` : ''}>${l.t}</text>`; });
+    }
+    this.geo = { kind: 'cols', aL, top, pw, ph, pitch, n, cols, fold, y, W, H, h0, h1, band };
+    const T = totals(days);
+    return `<div class="art" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Each ${fold ? 'week' : 'day'} as a column from 06:00 at the top to midnight at the bottom, focus drawn where it happened. ${hm(T.focus)} of focus in all.`)}" data-art="cols" class="hit">${g}<g data-hover></g></svg>${s.pin != null && !this.short ? this.dayCard(days) : ''}<div class="tip" hidden></div></div>`;
+  }
+  dayCard(days) {
+    const i = this.s.pin, x = days[i]; if (!x) return '';
+    const sum = `${hm(x.min)} of focus, ${x.done.length} ${x.done.length === 1 ? 'task' : 'tasks'} done`;
+    const maxRows = Math.max(1, Math.floor((this.dims().H - 300) / 19) + 4);
+    return `<div class="card" role="dialog" aria-label="${esc(dLong(x, this.s.off === 0 ? i : 99))}">
+      <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><h3>${esc(dLong(x, this.s.off === 0 ? i : 99))}</h3><div class="sum">${sum}</div></div><button class="ibtn" data-a="unpin" aria-label="Close" style="width:24px;height:24px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="pager-list">${x.spans.length ? x.spans.slice(0, maxRows).map((sp) => { const t = sp.task && taskOf(sp.task); return `<div class="srow" title="${esc((t ? t.name : 'Focus without a task') + ', ' + clock(sp.a) + ' to ' + clock(sp.b))}"><span class="tm">${clock(sp.a)}</span><span class="nm">${t ? esc(t.name) : '<span style="color:var(--ink3)">No task</span>'}</span><span class="d">${hm((sp.b - sp.a) * 60)}</span></div>`; }).join('') : '<p class="note" style="margin:0">No focus this day.</p>'}</div>
+      <div class="chips">${HABITS.map((h, k) => `<span class="chip ${x.hab[k] ? 'on' : ''}"><i style="background:${x.hab[k] ? h.color : 'var(--line2)'}"></i>${esc(h.name)}</span>`).join('')}</div>
+      <div class="daynav"><button data-a="pinstep" data-v="1">${CHEV(1)}Day before</button><button data-a="pinstep" data-v="-1" ${i === 0 ? 'disabled style="opacity:.4"' : ''}>Day after${CHEV(0)}</button></div>
+    </div>`;
+  }
+
+  /* ── Rhythm: the week as a board of lights, the year, the spread ──── */
+  rhythm(days) {
+    const s = this.s, { W, H, statH } = this.dims();
+    const D = bestDow(days), avgs = D.map((x) => x.avg), bd = avgs.indexOf(Math.max(...avgs));
+    const Hh = byHour(days), bh = Hh.h.indexOf(Math.max(...Hh.h)), mins = days.map((x) => x.min);
+    const stats = this.statRow([
+      { l: 'Best day', hue: 'var(--focus)', ic: 'day', v: WDL[bd], n: hm(avgs[bd]) + ' a day' },
+      { l: 'Best hour', hue: 'var(--sessions)', ic: 'hour', v: hh(bh), n: hm(Hh.h[bh]) + ' in all' },
+      { l: 'Typical day', hue: 'var(--tasks)', ic: 'wave', v: hm(median(mins)), tip: 'The middle day: half the days had more focus, half less' },
+      { l: 'No focus', hue: 'var(--over)', ic: 'off', v: `${mins.filter((m) => !m).length} days`, n: `of ${days.length}` },
+    ]);
+    const titles = { week: 'Each weekday, hour by hour', year: 'Your year, day by day', spread: 'How your days spread' };
+    const head = this.short ? '' : `<div class="ch-head"><span class="t">${titles[s.rh]}</span><span class="sp"></span><div class="mini-seg" role="group" aria-label="View">${[['week', 'Week'], ['year', 'Year'], ['spread', 'Spread']].map(([k, l]) => `<button data-a="rh" data-v="${k}" aria-pressed="${s.rh === k}">${l}</button>`).join('')}</div></div>`;
+    const chH = H - statH - (this.short ? 10 : 44);
+    const art = s.rh === 'week' || this.short ? this.lightBoard(days, W, chH) : s.rh === 'year' ? this.yearBoard(W, chH) : this.spread(days, W, chH);
+    return `<div class="ch">${stats}${head}<div style="${this.short ? 'margin-top:10px' : ''}">${art}</div></div>`;
+  }
+  lightBoard(days, W, H) {
+    const M = Array.from({ length: 7 }, () => Array(24).fill(0)), TK = Array.from({ length: 7 }, () => Array(24).fill(0));
+    days.forEach((x) => { x.spans.forEach((sp) => { for (let k = Math.floor(sp.a); k < Math.ceil(sp.b); k++) M[x.dow][k] += Math.max(0, Math.min(sp.b, k + 1) - Math.max(sp.a, k)) * 60; }); x.done.forEach((d) => { TK[x.dow][Math.min(23, Math.floor(d.t))]++; }); });
+    const D = bestDow(days), cnt = Array(7).fill(0); days.forEach((x) => cnt[x.dow]++);
+    const Hh = byHour(days), aL = 34, aR = this.short ? 0 : 58, aT = this.short ? 0 : 30, aB = this.short ? 0 : 18;
+    const cols = 18, pw = W - aL - aR, ph = H - aT - aB, cwid = pw / cols, rh = ph / 7, maxR = Math.min(cwid, rh) / 2 - 1.5;
+    const peak = Math.max(1, ...M.flat()); const avgs0 = D.map((x) => x.avg); const best = { d: avgs0.indexOf(Math.max(...avgs0)), h: Hh.h.indexOf(Math.max(...Hh.h)) };
+    let g = '';
+    const tmx = Math.max(1, ...Hh.t.slice(6));
+    for (let c = 0; c < cols; c++) {
+      const h = c + 6, cx = aL + (c + .5) * cwid;
+      if (aT) { const bh2 = Hh.t[h] / tmx * (aT - 10); g += `<rect x="${(cx - Math.min(5, cwid * .3)).toFixed(1)}" y="${(aT - 6 - bh2).toFixed(1)}" width="${Math.min(10, cwid * .6).toFixed(1)}" height="${Math.max(0, bh2).toFixed(1)}" rx="2" fill="var(--tasks)" fill-opacity=".85"><title>${hh(h)}: ${Hh.t[h]} tasks done</title></rect>`; }
+      for (let d = 0; d < 7; d++) {
+        const v = M[d][h], f = v / peak, cy = aT + (d + .5) * rh, r = v ? Math.max(2, maxR * Math.sqrt(f)) : 1.6;
+        g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${v ? 'var(--focus)' : 'var(--line2)'}" fill-opacity="${v ? (.35 + .65 * f).toFixed(2) : 1}"/>`;
+        if (best.d === d && best.h === h) g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(maxR + 1.5).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`;
+      }
+      if (aB && h % 3 === 0) g += `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="11" fill="var(--ink3)">${String(h).padStart(2, '0')}</text>`;
+    }
+    for (let d = 0; d < 7; d++) { const cy = aT + (d + .5) * rh; g += `<text x="0" y="${(cy + 3.8).toFixed(1)}" font-size="11.5" fill="${d === best.d ? 'var(--ink)' : 'var(--ink3)'}" font-weight="${d === best.d ? 600 : 400}">${WD[d]}</text>`; if (aR) g += `<text x="${W}" y="${(cy + 3.8).toFixed(1)}" text-anchor="end" font-size="11.5" fill="var(--ink2)" style="font-variant-numeric:tabular-nums">${hm(D[d].avg)}</text>`; }
+    if (aT) g += `<text x="0" y="12" font-size="11" fill="var(--ink3)">Tasks done</text>`;
+    if (aR) g += `<text x="${W}" y="12" text-anchor="end" font-size="11" fill="var(--ink3)">A day</text>`;
+    this.geo = { kind: 'board', aL, aT, cwid, rh, M, TK, cnt };
+    return `<div class="art" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Each weekday as a row of lights, one per hour; a bigger, brighter light is more focus. Best day ${WDL[best.d]}, best hour ${hh(best.h)}, ringed.`)}" data-art="board" class="hit">${g}<g data-hover></g></svg><div class="tip" hidden></div></div>`;
+  }
+  yearBoard(W, H) {
+    const yr = DAYS.slice(0, 364).reverse(), first = yr[0], lead = first.dow, cells = [...Array(lead).fill(null), ...yr];
+    const weeks = Math.ceil(cells.length / 7), aL = 30, aT = 16, pitch = Math.min((W - aL) / weeks, 14), r0 = pitch / 2 - .6;
+    const mx = Math.max(...yr.map((x) => x.min)); let g = '';
+    cells.forEach((x, i) => { if (!x) return; const c = Math.floor(i / 7), d = i % 7, cx = aL + (c + .5) * pitch, cy = aT + (d + .5) * pitch, f = x.min / mx; g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(x.min ? Math.max(1.4, r0 * (.45 + .55 * Math.sqrt(f))) : 1.1).toFixed(2)}" fill="${x.min ? 'var(--focus)' : 'var(--line2)'}" fill-opacity="${x.min ? (.3 + .7 * f).toFixed(2) : 1}"><title>${dShort(x)}: ${x.min ? hm(x.min) : 'no focus'}</title></circle>`; if (x.d.getDate() === 1 && d < 7) g += `<text x="${(cx - pitch / 2).toFixed(1)}" y="11" font-size="11" fill="var(--ink3)">${MON[x.d.getMonth()]}</text>`; });
+    ['Mon', 'Wed', 'Fri', 'Sun'].forEach((l, k) => { const d = [0, 2, 4, 6][k]; g += `<text x="0" y="${(aT + (d + .5) * pitch + 3.8).toFixed(1)}" font-size="11" fill="var(--ink3)">${l}</text>`; });
+    const gridH = aT + 7 * pitch + 6;
+    const mons = new Map(); yr.forEach((x) => { const k = x.d.getFullYear() * 12 + x.d.getMonth(); mons.set(k, (mons.get(k) || 0) + x.min); });
+    const mv = [...mons.entries()], mm = Math.max(...mv.map((v) => v[1])), barTop = gridH + 44, barH = Math.max(30, H - barTop - 22);
+    if (!this.short) {
+      g += `<text x="0" y="${gridH + 18}" font-size="12" font-weight="600" fill="var(--ink2)">Focus each month</text>`;
+      const bw = (W - aL) / mv.length;
+      mv.forEach(([k, v], i) => { const bh2 = v / mm * barH, x = aL + i * bw + bw * .2; g += `<rect x="${x.toFixed(1)}" y="${(barTop + barH - bh2).toFixed(1)}" width="${Math.min(24, bw * .6).toFixed(1)}" height="${bh2.toFixed(1)}" rx="3" fill="var(--focus)" fill-opacity="${v === mm ? 1 : .45}"><title>${MONL[k % 12]}: ${hm(v)}</title></rect><text x="${(x + Math.min(24, bw * .6) / 2).toFixed(1)}" y="${barTop + barH + 15}" text-anchor="middle" font-size="11" fill="${v === mm ? 'var(--ink)' : 'var(--ink3)'}">${MON[k % 12][0]}</text>`; if (v === mm) g += `<text x="${(x + Math.min(24, bw * .6) / 2).toFixed(1)}" y="${(barTop + barH - bh2 - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${hm(v)}</text>`; });
+      const act = yr.filter((x) => x.min || x.hab.some(Boolean)).length;
+      g += `<text x="${W}" y="${gridH + 18}" text-anchor="end" font-size="11.5" fill="var(--ink3)">Active on ${act} of ${yr.length} days, ${hm(yr.reduce((a, x) => a + x.min, 0))} in all</text>`;
+    }
+    this.geo = null;
+    return `<div class="art" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The last year, a dot a day, bigger and brighter with more focus, then focus each month.">${g}</svg></div>`;
+  }
+  spread(days, W, H) {
+    const mins = days.map((x) => x.min);
+    const bins = [[0, 1, 'None'], [1, 60, 'Under 1h'], [60, 120, '1–2h'], [120, 180, '2–3h'], [180, 240, '3–4h'], [240, 1e9, '4h+']].map(([a, b, l]) => ({ l, n: mins.filter((m) => m >= a && m < b).length }));
+    const groups = [['Under 25m', 0, 25], ['25–49m', 25, 50], ['50–89m', 50, 90], ['90m+', 90, 1e9]].map(([l, a, b]) => ({ l, n: days.reduce((acc, x) => acc + x.spans.filter((sp) => { const m = (sp.b - sp.a) * 60; return m >= a && m < b; }).length, 0) }));
+    const withT = days.filter((x) => x.done.length), without = days.filter((x) => !x.done.length), av = (xs) => (xs.length ? xs.reduce((a, x) => a + x.min, 0) / xs.length : 0);
+    const half = (W - 24) / 2, ch = H - 64;
+    const colChart = (items, unit, col, w) => { const mx = Math.max(1, ...items.map((i) => i.n)), bw = w / items.length; return `<svg width="${w}" height="${ch}" viewBox="0 0 ${w} ${ch}" role="img" aria-label="${items.map((i) => `${i.l}: ${i.n} ${unit}`).join(', ')}">${items.map((it, i) => { const h2 = it.n / mx * (ch - 38), x = i * bw + bw * .18, ww = Math.min(26, bw * .64); return `<rect x="${x.toFixed(1)}" y="${(ch - 20 - h2).toFixed(1)}" width="${ww.toFixed(1)}" height="${Math.max(it.n ? 2 : 0, h2).toFixed(1)}" rx="4" fill="${col}" fill-opacity="${it.n === mx ? 1 : .5}"/><text x="${(x + ww / 2).toFixed(1)}" y="${(ch - 26 - h2).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="${it.n === mx ? 600 : 400}" fill="var(--ink2)">${it.n}</text><text x="${(x + ww / 2).toFixed(1)}" y="${ch - 4}" text-anchor="middle" font-size="10.5" fill="var(--ink3)">${it.l}</text>`; }).join('')}<line x1="0" x2="${w}" y1="${ch - 19.5}" y2="${ch - 19.5}" stroke="var(--line2)"/></svg>`; };
+    return `<div class="art" style="width:${W}px;height:${H}px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:24px"><div><div class="sec-t">Days, by how much you focused</div>${colChart(bins, 'days', 'var(--focus)', half)}</div><div><div class="sec-t">Sessions, by how long they ran</div>${colChart(groups, 'sessions', 'var(--sessions)', half)}</div></div><p class="note" style="margin:0;font-size:12px">On days you finished a task you focused <b style="color:var(--ink)">${hm(av(withT))}</b>; on days you didn't, <b style="color:var(--ink)">${hm(av(without))}</b>.</p></div>`;
+  }
+
+  /* ── Time: a river from tags to tasks ──────────────────────────────── */
+  time(days) {
+    const s = this.s, perTask = new Map(), perTag = new Map(); let untagged = 0, total = 0;
+    days.forEach((x) => x.spans.forEach((sp) => { const m = (sp.b - sp.a) * 60; total += m; if (!sp.task) { untagged += m; return; } perTask.set(sp.task, (perTask.get(sp.task) || 0) + m); const tg = taskOf(sp.task).tag; perTag.set(tg, (perTag.get(tg) || 0) + m); }));
+    const tags = [...perTag.entries()].sort((a, b) => b[1] - a[1]).map(([id, m]) => ({ ...tagOf(id), m }));
+    const tasks = [...perTask.entries()].sort((a, b) => b[1] - a[1]).map(([id, m]) => ({ ...taskOf(id), m }));
+    const tagRank = new Map(tags.map((t, i) => [t.id, i])); const flowTasks = [...tasks].sort((a, b) => tagRank.get(a.tag) - tagRank.get(b.tag) || b.m - a.m);
+    const tagged = total - untagged, top = tags[0];
+    const stats = this.statRow([
+      { l: 'Tagged time', hue: 'var(--focus)', ic: 'focus', v: hm(tagged), n: `${Math.round(tagged / Math.max(1, total) * 100)}% of focus` },
+      { l: 'Top tag', hue: top ? top.color : 'var(--ink3)', ic: 'tag', v: top ? esc(top.label) : '–', n: top ? `${Math.round(top.m / Math.max(1, tagged) * 100)}% of tagged` : '' },
+      { l: 'Tasks worked', hue: 'var(--tasks)', ic: 'list', v: tasks.length, n: `in ${tags.length} tags` },
+      { l: 'Top task', hue: tasks[0] ? tagOf(tasks[0].tag).color : 'var(--ink3)', ic: 'star', v: tasks[0] ? hm(tasks[0].m) : '–', n: tasks[0] ? tasks[0].name : '', tip: tasks[0] ? tasks[0].name : '' },
+    ]);
+    const { W, H, statH } = this.dims(), bodyH = H - statH - (this.short ? 10 : 44);
+    const head = this.short ? '' : `<div class="ch-head"><span class="t">${s.tm === 'flow' ? 'Where your time flows' : 'Each task, day by day'}</span><span class="sp"></span>${s.tm === 'flow' ? this.periodCtl(days) : this.logWeekCtl()}<div class="mini-seg" role="group" aria-label="View"><button data-a="tm" data-v="flow" aria-pressed="${s.tm === 'flow'}">River</button><button data-a="tm" data-v="log" aria-pressed="${s.tm === 'log'}">Log</button></div></div>`;
+    const art = s.tm === 'flow' || this.short ? this.river(days, tags, flowTasks, untagged, W, bodyH) : this.log(W, bodyH);
+    return `<div class="ch">${stats}${head}<div class="ch-main" style="flex-direction:column;gap:8px;${this.short ? 'margin-top:10px' : ''}">${art}</div></div>`;
+  }
+  river(days, tags, tasks, untagged, W, H) {
+    const stripH = this.short ? 0 : 40, fh = H - stripH - (stripH ? 8 + 8 + 20 : 0);
+    const items = [...tasks]; if (untagged > 0) items.push({ id: 'none', name: 'No task', tag: null, m: untagged });
+    const all = items.reduce((a, t) => a + t.m, 0), gapL = 4, gapR = 2;
+    const leftCol = [...tags]; if (untagged > 0) leftCol.push({ id: 'none', label: 'No tag', color: 'var(--ink4)', m: untagged });
+    const scaleL = (fh - gapL * (leftCol.length - 1)) / all, scaleR = (fh - gapR * (items.length - 1)) / all;
+    const lw = this.wide ? 118 : 84, rw = this.wide ? 220 : 196, x0 = lw, x1 = W - rw;
+    let y = 0; const L = new Map(); leftCol.forEach((t) => { L.set(t.id, { y, h: t.m * scaleL, used: 0, t }); y += t.m * scaleL + gapL; });
+    let yr = 0, g = '', labels = '';
+    items.forEach((it) => {
+      const tg = it.tag || 'none', l = L.get(tg), h = it.m * scaleR, hl = it.m * scaleL;
+      const ly = l.y + l.used; l.used += hl;
+      const col = it.tag ? tagOf(it.tag).color : 'var(--ink4)', mx = (x0 + x1) / 2;
+      g += `<path data-flow="${it.id}" d="M${x0} ${ly.toFixed(1)}C${mx} ${ly.toFixed(1)} ${mx} ${yr.toFixed(1)} ${x1} ${yr.toFixed(1)}L${x1} ${(yr + h).toFixed(1)}C${mx} ${(yr + h).toFixed(1)} ${mx} ${(ly + hl).toFixed(1)} ${x0} ${(ly + hl).toFixed(1)}Z" fill="${col}" fill-opacity=".34" class="morph"><title>${esc(it.name)}: ${hm(it.m)}</title></path>`;
+      g += `<rect x="${x1}" y="${yr.toFixed(1)}" width="4" height="${Math.max(1, h).toFixed(1)}" rx="1" fill="${col}"/>`;
+      if (h >= 11) labels += `<text x="${x1 + 10}" y="${(yr + h / 2 + 3.8).toFixed(1)}" font-size="11" fill="var(--ink2)"><tspan>${esc(it.name.length > (this.wide ? 28 : 22) ? it.name.slice(0, this.wide ? 27 : 21) + '…' : it.name)}</tspan><tspan x="${W}" text-anchor="end" fill="var(--ink3)" style="font-variant-numeric:tabular-nums">${hm(it.m)}</tspan></text>`;
+      yr += h + gapR;
+    });
+    leftCol.forEach((t) => { const l = L.get(t.id); g += `<rect x="${x0 - 4}" y="${l.y.toFixed(1)}" width="4" height="${Math.max(1, l.h).toFixed(1)}" rx="1" fill="${t.color}"/>`; if (l.h >= 13) labels += `<text x="0" y="${(l.y + Math.min(l.h / 2, 9) + 3.8).toFixed(1)}" font-size="11.5" font-weight="600" fill="var(--ink)">${esc(t.label)}</text>${l.h >= 36 ? `<text x="0" y="${(l.y + 9 + 3.8 + 14).toFixed(1)}" font-size="10.5" fill="var(--ink3)">${hm(t.m)}</text>` : ''}`; });
+    let strip = '';
+    if (stripH) {
+      const list = [...days].reverse(), n = list.length, bw = W / n, mxd = Math.max(1, ...list.map((x) => x.min));
+      list.forEach((x, i) => { let yy = stripH; const parts = new Map(); x.spans.forEach((sp) => { const tg = sp.task ? taskOf(sp.task).tag : 'none'; parts.set(tg, (parts.get(tg) || 0) + (sp.b - sp.a) * 60); }); leftCol.forEach((t) => { const v = parts.get(t.id); if (!v) return; const hh2 = v / mxd * (stripH - 2); yy -= hh2; strip += `<rect x="${(i * bw + .6).toFixed(1)}" y="${yy.toFixed(1)}" width="${Math.max(.8, bw - 1.2).toFixed(1)}" height="${Math.max(.6, hh2 - .6).toFixed(1)}" fill="${t.color}" fill-opacity=".85"><title>${dShort(x)}: ${esc(t.label)} ${hm(v)}</title></rect>`; }); });
+      strip = `<div><div class="sec-t">Each day, by tag</div><svg width="${W}" height="${stripH}" viewBox="0 0 ${W} ${stripH}" role="img" aria-label="Focus each day, split by tag">${strip}</svg></div>`;
+    }
+    return `<svg width="${W}" height="${fh}" viewBox="0 0 ${W} ${fh}" role="img" aria-label="Your focus flowing from tags on the left to tasks on the right, widths by time. Top: ${esc(leftCol[0] ? leftCol[0].label : '')}." style="flex:none">${g}${labels}</svg>${strip}`;
+  }
+  logWeekCtl() { const s = this.s, wk = DAYS.slice(7 * s.logWeek, 7 * s.logWeek + 7).reverse(); return `<span class="period"><button data-a="logw" data-v="1" aria-label="Earlier week">${CHEV(1)}</button><span>${s.logWeek === 0 ? 'This week' : `${wk[0].d.getDate()} ${MON[wk[0].d.getMonth()]} – ${wk[6].d.getDate()} ${MON[wk[6].d.getMonth()]}`}</span><button data-a="logw" data-v="-1" aria-label="Later week" ${s.logWeek === 0 ? 'disabled' : ''}>${CHEV(0)}</button></span>`; }
+  log(W, H) {
+    const s = this.s, start = 7 * s.logWeek, week = DAYS.slice(start, start + 7).reverse();
+    const per = new Map(); week.forEach((x, di) => x.spans.forEach((sp) => { const k = sp.task || 'none'; if (!per.has(k)) per.set(k, Array(7).fill(0)); per.get(k)[di] += (sp.b - sp.a) * 60; }));
+    const rows = [...per.entries()].map(([k, v]) => ({ k, v, t: v.reduce((a, b) => a + b, 0) })).sort((a, b) => b.t - a.t);
+    const nameW = this.wide ? 170 : 124, endW = this.wide ? 104 : 100, cw = (W - nameW - endW) / 7, rh = 22, mx = Math.max(1, ...rows.flatMap((r) => r.v));
+    const fit = Math.max(1, Math.floor((H - 26) / rh)), shown = rows.slice(0, fit);
+    const doneIn = new Set(); week.forEach((x) => x.done.forEach((d) => doneIn.add(d.task)));
+    return `<div style="display:flex;flex-direction:column;gap:6px;font-size:11.5px">
+      <div style="display:grid;grid-template-columns:${nameW}px repeat(7,${cw.toFixed(1)}px) ${endW}px;row-gap:3px;align-items:center">
+        <span></span>${week.map((x) => `<span style="text-align:center;color:var(--ink3);font-size:10.5px">${WD[x.dow]} ${x.d.getDate()}</span>`).join('')}<span style="text-align:right;color:var(--ink3);font-size:10.5px">Worked / plan</span>
+        ${shown.map((r) => { const t = r.k === 'none' ? null : taskOf(r.k); const col = t ? tagOf(t.tag).color : 'var(--ink4)'; return `<span style="display:flex;align-items:center;gap:6px;min-width:0;height:${rh - 3}px"><i style="width:7px;height:7px;border-radius:50%;background:${col};flex:none"></i><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t ? t.name : 'No task')}">${esc(t ? t.name : 'No task')}</span>${t && doneIn.has(t.id) ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--focus)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="done" style="flex:none"><path d="M5 12l5 5 9-10"/></svg>` : ''}</span>${r.v.map((m) => `<span title="${hm(m)}" style="height:${rh - 5}px;margin:0 1.5px;border-radius:4px;background:${m ? `color-mix(in oklab,${col} ${Math.round(28 + 72 * m / mx)}%,transparent)` : 'var(--track)'};display:grid;place-items:center;font-size:10px;font-weight:500;color:${m / mx > .6 ? 'var(--on-c)' : 'var(--ink)'}">${m && cw > 34 ? hm(m) : ''}</span>`).join('')}<span style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:${t && t.plan && r.t > t.plan ? 'var(--ink)' : 'var(--ink2)'}">${hm(r.t)}${t && t.plan ? `<span style="color:var(--ink3)"> / ${hm(t.plan)}</span>` : ''}</span>`; }).join('')}
+      </div>${rows.length > fit ? `<p class="note" style="margin:4px 0 0">${fit} of ${rows.length} tasks; scroll for the rest</p>` : ''}</div>`;
+  }
+
+  /* ── Plans: a target of planned against spent ─────────────────────── */
+  plans(days) {
+    const s = this.s, { W, H, statH } = this.dims(), spent = new Map();
+    days.forEach((x) => x.spans.forEach((sp) => { if (sp.task) spent.set(sp.task, (spent.get(sp.task) || 0) + (sp.b - sp.a) * 60); }));
+    const scaleP = Math.max(1, s.range / 30);
+    const rows = TASKS.map((t) => ({ ...t, plan: t.plan * scaleP, spent: spent.get(t.id) || 0 })).filter((t) => t.spent > 0);
+    const P = rows.reduce((a, r) => a + r.plan, 0), Sp = rows.reduce((a, r) => a + r.spent, 0);
+    const med = median(rows.map((r) => r.spent / r.plan)), over = rows.filter((r) => r.spent > r.plan * 1.05).length;
+    const stats = this.statRow([
+      { l: 'Per plan hour', hue: 'var(--sessions)', ic: 'target', v: hm(med * 60), c: { t: med > 1.1 ? 'takes longer' : med < .9 ? 'takes less' : 'close to plan', r: med > 1.1 ? '0deg' : med < .9 ? '180deg' : '90deg' }, tip: `The middle task took ${hm(med * 60)} for every hour you planned` },
+      { l: 'Planned', hue: 'var(--brk)', ic: 'plan', v: hm(P) },
+      { l: 'Spent', hue: 'var(--focus)', ic: 'focus', v: hm(Sp), n: Sp > P ? `${hm(Sp - P)} over` : `${hm(P - Sp)} under` },
+      { l: 'Over plan', hue: 'var(--over)', ic: 'over', v: `${over} of ${rows.length}`, n: `${rows.length - over} within plan` },
+    ]);
+    const head = this.short ? '' : `<div class="ch-head"><span class="t">${s.pl === 'target' ? 'Each task, planned and spent' : 'Each day, planned and worked'}</span><span class="sp"></span>${this.periodCtl(days)}<div class="mini-seg" role="group" aria-label="View"><button data-a="pl" data-v="target" aria-pressed="${s.pl === 'target'}">Tasks</button><button data-a="pl" data-v="days" aria-pressed="${s.pl === 'days'}">Days</button></div></div>`;
+    const chH = H - statH - (this.short ? 10 : 44);
+    const art = s.pl === 'days' && !this.short ? this.planDays(days, W, chH) : this.dumbbells(days, rows, W, chH);
+    return `<div class="ch">${stats}${head}<div style="${this.short ? 'margin-top:10px' : ''}">${art}</div></div>`;
+  }
+  dumbbells(days, rows, W, H) {
+    const tot = days.reduce((a, x) => a + x.min, 0), onTask = days.reduce((a, x) => a + x.spans.filter((sp) => sp.task).reduce((b, sp) => b + (sp.b - sp.a) * 60, 0), 0), brk = days.reduce((a, x) => a + x.brk, 0);
+    const parts = [['On a task', onTask, 'var(--focus)'], ['Not on a task', tot - onTask, 'var(--sessions)'], ['Breaks', brk, 'var(--brk)']], all = parts.reduce((a, p) => a + p[1], 0);
+    const mixH = this.short ? 0 : 66, listH = H - mixH - (this.short ? 0 : 22) - 18;
+    const sorted = [...rows].sort((a, b) => (b.spent - b.plan) - (a.spent - a.plan));
+    const nameW = this.wide ? 170 : 142, valW = this.wide ? 90 : 70, tw = W - nameW - valW - 16, mx = Math.max(...rows.map((r) => Math.max(r.plan, r.spent)));
+    const rh = Math.max(19, Math.min(30, listH / Math.max(1, sorted.length))), fit = Math.floor(listH / rh), shown = sorted.slice(0, fit);
+    const x = (m) => nameW + 8 + (m / mx) * tw;
+    let g = '';
+    shown.forEach((r, i) => {
+      const cy = i * rh + rh / 2, overBy = r.spent - r.plan, isOver = r.spent > r.plan * 1.05, col = isOver ? 'var(--over)' : 'var(--focus)', x0 = x(r.plan), x1 = x(r.spent);
+      g += `<g><title>${esc(r.name)}: planned ${hm(r.plan)}, spent ${hm(r.spent)}</title>
+        <line x1="${nameW + 8}" x2="${nameW + 8 + tw}" y1="${cy}" y2="${cy}" stroke="var(--line)" stroke-width="1"/>
+        <line x1="${Math.min(x0, x1).toFixed(1)}" x2="${Math.max(x0, x1).toFixed(1)}" y1="${cy}" y2="${cy}" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-opacity="${isOver ? .9 : .55}"/>
+        <circle cx="${x0.toFixed(1)}" cy="${cy}" r="4.5" fill="var(--bg)" stroke="var(--ink2)" stroke-width="1.6"/>
+        <circle cx="${x1.toFixed(1)}" cy="${cy}" r="4.5" fill="${col}" stroke="var(--bg)" stroke-width="1.5"/>
+        <text x="0" y="${cy + 3.8}" font-size="11.5" fill="var(--ink)">${esc(r.name.length > (this.wide ? 26 : 21) ? r.name.slice(0, this.wide ? 25 : 20) + '…' : r.name)}</text>
+        <text x="${W}" y="${cy + 3.8}" text-anchor="end" font-size="11.5" fill="${isOver ? 'var(--ink)' : 'var(--ink3)'}" font-weight="${isOver ? 600 : 400}" style="font-variant-numeric:tabular-nums">${Math.abs(overBy) < 5 ? 'on plan' : (overBy > 0 ? '+' : '−') + hm(Math.abs(overBy))}</text></g>`;
+    });
+    const more = sorted.length > fit ? `<p class="note" style="margin:2px 0 0">${fit} of ${sorted.length} tasks; scroll for the rest</p>` : '';
+    const key = this.short ? '' : `<div class="key" style="margin:2px 0 0"><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>Planned</span><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="var(--focus)"/></svg>Spent</span><span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="var(--over)"/></svg>Over plan</span></div>`;
+    const mix = this.short ? '' : `<div style="margin-top:10px"><div class="sec-t" style="display:flex;justify-content:space-between"><span>Where the time went</span><span style="font-weight:400;color:var(--ink3)">${Math.round(onTask / Math.max(1, tot) * 100)}% on a task</span></div><div style="display:flex;gap:2px;height:26px;border-radius:6px;overflow:hidden">${parts.map(([l, v, c]) => `<span title="${l}: ${hm(v)}" style="flex:${v};background:${c};display:flex;align-items:center;padding:0 8px;font-size:11.5px;font-weight:600;color:var(--on-accent);white-space:nowrap;overflow:hidden">${(W * v / all - 18) > (l.length + hm(v).length + 2) * 6.6 ? `${l}, ${hm(v)}` : (W * v / all - 16) > hm(v).length * 6.6 ? hm(v) : ''}</span>`).join('')}</div></div>`;
+    return `<div class="art" style="width:${W}px;height:${H}px;display:flex;flex-direction:column">${key}<svg width="${W}" height="${(shown.length * rh).toFixed(0)}" viewBox="0 0 ${W} ${(shown.length * rh).toFixed(0)}" role="img" aria-label="Each task: a ring where you planned it, a dot where you ended up. ${sorted.filter((r) => r.spent > r.plan * 1.05).length} took longer than planned." style="flex:none;margin-top:4px">${g}</svg>${more}${mix}</div>`;
+  }
+  planDays(days, W, H) {
+    const list = [...days].reverse(), n = list.length, aL = 30, aB = 18, ph = H - aB - 26, pitch = (W - aL) / n, bw = Math.min(16, pitch * .62);
+    const vals = list.map((x) => ({ x, pl: x.spans.filter((sp) => sp.task).length * 50, wk: x.min })), mx = Math.max(60, ...vals.map((v) => Math.max(v.pl, v.wk)));
+    const yOff = 0;
+    const topH = Math.ceil(mx / 60), y = (m) => 26 + ph - m / (topH * 60) * ph; let g = '';
+    for (let hh2 = 0; hh2 <= topH; hh2 += Math.max(1, Math.ceil(topH / 4))) g += `<line x1="${aL}" x2="${W}" y1="${y(hh2 * 60).toFixed(1)}" y2="${y(hh2 * 60).toFixed(1)}" stroke="var(--line)"/><text x="${aL - 6}" y="${(y(hh2 * 60) + 3.8).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--ink3)">${hh2}h</text>`;
+    vals.forEach((v, i) => { const cx = aL + (i + .5) * pitch, within = Math.min(v.wk, v.pl || v.wk), ov = v.pl ? Math.max(0, v.wk - v.pl) : 0; if (v.pl) g += `<rect x="${(cx - bw / 2 - 2).toFixed(1)}" y="${y(v.pl).toFixed(1)}" width="${(bw + 4).toFixed(1)}" height="${(y(0) - y(v.pl)).toFixed(1)}" rx="4" fill="none" stroke="var(--ink3)" stroke-opacity=".7"/>`; g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y(within).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(within)).toFixed(1)}" rx="3" fill="var(--focus)"/>`; if (ov) g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y(within + ov).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(within) - y(within + ov)).toFixed(1)}" rx="3" fill="var(--over)"/>`; g += `<rect x="${(cx - pitch / 2).toFixed(1)}" y="26" width="${pitch.toFixed(1)}" height="${ph}" fill="transparent"><title>${dShort(v.x)}: planned ${hm(v.pl)}, worked ${hm(v.wk)}</title></rect>`; });
+    let lastX = aL - 20; const labs = vals.map((v, i) => ({ v, i })).filter(({ v, i }) => { if (i === n - 1) return true; const xx = aL + (i + .5) * pitch; const want = n > 92 ? v.x.d.getDate() === 1 : v.x.dow === 0; if (!want || xx - lastX < 52 || xx > aL + (n - .5) * pitch - 56) return false; lastX = xx; return true; });
+    labs.forEach(({ v, i }) => { g += `<text x="${(aL + (i + .5) * pitch).toFixed(1)}" y="${H - 3}" text-anchor="${i === n - 1 ? 'end' : 'middle'}" ${i === n - 1 ? `dx="${(pitch / 2).toFixed(1)}"` : ''} font-size="11" fill="${i === n - 1 ? 'var(--ink)' : 'var(--ink3)'}" font-weight="${i === n - 1 ? 600 : 400}">${i === n - 1 && this.s.off === 0 ? 'Today' : n > 92 ? MON[v.x.d.getMonth()] : `${v.x.d.getDate()} ${MON[v.x.d.getMonth()]}`}</text>`; });
+    const key = `<div class="key" style="position:absolute;left:${aL}px;top:0"><span><i style="width:10px;height:10px;border-radius:3px;border:1px solid var(--ink3)"></i>Planned</span><span><i style="width:10px;height:10px;border-radius:3px;background:var(--focus)"></i>Worked</span><span><i style="width:10px;height:10px;border-radius:3px;background:var(--over)"></i>Past the plan</span></div>`;
+    return `<div class="art" style="width:${W}px;height:${H}px">${key}<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each day: the time you planned as an outline, the time you worked filled in, any time past the plan in rust.">${g}</svg></div>`;
+  }
+
+  /* ── Habits: strings of beads; a streak fuses into one bar ─────────── */
+  habits(days) {
+    const list = [...days].reverse(), n = list.length;
+    const per = HABITS.map((h, k) => { const st = streakOf(k); const on = list.map((x) => x.hab[k]); return { h, k, ...st, on, cnt: on.filter(Boolean).length }; }).sort((a, b) => b.cur - a.cur || b.cnt - a.cnt);
+    const checks = per.reduce((a, p) => a + p.cnt, 0), longest = per.reduce((a, p) => (p.best > a.best ? p : a), per[0]);
+    const stats = this.statRow([
+      { l: 'Best streak', hue: longest.h.color, ic: 'habits', v: `${longest.best} days`, n: longest.h.name },
+      { l: 'Check-ins', hue: 'var(--habits)', ic: 'tasks', v: nf.format(checks), n: `of ${n * HABITS.length} possible` },
+      { l: 'Habits ticked', hue: 'var(--brk)', ic: 'list', v: `${per.filter((p) => p.cnt).length} of ${HABITS.length}` },
+      { l: 'Consistency', hue: 'var(--sessions)', ic: 'pct', v: Math.round(checks / (n * HABITS.length) * 100) + '%' },
+    ]);
+    const { W, H, statH } = this.dims(), bodyH = H - statH - (this.short ? 10 : 44);
+    const nameW = this.wide ? 130 : 108, endW = this.wide ? 118 : 74, tw = W - nameW - endW - 12;
+    const showN = Math.min(n, n > 92 ? 91 : n), slice2 = (arr) => arr.slice(arr.length - showN);
+    const step = tw / showN, rowH = Math.max(28, Math.min(56, (bodyH - (this.short ? 0 : 122)) / per.length)), bead = Math.min(rowH * .42, Math.max(3, step * .78));
+    let rows = '';
+    per.forEach((p, ri) => {
+      const on = slice2(p.on), y = ri * rowH + rowH / 2; let g = '', run = -1;
+      for (let i = 0; i <= on.length; i++) {
+        if (i < on.length && on[i]) { if (run < 0) run = i; continue; }
+        if (run >= 0) { const len = i - run; const x = nameW + run * step + (step - bead) / 2; g += `<rect x="${x.toFixed(1)}" y="${(y - bead / 2).toFixed(1)}" width="${(len * step - (step - bead)).toFixed(1)}" height="${bead.toFixed(1)}" rx="${(bead / 2).toFixed(1)}" fill="${p.h.color}" fill-opacity="${len >= 3 ? 1 : .7}"><title>${esc(p.h.name)}: ${len} ${len === 1 ? 'day' : 'days'}${len > 1 ? ' in a row' : ''}</title></rect>`; run = -1; }
+        if (i < on.length && !on[i]) g += `<circle cx="${(nameW + i * step + step / 2).toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.max(1, bead * .14).toFixed(1)}" fill="var(--line2)"/>`;
+      }
+      rows += `<g>${g}<text x="0" y="${(y - (this.short ? -4 : 2)).toFixed(1)}" font-size="12" font-weight="600" fill="var(--ink)">${esc(p.h.name.length > (this.wide ? 18 : 15) ? p.h.name.slice(0, this.wide ? 17 : 14) + '…' : p.h.name)}</text>${this.short ? '' : `<text x="0" y="${(y + 12).toFixed(1)}" font-size="10.5" fill="var(--ink3)">${p.cnt} of ${n} days</text>`}
+      <text x="${W}" y="${(y - 2).toFixed(1)}" text-anchor="end" font-size="12.5" font-weight="600" fill="var(--ink)">${p.cur ? p.cur + (p.cur === 1 ? ' day' : ' days') : 'none'}</text>${this.short ? '' : `<text x="${W}" y="${(y + 12).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink3)">best ${p.best}</text>`}</g>`;
+    });
+    const svgH = per.length * rowH;
+    const axis = `<div style="display:flex;justify-content:space-between;margin-left:${nameW}px;margin-right:${endW + 12}px;font-size:10.5px;color:var(--ink3)"><span>${dShort(list[list.length - showN])}</span><span>Today</span></div>`;
+    let wk = '';
+    if (!this.short) {
+      wk = `<div style="display:grid;grid-template-columns:${nameW}px repeat(7,minmax(0,1fr)) ${endW + 12}px;gap:4px;align-items:center;font-size:10.5px;color:var(--ink3);margin-top:6px"><span class="sec-t" style="margin:0">By weekday</span>${WD.map((d) => `<span style="text-align:center">${d}</span>`).join('')}<span></span>${per.map((p) => { const byd = Array(7).fill(0), cnt = Array(7).fill(0); list.forEach((x) => { cnt[x.dow]++; if (x.hab[p.k]) byd[x.dow]++; }); return `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.h.name)}</span>${byd.map((v, d) => `<span title="${esc(p.h.name)} on ${WDL[d]}s: ${v} of ${cnt[d]}" style="height:9px;border-radius:3px;background:${p.h.color};opacity:${cnt[d] ? (.12 + .88 * v / cnt[d]).toFixed(2) : .1}"></span>`).join('')}<span></span>`; }).join('')}</div>`;
+    }
+    const head = this.short ? '' : `<div class="ch-head"><span class="t">Every day of each habit</span><span class="sp"></span>${this.periodCtl(days)}<span class="key"><span>A bar is a streak</span></span></div>`;
+    return `<div class="ch">${stats}${head}<div class="ch-main" style="flex-direction:column;gap:2px;${this.short ? 'margin-top:10px' : ''}">${this.short ? '' : axis}<svg width="${W}" height="${svgH}" viewBox="0 0 ${W} ${svgH}" role="img" aria-label="Each habit as a string of beads, a bead a day; streaks fuse into bars." style="flex:none">${rows}</svg>${wk}</div></div>`;
+  }
+
+  settings() {
+    const groups = [['Overview', ['Your days', 'Facts']], ['Rhythm', ['Week board', 'Year', 'Spread']], ['Time', ['River', 'Each day, by tag', 'Log']], ['Plans', ['Tasks', 'Where the time went', 'Days']], ['Habits', ['Habit beads', 'By weekday']]];
+    return `<div class="sheet" role="dialog" aria-label="Analytics settings"><div style="display:flex;align-items:center"><b style="font-size:14px;font-weight:600">Charts on each chapter</b><span style="flex:1"></span><button data-a="settings" style="height:28px;padding:0 14px;border-radius:7px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:12px">Done</button></div>
+      <button class="sw" role="switch" data-a="compare" aria-checked="${this.s.compare}" style="max-width:320px"><span>Compare with the ${this.s.range} days before</span><span class="tog" aria-checked="${this.s.compare}"><span class="tr"></span></span></button>
+      <div class="grid">${groups.map(([g, items]) => `<div><div class="sec-t">${g}</div>${items.map((it) => `<button class="sw" role="switch" aria-checked="true" data-a="noop"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it}</span><span class="tog" aria-checked="true"><span class="tr"></span></span></button>`).join('')}</div>`).join('')}</div>
+      <div style="margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px"><button data-a="noop" style="height:28px;padding:0 12px;border-radius:7px;background:var(--paper2);font-size:12px">Show all charts</button><span style="flex:1"></span><button class="hold" data-a="noop" title="Hold to erase finished-task records and Timer sessions. Habits are kept."><i></i><span style="position:relative">Hold to clear focus history</span></button></div></div>`;
+  }
+
+  /* ── Pointer: day columns, the board of lights, target dots ───────── */
+  local(e, svg) { const b = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return [(e.clientX - b.left) * vb.width / b.width, (e.clientY - b.top) * vb.height / b.height, vb.width / b.width]; }
+  onMove(e) {
+    const svg = e.target.closest && e.target.closest('svg[data-art]'); const G = this.geo;
+    if (!svg || !G) { this.hideTip(); if (this.s.hov) { this.s.hov = null; this._hk = null; this.paintHover(); } return; }
+    const [x, y] = this.local(e, svg); let hov = null;
+    if (G.kind === 'cols') { const i = Math.floor((x - G.aL) / G.pitch); if (i >= 0 && i < G.n && y >= 0 && y <= G.top + G.ph + 4) hov = { col: i, hour: Math.max(G.h0, Math.min(G.h1 - 1, Math.floor(G.h0 + Math.max(0, y - G.top) / G.ph * (G.h1 - G.h0)))) }; }
+    else if (G.kind === 'board') { const c = Math.floor((x - G.aL) / G.cwid), d = Math.floor((y - G.aT) / G.rh); if (c >= 0 && c < 18 && d >= 0 && d < 7) hov = { c, d }; }
+    else if (G.kind === 'target') { const p = G.pts.find((q) => Math.hypot(q.x - x, q.y - y) < Math.max(12, q.rad + 4)); if (p) hov = { pt: p }; }
+    const key = JSON.stringify(hov && { ...hov, pt: hov.pt ? hov.pt.r.id : undefined });
+    if (key !== this._hk) { this._hk = key; this.s.hov = hov; this.paintHover(); }
+  }
+  hideTip() { const t = this.el.querySelector('.tip'); if (t) t.hidden = true; }
+  showTip(html, x, y, svg) {
+    const t = this.el.querySelector('.tip'); if (!t) return; t.innerHTML = html; t.hidden = false;
+    const art = t.parentElement, aw = art.clientWidth, ah = art.clientHeight, tw = t.offsetWidth, th = t.offsetHeight;
+    let left = x + 14, top = y - th / 2; if (left + tw > aw) left = x - 14 - tw; top = Math.max(0, Math.min(ah - th, top));
+    t.style.left = Math.max(0, left) + 'px'; t.style.top = top + 'px';
+  }
+  paintHover() {
+    const svg = this.el.querySelector('svg[data-art]'), G = this.geo; if (!svg || !G) return;
+    const L = svg.querySelector('[data-hover]'), h = this.s.hov; let g = '';
+    if (!h) { if (L) L.innerHTML = ''; this.hideTip(); return; }
+    if (G.kind === 'cols') {
+      const c = G.cols[h.col], cx = G.aL + (h.col + .5) * G.pitch, yy = G.y(h.hour + .5);
+      g = `<rect x="${(cx - G.pitch / 2 + 1).toFixed(1)}" y="0" width="${(G.pitch - 2).toFixed(1)}" height="${G.ph + G.top}" rx="4" fill="var(--ink)" fill-opacity=".08"/><line x1="${G.aL}" x2="${G.W}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="0"/>`;
+      const m = c.days.reduce((a, x) => a + x.min, 0), t = c.days.reduce((a, x) => a + x.done.length, 0), se = c.days.reduce((a, x) => a + x.spans.length, 0), hb = c.days.reduce((a, x) => a + x.hab.filter(Boolean).length, 0);
+      const at = G.cols.filter((cc) => cc.days.some((x) => x.spans.some((sp) => sp.a < h.hour + 1 && sp.b > h.hour))).length;
+      const title = G.fold ? `Week of ${dShort(c.days[0])}` : dShort(c.days[0]);
+      this.showTip(`<b>${m ? hm(m) : 'No focus'}</b><span>${esc(title)}</span><span>${t} ${t === 1 ? 'task' : 'tasks'} done, ${se} ${se === 1 ? 'session' : 'sessions'}, ${hb} ${hb === 1 ? 'habit' : 'habits'}</span><span class="tip-sub">${hh(h.hour)} to ${hh(h.hour + 1)}: focus on ${at} of ${G.n} ${G.fold ? 'weeks' : 'days'}</span>${G.fold ? '' : '<span class="tip-sub">Click to open the day</span>'}`, cx, yy, svg);
+    } else if (G.kind === 'board') {
+      const cx = G.aL + (h.c + .5) * G.cwid, cy = G.aT + (h.d + .5) * G.rh, v = G.M[h.d][h.c + 6], tk = G.TK[h.d][h.c + 6];
+      g = `<rect x="${(cx - G.cwid / 2).toFixed(1)}" y="${(cy - G.rh / 2).toFixed(1)}" width="${G.cwid.toFixed(1)}" height="${G.rh.toFixed(1)}" rx="5" fill="none" stroke="var(--ink)" stroke-opacity=".6"/>`;
+      this.showTip(`<b>${v ? hm(v) : 'No focus'}</b><span>${WDL[h.d]}s, ${hh(h.c + 6)} to ${hh(h.c + 7)}</span><span>${tk} ${tk === 1 ? 'task' : 'tasks'} done, over ${G.cnt[h.d]} ${WDL[h.d]}s</span>`, cx, cy, svg);
+    } else if (G.kind === 'target' && h.pt) {
+      const p = h.pt, r = p.r; g = `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.rad + 3).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>`;
+      this.showTip(`<b>${esc(r.name)}</b><span>${hm(r.spent)} spent of ${hm(r.plan)} planned</span><span style="color:${r.spent > r.plan * 1.05 ? 'var(--over)' : 'var(--ink3)'}">${r.spent > r.plan * 1.05 ? '+' + hm(r.spent - r.plan) + ' over plan' : 'within plan'}</span>`, p.x, p.y, svg);
+    }
+    if (L) L.innerHTML = g;
+  }
+  onClick(e) {
+    const b = e.target.closest('[data-a]'); const s = this.s;
+    if (!b) {
+      const svg = e.target.closest('svg[data-art]');
+      if (svg && this.geo && this.geo.kind === 'cols' && !this.geo.fold && s.hov && s.hov.col != null && !this.short) return this.set({ pin: this.geo.n - 1 - s.hov.col });
+      return;
+    }
+    const a = b.dataset.a, v = b.dataset.v;
+    if (a === 'range') this.set({ range: +v, off: 0, pin: null });
+    else if (a === 'ch') this.set({ ch: v, pin: null });
+    else if (a === 'settings') this.set({ settings: !s.settings });
+    else if (a === 'compare') this.set({ compare: !s.compare });
+    else if (a === 'off') this.set({ off: Math.max(0, s.off + +v), pin: null });
+    else if (a === 'rh') this.set({ rh: v });
+    else if (a === 'tm') this.set({ tm: v });
+    else if (a === 'pl') this.set({ pl: v });
+    else if (a === 'emph') this.set({ emph: s.emph === v ? null : v });
+    else if (a === 'unpin') this.set({ pin: null });
+    else if (a === 'pinstep') this.set({ pin: Math.max(0, Math.min(s.range - 1, s.pin + +v)) });
+    else if (a === 'logw') this.set({ logWeek: Math.max(0, s.logWeek + +v) });
+    if (a === 'range' || a === 'off') { const T = totals(slice(this.s.range, this.s.off)); this.live = `${this.s.range} days: ${hm(T.focus)} of focus, ${T.tasks} tasks done`; const sr = this.el.querySelector('.sr'); if (sr) sr.textContent = this.live; }
+  }
+  onKey(e) { if (e.key === 'Escape' && this.s.pin != null) this.set({ pin: null }); if (this.s.pin != null && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) this.set({ pin: Math.max(0, Math.min(this.s.range - 1, this.s.pin + (e.key === 'ArrowLeft' ? 1 : -1))) }); }
+}
+
+/* ── Stage ──────────────────────────────────────────────────────────── */
+const stage = document.getElementById('stage');
+const Q = new URLSearchParams(location.search);
+if (Q.get('w')) {
+  // One window alone (for checking): ?w=540&h=540&ch=plans
+  document.querySelector('.page').style.padding = '12px';
+  document.querySelectorAll('.page > h1, .page > .lede, .page > .bar, .cov').forEach((el) => { el.style.display = 'none'; });
+  const one = new Win(stage, +Q.get('w'), +(Q.get('h') || Q.get('w')), '');
+  if (Q.get('ch')) one.set({ ch: Q.get('ch') });
+  if (Q.get('theme')) document.documentElement.dataset.theme = Q.get('theme');
+  window.WINS = [one];
+} else {
+  const W1 = new Win(stage, 540, 540, 'Free canvas: the window at its real size, 540 × 540');
+  const W2 = new Win(stage, 700, 700, 'My layout: a Station cell on a 2560 px screen, about 700 × 700');
+  const W3 = new Win(stage, 540, 300, 'A short window, 540 × 300: the figures and the main picture only');
+  window.WINS = [W1, W2, W3];
+}
+document.querySelectorAll('[data-theme-btn]').forEach((b) => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.themeBtn; document.querySelectorAll('[data-theme-btn]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+
+/* ── Coverage table ─────────────────────────────────────────────────── */
+const COV = [
+  ['Summary', 'Focus, Tasks done, Check-ins, Sessions, each with its change', 'Overview: the four figures, the change written under each'],
+  ['Summary', 'Focus per day, its average', 'Overview: the totals band over the day columns; Average day in the facts (wide window), every day in the tooltip'],
+  ['Summary', 'Best day, Best hour, Active days, Longest streak', 'Overview: the fact row'],
+  ['Activity', 'Each measure per day, daily average, most in a day, active days', 'Overview: columns (focus) with task dots, the tooltip gives tasks, sessions and habits per day; Most in a day and Average day facts (wide)'],
+  ['Activity', 'Your best days, focus at a time (session lengths)', 'Overview: the tallest totals, open any day; Rhythm, Spread: Sessions, by how long they ran'],
+  ['Year', 'The year heat map, active days, total, best month, each month', 'Rhythm, Year: a dot a day, Focus each month, active days and total'],
+  ['Hours', 'Weekday × hour grid, best weekday and hour, tasks by weekday and by hour', 'Rhythm, Week: the board of lights (best day and hour ringed), tasks done each hour along the top, focus a day per weekday at the right, tasks per cell in the tooltip'],
+  ['Planned vs spent', 'Spent per hour planned, Planned, Spent, Over plan', 'Plans: the four figures (Per planned hour)'],
+  ['Planned vs spent', 'Each task, each day, where the time went, focus on a task', 'Plans, Tasks: planned ring to spent dot per task, the bar of on a task, not on a task and breaks; Plans, Days: planned outline and worked fill per day'],
+  ['Time by tag', 'Top tag, share, tagged time, tags, list, each day by tag', 'Time, River: the four figures, tags flowing into their tasks with times, Each day by tag'],
+  ['Time per task', 'Tasks × days log, worked against planned, done', 'Time, Log, week by week'],
+  ['Insights', 'Now and the period before', 'Every figure carries its change; Compare (in settings) draws the period before as outlines behind the day columns'],
+  ['Insights', 'Focus on days with and without a finished task; where activity came from; focus by weekday', 'Rhythm, Spread: the sentence; Overview: the four sources as figures; Rhythm, Week: focus a day per weekday'],
+  ['Day to day', 'Typical focus, typical tasks, days without focus, both histograms', 'Rhythm: Typical day (with typical tasks) and No focus cards; Spread: Days by how much you focused, Days by tasks finished, Sessions by length'],
+  ['Habits', 'Longest streak, check-ins, habits ticked, each habit by day, streaks', 'Habits: beads per day, streaks fused into bars, current and best streak per habit, by weekday'],
+  ['Settings', 'Hide charts, Show all, Clear focus history', 'Settings sheet (the gear), plus Compare'],
+];
+document.getElementById('cov').innerHTML = `<thead><tr><th>Old page</th><th>What it showed</th><th>Where it is now</th></tr></thead><tbody>${COV.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* ── Layout audit (for the build check) ─────────────────────────────── */
+window.audit = function () {
+  const out = [];
+  WINS.forEach((w, wi) => {
+    const box = w.el.getBoundingClientRect();
+    const texts = [...w.el.querySelectorAll('span,b,button,text,p,h3,.v,.l')].filter((el) => el.children.length === 0 || el.tagName === 'text');
+    texts.forEach((el) => {
+      const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+      if (r.right > box.right + .5 || r.bottom > box.bottom + .5 || r.left < box.left - .5) out.push(`W${wi + 1} ${w.s.ch}: outside window: "${(el.textContent || '').slice(0, 40)}"`);
+      if (el.tagName !== 'text' && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis') out.push(`W${wi + 1} ${w.s.ch}: clipped: "${(el.textContent || '').slice(0, 40)}"`);
+    });
+    const body = w.el.querySelector('.w-body').getBoundingClientRect();
+    w.el.querySelectorAll('.w-body *').forEach((el) => { if (el.closest('.tip,.sheet,.card')) return; const r = el.getBoundingClientRect(); if (r.width && r.height && (r.bottom > body.bottom + 1 || r.right > body.right + 15)) out.push(`W${wi + 1} ${w.s.ch}: past the body: "${(el.textContent || '').trim().slice(0, 30)}"`); });
+    w.el.querySelectorAll('.scard .l span:last-child,.scard .c,.scard .v').forEach((el) => { if (el.scrollWidth > el.clientWidth + 1) out.push(`W${wi + 1} ${w.s.ch}: card text cut: "${el.textContent.slice(0, 40)}"`); });
+    const svgTexts = [...w.el.querySelectorAll('svg text')].map((t) => ({ t, r: t.getBoundingClientRect() })).filter((o) => o.r.width);
+    for (let i = 0; i < svgTexts.length; i++) for (let j = i + 1; j < svgTexts.length; j++) { const a = svgTexts[i].r, b = svgTexts[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`W${wi + 1} ${w.s.ch}: overlap: "${svgTexts[i].t.textContent.slice(0, 24)}" × "${svgTexts[j].t.textContent.slice(0, 24)}"`); }
+  });
+  return out;
+};
+</script>
+</body>
+</html>

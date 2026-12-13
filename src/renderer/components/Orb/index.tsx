@@ -1,21 +1,17 @@
 /**
- * Orb — viewport-fixed AI assistant orb (PR9, LifeOS UI refresh).
+ * Orb — the viewport-fixed AI assistant (Decision 82).
  *
- * Visual: SVG ball with a radial gradient (white -> acid -> deep green ->
- * near-black), a single drop-shadow glow on the host button, an internal
- * swirl band that rotates independently of the bob, and a small specular
- * highlight at the top-left. Listening overlays three pulse rings with
- * staggered animation-delay (the "sonar" effect). Thinking shifts the
- * glow toward purple.
+ * Visual: the round bubble (OrbBall.tsx), softly shaded in the theme's accent,
+ * with no glow, halo or shine; its swirl, colour and rings show what it does.
  *
  * Behaviour:
  * - No push-to-talk: questions are typed (they go to Claude Code, Decision 41).
- * - Click toggles a chat panel anchored above the orb.
- * - Orb is draggable. Position is persisted to localStorage.
- * - In the Station (Decision 55) it rests in the top bar, small, at its dock
- *   (`[data-orb-dock]`), so it never covers a window. Free keeps its own place.
- * - Quick-action buttons trigger pre-recorded voice flows with live camera
- *   movement and krnl command execution.
+ * - Click toggles a quiet chat card over the bubble. Tutorials are a list behind one book button.
+ * - Without Claude Code it says so in one line and walks the setup (install,
+ *   sign in) in the Terminal, checking by itself; the app never handles a
+ *   password or token.
+ * - Home is beside the canvas zoom controls, the same spot in Free and every
+ *   Station layout; only a drag by the user moves it (orbPosition.ts).
  */
 
 import { useLaunchStore } from '../../launch/launchStore';
@@ -33,6 +29,8 @@ export function pickGreeting<T extends { clip: string }>(pool: readonly T[], awa
   return from[Math.min(from.length - 1, Math.floor(r * from.length))]!;
 }
 import { LineGlyph } from '../ui/LineGlyph';
+import { SettingsIcon } from '../ui/SettingsIcons';
+import './assistant.css';
 import {
   useState,
   useEffect,
@@ -61,108 +59,54 @@ function autoFirstRunAllowed(): boolean {
 }
 import { voicePlayer } from '../Assistant/VoicePlayer';
 import { ScriptRunner } from '../Assistant/ScriptRunner';
-import { FLOWS, sessionFromCommanderFlow } from '../Assistant/flows';
+import { FLOWS } from '../Assistant/flows';
 import { CLICK_CLIPS } from '../Assistant/clipMap';
 import { ORB_LINES } from '../Assistant/orbLines';
-import { Commander } from '../Assistant/Commander';
 import type { Flow, BoardSnapshot } from '../Assistant/types';
 import { CloseButton } from '../ui/CloseButton';
-import { launchClaudeInTerminal } from '../../store/claudeLaunch';
+import { launchClaudeInTerminal, showTerminal, typeInTerminal } from '../../store/claudeLaunch';
+import { OrbBall, OrbDot, type OrbLook } from './OrbBall';
+import { TourIcon } from './tourIcons';
 import { toursIn } from '../Tour/tours';
 import { useEasyMode } from '../../store/uiMode';
 import { useTourAnchor } from '../Tour/tourAnchor';
 
-/** Voice flows not offered in the chat for now. */
-const HIDDEN_FLOW_IDS = new Set(['focus-session']);
 import { activeTour, startTour } from '../Tour/TourHost';
 import { askClaude, claudeStatus, type ClaudeStatus } from '../../store/askClaude';
 import { launchDialogOpen } from '../../launch/launchStore';
 import { emit } from '../../store/eventLog';
 import { Z } from '../ui/layers';
+import {
+  ORB_SIZE, PANEL_GAP,
+  clampPos, isRealSize, loadPlace, savePlace, placeToPos, posToPlace, panelLayout,
+  type OrbPos, type OrbPlace, type WinSize,
+} from './orbPosition';
 
 type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'running';
 /** An answer may carry the krnl commands Claude ran (tools) and be an error. */
 interface ChatMsg { role: 'user' | 'ai'; text: string; tools?: string[]; error?: boolean }
-
-const MOCK_REPLIES: readonly string[] = [
-  "noted — i'll surface that when the next pomo wraps.",
-  "focus on the cyan-edged chain first; cleanest tracer through.",
-  "want me to schedule a 25-min block at 14:00?",
-  "three habits remain undone today. start with the morning pages.",
-  "this assistant is a stub — the brain bridge lands later.",
-  "the spine looks light today; one or two anchors is plenty.",
-];
-
-function mockReply(): string {
-  const i = Math.floor(Math.random() * MOCK_REPLIES.length);
-  return MOCK_REPLIES[i] ?? MOCK_REPLIES[0]!;
-}
 
 // Module-scoped one-shot guard for the startup greeting. Survives StrictMode
 // double-mount in dev without blocking the greeting in production. Resets on
 // full page reload (which is the same as a fresh app open in Electron).
 const greetedRef = { current: false };
 
-// ── Orb position helpers ──────────────────────────────────────────────────────
-const ORB_SIZE = 64;
-const ORB_MARGIN = 12;
-// v3: bump invalidates the old saved orb position so users get the new
-// bottom-left default that clears the RF Controls column. Old keys cleaned
-// up below.
-const STORAGE_KEY = 'krnl0-orb-pos-v4';
-const LEGACY_STORAGE_KEYS = ['krnl0-orb-pos', 'krnl0-orb-pos-v2', 'krnl0-orb-pos-v3'];
-
-interface OrbPos { x: number; y: number }
-
-// Bottom-left, well clear of the RF Controls column. The +/-/fit buttons
-// stack vertically at the left edge and the previous 72 px x-offset still
-// dropped the orb on top of them in some viewports. 120 px gives the
-// controls a wide, unambiguous clickable lane while keeping the orb in the
-// bottom-left corner area.
-function defaultPos(): OrbPos {
-  return { x: 120, y: window.innerHeight - ORB_SIZE - 24 };
-}
-
-// The top bar (44px) is the window's drag strip: an orb parked there can't
-// be clicked or dragged, so it never goes above it.
-const TOP_CLEAR = 44 + ORB_MARGIN;
-// Chat panel and caption size, to open them toward the free side.
-const PANEL_W = 340;
-const PANEL_H = 480;
+// ── Orb position ─────────────────────────────────────────────────────────────
+// Home, the user's own spot and the panel's shape live in orbPosition.ts.
 const CAPTION_W = 280;
 
-function clampPos(pos: OrbPos): OrbPos {
-  return {
-    x: Math.max(ORB_MARGIN, Math.min(window.innerWidth - ORB_SIZE - ORB_MARGIN, pos.x)),
-    y: Math.max(TOP_CLEAR, Math.min(window.innerHeight - ORB_SIZE - ORB_MARGIN, pos.y)),
-  };
+function windowSize(): WinSize {
+  return { w: window.innerWidth, h: window.innerHeight };
 }
-
-function loadPos(): OrbPos {
-  try {
-    // One-shot cleanup: drop pre-v3 keys so they can't keep resurrecting
-    // a stale position on future loads.
-    for (const k of LEGACY_STORAGE_KEYS) {
-      if (localStorage.getItem(k) !== null) localStorage.removeItem(k);
-    }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (
-        typeof parsed === 'object' && parsed !== null &&
-        'x' in parsed && 'y' in parsed &&
-        typeof (parsed as { x: unknown }).x === 'number' &&
-        typeof (parsed as { y: unknown }).y === 'number'
-      ) {
-        return clampPos({ x: (parsed as OrbPos).x, y: (parsed as OrbPos).y });
-      }
-    }
-  } catch { /* fall through */ }
-  return defaultPos();
+/** The status bar's top edge, so home never sits on it. */
+function statusTop(): number | undefined {
+  const el = document.querySelector<HTMLElement>('[data-testid="statusbar"]');
+  if (!el) return undefined;
+  const r = el.getBoundingClientRect();
+  return r.height > 0 ? r.top : undefined;
 }
-
-function savePos(pos: OrbPos): void {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pos)); } catch { /* ignore */ }
+function storage(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
 }
 
 // ── Board snapshot helper ─────────────────────────────────────────────────────
@@ -249,12 +193,16 @@ export function Orb() {
   const [claudeState, setClaudeState] = useState<ClaudeStatus | null>(null);
   const [caption, setCaption]   = useState<string | null>(null);
   const [activeFlowId, setActiveFlowId] = useState<string | null>(null);
-  const [commanderOpen, setCommanderOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // ── Drag state ────────────────────────────────────────────────────────────
-  const [pos, setPos]           = useState<OrbPos>(loadPos);
-  // During a guided tour the orb itself rides on the tour card (no copy).
+  // ── Where the orb is ──────────────────────────────────────────────────────
+  // Home (null) or the user's own spot; drawn against the live window size.
+  const [place, setPlace] = useState<OrbPlace>(() => { const st = storage(); return st ? loadPlace(st) : null; });
+  const [win, setWin] = useState<WinSize>(windowSize);
+  const [barTop, setBarTop] = useState<number | undefined>(undefined);
+  // While a drag runs, the orb follows the pointer; on release it becomes a place.
+  const [dragPos, setDragPos] = useState<OrbPos | null>(null);
+  // During a guided tour the orb stays home and speaks (tourAnchor.ts).
   const tourAt = useTourAnchor((s) => s.at);
   const tourActive = useTourAnchor((s) => s.active);
   const guideSpeaking = useTourAnchor((s) => s.speaking);
@@ -265,31 +213,30 @@ export function Orb() {
     const t = window.setTimeout(() => setTourGlide(tourAt !== null), 520);
     return () => window.clearTimeout(t);
   }, [tourAt]);
-  const [settleKey, setSettleKey] = useState(0);
-  // Decision 55 — in the Station the orb rests in the top bar's dock, half
-  // size, so it never sits on a window (it covered the Calendar's hours).
-  const inStation = useBoardStore((s) => s.board?.layoutMode === 'station');
-  const [dockAt, setDockAt] = useState<OrbPos | null>(null);
+  // Follow the window's size. A hidden or minimised window reports a tiny
+  // size: ignored, so coming back never finds the orb pushed into a corner.
+  // Nothing here is saved: only a drag saves.
   useLayoutEffect(() => {
-    if (!inStation) { setDockAt(null); return; }
-    const place = (): void => {
-      const el = document.querySelector<HTMLElement>('[data-orb-dock]');
-      if (!el) { setDockAt(null); return; }
-      const r = el.getBoundingClientRect();
-      const next = { x: Math.round(r.left + r.width / 2 - ORB_SIZE / 2), y: Math.round(r.top + r.height / 2 - ORB_SIZE / 2) };
-      setDockAt((p) => (p && p.x === next.x && p.y === next.y ? p : next));
+    const read = (): void => {
+      const next = windowSize();
+      if (!isRealSize(next)) return;
+      setWin((p) => (p.w === next.w && p.h === next.h ? p : next));
+      const t = statusTop();
+      setBarTop((p) => (p === t ? p : t));
     };
-    place();
-    // The dock is the last item of the top bar: it only moves with the window.
-    window.addEventListener('resize', place);
-    const late = window.setTimeout(place, 250);
-    return () => { window.removeEventListener('resize', place); window.clearTimeout(late); };
-  }, [inStation]);
-  const docked = dockAt !== null && !tourAt && !tourActive;
+    read();
+    // The status bar mounts with the board, a moment after the orb.
+    const late = window.setTimeout(read, 400);
+    window.addEventListener('resize', read);
+    return () => { window.removeEventListener('resize', read); window.clearTimeout(late); };
+  }, []);
   const draggingRef    = useRef(false);
   const dragMovedRef   = useRef(false);
   const dragOffsetRef  = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const dragStartRef   = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const homeAt = placeToPos(place, win, barTop);
+  const pos = dragPos ?? homeAt;
+
 
   // ── First run ─────────────────────────────────────────────────────────────
   // A brand-new board starts "Your first day" by itself, once — after the
@@ -395,61 +342,23 @@ export function Orb() {
     }, 1500);
   }, []);
 
-  // Re-anchor on resize.
-  // Previously: only clamped, which left the orb stranded mid-window
-  // whenever the user resized the app — the saved (x, y) was an absolute
-  // pixel position with no awareness of which corner it had been parked
-  // in. Now we capture the distance to the right and bottom edges
-  // BEFORE the resize, decide which side of the window the orb was
-  // anchored to (whichever is closer), and on resize preserve that
-  // edge-distance so the orb stays glued to its corner.
-  const prevWinRef = useRef<{ w: number; h: number }>({
-    w: typeof window !== 'undefined' ? window.innerWidth : 0,
-    h: typeof window !== 'undefined' ? window.innerHeight : 0,
-  });
-  useEffect(() => {
-    const onResize = () => {
-      const prev = prevWinRef.current;
-      const nextW = window.innerWidth;
-      const nextH = window.innerHeight;
-      setPos((p) => {
-        // Distances from each edge in the OLD viewport — these are
-        // what we preserve. Pick the smaller of (left, right) and
-        // (top, bottom) as the anchored side.
-        const distLeft   = p.x;
-        const distRight  = prev.w - (p.x + ORB_SIZE);
-        const distTop    = p.y;
-        const distBottom = prev.h - (p.y + ORB_SIZE);
-        const anchorRight  = distRight  < distLeft;
-        const anchorBottom = distBottom < distTop;
-        const nx = anchorRight  ? nextW - ORB_SIZE - Math.max(ORB_MARGIN, distRight)  : Math.max(ORB_MARGIN, distLeft);
-        const ny = anchorBottom ? nextH - ORB_SIZE - Math.max(ORB_MARGIN, distBottom) : Math.max(ORB_MARGIN, distTop);
-        const next = clampPos({ x: nx, y: ny });
-        savePos(next);
-        return next;
-      });
-      prevWinRef.current = { w: nextW, h: nextH };
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
   // ── Drag handlers ─────────────────────────────────────────────────────────
   const onMouseDown = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
-    // Docked in the top bar (Station): a click, never a drag.
-    if (docked) return;
     draggingRef.current   = true;
     dragMovedRef.current  = false;
     dragStartRef.current  = { x: e.clientX, y: e.clientY };
     dragOffsetRef.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
+    let last: OrbPos = pos;
 
     const onMouseMove = (ev: MouseEvent) => {
       if (!draggingRef.current) return;
       if (Math.abs(ev.clientX - dragStartRef.current.x) + Math.abs(ev.clientY - dragStartRef.current.y) >= 4) {
         dragMovedRef.current = true;
       }
-      setPos(clampPos({ x: ev.clientX - dragOffsetRef.current.dx, y: ev.clientY - dragOffsetRef.current.dy }));
+      if (!dragMovedRef.current) return;
+      last = clampPos({ x: ev.clientX - dragOffsetRef.current.dx, y: ev.clientY - dragOffsetRef.current.dy }, windowSize());
+      setDragPos(last);
     };
 
     const onMouseUp = () => {
@@ -458,14 +367,19 @@ export function Orb() {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       if (dragMovedRef.current) {
-        setPos((p) => { savePos(p); return p; });
-        setSettleKey((k) => k + 1);
+        // The one place the spot is written: the user put it here.
+        const next = posToPlace(last, windowSize(), statusTop());
+        const st = storage();
+        if (st) savePlace(st, next);
+        setPlace(next);
+        setDragPos(null);
       }
     };
 
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
-  }, [pos.x, pos.y, docked]);
+  }, [pos]);
+
 
   // ── Click handler ─────────────────────────────────────────────────────────
   const onOrbClick = useCallback(() => {
@@ -532,8 +446,8 @@ export function Orb() {
   const historyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = historyRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [history.length, thinking]);
+    if (el) el.scrollTop = showMenu ? 0 : el.scrollHeight;
+  }, [history.length, history[history.length - 1]?.text.length, thinking, showMenu]);
 
   // Decision 41 — the answer comes from Claude Code (claude -p), streamed in.
   const sessionRef = useRef<string | undefined>(undefined);
@@ -597,495 +511,332 @@ export function Orb() {
     e.preventDefault();
     const text = input.trim();
     if (text && !thinking) submitMock(text);
+    inputRef.current?.focus();   // a click on Send took it
   };
 
   // ── Visual state ──────────────────────────────────────────────────────────
-  const isPurple  = orbState === 'thinking' || thinking;
-  const isHot     = orbState === 'listening';
+  const isThinking = orbState === 'thinking' || thinking;
   // The tour guide's voice makes the orb speak too.
-  const isSpeaking = orbState === 'speaking' || guideSpeaking;
+  const isSpeaking = orbState === 'speaking' || orbState === 'listening' || guideSpeaking;
   const isRunning = orbState === 'running';
+  const look: OrbLook = isRunning ? 'running' : isThinking ? 'thinking' : isSpeaking ? 'speaking' : open ? 'open' : 'idle';
 
-  /** The accent, darker: the orb's shaded side. */
-  const ORB_DEEP = 'color-mix(in srgb, var(--acid) 60%, #000000)';
+  // Where the orb is drawn: the tour's spot, or its own (home or the user's).
+  const at = tourAt ?? pos;
+  const lay = panelLayout(at, win);
+  const captionAbove = at.y > 120;
+  const captionAlignRight = at.x + CAPTION_W > win.w - 12;
 
-  const glowFilter = isHot
-    ? 'drop-shadow(0 0 28px color-mix(in srgb, var(--acid) 95%, transparent))'
-    : isPurple
-      ? 'drop-shadow(0 0 26px rgba(180,140,240,0.85))'
-      : isSpeaking
-        ? 'drop-shadow(0 0 24px color-mix(in srgb, var(--acid) 70%, transparent))'
-        : isRunning
-          ? 'drop-shadow(0 0 22px rgba(107,78,168,0.75))'
-          : 'drop-shadow(0 0 22px color-mix(in srgb, var(--acid) 45%, transparent))';
-
-  const showRings   = isHot || isSpeaking;
-  const showRunRing = isRunning;
-
-  const orbButtonStyle: CSSProperties = {
-    position: 'relative',
-    width: 64,
-    height: 64,
-    border: 0,
-    padding: 0,
-    background: 'transparent',
-    cursor: draggingRef.current ? 'grabbing' : 'pointer',
-    display: 'block',
-    filter: glowFilter,
-    // Docked in the top bar: half size, still (no bob over the bar).
-    ...(docked ? { transform: 'scale(0.5)' } : {}),
-    pointerEvents: 'auto',
-    animation: (open || activeFlowId || docked) ? 'none' : 'ai-float 6s ease-in-out infinite',
-    transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.25s ease',
-    willChange: 'filter, transform',
+  // ── Setting up Claude Code ────────────────────────────────────────────────
+  // The assistant answers through Claude Code (Decision 41). Someone without it
+  // gets one line and one action; "Set up" walks the official install and the
+  // sign-in one step at a time, in the Terminal, and notices by itself when a
+  // step is done. KRNL0 never asks for or keeps a password or a token: Claude
+  // Code signs in on its own, in the Terminal.
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupNote, setSetupNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!open || !setupOpen) return;
+    let live = true;
+    let busy = false;
+    const id = window.setInterval(() => {
+      if (busy) return; // a check is still running: skip this tick
+      busy = true;
+      void claudeStatus().then((st) => { busy = false; if (live && st !== 'unknown') setClaudeState(st); });
+    }, 4000);
+    return () => { live = false; window.clearInterval(id); };
+  }, [open, setupOpen]);
+  // Closing the panel leaves the tutorials and the setup: it opens on the chat.
+  useEffect(() => {
+    if (open) return;
+    setShowMenu(false);
+    setSetupOpen(false);
+    setSetupNote(null);
+  }, [open]);
+  const installLine = installCommand();
+  const runInstall = (): void => {
+    setSetupNote(null);
+    void typeInTerminal(installLine).then((r) => { if (!r.ok) setSetupNote(`${r.message} Copy the line and paste it into your computer's terminal instead.`); });
+  };
+  const signIn = (): void => {
+    setSetupNote(null);
+    setSetupOpen(true);
+    // Runs `claude`, which signs in by itself; a terminal opened before the
+    // install doesn't have its folder on PATH yet, so the line adds it.
+    void typeInTerminal(signInCommand()).then((r) => { if (!r.ok) setSetupNote(`${r.message} Open a terminal on your computer and run: claude`); });
+  };
+  const copyInstall = (): void => {
+    void navigator.clipboard?.writeText(installLine).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1600); }).catch(() => {});
+  };
+  const openTour = (id: string): void => {
+    setOpen(false);
+    setShowMenu(false);
+    if (id === 'first-day') markFirstDayOffered();
+    startTour(id);
   };
 
-  // Caption panel position — anchored relative to orb.
-  // Where the orb is drawn: the tour's spot, the top-bar dock, or its own place.
-  const at = tourAt ?? (docked ? dockAt! : pos);
-  const captionAboveOrb = at.y > 120;
-  // Open the panel / caption toward the room: right-aligned to the orb near
-  // the right edge, below it near the top (they used to leave the window).
-  const panelAlignRight = at.x + PANEL_W > window.innerWidth - ORB_MARGIN;
-  const panelBelow = at.y < PANEL_H + 80;
-  const captionAlignRight = at.x + CAPTION_W > window.innerWidth - ORB_MARGIN;
-
-  // Commander launch handler — closes popup, runs sessionFromCommanderFlow with params.
-  const onCommanderLaunch = useCallback((params: { label: string; tasks: string; startISO?: string }) => {
-    setCommanderOpen(false);
-    if (!runnerRef.current) return;
-    // ScriptRunner.run accepts an optional params record on the second arg.
-    runnerRef.current.run(
-      sessionFromCommanderFlow,
-      params as unknown as Record<string, string>,
-    );
-  }, []);
+  // ── The panel's parts ─────────────────────────────────────────────────────
+  const tours = toursIn(easyMode ? 'easy' : 'advanced');
+  const canAsk = claudeState === null || claudeState === 'ready' || claudeState === 'unknown';
+  // A tour that opens the panel always finds the chat (the terminal tour points at its header).
+  const menuShown = showMenu && !tourActive;
+  const inSetup = setupOpen && !menuShown && !tourActive;
+  const showStart = !menuShown && !inSetup && (history.length === 0 || tourActive);
+  const ready = input.trim().length > 0 && !thinking && canAsk;
+  const board = useBoardStore.getState().board;
+  const startLine = claudeState === 'not-installed' ? 'I work through Claude Code, which isn\'t on this computer yet.'
+    : claudeState === 'not-signed-in' ? 'Sign in to Claude Code once, and I can answer.'
+      : claudeState === 'no-bridge' ? 'I answer in the KRNL0 desktop app.'
+        : claudeState === 'unknown' ? 'I couldn\'t reach Claude Code just now.'
+          : 'How can I help?';
 
   return (
     <>
-      {commanderOpen && (
-        <Commander
-          onClose={() => setCommanderOpen(false)}
-          onLaunch={onCommanderLaunch}
-        />
-      )}
     <div
-      key={settleKey}
       data-orb-root
+      className="orb-root"
       style={{
         position: 'fixed',
         left: at.x,
         top: at.y,
-        // Above the top bar's drag strip when docked there: clicks reach it.
         WebkitAppRegion: 'no-drag',
-        // Docked, only the small orb (and what it opens) takes clicks: its
-        // full-size box would otherwise hang over the windows under the bar.
-        pointerEvents: docked ? 'none' : undefined,
-        // Above a tour's dimming, at its own place and size.
-        zIndex: tourAt || tourActive ? Z.tour + 1 : Z.widget,
-        fontFamily: 'var(--font-mono)',
+        // Above a tour's dimming (so it can be clicked) but under the tour's card.
+        zIndex: tourAt || tourActive ? Z.tour - 1 : Z.widget,
+        fontFamily: 'var(--font-sans)',
         transform: tourAt ? 'scale(0.6)' : 'none',
         transition: tourGlide
           ? 'left 460ms cubic-bezier(0.22, 1, 0.36, 1), top 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 460ms cubic-bezier(0.22, 1, 0.36, 1)'
           : 'none',
-        animation: settleKey > 0 ? 'orb-drop-settle 0.5s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
       } as CSSProperties}
     >
       {/* Voice caption — shown during flows */}
       {caption !== null && !open && !tourAt && !tourActive && (
         <div
+          className="orb-caption"
+          data-running={isRunning ? 'true' : undefined}
           style={{
-            position: 'absolute',
             ...(captionAlignRight ? { right: 0 } : { left: 0 }),
-            [captionAboveOrb ? 'bottom' : 'top']: 76,
-            width: CAPTION_W,
-            background: 'rgb(14,13,11)', // no blur anywhere (owner, 2026-12-08)
-            border: `1px solid ${isRunning ? 'rgba(107,78,168,0.4)' : 'color-mix(in srgb, var(--acid) 22%, transparent)'}`,
-            borderRadius: 10,
-            padding: '8px 12px',
-            fontFamily: isRunning ? 'var(--font-mono)' : 'var(--font-sans)',
-            fontSize: isRunning ? 11 : 12.5,
-            color: isRunning ? 'var(--acid)' : '#d4cfc0',
-            lineHeight: 1.5,
-            pointerEvents: 'none',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-            animation: 'ai-panel-in 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+            [captionAbove ? 'bottom' : 'top']: ORB_SIZE + 8,
+            width: Math.min(CAPTION_W, win.w - 24),
           }}
         >
-          <span style={{ color: isRunning ? 'var(--acid)' : 'var(--accent-on-dark)', marginRight: 6, opacity: 0.8 }}>
-            <LineGlyph name={isRunning ? 'play' : 'diamond'} size={9} />
-          </span>
           {caption}
         </div>
       )}
 
-      {/* Chat panel */}
+      {/* The assistant: one quiet card over the bubble. */}
       {open && !tourAt && (
         <div
           data-testid="orb-chat-panel"
+          role="dialog"
+          aria-label="Assistant"
+          className="orb-card"
           style={{
-            position: 'absolute',
-            pointerEvents: 'auto',
-            ...(panelAlignRight ? { right: 0 } : { left: 0 }),
-            ...(panelBelow ? { top: 80 } : { bottom: 80 }),
-            width: PANEL_W,
-            maxHeight: PANEL_H,
-            background: 'rgb(14, 13, 11)',
-            border: '1px solid color-mix(in srgb, var(--acid) 22%, transparent)',
-            borderRadius: 14,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: [
-              '0 0 0 1px color-mix(in srgb, var(--acid) 8%, transparent)',
-              '0 20px 60px rgba(0, 0, 0, 0.6)',
-              '0 0 80px color-mix(in srgb, var(--acid) 15%, transparent)',
-            ].join(', '),
-            animation: 'ai-panel-in 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
+            left: lay.left,
+            width: lay.width,
+            ...(lay.up ? { bottom: ORB_SIZE + PANEL_GAP } : { top: ORB_SIZE + PANEL_GAP }),
+            maxHeight: lay.maxH,
+            transformOrigin: `${lay.side === 'right' ? 'left' : 'right'} ${lay.up ? 'bottom' : 'top'}`,
+            ['--orb-card-from' as string]: lay.up ? '6px' : '-6px',
+          } as CSSProperties}
         >
-          {/* Panel header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 14px',
-              borderBottom: '1px solid color-mix(in srgb, var(--acid) 15%, transparent)',
-              fontSize: 11,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: '#8a8270',
-            }}
-          >
-            <span data-testid="orb-chat-title" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span style={{ color: 'var(--accent-on-dark)', marginRight: 8, textShadow: '0 0 8px var(--accent-on-dark)' }}>
-                ◆
-              </span>
-              krnl0 · assistant
+          <div className="orb-head">
+            <span data-testid="orb-chat-title" className="orb-head__mark" aria-label="Assistant">
+              <OrbDot size={16} />
             </span>
-            {history.length > 0 && (
-              <button type="button" data-testid="orb-chat-menu" onClick={() => setShowMenu((v) => !v)} aria-pressed={showMenu} title="Tours and quick actions"
-                style={{ flexShrink: 0, whiteSpace: 'nowrap', marginLeft: 'auto', marginRight: 6, height: 22, padding: '0 8px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--acid) 25%, transparent)', background: showMenu ? 'color-mix(in srgb, var(--acid) 12%, transparent)' : 'transparent', color: '#8a8270', fontFamily: 'inherit', fontSize: 11, cursor: 'pointer' }}>
-                Tours
+            {/* Claude Code in the board terminal, permission prompts off (#206).
+                Not in Easy: Easy has no terminal (D23). */}
+            {!easyMode && (
+              <button
+                type="button"
+                className="orb-icon-btn"
+                data-testid="orb-claude-bypass"
+                aria-label="claude code"
+                title="claude code: open Claude Code in the Terminal, without permission prompts"
+                onClick={() => {
+                  // Show the Terminal first; where it can't be shown, say so here instead.
+                  const shown = showTerminal();
+                  if (!shown.ok) { setSetupNote(shown.message); return; }
+                  setOpen(false);
+                  void launchClaudeInTerminal(true).then((r) => { if (!r.ok) emit('sys.error', `Claude Code: ${r.message}`, { severity: 'warn' }); });
+                }}
+              >
+                <TerminalIcon />
               </button>
             )}
-            {history.length > 0 && (
-              <button type="button" data-testid="orb-chat-new" onClick={newChat} title="Start a new conversation"
-                style={{ flexShrink: 0, whiteSpace: 'nowrap', marginRight: 8, height: 22, padding: '0 8px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--acid) 25%, transparent)', background: 'transparent', color: '#8a8270', fontFamily: 'inherit', fontSize: 11, cursor: 'pointer' }}>
-                New chat
+            <button type="button" className="orb-icon-btn" data-testid="orb-chat-menu" aria-expanded={menuShown}
+              aria-label={menuShown ? 'Back to the chat' : 'Tutorials'} title={menuShown ? 'Back to the chat' : 'Tutorials'}
+              onClick={() => setShowMenu((v) => !v)}>
+              <BookIcon />
+            </button>
+            {history.length > 0 && !menuShown && (
+              <button type="button" className="orb-icon-btn" data-testid="orb-chat-new" aria-label="New chat" title="New chat" onClick={() => { newChat(); setSetupOpen(false); }}>
+                <SettingsIcon name="plus" size={14} />
               </button>
             )}
-            <CloseButton tone="dark" testId="orb-chat-close" label="Close assistant" onClick={() => setOpen(false)} />
+            <CloseButton testId="orb-chat-close" label="Close assistant" onClick={() => setOpen(false)} />
           </div>
 
-          {/* History — scrollable */}
-          <div
-            ref={historyRef}
-            data-testid="orb-chat-history"
-            style={{
-              flex: 1, overflowY: 'auto', padding: 14,
-              display: 'flex', flexDirection: 'column', gap: 10,
-              fontSize: 12.5, color: '#d4cfc0', minHeight: 80, maxHeight: 340,
-              lineHeight: 1.5,
-            }}
-          >
-            {/* Claude isn't ready: say so before anything is asked, with the way out. */}
-            {(claudeState === 'not-installed' || claudeState === 'not-signed-in') && (
-              <div data-testid="orb-claude-status" style={{ border: '1px solid rgba(238,132,102,0.45)', background: 'rgba(238,132,102,0.08)', borderRadius: 8, padding: '8px 10px', color: '#e8d9c6', fontSize: 12, lineHeight: 1.5 }}>
-                {claudeState === 'not-installed'
-                  ? <>Claude Code isn't installed, so I can't answer questions yet. Install it from <b>claude.com/claude-code</b>, then open me again.</>
-                  : <>Claude Code isn't signed in, so I can't answer questions yet. Sign in once in the Terminal.</>}
-                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                  {claudeState === 'not-signed-in' && (
-                    <button type="button" data-testid="orb-claude-signin" onClick={() => { setOpen(false); void launchClaudeInTerminal(false); }}
-                      style={{ height: 24, padding: '0 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--acid) 45%, transparent)', background: 'color-mix(in srgb, var(--acid) 12%, transparent)', color: '#d4cfc0', fontFamily: 'inherit', fontSize: 11.5, cursor: 'pointer' }}>
-                      Sign in
-                    </button>
-                  )}
-                  <button type="button" data-testid="orb-claude-recheck" onClick={() => { setClaudeState(null); void claudeStatus().then(setClaudeState); }}
-                    style={{ height: 24, padding: '0 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--acid) 25%, transparent)', background: 'transparent', color: '#8a8270', fontFamily: 'inherit', fontSize: 11.5, cursor: 'pointer' }}>
-                    Check again
+          <div ref={historyRef} data-testid="orb-chat-history" className="orb-body" data-view={menuShown ? 'tours' : inSetup ? 'setup' : showStart ? 'start' : 'chat'}>
+            {/* Tutorials: only when asked for. One line each. */}
+            {menuShown && (
+              <div data-testid="orb-tours" className="orb-list" role="list">
+                {tours.map((t) => (
+                  <button key={t.id} type="button" role="listitem" className="orb-row" data-testid={`orb-tour-${t.id}`} title={t.summary} onClick={() => openTour(t.id)}>
+                    <TourIcon id={t.id} size={14} />
+                    <span className="orb-row__name">{tourTitleOn(t.title, board).split(' — ')[0]}</span>
                   </button>
-                </div>
+                ))}
               </div>
             )}
-            {/* The menu shows before the chat starts; during a chat "Tours" brings it back. */}
-            {!thinking && (history.length === 0 || showMenu) && (
-              <div style={{ color: '#8a8270' }}>
-                <div style={{ marginBottom: 8 }}>how can i help?</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {/* Commander — opens the glass popup for custom sessions */}
-                  <button
-                    type="button"
-                    onClick={() => { setOpen(false); setCommanderOpen(true); }}
-                    style={{
-                      textAlign: 'left',
-                      background: 'linear-gradient(90deg, color-mix(in srgb, var(--acid) 18%, transparent) 0%, color-mix(in srgb, var(--acid) 6%, transparent) 60%, color-mix(in srgb, var(--acid) 10%, transparent) 100%)',
-                      border: '1px solid color-mix(in srgb, var(--acid) 40%, transparent)',
-                      color: 'var(--accent-on-dark)',
-                      padding: '6px 8px',
-                      borderRadius: 4,
-                      fontFamily: 'inherit',
-                      fontSize: 11.5,
-                      cursor: 'pointer',
-                      textShadow: '0 0 6px color-mix(in srgb, var(--acid) 35%, transparent)',
-                      letterSpacing: '0.02em',
-                      marginBottom: 4,
-                    }}
-                  >
-                    <><LineGlyph name="chevron" size={10} /> commander · plan a session</>
-                  </button>
-                  {/* Claude Code in the board terminal, permission prompts off (#206).
-                      Not in Easy: Easy has no terminal (D23). */}
-                  {!easyMode && <button
-                    type="button"
-                    data-testid="orb-claude-bypass"
-                    title="Opens the terminal and starts Claude Code with permission prompts off (claude --dangerously-skip-permissions)"
-                    onClick={() => {
-                      setOpen(false);
-                      void launchClaudeInTerminal(true).then((r) => { if (!r.ok) emit('sys.error', `Claude Code: ${r.message}`, { severity: 'warn' }); });
-                    }}
-                    style={{
-                      textAlign: 'left',
-                      background: 'linear-gradient(90deg, rgba(217,119,87,0.24) 0%, rgba(217,119,87,0.08) 60%, rgba(217,119,87,0.14) 100%)',
-                      border: '1px solid rgba(217, 119, 87, 0.65)',
-                      color: '#e8916f',
-                      padding: '6px 8px',
-                      borderRadius: 4,
-                      fontFamily: 'inherit',
-                      fontSize: 11.5,
-                      cursor: 'pointer',
-                      letterSpacing: '0.02em',
-                      marginBottom: 4,
-                      // Claude orange glow — static (no animation, frame budget #197).
-                      textShadow: '0 0 6px rgba(217,119,87,0.55)',
-                      boxShadow: '0 0 10px rgba(217,119,87,0.35), inset 0 0 8px rgba(217,119,87,0.12)',
-                    }}
-                  >
-                    <><LineGlyph name="chevron" size={10} /> claude code</>
-                  </button>}
-                  {/* Voice flows are hidden until proper voice tutorials exist — the
-                      text Tutorials below replace them (maintainer, 2026-11-05). */}
-                  {FLOWS.filter((f) => !HIDDEN_FLOW_IDS.has(f.id)).map((flow) => (
-                    <button
-                      key={flow.id}
-                      type="button"
-                      onClick={() => launchFlow(flow)}
-                      style={{
-                        textAlign: 'left',
-                        background: 'color-mix(in srgb, var(--acid) 6%, transparent)',
-                        border: '1px solid color-mix(in srgb, var(--acid) 15%, transparent)',
-                        color: '#d4cfc0',
-                        padding: '5px 8px',
-                        borderRadius: 4,
-                        fontFamily: 'inherit',
-                        fontSize: 11.5,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {`› ${flow.label}`}
-                    </button>
-                  ))}
-                  {/* Guided tours — one short text tutorial per part of the app. */}
-                  <div style={{ marginTop: 8, fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#8a8270' }}>Tutorials</div>
-                  {/* engagement.md F12 — the whole loop, first. */}
-                  <button
-                    type="button"
-                    data-testid="orb-tour-first-day"
-                    onClick={() => { setOpen(false); startTour('first-day'); }}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', width: '100%', boxSizing: 'border-box',
-                      background: 'color-mix(in srgb, var(--acid) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--acid) 40%, transparent)', color: '#d4cfc0',
-                      padding: '8px 10px', borderRadius: 8, fontFamily: 'inherit', cursor: 'pointer',
-                    }}
-                  >
-                    <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-on-dark)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="#0e1012"><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700 }}>Start here · Your first day</span>
-                      <span style={{ fontSize: 11, color: '#8a8270' }}>plan one real thing and do it · 4 min</span>
-                    </span>
-                  </button>
-                  <div data-testid="orb-tours" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4 }}>
-                    {toursIn(easyMode ? 'easy' : 'advanced').filter((t) => t.id !== 'first-day').map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        data-testid={`orb-tour-${t.id}`}
-                        title={t.summary}
-                        onClick={() => { setOpen(false); startTour(t.id); }}
-                        style={{
-                          textAlign: 'left', background: 'transparent', border: '1px solid color-mix(in srgb, var(--acid) 15%, transparent)', color: '#d4cfc0',
-                          padding: '5px 8px', borderRadius: 4, fontFamily: 'inherit', fontSize: 11, cursor: 'pointer',
-                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {tourTitleOn(t.title, useBoardStore.getState().board).split(' — ')[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+
+            {/* Setting up Claude Code, one step at a time. */}
+            {inSetup && (
+              <div className="orb-setup" data-testid="orb-setup">
+                {claudeState === 'ready' ? (
+                  <>
+                    <p className="orb-setup__lead">Claude Code is ready.</p>
+                    <button type="button" className="orb-btn" data-testid="orb-setup-done" onClick={() => { setSetupOpen(false); window.setTimeout(() => inputRef.current?.focus(), 0); }}>Start asking</button>
+                  </>
+                ) : claudeState === 'not-signed-in' ? (
+                  <>
+                    <p className="orb-setup__lead">Now sign in.</p>
+                    <p className="orb-setup__text">Claude Code opens in the Terminal and asks for your Claude account there.</p>
+                    <button type="button" className="orb-btn" data-testid="orb-setup-signin" onClick={signIn}>Sign in</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="orb-setup__lead">Install Claude Code.</p>
+                    <p className="orb-setup__text">This runs Anthropic's installer in the Terminal:</p>
+                    <code className="orb-setup__cmd" data-testid="orb-setup-command">{installLine}</code>
+                    <div className="orb-setup__row">
+                      <button type="button" className="orb-btn" data-testid="orb-setup-install" onClick={runInstall}>Install</button>
+                      <button type="button" className="orb-btn orb-btn--plain" data-testid="orb-setup-copy" onClick={copyInstall}>{copied ? 'Copied' : 'Copy'}</button>
+                    </div>
+                  </>
+                )}
+                {setupNote && <p className="orb-setup__text">{setupNote}</p>}
+                {claudeState !== 'ready' && <p className="orb-setup__wait"><span className="orb-dots" aria-hidden><span /><span /><span /></span>Waiting for it to finish</p>}
               </div>
             )}
-            {history.map((m, i) => (m.role === 'ai' && !m.text && !m.tools?.length ? null : (
-              <div key={i} data-testid={m.role === 'ai' ? 'orb-chat-answer' : 'orb-chat-question'} style={{ color: m.role === 'user' ? '#8a8270' : m.error ? '#ee8466' : '#d4cfc0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                <span style={{ color: m.role === 'user' ? '#8a8270' : m.error ? '#ee8466' : 'var(--accent-on-dark)', marginRight: 4 }}>
-                  {m.role === 'user' ? '›' : '◆'}
-                </span>
-                {m.text.replace(/\*\*(.+?)\*\*/g, '$1')}
-                {/* What it did on the board (the krnl commands it ran), quietly. */}
-                {m.tools && m.tools.length > 0 && (
-                  <div data-testid="orb-chat-tools" style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 11, color: '#8a8270', fontFamily: 'var(--font-mono)' }}>
-                    {m.tools.map((t, j) => <span key={j} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>· {t}</span>)}
-                  </div>
+
+            {/* The start: one calm line, and one action when something is missing. */}
+            {showStart && (
+              <div className="orb-start" data-testid={claudeState !== null && claudeState !== 'ready' ? 'orb-claude-status' : undefined}>
+                <p className="orb-start__line">{startLine}</p>
+                {claudeState === 'not-installed' && (
+                  <button type="button" className="orb-btn" data-testid="orb-claude-setup" onClick={() => { setSetupNote(null); setSetupOpen(true); }}>Set up Claude Code</button>
+                )}
+                {claudeState === 'not-signed-in' && (
+                  <button type="button" className="orb-btn" data-testid="orb-claude-signin" onClick={signIn}>Sign in</button>
+                )}
+                {claudeState === 'unknown' && (
+                  <button type="button" className="orb-btn" data-testid="orb-claude-recheck" onClick={() => { setClaudeState(null); void claudeStatus().then(setClaudeState); }}>Check again</button>
                 )}
               </div>
+            )}
+
+            {/* A one-line note (the Terminal can't be shown here, …). */}
+            {setupNote && !menuShown && !inSetup && <p className="orb-start__line" data-testid="orb-note">{setupNote}</p>}
+
+            {/* The conversation. */}
+            {!menuShown && !showStart && !inSetup && history.map((m, i) => (m.role === 'ai' && !m.text && !m.tools?.length ? null : (
+              m.role === 'user'
+                ? <div key={i} data-testid="orb-chat-question" className="orb-q">{m.text}</div>
+                : (
+                  <div key={i} data-testid="orb-chat-answer" className="orb-a" data-error={m.error ? 'true' : undefined}>
+                    {m.text.replace(/\*\*(.+?)\*\*/g, '$1')}
+                    {/* What it did on the board (the krnl commands it ran), quietly. */}
+                    {m.tools && m.tools.length > 0 && (
+                      <div data-testid="orb-chat-tools" className="orb-ran">
+                        {m.tools.map((t, j) => <span key={j}>{t}</span>)}
+                      </div>
+                    )}
+                  </div>
+                )
             )))}
-            {thinking && !(history.length && history[history.length - 1]!.role === 'ai' && history[history.length - 1]!.text) && (
-              <div data-testid="orb-chat-thinking">
-                <span style={{ color: 'var(--accent-on-dark)', marginRight: 6 }}>◆</span>
-                <span style={{ display: 'inline-flex', gap: 3, marginLeft: 4 }}>
-                  {[0, 1, 2].map((j) => (
-                    <span
-                      key={j}
-                      style={{
-                        width: 5, height: 5, borderRadius: '50%',
-                        display: 'inline-block',
-                        background: 'var(--accent-on-dark)', boxShadow: '0 0 6px var(--accent-on-dark)',
-                        animation: 'ai-dot 1.2s ease-in-out infinite',
-                        animationDelay: `${j * 0.15}s`,
-                      }}
-                    />
-                  ))}
-                </span>
+            {!menuShown && !showStart && !inSetup && thinking && !(history.length && history[history.length - 1]!.role === 'ai' && history[history.length - 1]!.text) && (
+              <div data-testid="orb-chat-thinking" className="orb-dots" aria-label="Thinking">
+                <span /><span /><span />
               </div>
             )}
           </div>
 
-          {/* Input form */}
-          <form
-            onSubmit={onSubmit}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 6,
-              padding: '10px 12px',
-              borderTop: '1px solid color-mix(in srgb, var(--acid) 15%, transparent)',
-              background: 'rgba(0, 0, 0, 0.2)',
-            }}
-          >
-            <span style={{ color: 'var(--accent-on-dark)', fontWeight: 700 }}><LineGlyph name="chevron" /></span>
+          {/* The one input. */}
+          <form onSubmit={onSubmit} className="orb-ask">
             <input
               ref={inputRef}
               data-testid="orb-chat-input"
+              aria-label="Ask the assistant"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={thinking ? 'thinking…' : 'ask anything'}
-              disabled={thinking}
+              placeholder={thinking ? 'Thinking…' : canAsk ? 'Ask anything' : 'Not set up yet'}
+              disabled={!canAsk}
               autoComplete="off"
               spellCheck={false}
-              style={{
-                flex: 1, background: 'transparent', border: 0, outline: 0,
-                color: '#d4cfc0', fontFamily: 'inherit', fontSize: 12.5, padding: '4px 0',
-              }}
             />
-            {thinking && (
-              <button type="button" data-testid="orb-chat-stop" onClick={stopAsking}
-                style={{ height: 24, padding: '0 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, var(--acid) 35%, transparent)', background: 'transparent', color: '#d4cfc0', fontFamily: 'inherit', fontSize: 11.5, cursor: 'pointer' }}>
-                Stop
+            {thinking ? (
+              <button type="button" className="orb-send" data-testid="orb-chat-stop" aria-label="Stop" title="Stop" onClick={stopAsking}>
+                <span className="orb-stop" aria-hidden />
+              </button>
+            ) : (
+              <button type="submit" className="orb-send" aria-label="Send" title="Send" data-ready={ready ? 'true' : undefined} disabled={!ready}>
+                <LineGlyph name="arrowUp" size={14} />
               </button>
             )}
           </form>
         </div>
       )}
 
-      {/* Orb button */}
+      {/* Orb button: the bubble */}
       <button
         type="button"
         data-testid="orb-button"
+        className="orb-button"
+        data-dragging={dragPos ? 'true' : undefined}
+        data-float={!open && !activeFlowId && !dragPos ? 'true' : undefined}
         aria-label={`AI assistant — ${orbState}. Click to ${open ? 'close' : 'open'} chat.`}
         aria-live="polite"
         onMouseDown={onMouseDown}
         onClick={onOrbClick}
-        style={orbButtonStyle}
+        style={{ width: ORB_SIZE, height: ORB_SIZE }}
       >
-        {/* canvas-smoothness F8: the swirl turns as its own HTML layer between the
-            ball and its highlight. A turning <g> inside the SVG repainted the
-            Orb (and re-layered the whole page) on every frame. */}
-        <span style={{ position: 'relative', display: 'block', width: 64, height: 64 }}>
-        <svg viewBox="0 0 80 80" width="64" height="64" style={{ display: 'block' }}>
-          <defs>
-            {/* #316 — the whole orb follows the accent (only its middle did, so a
-                pink accent drew a pink-and-green orb). Running keeps its violet. */}
-            <radialGradient id="orbGrad" cx="35%" cy="35%" r="70%">
-              <stop offset="0%"   style={{ stopColor: isRunning ? '#ece6ff' : 'color-mix(in srgb, var(--acid) 30%, #ffffff)' }} stopOpacity="1" />
-              <stop offset="35%"  style={{ stopColor: isRunning ? '#b4a0ff' : 'var(--acid)' }} stopOpacity="0.95" />
-              <stop offset="70%"  style={{ stopColor: isRunning ? '#6b4ea8' : ORB_DEEP }} stopOpacity="0.9" />
-              <stop offset="100%" style={{ stopColor: isRunning ? '#1a1030' : 'color-mix(in srgb, var(--acid) 16%, #000000)' }} stopOpacity="1" />
-            </radialGradient>
-            <radialGradient id="orbHi" cx="32%" cy="28%" r="22%">
-              <stop offset="0%"   stopColor="#ffffff" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-            </radialGradient>
-            <filter id="orbBlur" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="0.4" />
-            </filter>
-          </defs>
-          <circle cx="40" cy="40" r="38" fill="url(#orbGrad)" opacity="0.18" />
-          <circle cx="40" cy="40" r="32" fill="url(#orbGrad)" opacity="0.35" />
-          <circle cx="40" cy="40" r="26" fill="url(#orbGrad)" filter="url(#orbBlur)" />
-        </svg>
-        <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'block', willChange: 'transform', animation: isPurple
-                ? 'ai-swirl 1.8s linear infinite'
-                : isSpeaking
-                  ? 'ai-swirl 3s linear infinite'
-                  : isRunning
-                    ? 'ai-swirl 2.5s linear infinite'
-                    : 'ai-swirl 8s linear infinite' }}>
-          <svg viewBox="0 0 80 80" width="64" height="64" style={{ display: 'block' }}>
-            <ellipse cx="40" cy="36" rx="22" ry="7"
-              style={{ fill: isRunning ? '#b4a0ff' : 'var(--acid)' }} opacity="0.35" />
-            <ellipse cx="40" cy="44" rx="18" ry="5"
-              style={{ fill: isRunning ? '#6b4ea8' : ORB_DEEP }} opacity="0.4" />
-          </svg>
-        </span>
-        <svg viewBox="0 0 80 80" width="64" height="64" aria-hidden style={{ position: 'absolute', inset: 0, display: 'block' }}>
-          <ellipse cx="32" cy="30" rx="9" ry="6" fill="url(#orbHi)" />
-          <circle cx="29" cy="27" r="2" fill="#ffffff" opacity="0.9" />
-        </svg>
-        </span>
-
-        {/* Pulse rings — listening + speaking */}
-        {showRings && (
-          <>
-            {[0, 0.5, 1].map((delay, idx) => (
-              <span
-                key={idx}
-                style={{
-                  position: 'absolute', inset: 8, borderRadius: '50%',
-                  border: '1.5px solid color-mix(in srgb, var(--acid) 50%, transparent)',
-                  pointerEvents: 'none',
-                  animation: 'ai-ring 1.6s ease-out infinite',
-                  animationDelay: `${delay}s`,
-                }}
-              />
-            ))}
-          </>
-        )}
-
-        {/* Running ring — plum during command execution */}
-        {showRunRing && (
-          <span
-            style={{
-              position: 'absolute', inset: 4, borderRadius: '50%',
-              border: '1.5px solid rgba(180, 140, 240, 0.55)',
-              pointerEvents: 'none',
-              animation: 'ai-ring 2.2s ease-out infinite',
-            }}
-          />
-        )}
+        <OrbBall look={look} size={ORB_SIZE - 4} />
       </button>
     </div>
     </>
+  );
+}
+
+const IS_WINDOWS = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+
+/** Anthropic's official Claude Code installer for this computer (code.claude.com/docs/en/setup). */
+function installCommand(): string {
+  return IS_WINDOWS ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash';
+}
+
+/** Start Claude Code so it signs in, finding a fresh install in ~/.local/bin too. */
+function signInCommand(): string {
+  return IS_WINDOWS ? '$env:Path = "$env:USERPROFILE\\.local\\bin;$env:Path"; claude' : 'PATH="$HOME/.local/bin:$PATH" claude';
+}
+
+/** Tutorials: an open book, in the app's line style. */
+function BookIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 6.5C10 5 7.5 4.5 4 4.8v13.4c3.5-.3 6 .2 8 1.8 2-1.6 4.5-2.1 8-1.8V4.8c-3.5-.3-6 .2-8 1.7z" />
+      <path d="M12 6.5V20" />
+    </svg>
+  );
+}
+
+/** Claude Code in the Terminal: a prompt. */
+function TerminalIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 8l4 4-4 4" />
+      <path d="M12 17h7" />
+    </svg>
   );
 }

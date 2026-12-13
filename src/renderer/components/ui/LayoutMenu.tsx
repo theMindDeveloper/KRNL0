@@ -14,7 +14,11 @@ import { isModalOpen } from '../../utils/keyboardTargets';
 import { LineGlyph } from './LineGlyph';
 import { Z } from './layers';
 import { cardBox } from './addCard';
+import { ROW, SURFACE, ctlRadius } from './surface';
 import { CLASSIC_HIDDEN, CLASSIC_SLOTS, RESET_CALENDAR_ZOOM, LAYOUT_OPTIONS, freshLayout, layoutChoiceOf, presetOf, resetClassicGeometry, type LayoutChoice, type LayoutOption } from '../../../shared/stationLayouts';
+import { presetOf as layoutPresetOf, DEFAULT_PRESET } from '../../../shared/layoutPresets';
+import { changeSplit, enterArrange } from '../../store/splitLayout';
+import { splitAreaSize } from '../Station/minSize';
 import type { MotherNodeConfig } from '../../../shared/types';
 
 const READ = 'var(--font-read)';
@@ -48,7 +52,7 @@ export function applyLayoutChoice(choice: LayoutChoice): void {
   if (board.layoutMode !== 'station') useBoardStore.getState().setLayoutMode('station');
 }
 
-/** Decision 70 — Reset: the default split (Clock, Timer, Todos stacked left; the Calendar top to bottom), the Calendar zoomed in. */
+/** Decision 79 — Reset: Laptop (Timer, Clock, Todos on top; the Calendar across the bottom), built for this screen, the Calendar zoomed in. */
 export function resetMyLayout(): void {
   const { board, setLayoutGeometry, updateNode } = useBoardStore.getState();
   if (!board) return;
@@ -62,6 +66,9 @@ export function resetMyLayout(): void {
   }
   setLayoutGeometry({ ...useBoardStore.getState().board?.layoutGeometry, station: resetClassicGeometry(useBoardStore.getState().board?.layoutGeometry?.station) });
   if (useBoardStore.getState().board?.layoutMode !== 'station') useBoardStore.getState().setLayoutMode('station');
+  // Sized for this screen from the windows' minimums (layoutPresets.ts).
+  const laptop = layoutPresetOf(DEFAULT_PRESET);
+  if (laptop) changeSplit(() => laptop.build(splitAreaSize()), { force: true });
 }
 
 export function LayoutMenu() {
@@ -142,7 +149,7 @@ export function LayoutMenu() {
             const on = o.id === choice;
             const firstOfGroup = i === 0 || LAYOUT_OPTIONS[i - 1]!.group !== o.group;
             return (
-              <div key={o.id} style={{ position: 'relative', ...(firstOfGroup && i > 0 ? { borderTop: '1px solid var(--paper-3)', marginTop: 4, paddingTop: 4 } : {}) }}>
+              <div key={o.id} style={{ position: 'relative', ...(firstOfGroup && i > 0 ? { borderTop: `1px solid ${ROW.rule}`, marginTop: 4, paddingTop: 4 } : {}) }}>
                 <button
                   type="button"
                   role="menuitemradio"
@@ -151,14 +158,14 @@ export function LayoutMenu() {
                   onClick={() => pick(o.id)}
                   className="krnl-layout-option"
                   style={{
-                    width: '100%', minHeight: 52, padding: '8px 10px', border: 'none', borderRadius: 10,
-                    background: on ? 'var(--paper-2)' : 'transparent', color: 'var(--ink)', cursor: 'pointer',
+                    width: '100%', minHeight: 52, padding: '8px 10px', border: 'none', borderRadius: 'max(0px, calc(var(--k-pop-radius, 14px) - 8px))',
+                    background: on ? SURFACE.sel : 'transparent', color: 'var(--ink)', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', gap: 12, fontFamily: READ, textAlign: 'left',
                     // The top bar keeps its words on one line; a menu row wraps.
                     whiteSpace: 'normal', letterSpacing: 0, textTransform: 'none',
                   }}
                 >
-                  <span style={{ width: 36, height: 28, borderRadius: 7, background: on ? 'var(--paper-3)' : 'var(--paper-2)', color: on ? 'var(--ink)' : 'var(--ink-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <span style={{ width: 36, height: 28, borderRadius: ctlRadius(7), background: on ? SURFACE.ctl : SURFACE.fill, color: on ? 'var(--ink)' : 'var(--ink-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <LayoutGlyph rects={o.glyph} size={24} />
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
@@ -171,16 +178,16 @@ export function LayoutMenu() {
                 {o.group === 'yours' && (
                   <button
                     type="button"
-                    data-testid="layout-reset-mine"
-                    title="Timer, Clock and Todos on top, the Calendar below"
-                    onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }}
+                    data-testid="layout-arrange"
+                    title="Arrange: the Station empties, and you drag your windows down from the bar"
+                    onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
                     style={{
                       position: 'absolute', right: 8, bottom: 14, height: 26, padding: '0 10px', border: 'none', borderRadius: 8,
-                      background: 'var(--paper-3)', color: 'var(--ink-2)', fontFamily: READ, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                      background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))', fontFamily: READ, fontSize: 12, fontWeight: 600, cursor: 'pointer',
                       letterSpacing: 0, textTransform: 'none',
                     }}
                   >
-                    Reset
+                    Arrange
                   </button>
                 )}
               </div>

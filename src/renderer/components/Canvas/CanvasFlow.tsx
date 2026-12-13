@@ -6,13 +6,15 @@
  * useMemo from board.nodes / board.edges. RF runs in controlled mode.
  */
 
+import { findHealthMother, toggleHealthShown } from '../../store/healthMother';
 import { useMemo, useCallback, useState, useEffect, useLayoutEffect, useRef, createContext, useContext, memo, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createSmoothZoom } from './smoothZoom';
+import { useFollowAnchor } from '../ui/followAnchor';
 import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes/CalendarNode/calendarDrag';
-import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
+import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryOut, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
 import { afterPaint } from '../../utils/afterPaint';
 import { toneVarForTask } from '../../utils/taskColor';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { scheduleBatch } from '../../utils/rafBatcher';
 import { CanvasMiniMap } from './CanvasMiniMap';
 import { rfToScreen, updateViewport, updateCanvasRect } from '../../utils/viewportBus';
@@ -32,9 +34,12 @@ import {
   type Edge as RFEdge,
   type Viewport,
   type EdgeProps,
+  type ConnectionLineComponentProps,
   type OnSelectionChangeParams,
   type NodeProps as RFNodeProps,
   SelectionMode,
+  Position,
+  EdgeLabelRenderer,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useBoardStore } from '../../store/boardStore';
@@ -42,12 +47,12 @@ import { isEasyBoard } from '../../store/uiMode';
 import { saveBoard, emit } from '../../store/eventLog';
 import { useViewportPersistence } from '../../store/useViewportPersistence';
 import { NODE_TYPES } from '../nodes/registry';
-import { toRfNode, toRfEdge, type KrnlRFNode, type RFNodeData } from './rfAdapters';
+import { toRfNode, toRfEdge, type KrnlRFNode, type RFNodeData, type WireFlow } from './rfAdapters';
 import { makeCommandHandler, deleteTaskNodesCascade } from './commandDispatch';
 import { Dock } from '../Dock';
 import { DrawLayer } from './DrawLayer';
 import { motherRowY } from './motherRow';
-import { motherRowXs, MOTHER_ROW_START_X } from '../../../shared/motherLayout';
+import { motherPlaces, MOTHER_ROW_START_X } from '../../../shared/motherLayout';
 import { DrawStrokeNode, STROKE_NODE_PREFIX, STROKE_Z, strokeBox } from './DrawStrokeNode';
 import type { DrawStroke } from '../../../shared/types/board';
 import { targetNodeIdAt } from './connectTarget';
@@ -83,8 +88,10 @@ import { MOTHER_WIDTH, MOTHER_HEIGHT } from '../nodes/MotherFrame';
 import { isStationHidden } from '../Station/stationVisibility';
 import { isStationShown, useStationViewportGate } from '../Station/useStationViewportGate';
 import { Z } from '../ui/layers';
+import { ROW, SURFACE, menuSurface } from '../ui/surface';
 import { shortcutBlocked, isControlTarget } from '../../utils/keyboardTargets';
 import { requestTextEdit } from '../nodes/TextNode/editEvent';
+import { editingId, enterEditMode, exitEditMode } from '../../store/editMode';
 import { undoable } from '../../store/undoNotice';
 
 // Canvas-mode mother row: first slot x and the step between slots (540 wide +
@@ -92,7 +99,14 @@ import { undoable } from '../../store/undoNotice';
 const MOTHER_ROW_STEP = 560;
 import { findAnalyticsMother, toggleAnalyticsShown } from '../../store/analyticsMother';
 import { FIT_NODES_EVENT, FOCUS_NODE_EVENT, REVEAL_ELEMENT_EVENT } from '../../store/scheduleActions';
-import { activeCanvasOf, edgesOnCanvas, isOnCanvas, isSharedNode, isStrokeOnCanvas, visibleNodeIds } from '../../../shared/canvas';
+import { activeCanvasOf, edgesOnCanvas, isOnCanvas, isStrokeOnCanvas, nodesOn, positionOn, visibleNodeIds } from '../../../shared/canvas';
+
+/** Where the store has a node on the open board (a card shown here: its spot here, Decision 80). */
+function storedSpot(id: string): { x: number; y: number } | undefined {
+  const b = useBoardStore.getState().board;
+  const n = b?.nodes.find((x) => x.id === id);
+  return b && n ? positionOn(n, activeCanvasOf(b)) : undefined;
+}
 import { alignAll, gridScopeOf, landing, onGrid, snap as snapGrid, type Box } from './alignGrid';
 
 /** Align to grid: let moved nodes glide the last few pixels instead of jumping. */
@@ -135,6 +149,87 @@ const BoldSetContext = createContext<ReadonlySet<string>>(EMPTY_BOLD_SET);
 
 // ── Edge components ───────────────────────────────────────────────────────────
 
+// ── Wires ─────────────────────────────────────────────────────────────────────
+// Owner, 2026-12-11: a quiet hairline that meets each card exactly at its
+// connector dot; between task cards it shows the way through the chain with a
+// dashed line that moves steadily forward (no sparks, nothing that pulls the
+// eye); a wire can be named with a double-click, the name is plain text; a wire
+// you just drew simply appears in its resting colour (no second drawing, no
+// colour fade: a fade to a color-mix() showed a red flash).
+
+/** Which wire's name is being typed; set by a double-click on a wire. */
+const EdgeEditContext = createContext<{ editingId: string | null; setEditing: (id: string | null) => void }>({
+  editingId: null,
+  setEditing: () => undefined,
+});
+
+/**
+ * React Flow ends a wire at the outer edge of a connector's 12 px grab box;
+ * the dot is drawn at the box's centre, on the card's edge. Move the end in
+ * by half the box so the wire meets the dot's centre.
+ */
+const PORT_HALF = 6;
+function intoCard(x: number, y: number, pos: Position): [number, number] {
+  if (pos === Position.Left) return [x + PORT_HALF, y];
+  if (pos === Position.Right) return [x - PORT_HALF, y];
+  if (pos === Position.Top) return [x, y + PORT_HALF];
+  return [x, y - PORT_HALF];
+}
+
+function WireName({ id, x, y, label, editing, selected }: { id: string; x: number; y: number; label: string; editing: boolean; selected: boolean }) {
+  const { setEditing } = useContext(EdgeEditContext);
+  const setEdgeLabel = useBoardStore((st) => st.setEdgeLabel);
+  const [draft, setDraft] = useState(label);
+  const doneRef = useRef(false);
+  useEffect(() => {
+    if (editing) {
+      setDraft(label);
+      doneRef.current = false;
+    }
+  }, [editing, label]);
+  const finish = (keep: boolean): void => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    if (keep) setEdgeLabel(id, draft);
+    setEditing(null);
+  };
+  if (!label && !editing) return null;
+  return (
+    <EdgeLabelRenderer>
+      <div
+        className={`krnl-wire-name nodrag nopan${editing ? ' is-editing' : ''}${selected ? ' is-selected' : ''}`}
+        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          setEditing(id);
+        }}
+        title={editing ? undefined : 'Double-click to rename'}
+      >
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            maxLength={80}
+            placeholder="Name"
+            aria-label="Name this connection"
+            size={Math.max(5, draft.length + 1)}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') finish(true);
+              if (e.key === 'Escape') finish(false);
+            }}
+            onBlur={() => finish(true)}
+          />
+        ) : (
+          label
+        )}
+      </div>
+    </EdgeLabelRenderer>
+  );
+}
+
 function DefaultEdge({
   id,
   source,
@@ -144,32 +239,79 @@ function DefaultEdge({
   targetY,
   sourcePosition,
   targetPosition,
+  selected,
+  data,
 }: EdgeProps) {
-  // #173 (owner, 2026-12-03): a connection is only a drawing. Every one looks
-  // the same quiet line, whatever it joins; no flow, glow or "active" colour
-  // that would suggest it does something. Bold while its source is hovered.
   const boldSet = useContext(BoldSetContext);
+  const { editingId } = useContext(EdgeEditContext);
   const bold = boldSet.has(source);
+  const info = (data ?? {}) as { arrow?: boolean; label?: string; flow?: 'walked' | 'next' | 'ahead' };
+  const arrow = info.arrow === true;
+  const flow = info.flow;
+  const label = info.label ?? '';
+  const editing = editingId === id;
 
-  const [edgePath] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  });
+  const [sx, sy] = intoCard(sourceX, sourceY, sourcePosition);
+  const [tx, ty] = intoCard(targetX, targetY, targetPosition);
+  // The way the line arrives at its end (into the card's side).
+  const [ux, uy] = targetPosition === Position.Left ? [1, 0] : targetPosition === Position.Right ? [-1, 0] : targetPosition === Position.Top ? [0, 1] : [0, -1];
+  // An arrow's tip touches the card's edge; the line stops at its base.
+  const ARROW_LEN = 9;
+  const ARROW_HALF = 4.6;
+  const tipX = targetX + ux * 0.5;
+  const tipY = targetY + uy * 0.5;
+  const endX = arrow ? tipX - ux * (ARROW_LEN - 1) : tx;
+  const endY = arrow ? tipY - uy * (ARROW_LEN - 1) : ty;
+
+  const [edgePath, labelX, labelY] = getBezierPath({ sourceX: sx, sourceY: sy, sourcePosition, targetX: endX, targetY: endY, targetPosition });
+  const bx = tipX - ux * ARROW_LEN;
+  const by = tipY - uy * ARROW_LEN;
+  // A slim arrow with a concave back, like a pen stroke.
+  const backX = tipX - ux * ARROW_LEN * 0.7;
+  const backY = tipY - uy * ARROW_LEN * 0.7;
+  const arrowPath = `M ${tipX} ${tipY} L ${bx - uy * ARROW_HALF} ${by + ux * ARROW_HALF} Q ${backX} ${backY} ${bx + uy * ARROW_HALF} ${by - ux * ARROW_HALF} Z`;
+
+  const cls = ['krnl-wire', bold && 'is-bold', flow && `is-${flow}`, label && 'has-name'].filter(Boolean).join(' ');
   return (
-    <BaseEdge
-      id={id}
-      path={edgePath}
-      style={{
-        stroke: 'var(--ink-3)',
-        strokeWidth: bold ? 2 : 1.5,
-        strokeLinecap: 'round',
-        opacity: bold ? 1 : 0.7,
-      }}
-    />
+    <>
+      <g className={cls}>
+        <path d={edgePath} className="react-flow__edge-path krnl-wire__line" fill="none" />
+        <path d={edgePath} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={18} />
+        {(flow === 'next' || flow === 'ahead') && <path d={edgePath} className="krnl-wire__march" fill="none" />}
+        <circle className="krnl-wire__pin" cx={sx} cy={sy} r={2.75} />
+        {arrow
+          ? <path className="krnl-wire__arrow" d={arrowPath} strokeLinejoin="round" />
+          : <circle className="krnl-wire__pin krnl-wire__pin--end" cx={tx} cy={ty} r={2.75} />}
+      </g>
+      <WireName id={id} x={labelX} y={labelY} label={label} editing={editing} selected={selected === true} />
+    </>
+  );
+}
+
+// The line while you draw it: a clean accent line, a dot where it starts, a ring at the pointer that fills when it is over a card's dot.
+// React Flow already gives this line the dots' centres (unlike a finished
+// wire, which it ends at the grab box's outer edge), so no correction here.
+function KrnlConnectionLine({ fromX, fromY, toX, toY, fromPosition, toPosition, connectionStatus }: ConnectionLineComponentProps) {
+  const [fx, fy] = [fromX, fromY];
+  const [ex, ey] = [toX, toY];
+  const [path] = getBezierPath({ sourceX: fx, sourceY: fy, sourcePosition: fromPosition, targetX: ex, targetY: ey, targetPosition: toPosition });
+  const snapped = connectionStatus === 'valid';
+  // Decision 83 — the canvas is marked while a line is drawn (reactflow-theme.css
+  // .krnl-wiring), never found with :has(): those rules made every element added
+  // or removed anywhere restyle the whole board.
+  const g = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    const flow = g.current?.closest('.react-flow');
+    flow?.classList.add('krnl-wiring');
+    return () => flow?.classList.remove('krnl-wiring');
+  }, []);
+  return (
+    <g ref={g} className={`krnl-wire-live${snapped ? ' is-snapped' : ''}`}>
+      <path d={path} className="krnl-wire-live__line" fill="none" />
+      <circle className="krnl-wire-live__start" cx={fx} cy={fy} r={3.25} />
+      {snapped && <circle className="krnl-wire-live__ring" cx={ex} cy={ey} r={9} />}
+      <circle className="krnl-wire-live__tip" cx={ex} cy={ey} r={snapped ? 4.5 : 4} />
+    </g>
   );
 }
 
@@ -347,7 +489,7 @@ const selectHandlerCache = new Map<string, () => void>();
 const rfNodeCache = new Map<string, { src: KrnlNode; rf: ReturnType<typeof toRfNode> }>();
 const rfEdgeCache = new Map<
   string,
-  { src: KrnlEdge; srcKind: string; tgtKind: string; rf: ReturnType<typeof toRfEdge> }
+  { src: KrnlEdge; srcKind: string; tgtKind: string; flow: WireFlow | undefined; rf: ReturnType<typeof toRfEdge> }
 >();
 const rfMotherCache = new Map<
   string,
@@ -397,7 +539,8 @@ function getMemoizedRfNode(
 function getMemoizedRfEdge(
   edge: KrnlEdge,
   srcKind: string,
-  tgtKind: string
+  tgtKind: string,
+  flow?: WireFlow,
 ): ReturnType<typeof toRfEdge> {
   const cached = rfEdgeCache.get(edge.id);
   // updateNode keeps board.edges reference stable → during a drag tick the
@@ -406,12 +549,13 @@ function getMemoizedRfEdge(
     cached &&
     cached.src === edge &&
     cached.srcKind === srcKind &&
-    cached.tgtKind === tgtKind
+    cached.tgtKind === tgtKind &&
+    cached.flow === flow
   ) {
     return cached.rf;
   }
-  const rf = toRfEdge(edge, srcKind, tgtKind);
-  rfEdgeCache.set(edge.id, { src: edge, srcKind, tgtKind, rf });
+  const rf = toRfEdge(edge, srcKind, tgtKind, flow);
+  rfEdgeCache.set(edge.id, { src: edge, srcKind, tgtKind, flow, rf });
   return rf;
 }
 
@@ -438,6 +582,18 @@ let lastCanvasSize: { w: number; h: number } | null = null;
 
 // CanvasFlowInner receives the initial viewport as a prop (already loaded).
 // This ensures defaultViewport captures the persisted value from board.json.
+/**
+ * A handler with one identity for the canvas's whole life that always runs the
+ * latest code. React Flow copies every handler prop into its store when its
+ * identity changes; inline arrows did that on every drag frame (each copy runs
+ * every node's store selector).
+ */
+export function useLatest<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
 interface CanvasFlowInnerProps {
   initialViewport: { x: number; y: number; zoom: number };
 }
@@ -488,6 +644,13 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     updateViewport(initialViewport.x, initialViewport.y, initialViewport.zoom);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Every camera change reaches the bus in the moment it happens, also those
+  // React Flow does not report through onMove (the first wheel event of a
+  // trackpad pan only calls onMoveStart; fitView and setCenter): popups that
+  // follow the canvas listen there (ui/followAnchor.ts, Decision 81).
+  useEffect(() => rfStore.subscribe((s, prev) => {
+    if (s.transform !== prev.transform) updateViewport(s.transform[0], s.transform[1], s.transform[2]);
+  }), [rfStore]);
 
   // canvasContainerRef + ResizeObserver keep _canvasLeft/_canvasTop in sync
   // across window resize / layout shifts. Fires rarely — not per-frame.
@@ -607,6 +770,15 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     el.addEventListener('pointerdown', onDown, { capture: true });
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) { glide.stop(); return; } // pinch-zoom or explicit modifier — let RF handle
+      // Over anything in a window that scrolls (a list, a chart page, a card's sheet), the wheel
+      // scrolls it, never the canvas (owner, 2026-12-12), with or without a .nowheel mark: for
+      // this one event it carries the mark React Flow reads, so its own pan and zoom skip it too.
+      const panel = scrollerUnder(e.target, el, e.deltaX, e.deltaY);
+      if (panel) {
+        if (!panel.classList.contains('nowheel')) { panel.classList.add('nowheel'); setTimeout(() => panel.classList.remove('nowheel'), 0); }
+        glide.stop();
+        return;
+      }
       // Mouse-wheel heuristic: large integer deltaY, no horizontal component,
       // or non-pixel deltaMode (lines/pages). Trackpads emit small fractional
       // values, often with a deltaX component during inertia.
@@ -816,14 +988,31 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== 'Enter' && e.key !== 'F2') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (shortcutBlocked(e) || isControlTarget(e.target) || !onCanvas(e)) return;
-      const selected = getNodes().filter((n) => n.selected && !isStrokeId(n.id));
-      if (selected.length !== 1 || selected[0]!.type !== 'text') return;
+      const selected = (getNodes() as KrnlRFNode[]).filter((n) => n.selected && !isStrokeId(n.id));
+      if (selected.length !== 1) return;
+      // Edit mode (store/editMode.ts): Enter is the keyboard's double-click.
+      if (selected[0]!.type !== 'text') {
+        if (selected[0]!.data?.node?.isMother) return;
+        e.preventDefault();
+        enterEditMode(selected[0]!.id);
+        return;
+      }
       e.preventDefault();
+      enterEditMode(selected[0]!.id);
       requestTextEdit(selected[0]!.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [getNodes]);
+
+  // Escape leaves edit mode (the toolbar goes; the item stays selected).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && editingId() !== null) exitEditMode();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Delete / Backspace removes what is selected: drawings and free nodes
   // (tasks with their chain cascade, as from the right-click menu). Mother
@@ -941,7 +1130,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // If the user explicitly dropped an image at a screen point (drag-drop
     // path), honor that. Otherwise default to the dock-spawn lane: well
     // below the mother row.
-    const pos = pendingImageDropPos.current ?? defaultDockSpawnPos();
+    const pos = pendingImageDropPos.current ?? defaultDockSpawnPos({ width: 260, height: 200 });
     pendingImageDropPos.current = null;
     await spawnImageNodeFromFile(file, pos);
     // defaultDockSpawnPos is declared just below — closure captures binding,
@@ -957,13 +1146,17 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // user's view horizontally; the Y is clamped to at least 1100 (≈560 px
   // below the mother bottom) so the node is unmistakably outside the
   // mother strip even when the user is panned up to it.
-  const defaultDockSpawnPos = useCallback((): { x: number; y: number } => {
-    const center = screenToFlowPosition({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
-    });
-    const BELOW_MOTHERS_Y = 1100;
-    return { x: center.x, y: Math.max(center.y, BELOW_MOTHERS_Y) };
+  // The node is centred on the middle of the screen (its own size taken off),
+  // so it appears where the user is looking and the camera never moves.
+  // addNode's `clear` still nudges it off a window or card under that spot.
+  const defaultDockSpawnPos = useCallback((size: { width: number; height: number }): { x: number; y: number } => {
+    // The canvas's own middle: in My layout the canvas is one panel of the
+    // window, and the window's middle can be outside it.
+    const box = canvasContainerRef.current?.getBoundingClientRect();
+    const center = screenToFlowPosition(box && box.width > 0
+      ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    return { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2) };
   }, [screenToFlowPosition]);
 
   // ── Dock / pane-menu add-node handler — text/frame land in the dock-spawn
@@ -979,8 +1172,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       const id = (e as CustomEvent<{ nodeId?: string }>).detail?.nodeId;
       const n = id ? useBoardStore.getState().board?.nodes.find((x) => x.id === id) : undefined;
       if (!n) return;
-      // A free node on another canvas: go to that canvas first (Decision 33).
-      if (!isSharedNode(n) && n.canvasId) useBoardStore.getState().switchCanvas(n.canvasId);
+      // A node that is not on the open board: go to its board first (Decision 33 / 74).
+      const bd = useBoardStore.getState().board;
+      if (bd && n.canvasId && !isOnCanvas(n, activeCanvasOf(bd))) useBoardStore.getState().switchCanvas(n.canvasId);
       // Use the drawn position: the mother row is placed at render time.
       const at = getNodes().find((x) => x.id === n.id)?.position ?? n.position;
       if (n.isMother) setCenter(at.x + MOTHER_WIDTH / 2, at.y + MOTHER_HEIGHT / 2, { duration: 400, zoom: 0.9 });
@@ -1000,6 +1194,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     };
   }, [setCenter, getNodes, fitView]);
 
+  // The shape a double-click makes: the last one picked from the dock.
+  const lastShapeLook = useRef<TextLook>({ kind: 'rect', color: '#a8e6ff' });
   const handleAddNode = useCallback((args: { kind: NodeKind; at?: { x: number; y: number }; look?: TextLook }) => {
     // Auto-enable the layer filter for the spawned kind so the new node is
     // immediately visible. Without this, toggling TEXTS / IMAGES off on the
@@ -1019,21 +1215,26 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // (or 'A') toggles its window in Station mode (where it takes the canvas
     // panel) and brings it into view in Canvas mode (where it sits in the
     // mother row).
-    if (args.kind === 'analytics') {
+    if (args.kind === 'analytics' || args.kind === 'health') {
       const current = useBoardStore.getState().board;
       if (isStationShown(current?.layoutMode)) {
-        toggleAnalyticsShown();
+        if (args.kind === 'health') toggleHealthShown(); else toggleAnalyticsShown();
         return;
       }
-      const mother = findAnalyticsMother(current);
+      const mother = args.kind === 'health' ? findHealthMother(current) : findAnalyticsMother(current);
       if (mother) {
-        const y = motherRowY(current?.nodes ?? []);
         const rf = getNodes().find((n) => n.id === mother.id);
+        // A window may stand under another (columns): its drawn height.
+        const y = rf?.position.y ?? motherRowY(current?.nodes ?? []);
         setCenter((rf?.position.x ?? mother.position.x) + MOTHER_WIDTH / 2, y + MOTHER_HEIGHT / 2, { zoom: 1, duration: 380 });
       }
       return;
     }
-    const pos = args.at ?? defaultDockSpawnPos();
+    const lookSize = args.look && args.look.kind !== 'note'
+      ? { width: 200, height: args.look.kind === 'sticky' ? 200 : 140 }
+      : null;
+    const spawnSize = lookSize ?? (args.kind === 'frame' ? { width: 360, height: 240 } : { width: 260, height: 120 });
+    const pos = args.at ?? defaultDockSpawnPos(spawnSize);
     const defaultState: Record<NodeKind, Record<string, unknown>> = {
       pomo: {}, todo: {}, habit: {}, term: {}, calendar: {},
       // clock is a permanent mother — never spawnable via handleAddNode.
@@ -1048,6 +1249,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       frame: defaultFrameState() as unknown as Record<string, unknown>,
       // analytics is a permanent mother (Decision 32) — handled above.
       analytics: {},
+      // health is a permanent mother (Decision 76) — handled above.
+      health: {},
       // media is created by dropping a file or link (dropMedia.ts).
       media: {},
     };
@@ -1064,20 +1267,52 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     };
     // A spot the user pointed at is kept; the dock's default spot moves off windows and cards (task-node F23).
     addNode(newNode, { clear: !args.at });
+    if (args.look && (args.look.kind === 'rect' || args.look.kind === 'ellipse' || args.look.kind === 'diamond')) {
+      lastShapeLook.current = args.look;
+    }
+    // Made inside a frame (a double-click there): it belongs to that frame,
+    // as if it had been dragged in.
+    if (args.kind !== 'frame') {
+      const placed = useBoardStore.getState().board?.nodes.find((n) => n.id === newNode.id)?.position ?? pos;
+      const cx = placed.x + spawnSize.width / 2;
+      const cy = placed.y + spawnSize.height / 2;
+      const frame = getNodes().find((n) => {
+        if ((n as KrnlRFNode).data?.node?.kind !== 'frame') return false;
+        const fw = (n.measured?.width ?? n.width ?? 0) as number;
+        const fh = (n.measured?.height ?? n.height ?? 0) as number;
+        return cx >= n.position.x && cx <= n.position.x + fw && cy >= n.position.y && cy <= n.position.y + fh;
+      }) as KrnlRFNode | undefined;
+      if (frame) {
+        const fs = frame.data.node.state as FrameState;
+        useBoardStore.getState().updateNode(frame.id, { state: { ...fs, childIds: [...(fs.childIds ?? []), newNode.id] } });
+      }
+    }
     const updated = useBoardStore.getState().board;
     if (updated) void saveBoard(updated);
 
     // Pan/zoom-out the camera if the spawn site is not comfortably in view.
     // Use the kind's initial dimensions so we don't have to wait for RF's
     // ResizeObserver to measure the freshly-mounted node.
-    const sizes: Partial<Record<NodeKind, { width: number; height: number }>> = {
-      text:  { width: 260, height: 120 },
-      frame: { width: 360, height: 240 },
-    };
-    const sz = sizes[args.kind];
+    const sz = args.kind === 'text' || args.kind === 'frame' ? spawnSize : undefined;
     const at = useBoardStore.getState().board?.nodes.find((n) => n.id === newNode.id)?.position ?? pos;
-    if (sz) ensureVisible({ x: at.x, y: at.y, width: sz.width, height: sz.height });
-  }, [addNode, defaultDockSpawnPos, ensureVisible, setCenter]);
+    // Not for a spot the user pointed at (double-click, right-click menu):
+    // it is already where they are looking, and the camera must not move.
+    if (sz && !args.at) ensureVisible({ x: at.x, y: at.y, width: sz.width, height: sz.height });
+  }, [addNode, defaultDockSpawnPos, ensureVisible, setCenter, getNodes]);
+
+  // Double-click on empty canvas, or on the empty inside of a frame, makes a
+  // shape there (the last one picked from the dock; a rectangle at first),
+  // centred on the pointer.
+  const onCanvasDoubleClick = useCallback((e: React.MouseEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('button, input, textarea, select, [contenteditable="true"], .react-flow__edge, .react-flow__handle')) return;
+    const onPane = t.closest('.react-flow__pane') && !t.closest('.react-flow__node');
+    const onFrame = t.closest('[data-testid="frame-node-root"]');
+    if (!onPane && !onFrame) return;
+    const look = lastShapeLook.current;
+    const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    handleAddNode({ kind: 'text', look, at: { x: Math.round(at.x - 100), y: Math.round(at.y - 70) } });
+  }, [screenToFlowPosition, handleAddNode]);
 
   // ── Pane-ctx "+ Task" / "+ Habit" — submit handlers ─────────────────────
   // Task: spawn at click flow pos, parent to todo mother (parentTodoId is a
@@ -1343,6 +1578,14 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
 
   // ── onConnect — wire a visual link edge between two non-mother nodes ──────
   const onConnectRef = useRef<(c: Connection) => void>(() => {});
+  // A double-click on a wire names it (owner, 2026-12-11: diagrams need named arrows).
+  const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
+  const edgeEdit = useMemo(() => ({ editingId: editingEdgeId, setEditing: setEditingEdgeId }), [editingEdgeId]);
+  const onEdgeDoubleClick = useCallback((e: React.MouseEvent, edge: RFEdge) => {
+    e.stopPropagation();
+    setEditingEdgeId(edge.id);
+  }, []);
+
   const onConnect = useCallback((conn: Connection) => {
     if (!conn.source || !conn.target) return;
     if (conn.source === conn.target) return;
@@ -1393,7 +1636,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           to: { nodeId: conn.target, command: 'link' },
           enabled: true,
         };
-
     addEdge(edge);
     const updated = useBoardStore.getState().board;
     if (updated) void saveBoard(updated);
@@ -1427,20 +1669,22 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // Decision 60 — each window at its own width (the Calendar can be bigger):
     // the next one starts a gap after it, so nothing overlaps.
     void MOTHER_ROW_STEP;
-    const displayX = motherRowXs(motherNodes, rowStartX);
+    // A window may stand under another one: the row is made of columns (motherLayout.ts).
     const rowY = motherRowY(board.nodes);
+    const displayAt = motherPlaces(motherNodes, rowStartX, rowY, board.nodes.filter((n) => n.isMother));
+    const displayX = new Map([...displayAt].map(([id, p]) => [id, p.x]));
     const slotTotal = motherNodes.length;
     const slotIndexMap = new Map<string, number>(
       motherNodes.map((n: KrnlNode, i: number) => [n.id, i + 1])
     );
 
     // Source nodes for RF derivation — drop mothers entirely in station mode,
-    // and free nodes that belong to another canvas (Decision 33).
+    // and nodes that are not on the open board (Decision 33); a card shown
+    // on this board sits at its spot here (Decision 80).
     const canvasId = activeCanvasOf(board);
-    const sourceNodes = (isStation
+    const sourceNodes = nodesOn(isStation
       ? board.nodes.filter((n) => !n.isMother)
-      : board.nodes.filter((n) => !n.isMother || displayX.has(n.id))
-    ).filter((n) => isOnCanvas(n, canvasId));
+      : board.nodes.filter((n) => !n.isMother || displayX.has(n.id)), canvasId);
 
     const baseNodes: KrnlRFNode[] = sourceNodes.map((node: KrnlNode) => {
       const onCommand = getCommandHandler(node.id);
@@ -1453,6 +1697,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       // Mother node: cache by (node ref, slotIndex, slotTotal).
       const slotIndex = slotIndexMap.get(node.id) ?? 1;
       const x = displayX.get(node.id) ?? node.position.x;
+      const y = displayAt.get(node.id)?.y ?? rowY;
       const cached = rfMotherCache.get(node.id);
       if (
         cached &&
@@ -1460,12 +1705,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         cached.slotIndex === slotIndex &&
         cached.slotTotal === slotTotal &&
         cached.rf.position.x === x &&
-        cached.rf.position.y === rowY
+        cached.rf.position.y === y
       ) {
         return cached.rf;
       }
 
-      const shown = x === node.position.x && rowY === node.position.y ? node : { ...node, position: { x, y: rowY } };
+      const shown = x === node.position.x && y === node.position.y ? node : { ...node, position: { x, y } };
       const rf = toRfNode(shown, {
         onCommand,
         onSelect,
@@ -1529,7 +1774,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // Decision 60 — where the pointer is during a node drag (a task card let go over the Calendar).
   const lastDragPointer = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
+  // Before paint: after a rename the old name must not show for a frame.
+  useLayoutEffect(() => {
     if (!isDraggingRef.current) {
       setNodes(derivedNodes);
     }
@@ -1553,7 +1799,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       : null;
     // Only wires whose two ends are on the canvas right now (not hidden).
     const shownIds = new Set(derivedNodes.map((n) => n.id));
-    const onCanvas = edgesOnCanvas(board.edges, visibleNodeIds(board.nodes, activeCanvasOf(board)))
+    const onCanvas = edgesOnCanvas(board.edges, visibleNodeIds(board.nodes, activeCanvasOf(board)), activeCanvasOf(board))
       .filter((e) => shownIds.has(e.from.nodeId) && shownIds.has(e.to.nodeId));
     const withoutMothers = motherIds
       ? onCanvas.filter((e) => !motherIds.has(e.from.nodeId) && !motherIds.has(e.to.nodeId))
@@ -1561,10 +1807,23 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // Habit and event cards have no wire dots, so an old wire to one has
     // nothing to attach to: it is not drawn (it still exists in the board).
     const visibleEdges = withoutMothers.filter((e) => kindMap.get(e.from.nodeId) !== 'habit.lane' && kindMap.get(e.to.nodeId) !== 'habit.lane');
+    // Task chains: which wires are walked (both done) and which one leads
+    // from the last done card to the next open one.
+    const doneIds = new Set(
+      board.nodes
+        .filter((n: KrnlNode) => n.kind === 'todo.task' && (n.state as { done?: boolean } | null)?.done === true)
+        .map((n: KrnlNode) => n.id),
+    );
     return visibleEdges.map((edge) => {
       const srcKind = kindMap.get(edge.from.nodeId) ?? '';
       const tgtKind = kindMap.get(edge.to.nodeId) ?? '';
-      return getMemoizedRfEdge(edge, srcKind, tgtKind);
+      let flow: WireFlow | undefined;
+      if (srcKind === 'todo.task' && tgtKind === 'todo.task') {
+        const a = doneIds.has(edge.from.nodeId);
+        const b = doneIds.has(edge.to.nodeId);
+        flow = a && b ? 'walked' : a ? 'next' : 'ahead';
+      }
+      return getMemoizedRfEdge(edge, srcKind, tgtKind, flow);
     });
   }, [board, isStation, derivedNodes]);
   // Decision 63 — a card in the box over a Calendar is unseen, and so are its
@@ -1767,7 +2026,10 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         const moves = pendingMoves.current ?? new Map<string, NodeChange<KrnlRFNode>>();
         for (const c of allChanges) if (c.type === 'position') moves.set(c.id, c);
         pendingMoves.current = moves;
-        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushMoves(); });
+        // Drawn in this same frame: without flushSync React rendered the moves in a
+        // later task, after this frame was painted, so a card trailed the pointer
+        // by a whole extra frame (owner, 2026-12-13: "huge latency").
+        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushSync(flushMoves); });
         return;
       }
       flushMoves();
@@ -1818,7 +2080,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     carriedOver.current = null;
     holdCanvasForCarry(false);
     const ptr = lastDragPointer.current;
-    const before = useBoardStore.getState().board?.nodes.find((n) => n.id === draggedId)?.position;
+    const before = storedSpot(draggedId);
     const landed = !!ptr && externalDragEnd(ptr.x, ptr.y);
     if (!landed || !before) {
       setCarryHiddenCard(null);
@@ -1837,7 +2099,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     if (!dragged) return;
     const draggedKind = dragged.data?.node?.kind;
     // Where the store had it before this drag (for hidden frame children).
-    const before = useBoardStore.getState().board?.nodes.find((n) => n.id === draggedId)?.position;
+    const before = storedSpot(draggedId);
 
 
     // Align to grid: the drop settles on the nearest free grid spot (a frame
@@ -1875,8 +2137,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         const child = all.find((n) => n.id === cid);
         if (child) updateNode(cid, { position: { x: child.position.x + shift.dx, y: child.position.y + shift.dy } });
         else if (before) {
-          const stored = useBoardStore.getState().board?.nodes.find((n) => n.id === cid);
-          if (stored) updateNode(cid, { position: { x: stored.position.x + pos.x - before.x, y: stored.position.y + pos.y - before.y } });
+          const stored = storedSpot(cid);
+          if (stored) updateNode(cid, { position: { x: stored.x + pos.x - before.x, y: stored.y + pos.y - before.y } });
         }
       }
       if (shift.dx || shift.dy) settleNodes(fs.childIds ?? []);
@@ -2003,6 +2265,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Double-click on an item: edit mode (its toolbar shows; a note opens its text).
+  const onNodeDoubleClick = useCallback((_e: React.MouseEvent, n: KrnlRFNode) => {
+    if (isStrokeId(n.id) || n.data?.node?.isMother) return;
+    enterEditMode(n.id);
+  }, []);
+
   // ── onSelectionChange — mirror to store only when a single node is picked.
   // For marquee multi-select we leave the store's selectedNodeId as null so
   // single-node-aware features (StatusBar, sys CLI) don't get a confusing
@@ -2010,6 +2278,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const onSelectionChange = useCallback(
     ({ nodes }: OnSelectionChangeParams) => {
       selectNode(nodes.length === 1 && !isStrokeId(nodes[0]!.id) ? nodes[0]!.id : null);
+      // Edit mode ends when its item is no longer the one selected.
+      const editing = editingId();
+      if (editing !== null && !(nodes.length === 1 && nodes[0]!.id === editing)) exitEditMode();
     },
     [selectNode]
   );
@@ -2017,6 +2288,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   return (
     <div ref={canvasContainerRef} className="krnl-canvas" style={{ width: '100%', height: '100%' }}>
     <BoldSetProvider>
+    <EdgeEditContext.Provider value={edgeEdit}>
     <ReactFlow
       nodes={nodes}
       edges={shownEdges}
@@ -2024,7 +2296,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       edgeTypes={EDGE_TYPES}
       defaultViewport={initialViewport}
       onNodesChange={onNodesChange}
-      onNodeDrag={(e, n) => {
+      onNodeDrag={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
         lastDragPointer.current = { x: e.clientX, y: e.clientY };
         const item = carriedCard.current === n.id ? canvasDragItem((n as KrnlRFNode).data?.node) : null;
         if (!item) return;
@@ -2033,14 +2305,21 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           return;
         }
         if (carriedOver.current === n.id) {
-          // Off the Calendar again: the card is drawn where the pointer is now.
+          // Off the Calendar again: the card is placed where the pointer is
+          // now (drawn at once), and only then unfolds out of the package
+          // there (shown first, it grew for a frame where it went in, then jumped).
           carriedOver.current = null;
-          setCarryHiddenCard(null);
           const pos = { ...n.position };
-          setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
+          flushSync(() => {
+            setCarryHiddenCard(null);
+            setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
+          });
+          calendarCarryOut(n.id);
         }
-      }}
-      onNodeDragStart={(e, n) => {
+      })}
+      onNodeDragStart={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
+        // A drag is a move, never an edit: the toolbar goes.
+        exitEditMode();
         lastDragPointer.current = { x: e.clientX, y: e.clientY };
         carriedOver.current = null;
         // A carry left by a drag that never ended (let go outside the window)
@@ -2048,22 +2327,24 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         holdCanvasForCarry(false);
         setCarryHiddenCard(null);
         if (canvasDragItem((n as KrnlRFNode).data?.node)) { carriedCard.current = n.id; calendarCarryStart(n.id, e.clientX, e.clientY); holdCanvasForCarry(true); }
-      }}
+      })}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       // Easier wiring: snap to a handle from further away, and dropping
       // anywhere on a node (not just on its dot) still connects.
       connectionRadius={48}
+      connectionLineComponent={KrnlConnectionLine}
       onConnectEnd={onConnectEnd}
       onNodeContextMenu={onNodeContextMenu}
       onEdgeContextMenu={handleEdgeContextMenu}
-      onPaneClick={() => { closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); }}
-      onPaneMouseMove={(e) => { lastPointer.current = { x: e.clientX, y: e.clientY }; }}
+      onNodeDoubleClick={onNodeDoubleClick}
+      onPaneClick={useLatest(() => { exitEditMode(); closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); })}
+      onPaneMouseMove={useLatest((e: React.MouseEvent) => { lastPointer.current = { x: e.clientX, y: e.clientY }; })}
       // Right-click on empty canvas → wheel. Handled here, not via
       // onPaneContextMenu: with right-drag panning RF only fires that when the
       // mouse moved 0px, so any jitter swallowed the menu.
-      onPointerDownCapture={(e: React.PointerEvent) => { if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; }}
-      onContextMenu={(e: React.MouseEvent) => {
+      onPointerDownCapture={useLatest((e: React.PointerEvent) => { if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; })}
+      onContextMenu={useLatest((e: React.MouseEvent) => {
         const t = e.target as HTMLElement;
         if (!t.closest('.react-flow__pane') || t.closest('.react-flow__node, .react-flow__edge')) return;
         e.preventDefault();
@@ -2071,7 +2352,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         rightDown.current = null;
         if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; // that was a right-drag pan
         handlePaneContextMenu(e);
-      }}
+      })}
+      onDoubleClick={onCanvasDoubleClick}
+      onEdgeDoubleClick={onEdgeDoubleClick}
       onDrop={onDrop}
       onDragOver={onDragOver}
       onMove={onMove}
@@ -2158,8 +2441,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       {fileNotice && (
         <div role="status" data-testid="canvas-file-notice" style={{
           position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 50,
-          padding: '8px 14px', borderRadius: 999, background: 'var(--paper-2)', border: '1px solid var(--rust)',
-          color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, boxShadow: 'var(--shadow-1)',
+          padding: '8px 14px', borderRadius: 999, background: SURFACE.bg, border: '1px solid var(--rust)',
+          color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, boxShadow: SURFACE.shadow,
         }}>{fileNotice}</div>
       )}
 
@@ -2172,7 +2455,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          const pos = pendingMediaPos.current ?? defaultDockSpawnPos();
+          const pos = pendingMediaPos.current ?? defaultDockSpawnPos({ width: 320, height: 200 });
           pendingMediaPos.current = null;
           await spawnFile(file, pos);
         }}
@@ -2262,6 +2545,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         />
       )}
     </ReactFlow>
+    </EdgeEditContext.Provider>
     </BoldSetProvider>
     </div>
   );
@@ -2326,6 +2610,28 @@ function BoldSetProvider({ children }: { children: React.ReactNode }) {
   return <BoldSetContext.Provider value={boldSet}>{children}</BoldSetContext.Provider>;
 }
 
+
+/** The nearest element under `target` (inside `stop`) that can scroll along the wheel's axis. */
+function scrollerUnder(target: EventTarget | null, stop: Element, dx: number, dy: number): HTMLElement | null {
+  const vertical = Math.abs(dy) >= Math.abs(dx);
+  for (let n = target instanceof Element ? target : null; n && n !== stop; n = n.parentElement) {
+    if (!(n instanceof HTMLElement)) continue;
+    if (n.classList.contains('react-flow__pane') || n.classList.contains('react-flow__viewport')) break;
+    // The terminal scrolls a sibling of what the pointer is on; a program reading the mouse gets the wheel.
+    if (n.classList.contains('xterm')) {
+      const vp = n.querySelector<HTMLElement>('.xterm-viewport');
+      if (n.classList.contains('enable-mouse-events') || (vertical && vp && vp.scrollHeight > vp.clientHeight + 1)) return n;
+      continue;
+    }
+    if (n.classList.contains('xterm-viewport')) continue;   // answered by .xterm above
+    const cs = getComputedStyle(n);
+    const ov = vertical ? cs.overflowY : cs.overflowX;
+    if (ov !== 'auto' && ov !== 'scroll') continue;
+    if (vertical ? n.scrollHeight > n.clientHeight + 1 : n.scrollWidth > n.clientWidth + 1) return n;
+  }
+  return null;
+}
+
 export function CanvasFlow() {
   // The saved viewport is only the canvas's starting point (React Flow owns
   // the live one). Read once, not subscribed: a subscription re-rendered the
@@ -2377,6 +2683,8 @@ function PaneNamePrompt({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // Stays on the canvas spot it was opened at while the canvas pans and zooms (ui/followAnchor.ts).
+  useFollowAnchor(wrapRef, true, { target: () => document.querySelector('.react-flow__viewport'), at: { x, y } });
   const [name, setName] = useState('');
   const [duration, setDuration] = useState('');
   const [phase, setPhase] = useState<'name' | 'duration'>('name');
@@ -2461,11 +2769,7 @@ function PaneNamePrompt({
         top: cy,
         width: W,
         zIndex: Z.topmost,
-        background: 'var(--paper)',
-        border: '1px solid var(--paper-3)',
-        borderRadius: 6,
-        boxShadow: 'var(--shadow-1)',
-        padding: 4,
+        ...menuSurface(),
         fontFamily: 'var(--font-mono)',
         fontSize: 12,
       }}
@@ -2490,9 +2794,9 @@ function PaneNamePrompt({
           width: '100%',
           boxSizing: 'border-box',
           padding: '4px 6px',
-          background: 'var(--paper-2)',
-          border: `1px solid ${durationInvalid ? 'var(--rust)' : 'var(--paper-3)'}`,
-          borderRadius: 3,
+          background: SURFACE.fill,
+          border: `1px solid ${durationInvalid ? 'var(--rust)' : 'transparent'}`,
+          borderRadius: ROW.radius,
           color: 'var(--ink)',
           fontFamily: 'inherit',
           fontSize: 'inherit',

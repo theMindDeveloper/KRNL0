@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import { useCornerProximity } from '../../../hooks/useCornerProximity';
+import { useShiftHeld } from '../../../hooks/useShiftHeld';
 import {
   type FrameState,
   type FrameConfig,
@@ -86,6 +87,7 @@ export function FrameNode({
   const showHandle = corner.near || selected === true;
   // Kept mounted for a whole resize, even when the pointer leaves the corner.
   const [resizing, setResizing] = useState(false);
+  const shiftHeld = useShiftHeld(showHandle || resizing);
 
   return (
     <div
@@ -120,6 +122,8 @@ export function FrameNode({
           minHeight={120}
           maxWidth={4000}
           maxHeight={4000}
+          // Shift keeps the proportions while resizing (a square stays square).
+          keepAspectRatio={shiftHeld}
           onResizeStart={() => setResizing(true)}
           onResizeEnd={(e, params) => { setResizing(false); onResizeEnd(e, params); }}
           style={{
@@ -142,8 +146,9 @@ export function FrameNode({
               cursor: 'nwse-resize',
               color: 'var(--ink-4)',
               pointerEvents: 'none',
-              opacity: showHandle ? 1 : 0,
-              transition: 'opacity 140ms ease',
+              ['--m-fade' as string]: showHandle ? 1 : 0,
+              opacity: 'var(--m-fade)',
+              transition: '--m-fade 140ms ease',
             }}
             aria-hidden
           >
@@ -156,9 +161,11 @@ export function FrameNode({
       <div
         style={{
           position: 'absolute',
-          top: 6,
-          left: 14,
-          right: 14,
+          // inset from the corner's curve; the tonal dock's corner is 30px (themes-2026.css)
+          top: 'var(--frame-head-y, 8px)',
+          left: 'var(--frame-head-x, 14px)',
+          right: 'var(--frame-head-x, 14px)',
+          lineHeight: '16px',
           display: 'flex',
           alignItems: 'center',
           gap: 8,

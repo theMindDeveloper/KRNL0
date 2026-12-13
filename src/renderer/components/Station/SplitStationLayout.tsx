@@ -31,12 +31,16 @@ import { StationCell } from './StationCell';
 import { EmbeddedCanvasCell } from './EmbeddedCanvasCell';
 import { StationToolbar } from './StationToolbar';
 import { CellWrapper, EmptyShellHint } from './StationShell';
-import { MIN_WINDOW, minSizeOf } from './minSize';
+import { partMins, partNeeds } from './minSize';
 import { sashHandlers } from './sashIntent';
 import { useSnapshot } from './layoutGeometry';
 import { snapPercent, snapRow } from './softSnap';
+import { holdMins } from '../../../shared/layoutFit';
+import { floorFor, type Floor } from '../../../shared/windowSizes';
 import { changeSplit, drawnTree, useSplit } from '../../store/splitLayout';
 import { isLeaf, setShares, windowsIn, type Item, type Split } from '../../../shared/splitLayout';
+import { useArrange } from '../../store/arrangeState';
+import { ArrangeLayer } from './arrange/ArrangeLayer';
 
 // No cursor here: it shows only once the pointer rests on the gap (sashIntent.ts).
 const vHandle: React.CSSProperties = { width: 9, margin: '0 -4px', flexShrink: 0, position: 'relative', zIndex: 3 };
@@ -56,9 +60,16 @@ export function SplitStationLayout() {
   const padding = def.stationPadding;
   const Chrome = def.Chrome;
   const layout = useSplit();
-  const tree = drawnTree(layout);
+  // The Calendar and the Canvas are held to a quarter of this area (a smaller
+  // saved layout is drawn clamped; the others give way).
+  const [areaRef, area] = useElementSize<HTMLDivElement>();
+  const saved = drawnTree(layout);
+  const tree = holdMins(saved, area);
+  const floor = floorFor(saved, area);
   // A reset bumps `rev`: everything lays out afresh from the saved sizes.
   const rev = useBoardStore((s) => s.board?.layoutGeometry?.station?.rev ?? 0);
+  // Arranging (Decision 79): the draft is drawn, laid out afresh on every change.
+  const arranging = useArrange((s) => s.active);
 
   return (
     <div
@@ -86,15 +97,17 @@ export function SplitStationLayout() {
         {/* ADR 0009 F9 — styles that slot the toggles elsewhere drop this row. */}
         {panelSlot === 'row' && <StationToolbar />}
         {/* The area motherDrag measures for drops on the Station's own edges (F4). */}
-        <div data-split-area="true" style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-          {tree ? <ItemView key={rev} item={tree} path={[]} /> : <EmptyShellHint />}
+        <div ref={areaRef} data-split-area="true" className={arranging ? 'is-arranging' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
+          {/* While arranging the layout is drawn as cards (ArrangeLayer), not live windows. */}
+          {arranging ? null : tree ? <ItemView key={rev} item={tree} path={[]} floor={floor} /> : <EmptyShellHint />}
+          <ArrangeLayer />
         </div>
       </div>
     </div>
   );
 }
 
-function ItemView({ item, path }: { item: Item; path: number[] }) {
+function ItemView({ item, path, floor }: { item: Item; path: number[]; floor: Floor | undefined }) {
   if (isLeaf(item)) {
     if (item.window === 'canvas') return <div data-split-window="canvas" style={{ width: '100%', height: '100%' }}><EmbeddedCanvasCell movable /></div>;
     return (
@@ -103,18 +116,20 @@ function ItemView({ item, path }: { item: Item; path: number[] }) {
       </div>
     );
   }
-  return <SplitView split={item} path={path} />;
+  return <SplitView split={item} path={path} floor={floor} />;
 }
 
-function SplitView({ split, path }: { split: Split; path: number[] }) {
+function SplitView({ split, path, floor }: { split: Split; path: number[]; floor: Floor | undefined }) {
   const horizontal = split.dir === 'row';
   const groupRef = useRef<GroupImperativeHandle | null>(null);
   const [boxRef, box] = useElementSize<HTMLDivElement>();
   const ids = split.parts.map((p) => `split-${shapeOf(p.item)}`);
   // Sizes are read when this arrangement first draws, never from a save (#199).
-  const sizes = useSnapshot(`${split.dir}|${ids.join('|')}`, () => split.parts.map((p) => p.share * 100));
+  const sizes = useSnapshot(`${split.dir}|${ids.join('|')}${floor ? '|held' : ''}`, () => split.parts.map((p) => p.share * 100));
   const extent = horizontal ? box.width : box.height;
-  const min = minSizeOf(horizontal ? MIN_WINDOW.width : MIN_WINDOW.height, extent, split.parts.length);
+  // Each part keeps its windows' good minimum for the room it has the other way
+  // (shared/windowSizes.ts; a Calendar strip may be short only when it is wide).
+  const mins = partMins(partNeeds(split.parts.map((p) => p.item), horizontal ? 'width' : 'height', horizontal ? box.height : box.width, floor), extent);
 
   const onLayoutChanged = useCallback((dropped: Layout) => {
     let layout: Layout = dropped;
@@ -131,7 +146,7 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
         const at = horizontal ? sr.left + sr.width / 2 - r.left : sr.top + sr.height / 2 - r.top;
         if (at > 0 && at < len) lines.push((at / len) * 100);
       });
-      const snapped = snapRow(dropped as Record<string, number>, ids, lines, snapPercent(len));
+      const snapped = snapRow(dropped as Record<string, number>, ids, lines, snapPercent(len), Object.fromEntries(ids.map((id, i) => [id, parseFloat(mins[i] ?? '0')])));
       if (snapped) layout = (groupRef.current?.setLayout(snapped) ?? snapped) as Layout;
     }
     const shares = ids.map((id) => layout[id] ?? 0);
@@ -141,14 +156,14 @@ function SplitView({ split, path }: { split: Split; path: number[] }) {
     // Already saved (within rounding): writing again would only redraw (#199).
     if (want.every((s, i) => Math.abs(s - (split.parts[i]?.share ?? 0)) < 1e-4)) return;
     changeSplit((l) => setShares(l, path, want));
-  }, [ids, path, split, horizontal, boxRef]);
+  }, [ids, path, split, horizontal, boxRef, mins]);
 
   const children: React.ReactNode[] = [];
   split.parts.forEach((p, i) => {
     if (i > 0) children.push(<Separator key={`sep-${ids[i]}`} className="station-splitter" data-split-dir={split.dir} style={horizontal ? vHandle : hHandle} {...sashHandlers(split.dir)} />);
     children.push(
-      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={min}>
-        <ItemView item={p.item} path={[...path, i]} />
+      <Panel key={ids[i]} id={ids[i]} defaultSize={`${sizes[i]}%`} minSize={mins[i]}>
+        <ItemView item={p.item} path={[...path, i]} floor={floor} />
       </Panel>,
     );
   });

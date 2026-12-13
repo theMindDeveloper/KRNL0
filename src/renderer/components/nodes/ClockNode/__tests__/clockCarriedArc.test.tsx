@@ -18,7 +18,8 @@ const ghost = (startMin: number, endMin: number, extra: Partial<GhostSpec> = {})
 /** A ghost that names nothing (a habit's time line, a new item from the Calendar's field). */
 const bare = (startMin: number, endMin: number, extra: Partial<GhostSpec> = {}): GhostSpec => ({ day: '2026-05-14', startMin, endMin, name: 'n', times: '', tone: 'var(--acid)', testId: 'calendar-habit-ghost', ...extra });
 const BASE_R = 95;
-const arc = () => document.querySelector<SVGPathElement>('[data-testid="clock-carried-arc"]');
+/** The arc as shown (it stays in the dial, hidden, while nothing is carried here). */
+const arc = () => document.querySelector<SVGPathElement>('[data-testid="clock-carried-arc-group"]:not([visibility="hidden"]) [data-testid="clock-carried-arc"]');
 const show = (planned: TaskEntry[]) => render(
   <svg><ClockCarriedArc planned={planned} ymd="2026-05-14" half={0} baseR={BASE_R} laneStep={9} stroke={7} /></svg>,
 );
@@ -103,9 +104,22 @@ describe('the carried arc on the Clock', () => {
   it('an event is an outline (and is named by its habit id, as on the Clock)', () => {
     show([{ ...entry('habit-ev', 9, 10), routine: true }]);
     act(() => setCalendarGhost(ghost(600, 660, { refId: 'ev', refKind: 'event' })));
-    expect(document.querySelectorAll('[data-testid="clock-carried-arc-group"] path')).toHaveLength(2);
+    expect(arc()).not.toBeNull();
+    expect(document.querySelector('[data-testid="clock-carried-arc-inner"]')!.getAttribute('visibility')).toBe('inherit');
     expect(carriedClockId(ghost(600, 660, { refId: 'ev', refKind: 'event' }))).toBe('habit-ev');
     expect(carriedClockId(bare(600, 660))).toBe('calendar-carried');
     expect(carriedClockId(null)).toBeNull();
+  });
+
+  it('shown and hidden without adding or removing an element (a whole-page style check each time)', () => {
+    show([entry('t-a', 9, 10)]);
+    const group = document.querySelector('[data-testid="clock-carried-arc-group"]');
+    expect(group).not.toBeNull();
+    act(() => setCalendarGhost(ghost(10 * 60, 11 * 60)));
+    act(() => setCalendarGhost(ghost(600, 660, { day: '2026-05-15' })));
+    act(() => setCalendarGhost(ghost(10 * 60, 11 * 60)));
+    expect(document.querySelector('[data-testid="clock-carried-arc-group"]')).toBe(group);
+    expect(group!.querySelectorAll('path')).toHaveLength(2);
+    expect(document.querySelector('[data-testid="clock-carried-arc-inner"]')!.getAttribute('visibility')).toBe('hidden');
   });
 });

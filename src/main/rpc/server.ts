@@ -16,6 +16,7 @@ import { notifyBoardChanged, windowViewSize } from '../boardIo';
 import { getUpdater } from '../updater';
 import { getSync } from '../sync';
 import { getCalendars } from '../calendars/registry';
+import { getHealth } from '../health/registry';
 
 export interface RpcServer {
   socketPath: string;
@@ -28,6 +29,8 @@ interface RpcRequest {
   token: string;
   id: string;
   argv: string[];
+  /** Set by bin/krnl.js when an AI assistant runs the command (Decision 76). */
+  caller?: 'assistant';
 }
 
 interface RpcFrame {
@@ -102,12 +105,14 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
         // Capture for closure
         const reqId = req.id;
         const argv = req.argv;
+        const byAssistant = req.caller === 'assistant';
 
         chain = chain.then(async () => {
           const dispatch = getDispatch?.() ?? null;
           const updater = getUpdater();
           const sync = getSync();
           const calendars = getCalendars();
+          const health = getHealth();
           const pocket = getPocket();
           const facade = new SysFacade({
             boardPath,
@@ -117,7 +122,9 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
             ...(dispatch ? { cliDispatch: dispatch } : {}),
             ...(updater ? { updater } : {}),
             ...(sync ? { sync } : {}),
-      ...(calendars ? { calendars } : {}),
+            ...(calendars ? { calendars } : {}),
+            ...(health ? { health } : {}),
+            byAssistant,
             ...(pocket ? { pocket } : {}),
             appState: appStatePort,
           });

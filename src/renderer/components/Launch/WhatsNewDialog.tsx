@@ -38,6 +38,9 @@ import artClockDrop from '../../assets/launch/plate-clockdrop.webp';
 import artCalmCanvas from '../../assets/launch/plate-calmcanvas.webp';
 import artEink from '../../assets/launch/plate-eink.webp';
 import artServices from '../../assets/launch/plate-services.webp';
+import artHealth from '../../assets/launch/plate-health.webp';
+import artChapters from '../../assets/launch/plate-chapters.webp';
+import artOnePlan from '../../assets/launch/plate-oneplan.webp';
 import { startTour } from '../Tour/TourHost';
 import { tourById } from '../Tour/tours';
 import { IS_WEB } from '../../platform';
@@ -51,6 +54,7 @@ const ART: Record<WhatsNewArt, string> = {
   dragadd: artDragAdd, names: artNames, accent: artAccent,
   layout: artLayout, clockdrop: artClockDrop, calmcanvas: artCalmCanvas,
   eink: artEink, services: artServices,
+  health: artHealth, chapters: artChapters, oneplan: artOnePlan,
 };
 
 function runAction(item: WhatsNewItem): void {
@@ -92,7 +96,7 @@ export function WhatsNewDialog() {
   const from = info?.previousVersion && info.kind === 'feature' ? `Updated · ${info.previousVersion} → ${info.version}` : `New in ${release.minor}`;
 
   return createPortal(
-    <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={() => closeWhatsNew()} data-testid="whatsnew">
+    <div className="ln-scrim ln-scrim--wn" style={{ zIndex: Z.modal }} onClick={() => closeWhatsNew()} data-testid="whatsnew">
       <div className="ln-dialog ln-wn" role="dialog" aria-modal="true" aria-labelledby="ln-wn-title" onClick={(e) => e.stopPropagation()}>
         <div className="ln-wn__art ln-dots">
           <img key={item.art} src={ART[item.art]} alt="" />

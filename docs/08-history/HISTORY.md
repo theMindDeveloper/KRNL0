@@ -4104,6 +4104,167 @@ Typecheck clean; all tests pass (354 files).
 
 ---
 
+## [2026-12-11] — Analytics read standard, phase A (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb` (not merged yet)
+**Files changed:** `src/shared/insight/` (envelope, args, glossary), `src/sys/insight/data.ts`, `src/sys/commands/analyticsReads.ts`, `src/sys/commands/recap.ts`, `src/sys/commands/analytics.ts`, `src/sys/commands/time.ts`, `src/shared/timelog/fold.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/analytics-and-log.md`, `claude/skills/patterns.md` (new), `claude/skills/pipelines.md`, `docs/06-requirements/analytics-cli.md`, `docs/03-architecture/decisions.md`, `tests/unit/sys/analytics.reads.test.ts`
+
+**Summary:**
+- One read standard for analytics-style reads (`krnl.read/1`): one JSON envelope (range with time zone, data, units, notes, next commands, truncation), one text form made from it, the same range flags everywhere (`--range`, `--from/--to` with today/yesterday/weekdays, `--date`, `--compare`), `--fields`, `--limit/--offset`, `--csv`.
+- New reads: `analytics brief | days | sessions | tasks | habits | tags | patterns | series --by day|hour|span | timeline | explain`. Spans come from the folded time log; sources are joined on local time by fixed rules (`explain join`); a glossary gives every number its unit, meaning and thresholds (taken from the algorithms' constants).
+- Fixes: `analytics show|totals|summary` reported 0 tasks done (the CLI dropped the completion ledger); `show --view patterns|calendar|insights|sources` and `--metric` now give their data (added keys only); `recap today|yesterday|week` work without the window; `time report --by tag` uses the same tag rule as Analytics (an untagged "Reading" span is `reading`, not `untagged`).
+- Assistant prompt and skills updated; new `skills/patterns.md` (cross-source patterns as hypotheses). Questions Q1–Q9 decided by default and written in the requirements doc. Health moves onto the standard in phase B.
+
+---
+
+## [2026-12-11] — Analytics read standard, phase B: Health on the standard (Decision 74)
+
+**Type:** Feature (CLI) + Bug Fix
+**PRs/Commits:** branch `TMD/analytics-cli-standard-50a7cb`, rebased onto `7001f538` (Health research corrections); not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/sys/insight/health.ts` (new), `src/sys/commands/analyticsReads.ts`, `src/sys/insight/data.ts`, `src/shared/insight/glossary.ts`, `src/shared/health/digest.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `claude/skills/analytics-and-log.md`, `tests/unit/sys/health.reads.test.ts` (new), `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every health read prints the `krnl.read/1` envelope with `--json` (no bare arrays) and takes the shared ranges (`--from/--to`, weekdays, `--date`). New: `health days` (one row per day: readiness, sleep, resting HR, HRV, focus, load) and `health explain` (from the same constants as the engine; load bands calm / steady / high / very high).
+- `analytics series` and `timeline` add health columns when `--sources health` is named: per day (sleep, readiness, resting HR, HRV, mean load), per span joined on the span id (load, band, bpm over calm, drift, recovery, sleep before), per hour (median heart rate, steps, still minutes), nights on the timeline. For an assistant they pass the one-time OK: `unasked` leaves them out with a note and shows the question, `denied` leaves them out and asks nothing.
+- Fixes: an exact session id wins over ids that start with it (`health session w1`); `brief` and `insights` share one default range (30 days), so the same finding no longer reads differently in each; `health export` (per-minute data) is refused for an assistant; the text brief stays within 60 lines and 4 KB (drill-down sections give way first) and the JSON brief within 8 KB (per-day rows moved to `health days`); both briefs carry an empty `suggestions` slot for the coach.
+
+---
+
+## [2026-12-11] — Study coach: engine, CLI, and coach v2 in the Health window (Decision 75)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825` (on `TMD/analytics-cli-standard-50a7cb`, on `TMD/health-biometrics-study-b0004d`); not merged yet
+**Files changed:** `src/shared/coach/` (engine, kinds, checks, learned, log, params, stats, words, brief, demo), `src/main/coach/` (load, store, slot, service, IPC), `src/sys/commands/coach.ts`, `src/sys/commands/{analyticsReads,health,window}.ts`, `src/shared/timelog/{entries,fold,diff}.ts`, `src/shared/insight/glossary.ts`, `src/main/ipc/handlers.ts` (`runSys`), `src/main/{index,preload}.ts`, `src/renderer/components/nodes/HealthNode/` (CoachParts, useCoach, index, types, icons, health.css), `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/study-coach.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md`, `docs/research/study-coach-science.md`, tests `tests/unit/shared/coach*.test.ts`, `tests/unit/sys/coach.slot.test.ts`
+
+**Summary:**
+- A local study coach: research rules (SC-03, 12, 14, 50, 41, 40, 23, 20, 21, 10, 02) on your own baselines, at most one idea a day, quiet rules, never-said words, and every idea checked on your own days (alternating weeks, days by lot, held-back nudges, before / after; seeded bootstrap or exact permutation). Pure and deterministic; a year of history in well under 50 ms.
+- `krnl coach …` (now, list, why, baselines, history, explain, brief, try, dismiss, unmute, rate, experiment, nudges, dayoff, crunch, on/off, reset) on the `krnl.read/1` envelope; both briefs carry the coach's suggestions; health-based ones are held back from an assistant without the OK. `span.closed` keeps the timer's length (`targetMin`).
+- The Health window: a Coach view (learned, trying, history, today's idea), the time-on-task ring beside the watch, and a fixed-height coach box in Now with five states and a one-tap block rating. Walked at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, Free canvas at 150 %: nothing clips, the box keeps its height. The Health tour gains two steps (voice pending).
+
+
+## [2026-12-11] — Health: a calm not-connected screen and a guided Google setup (health-biometrics F45-F50)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/setupSteps.ts` (new), `src/main/health/gcloud.ts` (new), `src/main/health/{index,report}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (HealthSetup, ConsoleArt (new), index, health.css), `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.setup.test.ts`
+
+**Summary:**
+- Not connected is one calm intro: a smaller watch, one sentence, no view switch, cards or device button, and the header reads "Health  Not connected" whole at every size. Footers use the frame standard's buttons. Without a shared key in the build there is one **Set up Google Health** button and never a raw error.
+- The link list is replaced by a guided setup: an overview of the six steps, then one step at a time with a progress bar, a drawing of the Google console panel with the button to click ringed, copy buttons, Open this page, and Back / Next. The key step watches Downloads and moves on by itself; then Connect, then the first sync. gcloud, when installed, does steps 1 and 2. Errors are plain sentences.
+- `krnl health setup` prints the same steps from the same list; `--gcloud` does steps 1 and 2. The Health tour's watch step rings the setup button before connecting.
+- Signed out with stored days: the device card's Connect and Own project lead into the same setup.
+- Walked in the preview at 540x700, 430x474, 900x620, 430x300 and a 340x392 Station cell, dark and light, and in Free at 148 %: no clipping, no scrolling, nothing cut off. The console drawings are not yet compared with the live Google pages; gcloud and the Downloads watch ran against preview mocks and unit tests only.
+## [2026-12-11] — Health: live heart rate, labels that fit any font, sleep temperature read (health-biometrics F51-F52)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/shared/health/pulse.ts` (new), `src/shared/health/{window,types}.ts`, `src/main/health/{report,googleHealth}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (Pulse (new), index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/shared/health.pulse.test.ts`, `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Live heart rate, at the owner's request (the one exception to "words, not readings"): the newest bpm beside the watch in Now, with or without a session, with the last hour as a line and its age ("4 min ago"), since Google has it only after the phone syncs. Also in the device card, and as `krnl health now` in the read envelope, with the same effort word.
+- Labels fit under any app font (the owner uses a monospace one): card labels, pane titles and the session name wrap to a second line, the day's date is short in narrow windows, the view tabs tighten in a 340 cell, and the device card stays inside the window.
+- Sleep temperature parsed nothing (0 of 14): the parser now reads Google's real fields (`nightlyTemperatureCelsius`, `baselineTemperatureCelsius`) and keeps the difference.
+- The strip's "not synced yet" after a sync was a stale main process; on the owner's data the window reads the sync time correctly.
+- Walked at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, normal and monospace font: nothing cut off or outside the window. The device card still scrolls in a 430x300 window.
+
+## [2026-12-11] — Health: the sync button tells every sync, heart rate through the day with zoom, Start resumes (health-biometrics F53-F55)
+
+**Type:** Feature + Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/shared/health/{window,dayDetail}.ts`, `src/sys/commands/health.ts`, `src/renderer/components/nodes/HealthNode/` (useSyncState (new), V4Charts, CoachParts, index, health.css), `src/renderer/dev/previewBridge.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/main/health.google.test.ts`, `tests/unit/shared/health.window.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Every sync shows on the sync button: lime with turning arrows while it runs (the watch lights too), a check and "Synced HH:MM" when done, coral with a plain reason when it fails. The "synced" pop-up is gone. The main process sends `health:syncState` at each start and end, the 15-minute sync included.
+- Today's main chart switches to Heart rate: the day minute by minute, calm line, sleep and sessions under it; drag to zoom into any stretch, double-click or Whole day to go back. `krnl health hr [DAY] --from HH:MM --to HH:MM` reads the same stretch. Day details now carry per-minute heart rate.
+- Now's Start a session did nothing when the timer was paused or on a break; it now resumes it.
+- The Coach view's cards are its only switch (a ring marks the shown list); the duplicate Learned / Trying / History tabs are gone.
+- Checked in the preview at 900x620, 540x700, 430x474, 430x300 and 340x392, dark and light: the heart chart and its header fit; the sync states checked by their values.
+
+## [2026-12-11] — Health: a small watch light that says what is happening (health-biometrics F56)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/` (AirHead, useSyncState, index, health.css), `src/renderer/assets/health/head/` (the four lit renders removed), `docs/06-requirements/health-biometrics.md`, tests `tests/unit/shared/health.led.test.ts` (new)
+
+**Summary:**
+- The watch light was a wide glowing bloom baked into four renders. Now one unlit render (head-off, with the soft shadow from 87098d49) carries a small LED element in its own slot: a short pill with a tight glow, on the Now watch and the header watch alike.
+- It says, first match wins: red after a failed sync (until the next good one or until the device card is opened), a soft 1 s blink while any sync runs (steady dim with reduced motion), green for 3 s after a good sync, otherwise the effort colour in a session, dim when the data is fresh, off when not. Hover and the label say it in words.
+- Checked in the preview at 540x700, 430x474, 900x620, 430x300 and 340x392, dark and light, through sync, saved, failed and seen. In the 340 cell the header watch steps aside as before (Today, Patterns, Coach), so there the light shows only in Now.
+
+## [2026-12-11] — Health: quick view switch, the watch light in its slot (fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825` (fd6b0bbc, b8ad64f5); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`
+
+**Summary:**
+- The LED now sits exactly in the render's light slot (its length and tilt, soft ends); idle shows no light, only the slot (the grey idle pill looked like a sticker).
+- The view switch is quick again: the watch flies in 0.22 s with a fast ease-out and the new view fades in at once (owner: the slower one was too slow).
+
+## [2026-12-11] — Health: syncs after what you do, fresh reads for the assistant, a lighter sync, sync timing (health-biometrics F57-F61)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/main/health/{autoSync (new),service,index}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthAutoSync.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/shared/health/{minutes,types,digest}.ts`, `src/sys/commands/health.ts`, `claude/CLAUDE.md`, `claude/skills/health.md`, `docs/06-requirements/health-biometrics.md`, `docs/03-architecture/decisions.md` (Decision 76 amendment), tests `tests/unit/main/health.autosync.test.ts` (new), `tests/unit/shared/health.incremental.test.ts` (new), `tests/unit/main/health.google.test.ts`, `tests/unit/sys/health.cli.test.ts`
+
+**Summary:**
+- Syncs at session start, at session end and 10 minutes after it (dropped if a new session starts or another sync ran), on app focus and on opening Health when the last sync is over 5 minutes old; never within 2 minutes of the last start; only when connected and not demo. The sync button and the watch light show them all.
+- `krnl health now|hr|day|brief|status` sync through the open app first when the data is over 10 minutes old (`--fresh`, `--no-sync`), say when the app is closed, and always end with the data's age. The assistant's prompt and health skill say so.
+- A routine sync reads today from the last stored minute minus an hour and merges it in; whole days otherwise, as before.
+- Each sync's time and request count are kept and shown in the sync button's hover and `krnl health status`.
+- Decided: health files stay unencrypted like board.json (CLI and assistant read them; a keychain key would not survive a new PC); the sign-in is sealed; protect at rest with Device encryption or FileVault.
+- Not done: the `analytics` health columns do not sync before reading.
+
+
+## [2026-12-11] — Health: the watch light is the real status dot, rendered in Blender (F56 amended)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/assets/health/head/` (head-off plus seven lit layers: calm, steady, high, vhigh, error, saved, sync), `src/renderer/components/nodes/HealthNode/{AirHead.tsx,health.css}`, `.design/health/blender/{fitbit_air.py,post_head.py}`, `docs/06-requirements/health-biometrics.md`
+
+**Summary:**
+- The owner rejected the CSS-drawn LED and the long bar. The light is now the watch's small round status dot, rendered in Blender (`--view head`, `AIR_LED` emitter behind the frosted window, `AIR_LED_SX` 2.4): an unlit render and one lit layer per colour at the same size; the current state's layer fades over the unlit one, blinks while syncing and swells in the breather.
+- Checked at 540x700, 430x474, 900x620 and 430x300, dark and light, on the Now watch and the header watch: every layer is the same size and lines up exactly; sync, saved, error, effort and breathing states switch the right layer.
+
+## [2026-12-12] — Health: sharp on a zoomed canvas (health-biometrics F62); sleep finding units
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{health.css,viewMotion.ts}`, `src/shared/insight/glossary.ts`, `docs/06-requirements/health-biometrics.md`, tests `tests/unit/renderer/healthNoLayers.test.ts` (new)
+
+**Summary:**
+- The Health window went soft after a zoom on the Free canvas, and it came back with every sync: the light's blink, the sync arrows' spin, the breather, fades, presses and the view switch animated opacity and transform, which Chromium runs on the compositor with a layer of its own drawn at the zoom of that moment (canvas-smoothness F14). Every motion now animates registered custom properties that opacity and transform only read; the view switch cancels its animations and removes its inline styles when it ends. Checked on the Free canvas: during a sync only custom properties animate, and after zooming out and in the text is as sharp as at rest.
+- A new test fails if a Health keyframe or transition names opacity, transform, rotate, scale, translate or filter, if the switch animates them, or if the stylesheet's comments break the rules after them.
+- Other canvas windows break the same rule (not changed here): the Clock's sweep (`window-frame.css`, `krnl-clock-sweep` rotate) and the opacity/filter blinks in `chassis.css` (`dk-pulse`, `dk-blink`, `tel-blink`, `tel-flick`, `bp-blink`, `dk-nuke-*`, `md-synth-led-pulse`).
+- `health brief` failed its units check on some demo dates: the sleep finding's r, p, median night and averages now have glossary entries.
+
+
+## [2026-12-12] — Health: the JSON brief fits on any date
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/study-coach-engine-7a8825`; not merged yet
+**Files changed:** `src/sys/commands/health.ts`, `src/shared/insight/envelope.ts` (`BRIEF_JSON_MAX_CHARS`), tests `tests/unit/sys/health.briefBudget.test.ts` (new)
+
+**Summary:**
+- `krnl health brief --json` had no size fitting, so it passed or failed its 8,000-character budget by the date (36 of 60 demo dates were over, up to 8,677). Past the budget the findings now shed their data, then their evidence, then count (with the top sessions), and the envelope's `truncated` points to `krnl health insights --json`; room is kept for the data-age line. A new test builds the brief on 60 consecutive dates.
+
+## [2026-12-12] — Health: live heart rate over Bluetooth while a session runs (health-biometrics F63-F69)
+
+**Type:** Feature
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (from `TMD/study-coach-engine-7a8825`); not merged yet
+**Files changed:** `src/main/health/{liveHr,bleRadio,fakeRadio (new),index,service,store}.ts`, `src/shared/health/{liveHr (new),minutes,pulse,port,types}.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/store/healthLive.ts` (new), `src/renderer/App.tsx`, `src/renderer/components/nodes/HealthNode/{LivePulse,LiveSetup,LiveArt (new),index,Pulse,V4Charts,health.css}`, `src/sys/commands/health.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/{previewBridge.ts,SoloPreview.tsx}`, docs (research, health-biometrics F63-F69, Decision 76 amendment), tests
+
+**Summary:**
+- While a session runs, KRNL0 reads the Fitbit Air's standard Bluetooth heart rate (0x180D / 0x2A37) about once a second through Web Bluetooth in the window, steered by the main process (a user-gesture `executeJavaScript`, the chooser answered in the app's own list). Nothing goes through the phone or Google. Research and the choice over a native module: `docs/research/live-heart-rate-bluetooth.md`.
+- Connects when the timer runs, lets go on pause, a break or stop; reconnects quietly; shows Google's reading with its age whenever it is not live, with no message.
+- Now: the heart rate says "live" instead of an age, the effort now and the watch light come from the last 30 s, the session chart from 15-second steps. Only the readout, the card line and the chart redraw as readings come.
+- No new store: per-second readings in memory; one value per finished minute merged into `health/minutes/` marked `ble`, only where Google has none (Google wins; the routine sync's resume point ignores them).
+- A three-step guided setup from the device card's new Live heart rate line (Share heart rate with Always visible, pick the watch, done); an On/Off switch afterwards. `krnl health live [status|on|off|pick NAME]`. A tour step (voicePending). A fake source for development (`KRNL0_FAKE_HR=1|drop`, preview `?live=on|drop`).
+- Checked with the fake source in the preview: an overflow walk (device card, the three setup steps, Now live) at 540x700, 430x474, 430x300 and 900x620, each in dark and light, plus screenshots; a dropped link (falls back to Google's reading, then live again); one window render in 20 s while 20 readings came in. In the Electron dev app over CDP: pick, live, close the setup, session, pause, and a real Bluetooth scan through the app's own chooser. A bare scan on the owner's laptop found "Google Fitbit Air" and a no-click connect request worked. Not tested: a full session with the real watch (Share heart rate was off), pairing on Windows, phone and laptop at once, battery cost. The Health tour's new step was not played in the app.
+- Known, not fixed here: the device card already scrolled about 70 px at 430x300; with the Live heart rate line it scrolls about 104 px.
+- Small fix on the way: the live chart's effort words are dropped in plots under 130 px high (they overlapped at 430x300).
+
 ## [2026-12-10] — Google Calendar data never reaches an AI tool (Decision 73)
 
 **Type:** Feature (privacy)
@@ -4115,3 +4276,479 @@ Typecheck clean; all tests pass (354 files).
 - `SysFacade.run` now leaves Google data out of every command's reply outside the window: a Google calendar reads "Google calendar" with no events, a record or line about a Google event is left out (with a one-line note), and names a Google sign-in lists are hidden. Events made in KRNL0, iCloud and address links are unchanged. The window's own `sys:run` still shows everything.
 - The assistant beside the board starts Claude Code with only Bash limited to `krnl`, `dontAsk`, KRNL0's own settings only, no MCP servers and no file reads (a live check showed the owner's "auto" mode and connectors otherwise let it `cat board.json`). The shipped Claude instructions say never to read board files, and `claude/.claude/settings.json` denies reading the board folder.
 - Requirement F23 / NF10 / UC-C7 with Gherkin scenarios; Decision 73. Website privacy page updated in krnl0-website PR #25 (merge after the release).
+
+## [2026-12-10] — Analytics in five chapters (Decision 78)
+
+**Type:** Feature (redesign)  
+**PRs / Commits:** PR #342 (closes #341), branch `TMD/kernel-zero-analytics-redesign-ad0779`  
+**Files changed:** `src/renderer/components/nodes/AnalyticsNode/` (index, Chapters, charts, kit, guide, types, commands, AnalyticsSettings, analytics.css; Pages, PosterCharts and PageNav removed), `src/renderer/analytics/days.ts` (new), `src/renderer/analytics/tags.ts`, `src/renderer/components/Canvas/commandDispatch.ts`, `src/sys/parser.ts`, `src/sys/SysFacade.ts`, `src/sys/commands/window.ts`, `src/sys/commands/analytics.ts`, `src/shared/cli/commandRegistry.ts`, `src/renderer/components/Tour/tours.ts`, `src/renderer/dev/previewBridge.ts`, tests, `docs/06-requirements/analytics-window.md` (F23–F31), `docs/03-architecture/decisions.md` (Decision 78), `docs/design/analytics/index.html` (the approved design page)  
+**Summary:** The ten poster pages became five chapters, each one question with one picture: Overview (every day as a column of light, focus at the hours it happened; click a day to open it), Rhythm (a weekday × hour board of lights, the year, the spread), Time (a river from tags into tasks, the log), Plans (planned ring to spent dot per task, plan days) and Habits (strings of beads, a streak fused into a bar). Every chapter opens with four solid, vibrant stat cards. Period stepping, Compare and the emphasis keys are new, each with a CLI flag on `analytics set`. Every old figure has a new home (the design page's coverage table). Checked with an overlap, clip and spill audit in the live app at 355, 540 (Free, zoomed) and 573 × 717 px, all ranges. The settings sheet was redesigned too: Compare as an explained tile, a solid-coloured card per chapter with each chart as a drawn row and a switch, two even columns, the sheet scrolling with its footer pinned (F32). The guided tour was rewritten; its voice is pending the owner's check. Also a window-frame fix: in the pill (tonal) and cinema looks a narrow header never tightened, so a window's settings button sat half off the edge; the pill's spacing now follows the header's width, an empty spacer gives way, and below 300 px the name takes an ellipsis before anything leaves the window and below 300 px the Timer's Sessions and Stopwatch show as a dial and a stopwatch icon (the words stay in their tooltips): every header fits from 240 px in every look. Phone and iPad (web app): each picture got a readable least height and a short window scrolls the chapter rather than squeezing it, keeping its view switch and the tap-to-open day; date labels space by their own width; the habit dates stay on one line. Audited at 320 × 568, 375 × 812, 844 × 390 (sideways), 768 × 1024 and 1024 × 768. Then (owner, 2026-12-11) every stat card opens into the window in its colour with more (F33, `details.tsx`), and the phone and iPad got a slim frame (phone-web F3a): a slim header, a solid floating island for the views, windows that fill the page, Today without the chip row and with a larger Clock and Timer. Checked in a screenshot, critique and fix loop on phone (375 × 667, 390 × 844), iPad (820 × 1180) and Station (573 × 717). Issue #341.
+
+**Then (owner, 2026-12-11, second round):** a card opens visibly from itself: the sheet is solid from the first frame and only its clip moves, with the Health window's curve and timing; its start is set with the transition off, which was why the open played from the wrong end (analytics F33). The tooltip that followed the pointer is gone: what is under the pointer is said on one line in the chapter's title row, as in the Health window (analytics F34). Nothing is cut at an edge (window-frame.md): focus rings are drawn inside their element in every window and on the phone, a closed card leaves no ring after a click, the week board's rings sit inside their cell, a short Calendar block's replan button fits it, and the dev overflow guard now warns for any part cut by the box that clips it (`findCuts`, `window.__krnlCuts()`). On the phone the top is 44 + 40 px, the island floats over the page (no bar behind it; the keyboard hides it), and the add rows of Todos, the Calendar and Habits wait behind a green + beside the island that opens them as a sheet above the keyboard (phone-web F3a, F3b; `components/ui/PhoneAdd.tsx`). On a short phone the Clock keeps room for its plans; on a 320 px phone the edges are 12 px. Narrow desktop windows keep every button inside: the five chapter names fit down to 240 px, a header's switch and the Tonal time row give up padding first, and the frame's corner marks (outside on purpose) are skipped by the guard. On a touch screen the readout stays as a selection until the next tap; the + hides while the keyboard is up. Checked with the cut guard and measurements at 390 × 844, 375 × 667, 320 × 568, 844 × 390 (sideways), 820 × 1180, 768 × 1024, 1024 × 768 and Station (Tonal, Pro and Cinema, windows from 240 px). Files in this round: `src/renderer/components/ui/PhoneAdd.tsx` (new), `Mobile/MobileShell.tsx`, `Mobile/mobile.css`, `TodoNode/index.tsx`, `HabitNode/index.tsx`, `CalendarNode/WeekView.tsx`, `MotherFrame/index.tsx`, `AnalyticsNode/` (kit, charts, Chapters, analytics.css), `src/renderer/dev/overflowGuard.ts`, `src/web/keyboard.ts`, `src/web/main.tsx`, `styles/window-frame.css`, `styles/themes-2026.css`, `docs/04-visual-system/window-frame.md`, `docs/06-requirements/phone-web.md` (F3a, F3b), `docs/06-requirements/analytics-window.md` (F33, F34), tests (`phoneAdd`, `overflowGuard`, `analytics.chapters`, `windowFrame`).
+
+**Then the phone's top (owner pick, 2026-12-11; phone-web F3c):** the owner found the stacked app line, window-name row and date row "really ugly" (four bands, four styles). A true-size draft (`docs/design/phone-top/index.html`) was approved and built: no app line on a phone; each view's top is at most two rows, row 1 the content as a title and one line with round buttons only (a chip when there is one, the board as its colour dot, one gear that offers the window's options and then Settings), row 2 the view's one switch in the same rounded fill, with the Calendar's arrows around it. The Calendar's views tell the top their own date, so nothing is computed twice; away from today the words shorten so they always fit. Today's line no longer joins its parts with a middle dot. The iPad, the sideways dock and the desktop are unchanged (checked). Files: `components/ui/PhoneTop.tsx` (new), `CalendarNode/phoneTop.tsx` (new), `CalendarNode/` (index, WeekView, MonthView, YearView), `TodoNode`, `HabitNode`, `AnalyticsNode/index.tsx`, `nodes/WindowName.tsx`, `TopBar/BoardSwitcher.tsx` (compact), `Sync/SyncChip.tsx` (only when needed), `Mobile/MobileShell.tsx`, `Mobile/mobile.css`, tests (`phoneTop`, `windowFrame`). Checked with the cut guard at 390 × 844, 375 × 667 and 320 × 568, every Calendar title four steps ahead in all four views, the iPad at 820 × 1180 and Station on the desktop.
+
+**Then a bug hunt over all of the above (2026-12-11):** closing a card no longer takes the focus from whatever was clicked while it closed (only the sheet's own focus is let go, and its timer stops if the chapter goes away); a tap on the Rhythm week board, or on a year of weeks in Your days, reads out what is under it on a touch screen (a tap sends a press, never a move); with reduced motion a card closes at once; Today's date reads as every phone top and the approved draft do ("Friday 11 December"); the open add row lines up with the island's edges on the narrowest phones; the Calendar's phone title is set before the first paint (it no longer flashes "Calendar"); the island keeps its width while the add field is open; the phone's top is one value per form factor, placed above the shell's early return (it had broken the order of hooks once the board loaded, caught in the browser, now covered by a test); two rules for a phone app line that no longer exists were removed. Files: `AnalyticsNode/kit.tsx`, `AnalyticsNode/charts.tsx`, `CalendarNode/phoneTop.tsx`, `Mobile/MobileShell.tsx`, `Mobile/mobile.css`, tests (`analytics.chapters`, `phoneTop`, `MobileShell`).
+
+## [2026-12-10] — Timer: "Are you done?" no longer hangs out of the window
+
+**Type:** Bug Fix
+**PRs/Commits:** `TMD/canvas-form-clipping-fix-137162`
+**Files changed:** `src/renderer/components/nodes/PomoNode/index.tsx`, `src/renderer/styles/window-frame.css`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- The "Are you done?" card (Extend · Break · Stop) is ~80 px tall but sat in the 48 px footer bar, so it hung out of the Timer's bottom edge in Station and Free canvas, on desktop and tablet.
+- The footer now grows for it (as for the Away card) and the day strip steps aside while it asks; the face shrinks to make room.
+- The tall-footer rule `.pomo-foot--tall` never worked: the later standard `.kw-foot { height: 48px }` beat it. It is now `.kw-foot.pomo-foot--tall`, which also fixes the Away card clipping the same way.
+- Checked in the browser preview at 1440×900 and 1024×768 (Station, Free canvas) and the web app's tablet shell at 820×1180, 1180×820, 1024×700: no clipping. The phone shell has no such card (its Focus card is separate).
+
+Typecheck clean; all tests pass.
+
+
+---
+
+## [2026-12-10] — Clock: the plans are written on the ring
+
+**Type:** Feature
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `src/renderer/components/nodes/ClockNode/ClockRingLabels.tsx` (new), `ClockNode/index.tsx`, `tests/unit/renderer/clockRingLabels.test.tsx`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- The owner did not like the day's plans floating as small grey text beside the dial. Three drafts (a card, names on the ring, a 12-hour rail) were tried in the app behind a temporary menu; the owner kept **Ring**. The menu, the card and the rail were removed again.
+- Each plan's name and time now sits right beside its arc, outside the dial; the list under/beside the dial is gone. Labels on one side are spaced apart in real pixels (never touching), kept centred on their arcs and inside the window; a side with more plans than fit drops the times and shows names only. Labels are as wide as the room to the window's edge (the dial takes 60% of the width, 50% in a narrow window). Click, right-click and hover work as on the arcs. The big clock (dial only) shows no labels.
+- Checked in the browser preview at 760×520, 420×560, 844×390 and 1100×700.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Calendar and Clock: two header lines at most; search in the Calendar
+
+**Type:** Feature / redesign
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/{index,WeekView,MonthView,YearView,EventCard}.tsx`, `CalendarNode/calendarSearch.ts` (new), `ClockNode/{index,ClockRingLabels}.tsx`, `styles/window-frame.css`, `Tour/tours.ts`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/cal.ts`, `src/shared/cli/commandRegistry.ts`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Calendar (owner pick C+ from the header board):** the header line is name · one field that **searches and adds** · Today (only when away) · "Week ▾" view menu · menu. Typing finds plans and events by name (results under the field; a click or Enter shows that day); typing an event with a time opens its card under the field and Enter adds it, as the old add bar did. The "Week of …" row and the add bar at the bottom are gone; the week's ‹ › sit in the corner of the day-names row and the month shows on the first day. Day, Month and Year put their ‹ label › in the header (no row of their own). The empty any-time strip is slimmer. A small Calendar went from ~180 px of chrome to ~70.
+- **Clock:** one header line (‹ day › Today when away, AM / PM, Day / Week, big clock); a narrow header drops the name, writes "Thu 10", makes AM / PM one chip, and below ~410 px leaves out the big-clock icon. The plans stand in columns beside the dial, each joined to its arc by a thin line; the dial keeps the full height again. A crowded side shows names only; a narrow, tall window puts the names in a grid under the dial.
+- `sys cal search <words> [--json]` searches like the field (checked end to end on a seeded board: "gym" → "plan Gym — Today · 18:00").
+- Narrow Calendar headers (Station, phone): in Day / Month / Year the field folds to its search button and opens over the line while in use; labels shorten ("Dec 2026", "Thu 10"); the results list stays on screen. A small Clock puts its names in two columns with their times under a big dial.
+- Also checked: the web app's phone shell at 375×812 (Today's Clock, the Calendar tab with search open) and the Digital style (square field, chips and list).
+- The events tour now says "the field at the top"; that step is silent until its voice clip is recorded (`voicePending` on the routines tour).
+- Checked in the browser preview: Calendar week / day / month / year at 1100×640 and 480×600, search and add; Clock at 760×520, 420×560, 360×520, 844×390; the whole Station at 1440×900; the web app's iPad shell at 820×1180.
+
+Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — One size standard for every header and footer, in every style
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx` (new), `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/{index,ClockRingLabels}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- **Why:** the owner uses Tonal, and the earlier checks ran only in the default style. In Tonal the new Calendar field was 28 px beside 34 px keys and 36 px switches; the Clock's day controls became big round keys; the Timer's buttons sat lower than the Todo field beside them; the main buttons had lost their colour.
+- **The standard:** one control height per style for everything in a header (base 28, Tonal 34, Digital 24; switch segments one step smaller), as manifest tokens `--k-ctl-h`, `--k-seg-h`, `--k-foot-inset`. Tonal's switch now matches its keys (34). The Timer's buttons sit 12 px above the edge like the add fields beside them. Table in window-frame.md, "Sizes per style".
+- **One date control** (`ui/DateNav.tsx`): ‹ label › as a single pill, in the Clock and every Calendar view (Week: "Dec 7 – 13" in the header, so the arrows are no longer crammed into the day row's corner). Today only when away; in a very narrow header it folds into the date. The Calendar field has a real magnifier, optically centred; it folds to a search key below 400 px.
+- **Calendar gutter:** the week number, the any-time icon and the hours share one right edge (measured: centres equal).
+- **Clock:** the dial comes first. Names stand beside it only if the dial keeps 90% of its full size (room only on the side that has names); otherwise no names and the dial fills the window. The under-the-dial list is gone; the big-clock button is back at every width; lines start at the dial's edge and never cross a ring; more space between the plan arcs and the day ring.
+- **Colour:** the main action carries the accent again (Tonal: accent pill; Digital: a key tinted with it, readable at 5.2:1).
+- **Narrow headers:** the existing narrow rule now wins in Tonal too (Analytics' range ran past its window); below 315 px a window's name gives way (the Timer on the iPad ran past its edge).
+- **Checked by measurement** in Pro, Paper, Tonal and Digital at 1440×900 Station, the Free canvas, 480 and 351 px windows, and the web app's iPad (820×1180, 1180×820) and phone (375×812) shells: every header one height on one centre line, footer rows on one line, no cut text.
+
+Typecheck clean; all tests pass (355 files).
+
+---
+
+## [2026-12-10] — Nothing moves when you switch; Calendar arrows at the row ends; Tonal corners
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `ui/DateNav.tsx`, `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `ClockNode/index.tsx`, `PomoNode/index.tsx`, `Station/StationCell.tsx`, `analytics/useElementSize.ts`, `styles/{window-frame,themes-2026,chassis}.css`, tests, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Switching never moves a control: Clock Day/Week, Timer Sessions/Stopwatch and going to another Calendar week were measured before and after (same positions); switch segments no longer change width when chosen.
+- Calendar Week and Month: ‹ › at the two ends of the day-names row, the period's name in the header; the any-time strip is part of the day band; a narrow Calendar keeps its date and keys at the right (no gap at the top right).
+- Tonal: continuous corners on windows (first attempt bulged: its mask SVG had no size, so the browser assumed 300 × 150 — reverted at once and redone); the footer field and Timer buttons are 44 px with corners that nest in the window's (14 px) and even 12 px gaps.
+- Move grips show when you move over a window; the Station divider is a short rounded grip.
+- `useElementSize` follows its element when it is mounted again (a remounted header measured 0).
+- Measured in Tonal at the desktop Station and a wide Calendar: headers one height on one line, footers aligned, no cut text.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-10] — Hybrid corners, the small Timer, the Terminal redesigned
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,PillTime}.tsx`, `TerminalNode/{index,MotdBanner}.tsx`, `themes/manifests.ts`, `styles/{window-frame,themes-2026}.css`, `tests/unit/renderer/TerminalNode.scenarios.test.ts`, `docs/04-visual-system/window-frame.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Tonal corners: the eased (Apple) corner read smaller than the old 26 px round one; now a 30 px arc with eased ends (`--k-mother-radius` 30). One nested radius for everything at a window's bottom (`--k-inner-radius` 18): add fields, Timer keys, Log past time.
+- Timer: no backing behind Tonal's time; a small Station Timer keeps the time large and shows the actions as small round icon keys (the row under the time steps aside).
+- Terminal redesigned: standard header with the real shell (PowerShell / zsh / bash) or your title, one menu (Copy, Paste, Select all, Clear); a dark inset well; one quiet line instead of the block logo; no traffic lights, no LIVE badge.
+- Checked in the browser preview (Tonal): Station at 1440×900, a small Timer, the Terminal.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Terminal rebuilt from the approved draft
+
+**Type:** Design fix (owner review: "the terminal design is really bad")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `TerminalNode/{index,session,liveTerminals}.tsx/ts`, `TerminalNode/MotdBanner.tsx` (removed), `bin/krnl-init.ps1`, `src/main/ipc/handlers.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/dev/previewBridge.ts`, `themes/manifests.ts`, `styles/window-frame.css`, tests (`TerminalNode.scenarios`, new `terminalShellMeta`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- The draft was shown as an HTML page first and approved; this builds it.
+- One dark surface: the window is the terminal, the standard header sits on it; the inset well and the banner line are gone.
+- The header shows the folder the shell reports (OSC 7 from a short `›` PowerShell prompt; the spawn folder until then) and "Claude is working" / "Running" while a command runs, with an amber dot.
+- The shell uses the app's colours (dot palette, accent cursor, prompt and selection). Thin hover scrollbar; a "Latest" key when scrolled up; a "Start again" card when the shell ends; the menu adds New shell, What krnl can do, Larger / Smaller text.
+- Checked in the browser preview (Tonal): 540 × 540, 300 × 420, 300 × 240, ended, scrolled up.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Cards stay off windows; menus open at their key; Timer corner; quieter Clock header
+
+**Type:** Bug fix + design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/spawnPlace.ts`, `store/boardStore.ts`, `ContextMenu/index.tsx`, `CalendarNode/{index,WeekView}.tsx`, `TerminalNode/index.tsx`, `PomoNode/index.tsx`, `ClockNode/index.tsx`, tests (`shared/clearCardsOffWindows`, `ClockNode.scenarios`), `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Cards no longer sit under the Calendar: the Calendar is drawn 1400 px tall, and cards from the AI, older boards or a window resize could land under it. On load, reload and resize every such card moves to the nearest free spot.
+- Menus opened from a header key open right under that key, lined up with its edge (Calendar menu, Calendar view menu, Terminal menu), instead of at a guessed offset.
+- Timer: in Stopwatch the empty settings place now sits before the list key, so the list key stays in the corner.
+- Clock header simplified to the date and Day / Week; the separate Today and AM / PM keys are gone (the date brings you back to now; AM / PM sits on the dial).
+- Checked in the browser preview (Tonal, Station 1440 × 900): measured the Timer key and the Calendar menu.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Calmer Calendar day row; size sweep
+
+**Type:** Design fix (owner review)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `CalendarNode/WeekView.tsx`, `styles/window-frame.css`, `docs/04-visual-system/window-frame.md`
+
+**Summary:**
+- Calendar week: the day row reads "MON 7" in the reading font, the tracked time small under it (not a third item on the line); quiet week number; no icon on the any-time band, which gets a little room above its chips.
+- Size sweep in the browser preview with the header / footer / clipping audit: Station 1440 × 900, wide Calendar 1100, iPad 820 × 1180 and 1180 × 820, phone 375 × 812 (web build: Today, Calendar). One fault found and fixed: at iPad landscape the Calendar header (286 px) overflowed by 26 px; under 330 px it now hides its dot and the view key's caret.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The Timer's time grows with the free height
+
+**Type:** Design fix (owner: "why is the number so small while it has so much place?")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `PomoNode/{index,ObserveDash}.tsx`, `tests/unit/renderer/windowFrame.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** The time was sized from the window's width only (17 % up to 136 px). It now takes the smaller of a larger share of the width and the height left after the other rows, measured from those rows only. Checked in the browser preview (Tonal): 376 × 545 59 → 87 px, 540 × 540 → 128 px, 760 × 320 → 139 px with START 18 px clear, 300 × 420, Station 1440 × 900 in Sessions and Stopwatch, audit clean.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Good minimum sizes for every window in My layout
+
+**Type:** Design fix (owner: small windows make the product "feel cheap")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,SplitStationLayout}.ts(x)`, `styles/window-frame.css`, `tests/unit/renderer/stationMinSize.test.ts`, `docs/04-visual-system/window-frame.md`
+
+**Summary:** One 240 px floor for every window is replaced by a per-window good minimum (Calendar 560 × 440, Timer 360 × 380, Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260), each checked in the preview at that size. Nested parts sum their windows' minimums; on a screen too small for a whole row, all shrink evenly. Window names are no longer cut with an ellipsis. Found while checking: Analytics crowds its overview below ~480 px tall (rows cut, a moment of overlap); not fixed here.
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — Rows refuse windows that don't fit; one-line Todo rows; bigger Calendar minimum
+
+**Type:** Design fix (owner: "yes enforce")
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `Station/{minSize,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `MotherFrame/motherDrag.ts`, `TodoNode/index.tsx`, `tests/unit/renderer/stationMinSize.test.ts`
+
+**Summary:** A drag that would squeeze any window under its good minimum shows no drop preview and the window goes back; layout changes are refused unless they fit (or fit no worse on a screen that never fitted). Showing a hidden window picks the place where it fits. The Calendar's minimum is 720 × 520. Todo rows keep one line: the name takes what the time and length leave, a long name wraps inside its own column (checked at 280 px: every row 27 px).
+
+Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-11] — The layout maker: two rows, good minimums, presets, animated drag and drop
+
+**Type:** Feature (Decision 79, issue #343)
+**PRs/Commits:** `feat/clock-plan-views`
+**Files changed:** `shared/{windowSizes,layoutShape,layoutPresets,splitLayout}.ts`, `renderer/components/LayoutMaker/{LayoutMaker,carry,boardGeometry,WindowArt}.ts(x)`, `styles/layout-maker.css`, `Station/{minSize,SplitStationLayout,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `ui/LayoutMenu.tsx`, `App.tsx`, `index.tsx`, `sys/{parser,SysFacade,commands/window}.ts`, `shared/cli/commandRegistry.ts`, tests (`shared/layoutMaker.model`, `renderer/layoutMakerBoard`, `renderer/stationMinSize`, `shared/splitLayout`, `sys/window.split`, `renderer/station-grid-preset`), docs (`06-requirements/layout-maker.md`, `split-layout.md`, `03-architecture/decisions.md`)
+
+**Summary:**
+- **One pure model** in `src/shared`: good minimums per window (the Calendar wide 960 × 260 or large 720 × 520), every size a layout can take (`needsOf`), the two-row shape, one gate (`layoutGate`: shape, then room on this screen) used by the maker, the Station drag, the keyboard, showing a window and `krnl window`; presets built per screen.
+- **Presets:** *Laptop* (Timer, Clock, Todos on top; the Calendar across the bottom) is the new default and Reset; *Calendar first* (stacked column, tall Calendar) is offered when the screen is tall enough (its stack needs 1098 px), otherwise shown as "Needs a taller screen".
+- **The maker** (My layout → Arrange): presets, a board in the Station's proportions, the windows not on it. Pointer carry for mouse, touch and pen: the window lifts, the board makes room only when the place changes, letting go settles it (the copy flies into its new box), letting go nowhere flies it home; places that break two rows or squeeze a window never open. Use this layout morphs the real Station (View Transitions). Theme tokens only; reduced motion respected.
+- **CLI:** `krnl window preset <laptop|calendar-first>`; `move` / `show` refuse a third row.
+- Checked in the browser preview: Tonal 1440 × 900 (drop from list, drop into row, swap from list, hide by dragging to the list, apply), Pro light 1180 × 820 with a touch drag that is refused for room.
+
+Typecheck clean; all tests pass. Owed: the guided tour for the maker.
+
+---
+
+## [2026-12-11] — Arrange in place (replaces the pop-up maker)
+
+**Type:** Redesign (owner: "not a whole pop-up … press a button, the whole canvas gets empty, then drag and drop them from the top"; the landing animation stretched the window; Calendar first must always be pickable)
+**PRs/Commits:** `feat/clock-plan-views` (issue #343)
+**Files changed:** `store/{arrangeState,splitLayout}.ts`, `Station/arrange/{ArrangeLayer,carry,boardGeometry}.ts(x)` (the pop-up `LayoutMaker/` removed), `Station/{SplitStationLayout,StationToolbar}.tsx`, `ui/LayoutMenu.tsx`, `shared/layoutFit.ts`, `styles/arrange.css` (replaces `layout-maker.css`), tests (`renderer/arrangeMode`, `shared/layoutFit`, updated `layoutMakerBoard`, `station-grid-preset`), docs (`layout-maker.md`, Decision 79)
+
+**Summary:**
+- My layout → Arrange empties the Station into a draft (nothing saved; every change, drags inside the Station included, goes to the draft); the bar's window buttons become clear chips you carry down; a bar holds Laptop, Calendar first, Clear, Cancel, Done. Done saves once; Cancel / Escape restores.
+- While a chip hovers a place, plain boxes show and glide to where every window will be; the windows behind step back. The chip only moves (checked frozen mid-flight: 95 × 28 throughout); a drop fades it while the window appears; a miss slides it home. No View Transitions (they were global).
+- Every drop is re-sized (`layoutFit.ts`): each window at least its minimum, the Calendar the room left (a Calendar beside the Timer: 830 of 1440 px, not half).
+- Presets are always pickable; Calendar first at 1440 × 900 gives the stack about 260–290 px a window (compact forms).
+- Checked in the browser preview: Tonal 1440 × 900 (empty, carry, frozen glide, drop, preset, Done, Calendar first, Cancel, miss), Pro 1280 × 800.
+
+Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
+
+---
+
+## [2026-12-11] — Arrange rebuilt on how docking tools work
+
+**Type:** Redesign (owner: the drag "is so slow … not even following my cursor"; dropping the first window "takes all the place"; two windows one above the other made the preview flicker; the bottom bar was not noticed; the highlight overlapped the cards; wanted a coloured circle with the window's icon and a filling colour on landing)
+**PRs/Commits:** `feat/clock-plan-views` (issue #343)
+**Files changed:** `Station/arrange/{ArrangeLayer,carry,boardGeometry}.ts(x)`, `Station/SplitStationLayout.tsx`, `store/arrangeState.ts`, `styles/arrange.css`, `tests/unit/renderer/layoutMakerBoard.test.ts`
+
+**Summary:**
+- The lag: the carried thing was a clone of the bar button and kept its 140 ms transform transition, so every move restarted an ease. The carried thing is now a fresh circle in the window's colour with its icon, moved in the pointer event itself (no transition, no frame of delay; checked: on the pointer to the pixel).
+- While arranging the Station shows light cards (icon and name), never the live windows, so a drop no longer re-mounts every window.
+- The board makes room live where the window would land (the other cards glide aside, nothing overlaps); the place fills with the window's colour from the middle out, a fresh fill for each place; a drop settles the colour into the card. Each window has the colour its header dot already uses, in the theme.
+- No flicker: places are measured once on the board as it was (five per card: the four edges add a place, the middle takes it; edges the rules refuse fall back to the middle); drops that make the same layout share one key; the place under the pointer is held until the pointer is 10 px into another one; the gaps between cards keep what you had. A test sweeps the owner's case and counts the changes.
+- The first window shares the Station with an empty "next window here" place (only while one window is placed).
+- Drag a card up out of the Station, or press its ×, to send it back to the bar.
+- The bottom bar is filled with the theme's accent; Done is the dark button in it.
+
+Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
+
+## [2026-12-12] — Health: counts what you worked (blocks, Focused, pauses, midnight), syncs in any window, fixes from the QA pass (health-biometrics F70-F72)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; merges of `TMD/study-coach-engine-7a8825` (c6a70a02) and `origin/main` (calendar privacy; main owns Decision 73, so the study-biometrics decision became Decision 76); not merged yet
+**Files changed:** `src/shared/health/{spans,engine,meaning}.ts`, `src/main/health/{report,autoSync,service,index}.ts`, `src/renderer/components/nodes/PomoNode/{commands,types,spanEdit}.ts`, `src/renderer/store/pomoReality.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts,health.css}`, `src/main/ipc/handlers.ts`, `src/sys/SysFacade.ts`, tests (`health.qaScenarios`, `pomoPauseLogs`), docs
+
+**Summary:**
+- A block paused and resumed is one block (same task, gaps under 3 minutes) for scoring, rows and sessions; Focused is the time log's minutes in the day (short blocks and the part after midnight count). QA scenarios: A 58, C 8, D 30, G 57, E 20 (kept as `tests/unit/main/health.qaScenarios.test.ts`).
+- The running timer is sent from its current segment, and the live span never overlaps logged work (no double count after a pause).
+- A pause records its work at once; resume, stop, break and cancel use that record; Now shows "Paused · task" with Resume.
+- The 5-minute session sync runs from AutoSync whatever window is open; the 15-minute tick skips within 2 minutes of another sync.
+- The device card fits at 430 × 300 (drops Stage, sync time and account there); the Coach list scrolls by design with its last item reachable.
+
+
+## [2026-12-12] — Health: the ring as one figure, instant view switch, a header and cards that fit any width (owner fixes)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633` (ac97daaf, f5fa3a05, 056641e8 and the card fix); not merged yet
+**Files changed:** `src/renderer/components/nodes/HealthNode/{CoachParts.tsx,viewMotion.ts,index.tsx,health.css}`, tests (`healthStretch`, `healthNoLayers`, `healthHeader`, `healthCards`)
+
+**Summary:**
+- Time on task in the ring is one figure: whole minutes in tabular figures with "min / on task" under them, sized from the ring (measured 3.6 px or more inside the stroke at every ring size, 5 to 145 minutes).
+- Views switch at once like the other windows' tabs; only the watch flies between the Now strip and the header.
+- The header keeps four readable views (icons with names in tooltip and label at 460 px and under), sync and settings at every width down to the 240 px minimum; the name gives way first.
+- The device card and the other cards over the window stay inside it at every size: bounded track, values wrap under their labels, the email is cut in the middle, the buttons stack when narrow, the card scrolls only when it cannot fit (last row reachable).
+- The narrowest windows (under 280 px, down to 240): the day row's "Today" gives way while today is shown, a range row with its own switch drops its label, row labels may take two lines, chart keys wrap under their titles, the coach box keeps this week's block length, the Now strip's watch is smaller; short plots draw a compact chart instead of an empty pane. Walked every view at 240x392 to 900x620: nothing cut or past the edge.
+
+## [2026-12-12] — Health: files that survive a bad write, time counted once, a timer left running, breaks (health-biometrics F73-F77)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{store,service,report}.ts`, `src/shared/health/{types,spans,session,meaning}.ts`, `src/shared/coach/{params,kinds}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useLiveSession.ts}`, `src/renderer/dev/previewBridge.ts`, tests (`health.edgeCases`, `health.google`)
+
+**Summary:**
+- An unreadable health file is moved aside, never written over; state.json and daily.json come back from a last-good `.bak`; with no copy, the state is rebuilt and confirmed from the sealed sign-in, nights and unreadable minute days are read again from Google on the next sync (a half-written daily.json used to turn 71 nights into 1).
+- Focused is the union of work time (no double count for overlaps or duplicates); sub-minute and future spans make no rows.
+- One 4-hour "timer left running" rule for Health and the coach: counted in Focused, not scored, no stretch, no nudge; Now asks "Still working?" (Keep / Stop) and no longer drops the session after 12 h.
+- Now shows "On a break · N min left" during a pomodoro break. Stopwatch mode tested like pomodoro mode.
+
+## [2026-12-12] — Health: the data audit, batch 1 (health-biometrics F78-F81)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/health/{service,googleHealth,store,index}.ts`, `src/shared/health/{minutes,dayDetail,types}.ts`, `src/shared/coach/log.ts`, `src/main/coach/store.ts`, `src/sys/commands/health.ts`, tests (`health.auditData`, `health.dst`, `health.google`, `helpers/fakeGoogleHealth`)
+
+**Summary:**
+- Late days are read even when Bluetooth minutes are stored today; each data type resumes from its own last minute (heart rate behind steps was missed).
+- Daylight-saving days have 23 or 25 hours and clock-time points; steps over midnight keep both parts; nights keep their dates after travel and use Google's civil end date; a day of per-second data is read whole, and one cut short is said and read again.
+- A larger sync request queues after a running one; forget during a sync stops it (and keeps the connection, said in the CLI); an offline sync fails and keeps the last sync time; network and 500 errors are retried once; a disconnect during a sync wins; another Google account's days are cleared; the window refreshes on time-log changes.
+- The coach log keeps every user action (unique ids; only derived events de-duplicate) and survives a torn last line; a timer length or rating changed back the same day counts.
+- Time-zone tests (`*.tz.test.ts`) run in their own process (vitest `poolMatchGlobs`, anchored to the repo folder), so a TZ change takes effect; each asserts the offset first.
+
+## [2026-12-12] — Health: the audit, batch 3 (privacy, CLI, Bluetooth, window; health-biometrics F82-F83)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/sys/commands/{health,coach,analyticsReads}.ts`, `src/sys/{SysFacade.ts,insight/data.ts}`, `src/shared/health/{port,liveHr}.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/health/{service,store,index,liveHr,bleRadio}.ts`, `src/main/coach/{store,load}.ts`, `src/main/{index,preload}.ts`, `src/renderer/store/{healthLive,healthMother}.ts`, `src/renderer/components/nodes/HealthNode/{index,HealthSetup,LiveSetup}.tsx` + `health.css`, `src/renderer/components/Tour/tours.ts`, `src/renderer/{env.d.ts,dev/previewBridge.ts}`, docs (decisions Decision 76 amendments), tests (`health.privacy`, `health.liveAudit`, `healthAudit`, `health.live.cli`, `health.liveHr`, `health.auditData`)
+
+**Summary:**
+- An assistant no longer sees the Google email, user id, device ids or sync error text in any `krnl health` answer; `status` never syncs for it; Google-linked calendars are left out of its analytics reads (Decision 73 widened).
+- Forget, demo, disconnect and coach reset from an assistant only ask: a confirm card in the Health window runs them on the user's yes. "Not now" on the consent card asks again later; "Don't allow" is the lasting no. Before consent the coach says "not asked" and shares no counts.
+- Forget deletes every health file but the state and blanks health-based text in the coach log. Every fresh read says the data's age (DEMO DATA, or how old stored data is); future days are refused; `status --json` and `live --json` are envelopes; the registry lists `now`, `hr`, `live`, `--fresh`, `--no-sync`.
+- Live heart rate: a reload or short pause keeps the session's readings; a paused minute is added to, not overwritten; an old reading never counts as new; two watches with one name are never confused; the setup keeps a session's link; "Change watch" on the device card; settings cached.
+- Window: setups fit at 240 px, the Coach view scrolls as one page when small, the web build hides the device buttons, the tour's Coach and Now steps switch the view.
+
+## [2026-12-12] — Health and the coach: the audit, batch 2 (links with the rest of the app; study-coach F53, health-biometrics F84)
+
+**Type:** Bug Fix
+**PRs/Commits:** branch `TMD/health-ble-live-hr-7cd633`; not merged yet
+**Files changed:** `src/main/persistence/boards.ts`, `src/main/coach/{service,index,load}.ts`, `src/main/index.ts`, `src/shared/coach/{days,engine,checks,context,log,types}.ts`, `src/sys/commands/coach.ts`, `src/shared/timelog/diff.ts`, `src/shared/health/{engine,spans,session,meaning,types}.ts`, `src/shared/tags/resolver.ts` (new, from `sys/insight/data.ts`), `src/main/health/{report,index}.ts`, `src/renderer/components/nodes/{HealthNode/useLiveSession.ts,HealthNode/CardDetail.tsx,HealthNode/index.tsx,PomoNode/useAwayGap.ts}`, tests (`coach.links`, `healthAudit`)
+
+**Summary:**
+- The coach's log moves with its board; what it has due runs from the main process every 10 minutes, logs only on success and retries; SC-20's revert never overwrites a length the user set since.
+- Extend is one block; "no set time" is no plan; linked calendars count as events (timing only); Health writes the coach's effort summaries and passes the live effort.
+- One number for the same work: Health sums a block's pieces (44, not 53); one break rule and one tag rule for Health, the coach, the timer and Analytics; the away gap is not counted until the user answers.
+
+
+## [2026-12-12] — Health and the coach's log through the owner's server, local first (Decision 77, phase A)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync` (on top of `TMD/health-ble-live-hr-7cd633`); server side krnl0-server `feat/health-sync` (S16); not merged yet
+**Files changed:** `src/shared/health/mirror.ts` (new), `src/shared/sync/{engine,types,port}.ts`, `src/main/sync/{dataHost.ts (new),host,service,store,index,transport}.ts`, `src/web/sync/transport.ts`, `src/main/health/{store,index}.ts`, `src/main/coach/store.ts`, `src/sys/commands/{health,sync}.ts`, docs (`06-requirements/health-server-sync.md` new, Decision 77, amendments to Decisions 75 and 76 and health-biometrics F5/F82), tests (`mirror`, `engine.healthData`, `healthDataHost`, `syncHealthStatus`, integration `health.sim`)
+
+**Summary:**
+- Every computer keeps its own full copy and works from it; health days, nights, the watch's status and each board's coach log also travel through the owner's KRNL0 server as plain documents. Offline, a server restart, or switching networks mid-session changes nothing visible; changes wait on disk and go up when the server is back.
+- Copies merge by content, in any order, with the same result (minute by minute: Google beats Bluetooth, more samples beat fewer; nights field by field; coach events by id). A minute the app writes while sync waits on the network is never overwritten.
+- Forget on one computer purges the server's copies, their history and backups (krnl0-server S16) and leaves a marker; other computers remove every minute from before it (by the minute's own time), the nights up to that day and the coach's health words, also one that was offline at the time, and keep what came after. A delete alone never removes data on a device; forgetting demo data stays local; another Google account is forgotten everywhere. Demo data never travels; a lost or damaged file is fetched back or skipped, never deleted on the server.
+- Older apps are kept out: the desktop asks for health notices at hello (`features: ["data"]`), the server announces health documents only to such apps and refuses a delete without purge, so an app before this feature can neither see nor delete them.
+- `krnl sync status` says how much of health is on the server or waiting. Tested against the real server process: a year on one laptop reaching another, a two-laptop session through a server crash, and a forget with one laptop offline.
+
+## [2026-12-12] — Health on the website (Decision 77, phase B)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; not merged yet
+**Files changed:** `src/shared/health/windowData.ts` (new, from `main/health/report.ts`), `src/shared/coach/input.ts` (new, from `main/coach/load.ts`), `src/shared/health/mirror.ts` (forget trimming helpers), `src/shared/sync/{engine,types}.ts` (`wants`), `src/web/{health.ts (new),bridge.ts}`, `src/web/sync/{data.ts (new),host,store,transport}.ts`, `src/renderer/components/nodes/HealthNode/{index.tsx,useCoach.ts}`, docs (health-server-sync F15–F19, Decision 77), tests (`web/healthWindow.web`, integration `sync.web.sim` health case)
+
+**Summary:**
+- The website shows Health (Now, Today, Patterns, Coach) from the data the computers synced, kept in the browser's own copy; the desktop and the website build the window with the same code, so the numbers agree.
+- Read only: no Google sign-in, sync button, device card or live heart rate on the website, and the coach does and logs nothing there. With nothing synced yet it says where the data comes from.
+- The browser keeps the last 150 days of minutes; a phone with a blocked live channel follows by polling. Tested against the real server with a desktop and two browsers, and by eye in the real web build (every view, a running session, no console errors; 40–110 ms per window build).
+- Health syncs only with a server that says `features: ["data"]` (krnl0-server S16); with an older server it stays on the computer and `krnl sync status` says so. On a phone Health opens from More; the iPad has it in its rail.
+
+## [2026-12-12] — The server syncs Google Health (Decision 77, phase C)
+
+**Type:** Feature
+**PRs/Commits:** branch `feat/health-server-sync`; server side krnl0-server `feat/health-sync` (S17); not merged yet
+**Files changed:** `src/shared/health/{syncCore.ts (new, from main/health/service.ts), google.ts (moved from main/health/googleHealth.ts), token.ts (new, from oauth.ts), engine.server.ts (new), serverLink.ts (new)}`, `vite.health.config.ts` (new; `build:web` builds `engine/health.mjs`), `src/main/health/{service,index,oauth,googleHealth}.ts`, `src/main/sync/{service,index}.ts`, `src/shared/sync/engine.ts`, `src/shared/health/port.ts`, `src/sys/commands/health.ts`, `src/shared/cli/commandRegistry.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/components/nodes/HealthNode/index.tsx`, `src/renderer/components/Mobile/MobileShell.tsx`, docs (health-server-sync F20–F27, Decision 77, health-biometrics F80), tests (`syncCore`, `engine.server`, `health.serverSync`, `MobileShell`, integration `health.serverSync.sim`)
+
+**Summary:**
+- One pure Google sync core now runs on the desktop (over its files) and on the owner's server (over its documents, as `engine/health.mjs` from the web bundle). The desktop's behaviour is unchanged (every Health test and the data audit give the same results).
+- Device card › "On my KRNL0 server": on hands this computer's Google sign-in to the owner's own server (never automatic; an assistant can only ask), which then syncs every 15 minutes and every 5 during a session, also with every computer off. The computer steps back from its timed sync while the server's last sync is fresh and takes over when it is not. Disconnect takes the sign-in back; a sign-in Google ends is dropped and said. `krnl health server [status|on|off]`.
+- After a forget, no syncer reads anything from before it (no more 14-day re-read).
+- Health opens from More on a phone and sits in the iPad's rail.
+- Tested with a fake Google, end to end against the real server code; never yet against the real Google.
+
+---
+
+## [2026-12-12] — One plan, many boards (Decision 80); the Tonal selection ring follows the window's curve
+
+**Type:** Feature (board model) + Bug Fix
+**PRs/Commits:** the canvas and layout session's work (`feat/clock-plan-views` worktree), merged through `feat/release-integration`
+**Files changed:** `src/main/persistence/boards.ts`, `src/main/ipc/handlers.ts`, `src/shared/canvas.ts`, `src/shared/boardMigrate.ts`, `src/shared/schemas/board.schema.ts`, `src/shared/sync/shape.ts`, `src/shared/types/{node,edge}.ts`, `src/sys/commands/{boards,edge}.ts`, `src/sys/SysFacade.ts`, `src/shared/cli/commandRegistry.ts`, `Canvas/{CanvasFlow,cardBoards,commandDispatch,rfAdapters}.ts(x)`, `TopBar/BoardSwitcher.tsx`, `nodes/{TaskNode,TodoNode,TextNode,FrameNode,HabitLaneNode}`, `Tour/tours.ts`, `styles/{window-frame,themes-2026,reactflow-theme,chassis}.css`, `docs/06-requirements/{boards,canvases,ai-full-visibility-cli}.md`, tests (`boardsMerge`, `canvasCards`, `boardCards`, `BoardSwitcher.everywhere`, `canvases`, `boards`)
+**Summary:**
+- The plan is shared, a board holds what you put on it (Decision 80, supersedes Decision 49's separate boards). Shared by every board: the Todo list, habits, Calendar, Clock, Timer and Analytics. On one board only: notes, images, shapes, frames, drawings and the wires drawn there.
+- A task or habit card shows where it was made; right-click, Boards, Show on another board puts it there too with a spot of its own; ticking or renaming changes the one task everywhere; Remove from this board takes it off one board only; Todo's More, Show card here puts it on the open board.
+- The board menu opens a board at once; New board only asks for a name. Deleting a board removes its notes and drawings; its tasks move to another board.
+- Older versions with separate boards are combined once on first start (boards.md F10): each old board stays a board, tasks join the one list, habits of the same name become one with the ticks of both, recorded time from both is kept, copies are saved first and a second run changes nothing.
+- `krnl board list|new|switch|rename|delete` work on these boards; `krnl card show|hide <task> <board>` are new.
+- Tonal: the green ring of a selected window, and the drop ring while dragging, are drawn along the window's continuous corner (a mask had thinned the square ring at the curves).
+- The boards tour is rewritten (its voice is still to record); the "When plans change" tour no longer says every board has its own plans.
+
+## [2026-12-12] — Painted arts for the day moments, rotating by date
+
+**Type:** Feature (polish)
+**PRs/Commits:** the Analytics session's `feat/day-moments-art` work, merged through `feat/release-integration`
+**Files changed:** `src/renderer/components/DayMoments/{arts,cards,scenes,grain,index}.tsx`, `DayMoments/dayMoments.css`, `Launch/MilestoneNotice.tsx`, `store/dayRecap.ts`, `styles/launch.css`, `dev/{MomentsGallery,SoloPreview}.tsx`, tests (`dayMomentScenes`, `engagement`)
+**Summary:**
+- Every moment card is painted: end of day (night sky, lantern lake, city windows; the moon fills with the time you recorded), the Monday look-back (ridge, skyline with a lit window per task, garden), the morning (sunrise, mist) and the milestone (a sunburst).
+- The real popups rotate through all the arts, picked from the date, so two days in a row never repeat and a card reopened the same day shows the same picture. The morning line reads "Yesterday: 4 done, 3h 10m recorded."
+- New in the gallery only (nothing shows them yet): the month in moons and "every habit done".
+- A dev gallery (`?solo=moments`) shows every card and art side by side.
+
+## [2026-12-12] — Release integration: Analytics chapters, My layout, one plan many boards, day moments and Health in one branch
+
+**Type:** Integration (merge)
+**PRs/Commits:** `feat/release-integration`, which merges PR #342 (`TMD/kernel-zero-analytics-redesign-ad0779`), `TMD/canvas-form-clipping-fix-137162`, `feat/clock-plan-views` and its uncommitted boards work, `feat/day-moments-art`, and PR #345 (`feat/health-server-sync`) onto main (which already holds #340, Google Calendar privacy). Supersedes #342 and #345.
+**Files changed:** conflict resolutions in `CalendarNode/{index,WeekView,MonthView,YearView}.tsx`, `PomoNode/index.tsx`, `TopBar/BoardSwitcher.tsx`, `Mobile/MobileShell.tsx`, `shared/splitLayout.ts`, `styles/window-frame.css`, `dev/SoloPreview.tsx`; then `shared/{windowSizes,layoutPresets}.ts`, `Station/arrange/ArrangeLayer.tsx`, `HealthNode/{index,V4Charts}.tsx`, `main/coach/store.ts`, `main/persistence/boards.ts`, `docs/03-architecture/decisions.md`, tests
+**Summary:**
+- The Calendar keeps both new tops: on a phone the approved phone top (title row, the view switch between the arrows, adding behind the green +); on the desktop, the iPad and in Station the one-line header with search-or-add, ‹ date › and the view menu.
+- Decision numbers are unique again: Google Calendar privacy 73, Health and the coach 74-77, Analytics in five chapters 78, My layout 79, one plan many boards 80 (113 references renumbered by the branch that wrote each).
+- The layout maker knows the Health window (a good minimum of 380 x 400, measured with every view whole and nothing scrolling, a place beside the Calendar in every preset, its name in Arrange); the board switcher keeps the phone's round board button on the new board model.
+- When separate boards become one plan, each merged board's coach log joins the open one (by event id), and `health forget` reaches the copies the merge sets aside.
+- On a phone the Health view's top ends in the board and the gear like every view; Health's date keeps its space ("Today, Sat, Dec 12") and a short effort chart no longer lets its zone words touch (found by the new overflow guard).
+- Checked: typecheck clean; every unit test and integration sim passes (the Health server sync against the server branch; a new two- and three-laptop sim for one plan with coach logs); production and web builds; the built app on throwaway folders merged an old two-board folder with coach logs correctly; desktop Station and the phone web app (Calendar day, month, add sheet; Health under More) looked at in the browser.
+
+## [2026-12-12] — Analytics and Health: one standard for cards, panels, settings and switching
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `styles/window-frame.css`, `components/nodes/{sectionMotion,cardPalette}.ts`, `AnalyticsNode/{index,kit,Chapters,charts,AnalyticsSettings}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/{index,CoachParts}.tsx`, `HealthNode/health.css`, `dev/SoloPreview.tsx` (`?solo=compare`), `docs/04-visual-system/window-frame.md`, tests
+**Summary:**
+- Owner's reports with screenshots: different gaps and padding, a picked card's ring cut by the window edge, tabs still clickable in the settings, a hole in Health's settings, a harsh switch that moved the layout, look-alike colours side by side, grey panels in Health only, a card composition that felt off, a settings transition like a bug, Health's header changing per view, overlaps on small windows (the week map, By weekday) and colour dots with no use.
+- One rule set for both windows: cards (16px corner, the label at the top, the value at the bottom on one line across the row, the icon in a solid dark disc in the top right corner, a note only when there is one; one colour per slot), grey panels with one head standard (title, one segmented style, keys), the body inset, the tabs row (36px, Health's day and range at its right), the settings sheet (over the tabs and body; the header's controls fade in place).
+- Switching: the cards stay, their words settle, the panels slide from the side moved to, the tab pill slides; Health's Now strip sits under the cards; Coach scrolls as one page; small windows drop what does not fit rather than overlap.
+- Checked: typecheck clean, all unit tests pass; a scripted pass over every tab of both windows at six sizes (one card-row place and height per size, a 36px tabs row, no value or row cut at an edge), settings opening with the header unmoved, dark and light, in the dev preview.
+
+## [2026-12-12] — Faster, cleaner motion in Analytics and Health (plans/001-005)
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `plans/`, `analytics/useElementSize.ts`, `components/nodes/sectionMotion.ts`, `styles/window-frame.css`, `styles/chassis.css`, `Dock/index.tsx`, `AnalyticsNode/{index,kit,AnalyticsSettings}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/index.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- An animation audit (owner: "still very lacking on quality and speed") found an opened card took ~0.7 s to settle, a new section's chart popped in a frame after its slide, the tab pill waited for the render, and the settings vanished without an exit.
+- A card now opens in 280 ms (content by ~350 ms) and closes in 200 ms; charts measure before their first paint; the pill moves in the press's own frame; the settings slide away in 150 ms; no `ease-in` and no `transition: all` remain.
+- Checked in the dev preview: the chart is drawn when the section appears, a switch is done in 0.24 s, the settings exit plays; typecheck clean, all unit tests pass.
+
+## [2026-12-12] — Snappier motion, no settings flicker, clean day bars
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `components/nodes/sectionMotion.ts`, `styles/window-frame.css`, `AnalyticsNode/{charts,index,kit}.tsx`, `AnalyticsNode/analytics.css`, `HealthNode/{index}.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- Closing the settings flickered twice: the first render after the close unmounted the sheet, the next mounted it again with its entrance before it left. The sheet now turns to leaving in the same render and fades once (checked frame by frame in both windows).
+- Every Analytics and Health animation is shorter: a section switch 0.16 s, the tab pill 0.15 s, a card opens in 220 ms and closes in 150 ms, the settings open in 120 ms and close in 100 ms.
+- "Your days" draws each focus stretch as a thin capsule (8 px at most, round ends) with small task dots beside it, not wide blocks.
+
+## [2026-12-12] — No lag on a switch; the card text always fits; no switch animation
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `components/nodes/{quickState.ts,StatValue.tsx}`, `Canvas/commandDispatch.ts` (`previewCommand`), `styles/window-frame.css`, `AnalyticsNode/{index,kit,charts}.tsx`, `HealthNode/{index,CoachParts}.tsx`, `HealthNode/health.css`, tests
+**Summary:**
+- About half a second of lag on every switch in Analytics and Health: each choice wrote a new board and the whole canvas rendered before the window could change. Each window now runs the command's pure step itself and shows the choice in the same frame; the board is written just after that frame is on screen (tabs, ranges, the day, settings, every view switch).
+- Switching sections has no animation (owner: "at best no animation at all"); the tabs are the same rounded switch as the header's range.
+- Card values always fit: the value takes the full width and steps its size down instead of "As …"; a range's dash stays full size ("12–15"); in a narrow card the icon stands at the bottom right, opposite the number; the icon's column can no longer be pushed off the card.
+- "Kind of work" is one line per kind (name, bar, effort) and fits its panel.
+- Checked in the dev preview: every card in every tab of both windows at five widths (no value cut, no icon off the card, nothing touching); the new section shows within the click itself; typecheck clean, all unit tests pass.
+
+## [2026-12-12] — Window swap without the lag, a lifted carry, the resize grip inside the corner, the watch with the window
+
+**Type:** UI fix (on `feat/release-integration`)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `MotherFrame/{motherDrag.ts,index.tsx}`, `styles/{chassis,window-frame,themes-2026,reactflow-theme}.css`, `HealthNode/{airRenders.ts,AirHead.tsx,AirStill.tsx}`, `tests/unit/renderer/windowCarry.test.ts`
+**Summary:**
+- Swapping two windows on the Free canvas blocked the page for about 120 ms on letting go, and the first frame came after about 200 ms (a copy of the other window was built, the held copy was moved into the zoomed canvas, the board was saved). Letting go now only swaps the board (5 ms); the canvas glides the other windows itself (240 ms, eases out), the held copy flies to the window's new place on the next frame, and the save waits until the windows have landed. Measured in the dev preview: first frame after letting go 54 ms, most of it the canvas redrawing in dev mode.
+- The carried window no longer looks like a flat picture: it keeps its own corners (no square backing), rises a little on a soft shadow in its own corner shape, draws in a touch over a window it can swap with, and its slot is a quiet empty well instead of a faded window. "Swap here" is a sentence-case pill with a swap icon that eases in through `--m-in` (no layer in a window).
+- The Calendar's resize grip: on windows with a 30 px corner (default, Pro, Tonal) it is an arc inside the corner's curve with a hit area over the visible corner; Tonal's eased corner had cut the old two lines into a stray arc. Square-cornered docks keep the two lines.
+- Health: the watch renders are fetched and decoded when the window's code loads, and drawn with `decoding="sync"`, so the first time the Now view shows the watch it comes with the window, not about a second later (not yet checked in the Electron app).
+
+## [2026-12-13] — Release 0.21.0 prepared
+
+**Type:** Release (feature release, `0.20.0 → 0.21.0`)
+**PRs/Commits:** `feat/release-integration` (merges PR #342 Analytics chapters, PR #345 health server sync, `feat/clock-plan-views`, the boards and day-moment work, and the 0.21 polish batch)
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/releases/v0.21.0.md`, `src/shared/whatsnew.ts`, `docs/08-history/HISTORY.md`
+**Summary:** Version 0.21.0 with its changelog, user-facing notes and three "What's new" slides (Health and the coach, Analytics in chapters, My layout and one plan); the slides reuse earlier pictures until new art is approved. The owner approved the notes and slides on 2026-12-13. Health in this build connects only through the user's own Google project (no shared Health key in the release secrets); Calendar uses the owner's shared Google app (unverified, 100 accounts). The server side ships as KRNL0 server 0.4.0 (krnl0-server #41 data safety, #44 health sync, both brought up to date with main). Full typecheck clean; full suite 436 files passed, 3 skipped.
+
+## [2026-12-13] — AI tools on this computer can use KRNL0 (Decision 84)
+
+**Type:** Feature (on `feat/release-integration`, ships in 0.21.0)
+**PRs/Commits:** `feat/release-integration`
+**Files changed:** `src/main/aiConnect.ts` (new), `src/main/{index,appState}.ts`, `src/shared/appState.ts`, `bin/krnl.js`, `src/sys/{parser,SysFacade}.ts`, `src/sys/commands/launch.ts`, `TopBar/{SettingsModal,LaunchSettings}.tsx`, `ui/SettingsIcons.tsx`, `tests/unit/main/aiConnect.test.ts`, decisions (84), terminal-finish TNF2, CHANGELOG, release notes
+**Summary:** `krnl` worked only inside KRNL0's Terminal, so the public KRNL0 skill could not reach the app from an agent's project folder. Settings › AI tools (on by default; `krnl app ai-tools on|off`) makes the installed app write `~/.krnl0/connection.json` (socket and this launch's token, removed on quit or when switched off) and a stable `~/.krnl0/bin/krnl` run by KRNL0's own executable. `krnl` falls back to that file outside the Terminal and ignores a file left by an app that is no longer running. Typecheck clean; 7 new tests; settings, launch, RPC and parser suites green (17 files, 254 tests).

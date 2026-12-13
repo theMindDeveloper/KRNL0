@@ -4,12 +4,8 @@
 // bring the terminal into view (Station: show its panel; Canvas: centre it),
 // wait for its shell session, then type the command into it.
 
-import type { MotherNodeConfig } from '../../shared/types/board';
-import { isStationHidden } from '../components/Station/stationVisibility';
 import { getLiveTerminal } from '../components/nodes/TerminalNode/liveTerminals';
-import { useBoardStore } from './boardStore';
-import { saveBoard } from './eventLog';
-import { focusNode } from './scheduleActions';
+import { revealWindow, type RevealResult } from './revealWindow';
 
 export const CLAUDE_COMMAND = 'claude';
 export const CLAUDE_BYPASS_FLAG = '--dangerously-skip-permissions';
@@ -31,28 +27,34 @@ interface LaunchDeps {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-/** Make the terminal visible: show its Station panel, or centre it on the canvas. */
+/**
+ * Make the terminal visible the way its toggle does (Station: put it back in
+ * the layout; Free: show it and centre it once drawn), or say why it can't be
+ * shown. Never moves the camera to a hidden window (revealWindow.ts).
+ */
+export function showTerminal(): RevealResult {
+  return revealWindow('term', 'Terminal');
+}
+
+/** The terminal's id once it is shown, or null when it can't be. */
 export function revealTerminal(): string | null {
-  const st = useBoardStore.getState();
-  const board = st.board;
-  const term = board?.nodes.find((n) => n.kind === 'term');
-  if (!board || !term) return null;
-  if (board.layoutMode === 'station') {
-    if (isStationHidden(term)) {
-      const cfg = (term.config ?? {}) as MotherNodeConfig & Record<string, unknown>;
-      st.updateNode(term.id, { config: { ...cfg, stationHidden: false } });
-      const b = useBoardStore.getState().board;
-      if (b) void saveBoard(b);
-    }
-  } else {
-    focusNode(term.id);
-  }
-  return term.id;
+  const r = showTerminal();
+  return r.ok ? r.id : null;
 }
 
 export async function launchClaudeInTerminal(bypass: boolean, deps: LaunchDeps = {}): Promise<LaunchResult> {
-  const termId = revealTerminal();
-  if (!termId) return { ok: false, message: 'No terminal on the board' };
+  return typeInTerminal(claudeCommandLine(bypass), deps);
+}
+
+/**
+ * Type one command line into the board's Terminal and run it (the assistant's
+ * setup uses it for Claude Code's official installer). The person sees it run;
+ * anything it asks (a login, a password) is answered there, never by the app.
+ */
+export async function typeInTerminal(line: string, deps: LaunchDeps = {}): Promise<LaunchResult> {
+  const shown = showTerminal();
+  if (!shown.ok) return { ok: false, message: shown.message };
+  const termId = shown.id;
   const bridge = window.krnl;
   const write = deps.write ?? (bridge ? (id: string, data: string) => bridge.ptyWrite(id, data) : null);
   if (!write) return { ok: false, message: 'No terminal bridge (browser preview)' };
@@ -68,7 +70,6 @@ export async function launchClaudeInTerminal(bypass: boolean, deps: LaunchDeps =
   }
   if (!sessionId) return { ok: false, message: 'The terminal shell did not start in time' };
 
-  const line = claudeCommandLine(bypass);
   await write(sessionId, `${line}\r`);
   getLiveTerminal(termId)?.term.focus();
   return { ok: true, message: `Started "${line}" in the terminal` };

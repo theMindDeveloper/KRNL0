@@ -303,11 +303,11 @@ describe('Decision 22 — board migration', () => {
 
   // ── AC1 — Fresh seed (Decision 23.1) ─────────────────────────────────────────
 
-  it('AC1: seedBoard() produces exactly 7 mothers including mother-clock at the canonical x', () => {
+  it('AC1: seedBoard() produces exactly 8 mothers including mother-clock at the canonical x', () => {
     const board = seedBoard();
 
-    // Exactly 7 nodes (the 7 permanent mothers — Decision 32 added analytics)
-    expect(board.nodes).toHaveLength(7);
+    // Exactly 8 nodes (the permanent mothers — Decision 32 added analytics, Decision 76 health)
+    expect(board.nodes).toHaveLength(8);
 
     // mother-clock seed x: 1252 (orig) → 1300 (PR2.1, 520px spacing for 440-wide)
     // → 1350 (Wave C, 540px spacing for 500-wide mothers).

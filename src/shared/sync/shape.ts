@@ -8,13 +8,14 @@ export const BOARD_DEVICE_KEYS = ['viewport', 'savedAt', 'layoutMode', 'layoutGe
  * Decision 60 — keys inside each node's config that belong to one device
  * (the owner: "resizing shouldn't be synced"; My layout's places stay per
  * device): where a window sits in My layout, whether it is shown there, and
- * its size on the Free canvas. Never uploaded; the server's copy never
+ * its size on the Free canvas, and which window it stands under there
+ * (motherLayout.ts columns). Never uploaded; the server's copy never
  * overwrites them. A window that arrives without them gets its first place
  * (boardMigrate backfills `stationSlot`).
  */
-export const NODE_CONFIG_DEVICE_KEYS = ['stationSlot', 'stationHidden', 'canvasSize'] as const;
+export const NODE_CONFIG_DEVICE_KEYS = ['stationSlot', 'stationHidden', 'canvasSize', 'canvasUnder'] as const;
 /** Keys of boards.json that belong to one device. */
-export const BOARDS_DEVICE_KEYS = ['activeId', 'recording', 'notice'] as const;
+export const BOARDS_DEVICE_KEYS = ['activeId', 'recording', 'notice', 'onePlan'] as const;
 
 export function deviceKeysOf(name: string): readonly string[] {
   if (name === 'boards') return BOARDS_DEVICE_KEYS;

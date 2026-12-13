@@ -5,7 +5,8 @@
 
 import { passRightClick, useOneOverlay } from './oneOverlay';
 import { LineGlyph } from './LineGlyph';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFollowAnchor } from './followAnchor';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useBoardStore } from '../../store/boardStore';
@@ -59,6 +60,9 @@ export function TaskInfoPopup(props: TaskInfoPopupProps) {
 function Shell({ x, y, onClose, children }: { x: number; y: number; onClose: () => void; children: React.ReactNode }) {
   // One overlay at a time: this card closes the menu or card that was open.
   useOneOverlay(true, onClose);
+  // The card stays on what it was opened on while the canvas pans and zooms.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, true, { onGone: onClose });
   // Esc closes, like the Calendar's task popup.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -69,6 +73,7 @@ function Shell({ x, y, onClose, children }: { x: number; y: number; onClose: () 
     <>
       <div onClick={onClose} onContextMenu={(e) => passRightClick(e, onClose)} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
       <div
+        ref={cardRef}
         data-testid="task-info-popup"
         className="kw-card"
         style={{

@@ -14,6 +14,7 @@
 import { isEasyBoard, useEasyMode } from '../../store/uiMode';
 import { useEffect, useRef, useState, useLayoutEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
+import { menuSurface } from '../ui/surface';
 import type { NodeKind } from '../../../shared/types/node';
 import { DOCK_STYLES, type DockStyle } from '../ChassisLayer/useDockStyle';
 import { DOCK_REGISTRY } from '../ChassisLayer/dockRegistry';
@@ -90,6 +91,13 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
   const [pressed, setPressedKind] = useState<NodeKind | null>(null);
   const [anchor, setAnchor] = useState<DockAnchor>(readAnchor);
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
+  // Read by the key handler: while the menu is open, 1 / 2 / 3 pick a shape.
+  const shapeMenuOpenRef = useRef(false);
+  shapeMenuOpenRef.current = shapeMenuOpen;
+  const pickShape = (sh: (typeof SHAPE_CHOICES)[number]) => {
+    setShapeMenuOpen(false);
+    onAddNode({ kind: 'text', look: { kind: sh.kind, color: sh.color } });
+  };
   useEffect(() => {
     if (!shapeMenuOpen) return;
     const close = () => setShapeMenuOpen(false);
@@ -213,6 +221,12 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
       // F… would add nodes to a board the user can't see.
       if (shortcutBlocked(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (shapeMenuOpenRef.current) {
+        const i = ['1', '2', '3'].indexOf(e.key);
+        const sh = i >= 0 ? SHAPE_CHOICES[i] : undefined;
+        if (sh) { e.preventDefault(); pickShape(sh); return; }
+        if (e.key === 'Escape') { setShapeMenuOpen(false); return; }
+      }
       if (e.key === 'v' || e.key === 'V') {
         handleTool('select');
         return;
@@ -258,7 +272,7 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
     background: 'transparent',
     border: 'none',
     color: 'var(--ink-2)',
-    transition: 'all 0.1s',
+    transition: 'background-color 100ms ease, color 100ms ease',
     fontFamily: 'var(--font-mono)',
     fontSize: 13,
   };
@@ -399,22 +413,23 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
             data-testid="dock-shape-menu"
             onMouseDown={(e) => e.stopPropagation()}
             style={{
-              position: 'absolute', zIndex: 50, display: 'flex', gap: 2, padding: 4, borderRadius: 10,
-              background: 'var(--paper-2)', border: '1px solid var(--paper-3)', boxShadow: 'var(--shadow-1)',
+              position: 'absolute', zIndex: 50, display: 'flex', gap: 2, ...menuSurface(),
               ...(horizontal ? { bottom: 'calc(100% + 10px)', left: '50%', transform: 'translateX(-50%)' } : { left: 'calc(100% + 12px)', top: '50%', transform: 'translateY(-50%)' }),
             }}
           >
-            {SHAPE_CHOICES.map((sh) => (
+            {SHAPE_CHOICES.map((sh, i) => (
               <button
                 key={sh.kind}
                 type="button"
                 data-testid={`dock-shape-${sh.kind}`}
-                title={sh.label}
-                aria-label={sh.label}
-                onClick={() => { setShapeMenuOpen(false); onAddNode({ kind: 'text', look: { kind: sh.kind, color: sh.color } }); }}
+                title={`${sh.label} [${i + 1}]`}
+                aria-label={`${sh.label} (${i + 1})`}
+                aria-keyshortcuts={String(i + 1)}
+                onClick={() => pickShape(sh)}
                 style={{ ...btnBase, width: 34, height: 34 }}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill={`color-mix(in srgb, ${sh.color} 35%, transparent)`} stroke={sh.color} strokeWidth="1.8" strokeLinejoin="round">{sh.icon}</svg>
+                <KeyHint k={String(i + 1)} />
               </button>
             ))}
           </div>

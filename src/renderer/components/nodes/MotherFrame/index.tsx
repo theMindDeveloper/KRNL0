@@ -178,10 +178,19 @@ export function MotherFrame({
     // (Writing it on every move re-rendered the whole canvas: it stuttered.)
     const frame = frameRef.current;
     const ownWrap = frame?.closest('.react-flow__node') as HTMLElement | null;
-    const ownLeft = ownWrap?.getBoundingClientRect().left ?? 0;
+    const ownBox = ownWrap?.getBoundingClientRect();
+    const ownLeft = ownBox?.left ?? 0;
+    const ownTop = ownBox?.top ?? 0;
+    // The windows to its right slide right; the ones under it in its column
+    // (a window put under another, motherLayout.ts) slide down.
     const neighbours = Array.from(document.querySelectorAll<HTMLElement>('.react-flow__node.krnl-mother'))
-      .filter((el) => el !== ownWrap && el.getBoundingClientRect().left > ownLeft + 1)
-      .map((el) => ({ el, transform: el.style.transform }));
+      .filter((el) => el !== ownWrap)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const along: 'x' | 'y' | null = r.left > ownLeft + 1 ? 'x' : Math.abs(r.left - ownLeft) <= 1 && r.top > ownTop + 1 ? 'y' : null;
+        return { el, along, transform: el.style.transform };
+      })
+      .filter((n): n is { el: HTMLElement; along: 'x' | 'y'; transform: string } => n.along !== null);
     // Decision 61 — the inside keeps up by itself: the Calendar's hours are
     // sized by CSS from its own height, so they follow the edge in the same
     // frame (an earlier "scale while dragging" could leave the inside frozen
@@ -190,7 +199,7 @@ export function MotherFrame({
     const paint = () => {
       raf = 0;
       if (frame) { frame.style.width = `${last.width}px`; frame.style.height = `${last.height}px`; }
-      for (const n of neighbours) n.el.style.translate = `${last.width - w0}px 0px`;
+      for (const n of neighbours) n.el.style.translate = n.along === 'x' ? `${last.width - w0}px 0px` : `0px ${last.height - h0}px`;
     };
     // It grows like a picture (same shape), never below the standard size,
     // and snaps to the smallest and largest sizes when you come close.
@@ -251,6 +260,9 @@ export function MotherFrame({
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   };
+  const frameBg = background === 'var(--node-bg)'
+    ? 'var(--k-mother-wash, linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0) 30%)), var(--node-bg)'
+    : background;
   const shownW = live?.width ?? width;
   const shownH = live?.height ?? minHeight;
   return (
@@ -270,9 +282,10 @@ export function MotherFrame({
         height: isStation ? '100%' : shownH,
         display: 'flex',
         flexDirection: 'column',
-        background: background === 'var(--node-bg)'
-          ? 'var(--k-mother-wash, linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0) 30%)), var(--node-bg)'
-          : background,
+        background: frameBg,
+        // Tonal draws the window's curved background on a ::before (themes-2026.css): never a
+        // mask on the window itself, which blurred every scroll box on the zoomed canvas.
+        ['--mf-bg' as string]: frameBg,
         border: `1px solid ${borderColor}`,
         borderRadius: 'var(--k-mother-radius, 8px)',
         boxShadow:
@@ -292,6 +305,7 @@ export function MotherFrame({
       <div
         className="mother-frame__corners"
         aria-hidden
+        data-cut-ok
         style={{
           position: 'absolute',
           inset: -8,
@@ -320,12 +334,12 @@ export function MotherFrame({
             style={{ position: 'absolute', top: 40, bottom: 14, right: -5, width: 10, cursor: 'ew-resize', zIndex: 6 }} />
           <div className="nodrag nopan mother-resize mother-resize--y" data-testid={`mother-resize-y-${nodeId}`} title="Drag to resize" onPointerDown={startResize('y')}
             style={{ position: 'absolute', left: 14, right: 14, bottom: -5, height: 10, cursor: 'ns-resize', zIndex: 6 }} />
-          <div className="nodrag nopan mother-resize mother-resize--xy" data-testid={`mother-resize-${nodeId}`} title="Drag to resize" onPointerDown={startResize('xy')}
-            style={{ position: 'absolute', right: 0, bottom: 0, width: 20, height: 20, cursor: 'nwse-resize', zIndex: 7 }}>
-            {/* The canvas's own resize grip (as on notes and images). */}
-            <svg className="mother-resize__grip" width="14" height="14" viewBox="0 0 14 14" aria-hidden style={{ position: 'absolute', right: 3, bottom: 3, color: 'var(--ink-4)', pointerEvents: 'none' }}>
-              <path d="M13 5L5 13M13 9L9 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+          {/* Place and size in window-frame.css: a theme with a large rounded
+              corner draws the grip inside its curve (owner, 2026-12-12: the
+              corner cut the two lines into a stray arc on Tonal). */}
+          <div className="nodrag nopan mother-resize mother-resize--xy" data-testid={`mother-resize-${nodeId}`} title="Drag to resize" onPointerDown={startResize('xy')}>
+            {/* The canvas's own resize grip (as on notes and images); on Tonal, an arc that follows the corner. */}
+            <span className="mother-resize__grip" aria-hidden />
           </div>
         </>
       )}
@@ -351,16 +365,17 @@ export function MotherFrame({
               transformOrigin: '0 0',
               // Start far offscreen — rAF writes the real transform on first paint.
               transform: 'translate(-9999px, -9999px)',
-              background: 'var(--paper-2)',
+              background: 'var(--k-pop-bg)',
               color: 'var(--ink-2)',
               fontFamily: 'var(--font-mono)',
               fontSize: 11,
-              padding: '2.5px 8px 3px',
-              borderRadius: 2,
+              padding: '2.5px 9px 3px',
+              borderRadius: 'var(--k-ctl-radius, 6px)',
               letterSpacing: '0.14em',
               textTransform: 'uppercase',
               fontWeight: 600,
-              border: '1px solid var(--paper-3)',
+              border: 'none',
+              boxShadow: 'var(--k-pop-shadow)',
               // Above the nodes, under canvas panels (the dock).
               zIndex: 4,
               pointerEvents: 'none',

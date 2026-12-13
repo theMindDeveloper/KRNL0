@@ -10,9 +10,11 @@
 /* ── Handles ─────────────────────────────────────────────────────────────── */
 /* easy-mode D24 — Easy has no wires: no connection dots to drag from. */
 [data-ui-mode="easy"] .react-flow__handle { display: none !important; }
-/* Decision 63 — connections are only drawn: a small, quiet dot (7 px) that
-   shows when the card is pointed at or selected, or while a line is drawn
-   to it. The 12 px box and its grab area stay, so it is as easy to drag from. */
+/* Connector ports (owner, 2026-12-11: "higher quality, smoother"). A small
+   ring sits on the card's edge; it springs in when the card is pointed at or
+   selected, grows into a solid accent port under the pointer, and every port
+   shows while a line is being drawn, so you can see where it can land. The
+   12 px box and its grab area (tokens.css) stay, so it is as easy to drag. */
 .react-flow__handle {
   width: 12px;
   height: 12px;
@@ -24,66 +26,163 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--paper);
-  border: 1.25px solid var(--ink-3);
-  opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.14s ease, transform 0.14s ease, background 0.12s ease;
+  background: var(--node-bg, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--ink-3) 85%, transparent);
+  box-shadow: 0 0 0 0 transparent;
+  --m-fade: 0;
+  --m-press: 0.4;
+  opacity: var(--m-fade); scale: var(--m-press);
+  transition:
+    --m-fade 140ms ease-out,
+    --m-press 220ms cubic-bezier(.34, 1.56, .64, 1),
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    box-shadow 180ms ease-out;
   pointer-events: none;
 }
 .react-flow__node:hover .react-flow__handle::before,
-.react-flow__node.selected .react-flow__handle::before,
-.react-flow__handle.connectingfrom::before,
-.react-flow__handle.connectingto::before,
-.react-flow__handle:hover::before {
-  opacity: 0.85;
-  transform: none;
+.react-flow__node.selected .react-flow__handle::before {
+  --m-fade: 1;
+  --m-press: 1;
+}
+/* A hand, never the cross (owner, 2026-12-11): a port is something you drag from. */
+.react-flow .react-flow__handle,
+.react-flow .react-flow__handle.connectionindicator { cursor: grab; }
+.react-flow.krnl-wiring,
+.react-flow.krnl-wiring .react-flow__handle { cursor: grabbing; }
+/* While a line is drawn: every port is a place it can land. */
+.react-flow.krnl-wiring .react-flow__handle::before {
+  --m-fade: .9;
+  --m-press: .85;
 }
 .react-flow__handle:hover::before,
-.react-flow__handle.connectingto::before,
-.react-flow__handle.connectingfrom::before {
+.react-flow__handle.connectingfrom::before,
+.react-flow.krnl-wiring .react-flow__handle.connectingto::before {
   background: var(--acid);
   border-color: var(--acid);
-  opacity: 1;
+  --m-fade: 1;
+  --m-press: 1.3;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--acid) 22%, transparent);
 }
-/* A card carried to the Calendar shows no dots and its dots take no press
+/* A card carried to the Calendar shows no ports and its ports take no press
    (they would trail it, and a line could start from where it shrank). */
-.react-flow__node[data-calendar-carry] .react-flow__handle::before { opacity: 0 !important; }
+.react-flow__node[data-calendar-carry] .react-flow__handle::before { --m-fade: 0 !important; }
 .react-flow__node[data-calendar-carry] .react-flow__handle,
 .react-flow__node[data-over-calendar] .react-flow__handle { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .react-flow__handle::before { transition: none; } }
 
-/* Image + text + frame node connectors auto-hide. The default handle
- * opacity (0.7) reads as visual noise on top of these node bodies, and
- * they rarely participate in task-flow chains. Hide both handles by
- * default; reveal on hover/selection. `!important` is needed because
- * rfAdapters.tsx applies an inline `opacity: 0.7` to the handle. */
-.krnl-kind-image .react-flow__handle,
-.krnl-kind-text  .react-flow__handle,
-.krnl-kind-frame .react-flow__handle {
-  opacity: 0 !important;
-  transition: opacity 160ms ease;
-}
-.krnl-kind-image:hover .react-flow__handle,
-.krnl-kind-image.selected .react-flow__handle,
-.krnl-kind-image .react-flow__handle:hover,
-.krnl-kind-text:hover .react-flow__handle,
-.krnl-kind-text.selected .react-flow__handle,
-.krnl-kind-text .react-flow__handle:hover,
-.krnl-kind-frame:hover .react-flow__handle,
-.krnl-kind-frame.selected .react-flow__handle,
-.krnl-kind-frame .react-flow__handle:hover {
-  opacity: 0.85 !important;
-}
-
-/* ── Edge paths ──────────────────────────────────────────────────────────── */
-.react-flow__edge-path {
+/* ── Wires ───────────────────────────────────────────────────────────────── */
+/* Owner, 2026-12-11. A hairline that ends in a small pin exactly on each
+   card's connector dot. Between task cards it shows the way through the
+   chain: walked (both done) is a quiet accent, the wire from the last done
+   card to the next open one carries a light that runs into the open card,
+   wires further ahead carry a faint neutral one. Notes and shapes end in a
+   slim arrow. A wire can carry a name. */
+.react-flow__edge .krnl-wire__line {
+  stroke: color-mix(in srgb, var(--ink-4) 64%, transparent);
   stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke 160ms ease-out, stroke-width 160ms ease-out;
+}
+.krnl-wire__pin,
+.krnl-wire__arrow {
+  fill: color-mix(in srgb, var(--ink-4) 80%, transparent);
+  transition: fill 160ms ease-out, stroke 160ms ease-out;
+}
+.krnl-wire__arrow { stroke: color-mix(in srgb, var(--ink-4) 80%, transparent); stroke-width: 1; }
+
+/* Pointed at, or its card is pointed at. */
+.react-flow__edge:hover .krnl-wire__line,
+.react-flow__edge .krnl-wire.is-bold .krnl-wire__line { stroke: var(--ink-2); stroke-width: 2; }
+.react-flow__edge:hover .krnl-wire__pin,
+.react-flow__edge:hover .krnl-wire__arrow,
+.krnl-wire.is-bold .krnl-wire__pin,
+.krnl-wire.is-bold .krnl-wire__arrow { fill: var(--ink-2); stroke: var(--ink-2); }
+
+/* The path already walked: both cards done. */
+.react-flow__edge .krnl-wire.is-walked .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 58%, var(--paper-3)); stroke-width: 1.75; }
+.krnl-wire.is-walked .krnl-wire__pin { fill: color-mix(in srgb, var(--acid) 80%, var(--paper-3)); }
+
+/* Done → next: an accent track the light runs along. */
+.react-flow__edge .krnl-wire.is-next .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 34%, transparent); stroke-width: 1.75; }
+.krnl-wire.is-next .krnl-wire__pin { fill: var(--acid); }
+.krnl-wire.is-next .krnl-wire__pin--end { fill: color-mix(in srgb, var(--acid) 70%, var(--paper-3)); }
+
+/* Selected wins over everything. */
+.react-flow__edge.selected .krnl-wire .krnl-wire__line { stroke: var(--acid); stroke-width: 2; }
+.react-flow__edge.selected .krnl-wire__pin,
+.react-flow__edge.selected .krnl-wire__arrow { fill: var(--acid); stroke: var(--acid); }
+
+
+/* The way through a chain: a dashed line that moves steadily toward the next
+   card, at a calm walking pace (owner, 2026-12-11: "static, it does not take
+   a lot of attention"). It runs over a faint track of the same wire. */
+.krnl-wire__march {
+  pointer-events: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 6 7;
+  animation: krnlMarch 1.3s linear infinite;
+}
+.krnl-wire.is-next .krnl-wire__march { stroke: color-mix(in srgb, var(--acid) 85%, transparent); }
+.krnl-wire.is-ahead .krnl-wire__march { stroke: color-mix(in srgb, var(--ink-3) 60%, transparent); }
+.react-flow__edge .krnl-wire.is-ahead .krnl-wire__line { stroke: color-mix(in srgb, var(--ink-4) 28%, transparent); }
+.react-flow__edge .krnl-wire.is-next .krnl-wire__line { stroke: color-mix(in srgb, var(--acid) 18%, transparent); }
+.react-flow__edge:hover .krnl-wire.is-ahead .krnl-wire__march { stroke: var(--ink-2); }
+.react-flow__edge.selected .krnl-wire__march { stroke: var(--acid); }
+@keyframes krnlMarch { to { stroke-dashoffset: -13; } }
+
+/* The line while it is drawn. */
+.krnl-wire-live__line { stroke: var(--acid); stroke-width: 1.75; stroke-linecap: round; }
+.krnl-wire-live__start { fill: var(--acid); }
+.krnl-wire-live__tip { fill: var(--paper); stroke: var(--acid); stroke-width: 1.75; }
+.krnl-wire-live.is-snapped .krnl-wire-live__tip { fill: var(--acid); }
+.krnl-wire-live__ring {
+  fill: color-mix(in srgb, var(--acid) 20%, transparent);
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: var(--m-in); scale: calc(0.4 + 0.6 * var(--m-in));
+  animation: krnlWireSnap 220ms cubic-bezier(.3, 1.5, .6, 1);
+}
+@keyframes krnlWireSnap { from { --m-in: 0; } }
+
+/* A wire's name: just the words, sitting on the middle of the wire (owner,
+   2026-12-11: "not on top, it should be on it"). The line breaks around the
+   text: the gap is the canvas colour, so it reads as words, not a tag. */
+.krnl-wire-name {
+  position: absolute;
+  pointer-events: all;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: text;
+  padding: 0 5px;
+  background: var(--paper);
+  transition: color 140ms ease-out;
+}
+.krnl-wire-name:hover { color: var(--ink); }
+.krnl-wire-name.is-selected { color: var(--acid); }
+.krnl-wire-name input {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  margin: 0;
+  text-align: center;
+  caret-color: var(--acid);
+}
+.krnl-wire-name input::placeholder { color: var(--ink-4); }
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__handle::before { transition: none; }
+  .krnl-wire__march { animation: none; }
+  .krnl-wire-live__ring { animation: none; }
 }
 
 /* Grabbing cursor while a node is being dragged (RF adds .dragging itself). */
@@ -100,7 +199,8 @@
    parent wrapper, NOT by changing each node's transform. Per-node transform
    only changes when the mother's position changes (= a swap). */
 .react-flow__node.krnl-mother {
-  transition: transform 280ms cubic-bezier(0.4, 0.0, 0.2, 1);
+  /* Starts at full speed and settles (owner, 2026-12-12: swaps felt laggy). */
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
   /* Negative slot badge (`top:-11px`) lives outside the wrapper's measured
      bounds. Force overflow:visible so it never gets clipped by ancestor
      overflow:hidden — see ADR 0006 / bug report from 2026-05-15. */
@@ -215,8 +315,8 @@
 /* ── Calendar today-cell pulse ───────────────────────────────────────────── */
 @keyframes krnl-today-pulse {
   /* Floor raised from 0.4: the today label must stay readable mid-pulse. */
-  0%, 100% { opacity: 0.72; }
-  50%       { opacity: 1; }
+  0%, 100% { --m-blink: 0.72; }
+  50%       { --m-blink: 1; }
 }
 
 /* PR7 — Calendar MonthView today highlight. The user asked for a solid
@@ -242,30 +342,12 @@
 .krnl-month-cell[data-drop-target="true"] {
   background: rgba(166, 255, 0, 0.10);
   box-shadow: inset 0 0 0 1px var(--acid);
-  transform: scale(0.98);
-  transition: transform 80ms ease, background 80ms ease;
+  --m-press: 0.98; scale: var(--m-press);
+  transition: --m-press 80ms ease, background 80ms ease;
 }
 
-/* ── Calendar WeekView scrollbar ─────────────────────────────────────────── */
-.krnl-week-grid {
-  scrollbar-width: thin;
-  scrollbar-color: var(--ink-3) var(--paper-2);
-}
-.krnl-week-grid::-webkit-scrollbar {
-  width: 8px;
-}
-.krnl-week-grid::-webkit-scrollbar-track {
-  background: var(--paper-2);
-  border-radius: 4px;
-}
-.krnl-week-grid::-webkit-scrollbar-thumb {
-  background: var(--ink-3);
-  border-radius: 4px;
-  border: 1px solid var(--paper-2);
-}
-.krnl-week-grid::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-2);
-}
+/* Calendar WeekView scrollbar: the app-wide slim thumb (tokens.css, "Scrollbars"),
+   inset from the window's corner; no grey track of its own (Decision 81). */
 
 /* ── Calendar WeekView drop-flash animation ──────────────────────────────── */
 @keyframes krnl-drop-flash {
@@ -379,13 +461,13 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    Todos); a repeating event carries the repeat mark. */
 .cal-block[data-plan-state='done'] { filter: saturate(0.6); }
 /* The hours: a thin scrollbar that appears on use, never a heavy track. */
-.krnl-week-grid { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent; }
+.krnl-week-grid { }
 /* Habits: the box answers the hand. */
-.cal-habit { transition: transform 120ms ease-out; }
-.cal-habit:not(:disabled):active { transform: scale(0.94); }
+.cal-habit { scale: var(--m-press); transition: --m-press 120ms ease-out; }
+.cal-habit:not(:disabled):active { --m-press: 0.94; }
 /* Decision 61 — a habit being moved: its boxes glide from slot to slot, above the rest. */
 .cal-habit.is-moving { z-index: 6 !important; transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.55) !important; cursor: grabbing !important; }
-@media (prefers-reduced-motion: reduce) { .cal-habit { transition: none; } .cal-habit:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cal-habit { transition: none; } .cal-habit:active { --m-press: 1; } }
 
 /* Decision 61 — one drag look (DropGhost.tsx). The ghost glides from slot to
    slot by transform only (90 ms) and fades in once per drag; what is moved or
@@ -406,7 +488,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-drop-ghost-name { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .cal-drop-ghost-name:empty { display: none; }
 .cal-drop-ghost-times { font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-@keyframes cal-drop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cal-drop-in { from { --m-in: 0; } to { --m-in: 1; } }
+.cal-drop-ghost.is-shown, .cal-drop-rule.is-shown, .react-flow__node[data-calendar-back] > *, [style*="cal-drop-in"] { opacity: var(--m-in); }
 .cal-block.is-carried, .cal-event.is-carried { opacity: 0.35; }
 /* Decision 63 — let go: the original's place empties in the same frame (the
    ghost already stands where it landed). */
@@ -417,7 +500,7 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    No bounce, no spin, no lid coming down or lifting off. */
 .krnl-carry-box {
   position: fixed; left: 0; top: 0; width: 30px; height: 30px; z-index: 2147483000; pointer-events: none;
-  opacity: 0; scale: 0.8; transition: opacity 120ms ease-out, scale 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  --m-fade: 0; opacity: var(--m-fade); scale: calc(0.8 + 0.2 * var(--m-fade)); transition: --m-fade 120ms cubic-bezier(0.22, 1, 0.36, 1);
   filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.45));
 }
 .krnl-carry-box .krnl-pkg { display: block; overflow: visible; }
@@ -426,8 +509,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .krnl-carry-box .pkg-right { fill: color-mix(in srgb, var(--carry-tone, var(--acid)) 66%, #000); }
 .krnl-carry-box .pkg-tape { fill: rgba(255, 255, 255, 0.45); }
 .krnl-carry-box .pkg-edge { fill: none; stroke: color-mix(in srgb, var(--carry-tone, var(--acid)) 40%, #000); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; }
-.krnl-carry-box.is-shown { opacity: 1; scale: 1; }
-.krnl-carry-box.is-unpacking { opacity: 0; scale: 0.8; }
+.krnl-carry-box.is-shown { --m-fade: 1; }
+.krnl-carry-box.is-unpacking { --m-fade: 0; }
 /* The time line of what is carried: across the hours to its edge, the exact time in the hour column. */
 .cal-drop-rule { transition: none; }
 .cal-drop-rule::after { content: ''; position: absolute; left: 44px; right: 0; top: -0.75px; height: 1.5px; background: var(--ghost-tone, var(--acid)); opacity: 0.9; }
@@ -437,8 +520,24 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
   font-variant-numeric: tabular-nums; color: var(--ink-on-bright, #0a0908); background: var(--ghost-tone, var(--acid));
 }
 .cal-drop-rule.is-shown { animation: cal-drop-in 120ms ease-out; }
-/* A canvas card over the Calendar: it goes into the box (around the grab point). */
-.react-flow__node[data-calendar-carry] > * { transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease; }
+/* A canvas card carried to the Calendar folds into the package at the pointer
+   and unfolds out of it when it leaves (owner, 2026-12-13: "a good animation
+   ... snappy but also good"). One registered number, --m-carry (1: the card,
+   0: the package), drives its size and fade, so it is drawn sharp at every
+   step and at any zoom (no layer of its own). It grows and shrinks around the
+   spot it is held by, down to the package's size; in quicker than out.
+   Landed (carry gone, still over): unseen at once, it goes home (below). */
+@property --m-carry { syntax: '<number>'; inherits: false; initial-value: 1; }
+.react-flow__node[data-calendar-carry] > *,
+.react-flow__node[data-over-calendar] > * {
+  scale: calc(0.16 + 0.84 * var(--m-carry)); opacity: var(--m-carry) !important;
+  transform-origin: var(--grab-x, 50%) var(--grab-y, 50%);
+}
+/* !important: a card's own inline transition (its border and shadow) took
+   the place of this one, so it popped in and out with no motion at all. */
+.react-flow__node[data-calendar-carry] > * { --m-carry: 1; transition: --m-carry 170ms cubic-bezier(0.22, 1, 0.36, 1) !important; }
+.react-flow__node[data-over-calendar] > * { --m-carry: 0; }
+.react-flow__node[data-calendar-carry][data-over-calendar] > * { transition-duration: 110ms !important; transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0) !important; }
 /* Decision 63 — landed on the Calendar: the card is back in its own place on
    the canvas, unseen, and fades in there (it never grows over the hours or
    flies across the canvas). */
@@ -454,11 +553,10 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    2026-12-08, twice). canvas-smoothness F14.
    Measured on the owner's board: pan p95 4.3 ms, sharpness mid-zoom as at rest. */
 .krnl-canvas .react-flow__viewport { will-change: opacity; }
-.react-flow__node[data-over-calendar] > * { transform: scale(0.04); opacity: 0 !important; transform-origin: var(--grab-x, 50%) var(--grab-y, 50%); }
 @media (prefers-reduced-motion: reduce) {
   .cal-drop-ghost, .cal-drop-ghost.is-shown, .cal-drop-rule, .cal-drop-rule.is-shown, .krnl-carry-box, .krnl-carry-box * { animation: none !important; transition: none; }
   .krnl-carry-box.is-unpacking { opacity: 0; }
-  .react-flow__node[data-over-calendar] > *, .react-flow__node[data-calendar-carry] > * { transition: none; }
+  .react-flow__node[data-over-calendar] > *, .react-flow__node[data-calendar-carry] > * { transition: none !important; }
   .react-flow__node[data-calendar-back] > * { animation: none; }
 }
 

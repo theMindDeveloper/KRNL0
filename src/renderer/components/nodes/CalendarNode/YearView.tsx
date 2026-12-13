@@ -5,6 +5,8 @@
 // day to open it in the day view; ‹ › step a year.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DateNav } from '../../ui/DateNav';
 import { useBoardStore } from '../../../store/boardStore';
 import { allDayOn, linksOf, nextYMD, type CalendarLink } from '../../../../shared/calsync/types';
 import { calendarLayersOf } from './types';
@@ -12,6 +14,7 @@ import type { NodeProps } from '../types';
 import type { CalendarConfig, CalendarState } from './types';
 import { yearActivity } from './yearActivity';
 import { LineGlyph } from '../../ui/LineGlyph';
+import { useCalPhoneTop } from './phoneTop';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -58,9 +61,13 @@ const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 interface Props {
   state: CalendarState;
   onCommand: NodeProps<CalendarState, CalendarConfig>['onCommand'];
+  /** The Calendar header's slot: the year's arrows and number go there. */
+  navSlot?: HTMLElement | null;
+  /** A tight header has no Today: pressing the year goes back (set only while away). */
+  navToday?: (() => void) | undefined;
 }
 
-export function YearView({ state, onCommand }: Props) {
+export function YearView({ state, onCommand, navSlot, navToday }: Props) {
   const anchor = state.anchorDate ?? ymd(new Date());
   const year = Number(anchor.slice(0, 4)) || new Date().getFullYear();
   const board = useBoardStore((s) => s.board);
@@ -91,6 +98,8 @@ export function YearView({ state, onCommand }: Props) {
   }, [calendarLinksRaw, linkedOn, year]);
   const linkedNames = useMemo(() => [...new Set([...linked.values()].map((v) => v.link.name))], [linked]);
   const today = ymd(new Date());
+  // phone-web F3c — the phone's top row says the year; the view switch sits between the arrows.
+  const phoneSwitch = useCalPhoneTop(String(year), undefined, year !== new Date().getFullYear(), () => onCommand('calendar.setAnchor', { date: today }));
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ cols: 6, cell: 16 });
   useLayoutEffect(() => {
@@ -118,16 +127,27 @@ export function YearView({ state, onCommand }: Props) {
 
   return (
     <div data-testid="calendar-year" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 0 8px', gap: 8, overflow: 'hidden' }}>
+      {/* phone-web F3c: on a phone the view switch sits between the arrows; elsewhere the header's date nav. */}
+      {phoneSwitch ? <>
       {/* window-frame.md — the standard time row. */}
       <div className="kw-range">
         {/* The same row as the week and month: earlier at the left, the label in the middle, later at the right. */}
         <button type="button" className="kw-btn" aria-label="Previous year" onClick={() => stepYear(-1)}><LineGlyph name="chevronLeft" /></button>
-        <div style={{ flex: 1 }} />
-        <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
-        <button type="button" className="kw-btn" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
-        <div style={{ flex: 1 }} />
+        {phoneSwitch ?? <>
+          <div style={{ flex: 1 }} />
+          <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
+          <button type="button" className="kw-btn kw-btn--word" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
+          <div style={{ flex: 1 }} />
+        </>}
         <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>
       </div>
+      </> : <>
+      {(() => {
+        const nav = <DateNav label={String(year)} onPrev={() => stepYear(-1)} onNext={() => stepYear(1)} prevLabel="Previous year" nextLabel="Next year" testIds={{ label: 'calendar-year-label' }} {...(navToday ? { onLabel: navToday } : {})} />;
+        // In the Calendar's header (two lines at most), or a row of their own without one.
+        return navSlot ? createPortal(nav, navSlot) : <div className="kw-range" style={{ justifyContent: 'center' }}>{nav}</div>;
+      })()}
+      </>}
 
       {/* 12 months in even rows (2, 3, 4 or 6 across by width — container
           query in reactflow-theme.css), square day cells, centred. */}

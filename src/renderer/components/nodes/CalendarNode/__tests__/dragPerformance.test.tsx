@@ -15,8 +15,8 @@ import React from 'react';
 import { WeekView } from '../WeekView';
 import { useBoardStore } from '../../../../store/boardStore';
 import { calendarGhost, setCalendarGhost } from '../DropGhost';
-import { beginCalendarDrag, calendarGeometryMoved, externalDragMove, isOverCalendar, registerCalendarSurface, type CalendarSurface } from '../calendarDrag';
-import { calendarCarryLanded, calendarCarryShowHome } from '../../../Canvas/calendarCarry';
+import { beginCalendarDrag, calendarGeometryMoved, externalDragEnd, externalDragMove, isOverCalendar, registerCalendarSurface, type CalendarSurface } from '../calendarDrag';
+import { calendarCarryLanded, calendarCarryMove, calendarCarryOut, calendarCarryShowHome } from '../../../Canvas/calendarCarry';
 import { afterLanding, mockCalendarLayout, nextFrame, pageSurfaceEl, release } from './calendarLayout';
 import type { CalendarState, CalendarConfig } from '../types';
 
@@ -206,6 +206,42 @@ describe('a canvas card carried onto the Calendar', () => {
       expect(node.hasAttribute('data-over-calendar')).toBe(false);
       expect(node.hasAttribute('data-calendar-back')).toBe(true);
     } finally { node.remove(); vi.unstubAllGlobals(); }
+  });
+
+  it('leaving the Calendar: the card unfolds only once React Flow has drawn it at the pointer (calendarCarryOut)', async () => {
+    // Owner, 2026-12-13: it "bugs and stutters" when dragged out: shown before
+    // it was moved, it grew for a frame where it went in, then jumped.
+    if (typeof CSS === 'undefined' || !CSS.escape) vi.stubGlobal('CSS', { escape: (v: string) => v });
+    const node = document.createElement('div');
+    node.className = 'react-flow__node';
+    node.setAttribute('data-id', 'card-2');
+    node.setAttribute('data-calendar-carry', '1');
+    node.setAttribute('data-over-calendar', '1');
+    document.body.appendChild(node);
+    try {
+      // Nowhere near a Calendar: the move says so, but leaves the card folded.
+      expect(calendarCarryMove('card-2', { kind: 'task', id: 'card-2', name: 'x', tone: 'var(--acid)', lenMin: 30 }, -500, -500)).toBe(false);
+      expect(node.hasAttribute('data-over-calendar')).toBe(true);
+      node.style.transform = 'translate(10px, 10px)';
+      calendarCarryOut('card-2');
+      // React Flow has not moved it yet (it takes the position a frame later): still folded.
+      await Promise.resolve();
+      expect(node.hasAttribute('data-over-calendar')).toBe(true);
+      // Drawn at the pointer: it unfolds in that same moment (before a paint).
+      node.style.transform = 'translate(240px, 90px)';
+      await new Promise((r) => setTimeout(r, 0));
+      expect(node.hasAttribute('data-over-calendar')).toBe(false);
+    } finally { act(() => { externalDragEnd(-500, -500); }); node.remove(); vi.unstubAllGlobals(); }
+  });
+
+  it('folds and unfolds through one registered number (sharp at any zoom), never a transform transition', async () => {
+    const { readFileSync } = await import('fs');
+    const { join } = await import('path');
+    const css = readFileSync(join(__dirname, '..', '..', '..', '..', 'styles', 'reactflow-theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/@property --m-carry/);
+    const carry = [...css.matchAll(/([^{}]*data-(?:calendar-carry|over-calendar)[^{}]*)\{([^{}]*)\}/g)].map((m) => m[2]!);
+    expect(carry.join(' ')).toMatch(/transition:\s*--m-carry/);
+    for (const body of carry) expect(body).not.toMatch(/transition[^;]*\b(transform|opacity|scale)\b/);
   });
 
   it('the canvas can ask whether the point is over a Calendar (measured boxes only), and a pan of the canvas measures again', async () => {

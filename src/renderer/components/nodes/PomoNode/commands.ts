@@ -51,14 +51,25 @@ export const pomoPause = (
   env: PomoEnv = defaultEnv,
 ): PomoState => {
   if (state.status !== 'running' || state.startedAt === null) return state;
-  const elapsedMs = env.now() - Date.parse(state.startedAt);
+  const now = env.now();
+  const elapsedMs = now - Date.parse(state.startedAt);
+  // F70: the work so far is recorded now, not on resume, so every window sees it during the pause
+  const rec = elapsedMs > 0 ? recordWorkSpan(state, now, false, env) : null;
   return {
     ...state,
     status: 'paused',
-    pausedAt: toIso(env.now()),
+    pausedAt: toIso(now),
     pausedElapsedMs: elapsedMs,
+    ...(rec ? { history: [...state.history, rec], pauseRecordId: rec.id } : { pauseRecordId: null }),
   };
 };
+
+/** F70: the pause's own record (already in history), with its `completed` flag set; null when the pause recorded nothing (older boards). */
+function pausedRecord(state: PomoState, completed: boolean): PomoSessionRecord[] | null {
+  const id = state.pauseRecordId;
+  if (!id || !state.history.some((r) => r.id === id)) return null;
+  return state.history.map((r) => (r.id === id ? { ...r, completed } : r));
+}
 
 export const pomoResume = (
   state: PomoState,
@@ -86,8 +97,10 @@ export const pomoResume = (
   // that crosses midnight stays on the right day. The worked time carries over
   // in `sessionWorkSec`, so the threshold still counts the whole pomodoro.
   const now = env.now();
-  const history =
-    state.startedAt !== null && state.pausedElapsedMs > 0
+  const already = pausedRecord(state, false);
+  const history = already
+    ? already
+    : state.startedAt !== null && state.pausedElapsedMs > 0
       ? [
           ...state.history,
           {
@@ -108,6 +121,7 @@ export const pomoResume = (
     status: 'running',
     startedAt: toIso(now),
     sessionWorkSec: (state.sessionWorkSec ?? 0) + state.pausedElapsedMs / 1000,
+    pauseRecordId: null,
     history,
     pausedAt: null,
     pausedElapsedMs: 0,
@@ -143,6 +157,7 @@ export const pomoCancel = (
     kind: 'work',
     ...liveTag(state),
   };
+  const already = state.status === 'paused' ? pausedRecord(state, false) : null;
   return {
     ...state,
     status: 'idle',
@@ -150,7 +165,8 @@ export const pomoCancel = (
     pausedAt: null,
     pausedElapsedMs: 0,
     sessionWorkSec: 0,
-    history: [...state.history, record],
+    pauseRecordId: null,
+    history: already ?? [...state.history, record],
   };
 };
 
@@ -313,8 +329,9 @@ export const pomoBreak = (
       pausedAt: null,
       pausedElapsedMs: 0,
       sessionWorkSec: 0,
+      pauseRecordId: null,
       sessionsCompleted: state.sessionsCompleted + (reached ? 1 : 0),
-      history: [...state.history, rec],
+      history: pausedRecord(state, reached) ?? [...state.history, rec],
     };
   }
   return state;
@@ -359,6 +376,7 @@ export const pomoStop = (
     pausedAt: null,
     pausedElapsedMs: 0,
     sessionWorkSec: 0,
+    pauseRecordId: null,
   };
   if (state.status === 'running' && state.startedAt !== null) {
     const workedSec = state.sessionWorkSec + (now - Date.parse(state.startedAt)) / 1000;
@@ -402,7 +420,7 @@ export const pomoStop = (
       ...state,
       ...toIdle,
       sessionsCompleted: state.sessionsCompleted + (reached ? 1 : 0),
-      history: [...state.history, rec],
+      history: pausedRecord(state, reached) ?? [...state.history, rec],
     };
   }
   return state;
@@ -445,6 +463,8 @@ export const pomoDeleteSegment = (state: PomoState, args: { id: string }): PomoS
  */
 export const pomoDiscard = (state: PomoState): PomoState => {
   if (state.status === 'idle' || state.status === 'done') return state;
+  // F70: a paused span was already recorded at the pause; discarding it takes that record away too
+  const id = state.status === 'paused' ? state.pauseRecordId : null;
   return {
     ...state,
     status: 'idle',
@@ -452,6 +472,8 @@ export const pomoDiscard = (state: PomoState): PomoState => {
     pausedAt: null,
     pausedElapsedMs: 0,
     sessionWorkSec: 0,
+    pauseRecordId: null,
+    ...(id ? { history: state.history.filter((r) => r.id !== id) } : {}),
   };
 };
 

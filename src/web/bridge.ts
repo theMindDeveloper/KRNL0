@@ -17,6 +17,7 @@ import { isViewName } from '../shared/views/build';
 import { newAssetId, type BoardMeta, type WebHost } from './sync/host';
 import type { WebTransport } from './sync/transport';
 import type { WebSyncStore } from './sync/store';
+import { webCoach, webHealthData } from './health';
 
 const isObject = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -360,6 +361,13 @@ export function createWebBridge(d: WebBridgeDeps): KrnlBridge & { notifyStatus: 
     },
 
     // ── Sync status (the top-bar chip) ──────────────────────────────────
+    // ── Health (Decision 77 phase B): read from this browser's synced copy ──
+    healthData: async (date: string, rangeDays: number, live?: unknown) => webHealthData(host, date, rangeDays, live ?? null),
+    coachGet: async (moment: string, live?: unknown) => webCoach(host, moment, live ?? null),
+    onHealthChanged: (cb: () => void) => host.data.onChanged(cb),
+    // No healthLive, healthSync or healthTrigger here: the website has no Google sign-in, no watch and no
+    // Health sync of its own (a computer does those), and their absence keeps the window's desktop parts off.
+
     syncStatus: async () => info(),
     onSyncStatus: (cb) => { statusListeners.add(cb); return () => { statusListeners.delete(cb); }; },
     syncRetry: async () => { await engine.syncNow(); return { ok: true, info: info() }; },

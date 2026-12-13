@@ -9,7 +9,7 @@
 | # | Requirement |
 |---|---|
 | F1 | TextNode renders `state.text` inside a body element with class `.text-body`. When `state.text === ''`, the body shows a placeholder `"write..."` in `var(--ink-4)` |
-| F2 | Clicking the body switches the node into edit mode: a `<textarea>` replaces the body div, autofocuses, and places the caret at the end of the existing text |
+| F2 | A single click only selects the node (and lets it be dragged). Double-clicking the body (or Enter / F2 on the selected node) switches it into edit mode: a `<textarea>` replaces the body div, autofocuses, and places the caret at the end of the existing text, and the style bar (note / sticky / shapes / colours) shows above it. Edit mode ends on a click elsewhere, Escape, another selection, or the start of a drag. The same rule holds for every canvas item with a toolbar (`src/renderer/store/editMode.ts`): never a toolbar on plain selection |
 | F3 | While editing, typing updates a local `draft` value. After 400 ms of no keystrokes OR on `blur`, the component dispatches `text.setText` with `{ text: draft }` |
 | F4 | Pressing `Escape` while editing restores the pre-edit text and exits edit mode. If the 400 ms autosave already wrote part of the edit, Escape dispatches one `text.setText` with the pre-edit text; otherwise it dispatches nothing |
 | F5 | A `<NodeResizer>` is rendered with `isVisible={selected}`, `minWidth=180`, `minHeight=80`, `maxWidth=800`, `maxHeight=2000`. On `onResizeEnd`, dispatch `text.setSize` with `{ width, height }` (rounded integers) |
@@ -38,7 +38,7 @@
 Actor clicks the dock's Text button (or presses `N`). A new TextNode appears at the canvas center with placeholder visible.
 
 **UC-X2 — Write text**
-Actor clicks an empty TextNode body. A textarea appears. Actor types. After 400 ms (or blur) the text persists.
+Actor double-clicks an empty TextNode body. A textarea appears. Actor types. After 400 ms (or blur) the text persists.
 
 **UC-X3 — Cancel an edit**
 Actor enters edit mode, types changes, then presses Escape. The text reverts to the pre-edit value.
@@ -79,11 +79,16 @@ Feature: TextNode editable, resizable, connectable note
     And it contains the text "write..."
     And the placeholder color is var(--ink-4)
 
-  Scenario: F2 — Click enters edit mode
+  Scenario: F2 — Double-click enters edit mode; a click only selects
     When the user clicks the ".text-body"
+    Then the node is selected and no style bar and no <textarea> are shown
+    When the user double-clicks the ".text-body"
     Then a <textarea> is rendered in its place
     And the textarea has focus
     And the caret is at the end of the existing text
+    And the style bar is shown above the node
+    When the user starts dragging the node
+    Then the style bar is hidden
 
   Scenario: F3 — Debounced autosave
     Given the node is in edit mode with draft ""

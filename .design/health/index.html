@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KRNL0 Health window</title>
+<meta name="claude:search" content="A design draft for a desktop app window that shows a screenless fitness tracker beside study sessions: a rotating 3D model of the tracker, a day's heart rate with each study session's load, nights with sleep and heart rate variability, and patterns. Switch between views, window sizes, light and dark, and the connect, device, privacy and setup states. A health dashboard mock-up, biometric study tracker, wearable app screen.">
+<style>
+@font-face{font-family:Geist;src:url(fonts/geist-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Geist;src:url(fonts/geist-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Geist;src:url(fonts/geist-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+/* VOICE work: a tool window glanced at between study sessions; exact, calm, finished
+   IDEA a hardware companion app: the tracker itself in 3D, its readings laid over the study day
+   PICTURE the live 3D Fitbit Air and the day's heart rate with each session's lift and load
+   COLOUR KRNL0 cyber paper and ink; heat ramp teal, amber, rust for load; periwinkle for night; acid only for live
+   TYPE Geist for words, JetBrains Mono for figures (the app's own pair)
+   LAYOUT the window centred on a quiet stage at true size; every view a fixed grid that fills the window exactly */
+:root{color-scheme:light dark;
+--stage:light-dark(#e2d8b8,#0d0c0a);--paper:light-dark(#ebe1c2,#131210);--win:light-dark(#f6efd0,#1a1813);--panel:light-dark(#ece3c2,#221f19);--panel-2:light-dark(#e2d7b2,#2a2720);--line:light-dark(#d6c99f,#322e26);
+--ink:light-dark(#1a1612,#f4efe2);--ink-2:light-dark(#38302a,#ddd6c6);--ink-3:light-dark(#5c5240,#a89f8a);--ink-4:light-dark(#7a6e56,#7d745f);
+--acid:#c9f158;--acid-ink:light-dark(#3f5c0a,#c9f158);--btn:light-dark(#1a1612,#c9f158);--btn-fg:light-dark(#d8ff6e,#12110d);
+--calm:light-dark(#2c6f74,#62a8ad);--warm:light-dark(#95601c,#dcaa5c);--hot:light-dark(#b2422b,#ef8a6c);--night:light-dark(#4b5da3,#93a6e4);--walk:light-dark(#86704a,#b8a17a);
+--t-study:light-dark(#4d6a10,#a8d244);--t-writing:light-dark(#a04c60,#de94a3);--t-code:light-dark(#2d6f8f,#6cc3e6);--t-reading:light-dark(#7a6234,#d2b680);
+--shadow:0 1px 0 rgba(0,0,0,.04),0 24px 60px -12px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.12)}
+:root[data-theme=light]{color-scheme:light;--shadow:0 1px 0 rgba(60,45,10,.06),0 24px 60px -14px rgba(60,45,10,.35),0 6px 18px rgba(60,45,10,.10)}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--ink);font:14px/1.45 Geist,ui-sans-serif,system-ui,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--acid-ink);outline-offset:2px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* presentation shell */
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 22px;padding:14px 20px}
+.bar h1{margin:0 8px 0 0;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.bar .grp{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.seg button{height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--ink-3);font-size:13px;font-weight:500;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--win);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.stage{display:grid;place-items:center;padding:8px 20px 24px;min-height:0}
+.fit{position:relative}
+.fit>.win{position:absolute;left:0;top:0;transform-origin:0 0}
+/* the window */
+.win{width:var(--w);height:var(--h);display:grid;grid-template-rows:40px auto minmax(0,1fr) auto;background:var(--win);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;container:win/inline-size}
+.head{display:flex;align-items:center;gap:8px;padding:0 10px 0 16px;border-bottom:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--acid-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--acid-ink) 22%,transparent);flex:none}
+.dot.off{background:var(--ink-4);box-shadow:none}
+.title{font-size:14px;font-weight:600}
+.ctx{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.views{display:inline-flex;height:28px;padding:2px;border-radius:8px;background:var(--panel);flex:none}
+.views button{height:24px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:var(--ink-3);font-size:13px;font-weight:500}
+.views button:hover{color:var(--ink)}
+.views button[aria-pressed=true]{background:var(--panel-2);color:var(--ink);font-weight:600}
+.ib{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--ink-3);flex:none}
+.ib:hover{background:var(--panel);color:var(--ink)}
+.ib:disabled{opacity:.35;cursor:default;background:transparent}
+.range{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line)}
+.range .ib{width:26px;height:26px;background:var(--panel)}
+.range .ib:hover{background:var(--panel-2)}
+.range b{font-weight:600;font-size:13.5px;white-space:nowrap}
+.chip{height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--panel);color:var(--ink-2);font-size:13px;white-space:nowrap}
+.chip:hover{background:var(--panel-2)}
+.chip[aria-pressed=true]{background:var(--panel-2);color:var(--ink);font-weight:600}
+.body{padding:12px;display:grid;gap:10px;min-height:0;overflow:hidden}
+.foot{height:56px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;border-top:1px solid var(--line)}
+/* panels */
+.pan{background:var(--panel);border-radius:12px;min-height:0;position:relative}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;height:34px;padding:0 12px;font-size:13px}
+.ph b{font-weight:600;color:var(--ink-2)}
+.ph span{color:var(--ink-3);white-space:nowrap}
+.legend{display:flex;gap:12px;align-items:center}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:var(--c);color:#12110d;border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:4px;align-content:center}
+.ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.ic svg.i{width:15px;height:15px}
+.stat .ic{background:rgba(18,17,13,.13);color:#12110d}
+.stat .k{align-self:center;font-size:13px;color:rgba(18,17,13,.72);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v{grid-column:1/-1;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;line-height:1.1}
+.stat .v small{font-size:13px;font-weight:500;color:rgba(18,17,13,.62);margin-left:3px;letter-spacing:0}
+/* device */
+.device{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:6px;padding:0 16px 0 4px}
+.tt{position:relative;cursor:grab;touch-action:none;user-select:none}.tt:active{cursor:grabbing}.tt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none}
+.tt img:not([src]){visibility:hidden}
+.device .tt{width:150px;height:100%}.device .tt img{object-fit:cover}
+.dname{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.dline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3);white-space:nowrap}
+.dline .i{width:15px;height:15px}
+.now{display:grid;justify-items:end;gap:0}
+.now .v{display:flex;align-items:center;gap:7px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:26px;font-weight:600;letter-spacing:-.03em}
+.now .v svg{width:20px;height:20px;color:var(--hot);fill:color-mix(in srgb,var(--hot) 30%,transparent);animation:beat .94s infinite}
+.now small{font-size:13px;color:var(--ink-3)}
+@keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.18)}24%{transform:scale(1)}}
+.devbig{display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:12px}
+.devbig .tt{min-height:0}
+.devbig .meta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 12px;padding:0 14px}
+/* charts */
+.fig{position:relative;min-height:0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{font:12px "JetBrains Mono",ui-monospace,monospace;fill:var(--ink-3)}
+.chartpan{display:grid;grid-template-rows:34px minmax(0,1fr);padding-bottom:6px}
+.tip{position:absolute;z-index:3;pointer-events:none;background:var(--ink);color:var(--win);border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.35;white-space:nowrap;transform:translate(-50%,calc(-100% - 10px));opacity:0;transition:opacity .12s}
+.tip b{font-family:"JetBrains Mono",ui-monospace,monospace}
+/* sessions */
+.slist{display:grid;padding:0 6px 6px}
+.srow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;height:42px;padding:0 6px;border:0;border-radius:9px;background:transparent;text-align:left}
+.srow+.srow{box-shadow:0 -1px 0 var(--line)}
+.srow:hover{background:var(--panel-2);box-shadow:none}
+.srow:hover+.srow{box-shadow:none}
+.srow .nm{display:grid;line-height:1.25}
+.srow .nm b{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .nm span{font-size:12.5px;color:var(--ink-3);font-family:"JetBrains Mono",ui-monospace,monospace}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 7px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font-size:12.5px;font-weight:600;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.srow .el{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;text-align:right;color:var(--ink-2);white-space:nowrap;min-width:84px}
+/* nights side */
+.facts{display:grid;grid-template-rows:34px repeat(var(--n),minmax(0,1fr));padding-bottom:4px}
+.fact{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 12px;font-size:13.5px}
+.fact+.fact{box-shadow:0 -1px 0 var(--line)}
+.fact .v{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;color:var(--ink);white-space:nowrap}
+.fact .k{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.why{display:grid;gap:6px;padding:0 12px 12px;margin:0;list-style:none}
+.why li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start;font-size:13.5px;color:var(--ink-2)}
+.why li svg{margin-top:2px;color:var(--c)}
+/* patterns */
+.bars{display:grid;gap:6px;padding:0 12px 12px}
+.brow{display:grid;grid-template-columns:24px 70px minmax(0,1fr) 84px;align-items:center;gap:8px;height:26px;font-size:13.5px}
+.brow .ic{width:22px;height:22px;border-radius:6px}
+.brow .ic svg.i{width:13px;height:13px}
+.track{position:relative;height:10px;border-radius:5px;background:var(--panel-2)}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.brow .v{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;text-align:right;white-space:nowrap}
+.brow .v span{color:var(--ink-3)}
+.finds{display:grid;grid-template-rows:34px repeat(4,minmax(0,1fr));padding-bottom:4px}
+.find{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:center;padding:4px 12px}
+.find+.find{box-shadow:0 -1px 0 var(--line)}
+.find p{margin:0;font-size:13.5px;line-height:1.35;color:var(--ink)}
+.find small{display:block;font-size:12.5px;color:var(--ink-3);margin-top:1px}
+.conf{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}
+.conf i{width:5px;height:5px;border-radius:50%;background:var(--line)}
+.conf i.on{background:var(--ink-3)}
+/* layouts per view: rows add up to the window exactly */
+.v-day{grid-template-rows:88px 72px minmax(0,1fr) auto}
+.v-ngt{grid-template-rows:72px minmax(0,1fr) auto}
+.v-pat{grid-template-rows:72px auto minmax(0,1fr)}
+@container win (max-width:759px){.v-pat>.chartpan{display:none}}
+.v-off{grid-template-rows:minmax(0,1fr) auto;justify-items:center;text-align:center;padding:20px 32px 8px}
+@container win (min-width:760px){
+ .v-day{grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);grid-template-rows:72px minmax(0,1fr) auto}
+ .v-day>.stats{grid-column:1/-1}.v-day>.chartpan{grid-column:1;grid-row:2/4}.v-day>.devbig{grid-column:2;grid-row:2}.v-day>.sess{grid-column:2;grid-row:3}
+ .v-ngt{grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);grid-template-rows:72px minmax(0,1fr)}
+ .v-ngt>.stats{grid-column:1/-1}.v-ngt>.facts{grid-column:2;grid-row:2}
+ .v-pat{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:72px auto minmax(0,1fr)}
+ .v-pat>.stats{grid-column:1/-1}.v-pat>.tags{grid-column:1;grid-row:2}.v-pat>.chartpan{grid-column:1;grid-row:3}.v-pat>.finds{grid-column:2;grid-row:2/4}
+}
+/* not connected */
+.hero{width:100%;height:100%;min-height:0;position:relative}
+.hero .tt{position:absolute;inset:0}
+.hello{display:grid;gap:8px;justify-items:center;padding-bottom:8px}
+.hello h2{margin:0;font-size:26px;line-height:1.1;letter-spacing:-.025em;font-weight:600;text-wrap:balance}
+.hello p{margin:0;max-width:40ch;color:var(--ink-2);font-size:14.5px;text-wrap:pretty}
+.facts-row{display:flex;gap:18px;justify-content:center;margin-top:6px;font-size:13px;color:var(--ink-3)}
+.facts-row span{display:inline-flex;align-items:center;gap:6px}
+/* buttons */
+.go,.quiet{height:38px;padding:0 16px;border:0;border-radius:10px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:transform .12s,filter .12s}
+.go{background:var(--btn);color:var(--btn-fg)}
+.quiet{background:var(--panel);color:var(--ink);font-weight:500}
+.go:hover{filter:brightness(1.07)}.quiet:hover{background:var(--panel-2)}
+.go:active,.quiet:active{transform:scale(.98)}
+.danger{color:var(--hot)}
+/* overlay cards */
+.scrim{position:absolute;inset:40px 0 0 0;z-index:6;display:grid;place-items:center;background:color-mix(in srgb,var(--stage) 55%,transparent);backdrop-filter:blur(2px)}
+.card{width:360px;max-width:calc(100% - 32px);max-height:calc(100% - 24px);background:var(--win);border-radius:16px;box-shadow:var(--shadow);padding:16px;display:grid;gap:12px;overflow:hidden}
+.ctop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.ctop h2{margin:0;font-size:16.5px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.x{width:30px;height:30px;border:0;border-radius:8px;background:var(--panel);color:var(--ink-3);display:grid;place-items:center}
+.x:hover{background:var(--panel-2);color:var(--ink)}
+.block{background:var(--panel);border-radius:12px;display:grid}
+.line{min-height:42px;display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 12px;font-size:13.5px}
+.line+.line{box-shadow:0 -1px 0 var(--line)}
+.line .k{color:var(--ink-2)}
+.line .v{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;text-align:right;white-space:nowrap}
+.line .w{font-family:inherit;font-size:13.5px;white-space:normal;text-align:right;color:var(--ink)}
+.line>svg{color:var(--ink-3)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cardart{height:150px;margin:-4px -4px 0;border-radius:12px;background:radial-gradient(120% 90% at 50% 20%,var(--panel-2),var(--panel));position:relative}
+.cardart .tt{position:absolute;inset:4px}
+.sw{display:flex;gap:6px;justify-content:flex-end}
+.sw button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.sw button[aria-pressed=true]{border-color:var(--win);box-shadow:0 0 0 2px var(--ink-2)}
+.batt{display:inline-flex;align-items:center;gap:8px}
+.batt i{width:40px;height:8px;border-radius:4px;background:var(--panel-2);display:block;overflow:hidden}
+.batt i b{display:block;width:82%;height:100%;background:var(--acid-ink)}
+.num{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--panel-2);font:600 12px "JetBrains Mono",ui-monospace,monospace;color:var(--ink-2)}
+.num.ok{background:var(--acid);color:#12110d}
+.mini{height:30px;padding:0 10px;border:0;border-radius:8px;background:var(--panel-2);color:var(--ink);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.mini:hover{background:color-mix(in srgb,var(--panel-2) 70%,var(--ink-4))}
+.mini svg.i{width:13px;height:13px}
+/* device stage: the black tracker on KRNL0 lime */
+.stage-lime .device,.stage-lime .devbig,.stage-lime .cardart{background:#c9f158;color:#12110d}
+.stage-lime .device .dline,.stage-lime .devbig .dline,.stage-lime .now small{color:rgba(18,17,13,.68)}
+.stage-lime .device .dot,.stage-lime .devbig .dot{background:#12110d;box-shadow:0 0 0 3px rgba(18,17,13,.15)}
+.stage-lime .now .v svg{color:#12110d;fill:rgba(18,17,13,.18)}
+.stage-lime .hero{background:#c9f158;border-radius:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" role="toolbar" aria-label="Draft controls">
+    <h1>KRNL0 Health window</h1>
+    <div class="grp">State <div class="seg" data-k="conn"><button data-v="on">Connected</button><button data-v="off">Not connected</button></div></div>
+    <div class="grp">Card <div class="seg" data-k="over"><button data-v="">None</button><button data-v="device">Device</button><button data-v="session">Session</button><button data-v="ai">Assistant</button><button data-v="own">Own project</button></div></div>
+    <div class="grp">Size <div class="seg" data-k="size"><button data-v="narrow">Narrow</button><button data-v="wide">Wide</button></div></div>
+    <div class="grp">Device stage <div class="seg" data-k="stage"><button data-v="lime">Lime</button><button data-v="dark">Dark</button></div></div>
+    <div class="grp">Theme <div class="seg" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div></div>
+  </div>
+  <div class="stage" id="stage"><div class="fit" id="fit"><div class="win" id="win"></div></div></div>
+</div>
+<script type="module">
+{
+/* ---------- the Fitbit Air: Blender (Cycles) turntable renders, blender/fitbit_air.py ---------- */
+// Rendered colourways (hero: whole band, 36 frames; macro: close-up for the device strip, 24 frames).
+const BANDS={obsidian:{label:'Obsidian',band:'#2c2d31',ready:true},fog:{label:'Fog',band:'#c4c7cc',ready:false},berry:{label:'Berry',band:'#a32e55',ready:false},lavender:{label:'Lavender',band:'#a49ac9',ready:false}};
+const N_HERO=36,N_MACRO=24;const frames={};const p2=n=>String(n).padStart(2,'0');
+function loadSet(b,kind){const key=kind==='macro'?`${b}-macro`:b;if(!frames[key])frames[key]=Array.from({length:kind==='macro'?N_MACRO:N_HERO},(_,i)=>{const im=new Image();im.decoding='async';im.src=`air/${key}-${p2(i)}.webp`;return im});return frames[key]}
+let spin=0,drag=null,last=performance.now();const still=matchMedia('(prefers-reduced-motion: reduce)');
+function turn(now){const dt=(now-last)/1000;last=now;if(drag===null&&!still.matches)spin=(spin+dt*24)%360;
+ const band=BANDS[st.band]?.ready?st.band:'obsidian';
+ document.querySelectorAll('.tt img').forEach(im=>{const fr=loadSet(band,im.parentElement.dataset.tt==='strip'?'macro':'hero'),i=((Math.round(spin/360*fr.length)%fr.length)+fr.length)%fr.length,src=fr[i].src;
+  if(fr[i].complete&&fr[i].naturalWidth>0&&im.dataset.src!==src){im.src=src;im.dataset.src=src}});requestAnimationFrame(turn)}
+addEventListener('pointerdown',e=>{if(e.target.closest('.tt')){drag=e.clientX;e.preventDefault()}});
+addEventListener('pointermove',e=>{if(drag!==null){spin=(spin-(e.clientX-drag)*0.9+360)%360;drag=e.clientX}});
+addEventListener('pointerup',()=>{drag=null});
+requestAnimationFrame(turn);
+/* ---------- icons (Lucide, ISC licence) ---------- */
+const P={
+heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+pulse:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+sync:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+sliders:'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+battery:'<rect width="16" height="10" x="2" y="7" rx="2" ry="2"/><line x1="22" x2="22" y1="11" y2="13"/><line x1="6" x2="6" y1="11" y2="13"/><line x1="10" x2="10" y1="11" y2="13"/>',
+study:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+writing:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+reading:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+up:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+down:'<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>',
+bot:'<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+link:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+watch:'<rect width="10" height="16" x="7" y="4" rx="5"/><path d="M9 4V2h6v2M9 20v2h6v-2"/>',
+cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+footprints:'<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/>'};
+const ic=(n,cls='i')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+/* ---------- sample data (as krnl health demo makes it) ---------- */
+const rng=s=>()=>(s=s*16807%2147483647)/2147483647;
+const gs=r=>Math.sqrt(-2*Math.log(Math.max(1e-9,r())))*Math.cos(2*Math.PI*r());
+const pad=n=>String(n).padStart(2,'0');
+const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(Math.round(m)%60)}`;
+const dur=m=>{m=Math.round(m);return m>=60?`${Math.floor(m/60)}h ${pad(m%60)}m`:`${m}m`};
+const med=a=>{if(!a.length)return NaN;const b=[...a].sort((x,y)=>x-y),h=b.length>>1;return b.length%2?b[h]:(b[h-1]+b[h])/2};
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const CALM=62,NOW=17*60+40,N=14;
+const TAG={study:{c:'var(--t-study)',lift:11},writing:{c:'var(--t-writing)',lift:8},code:{c:'var(--t-code)',lift:6},reading:{c:'var(--t-reading)',lift:3}};
+const TOPICS=[['Linear algebra problem set','study'],['Thesis draft','writing'],['Read chapter 4','reading'],['Exam revision','study'],['Fix parser bug','code'],['Literature notes','reading']];
+const DAYS=Array.from({length:N},(_,k)=>new Date(2026,10,27+k));
+const dname=(d,long)=>d.toLocaleDateString('en-GB',long?{weekday:'long',day:'numeric',month:'short'}:{day:'numeric',month:'short'});
+const NIGHTS=DAYS.map((d,k)=>{const r=rng(77+k*13);const asleep=k===13?331:k===8?352:Math.round(Math.min(520,Math.max(390,446+38*gs(r))));const def=Math.max(0,(450-asleep)/60);
+ const deep=Math.round(asleep*(.16+.02*gs(r))),rem=Math.round(asleep*(.21+.02*gs(r)));
+ return{asleep,def,wake:425+Math.round(14*gs(r)),deep,rem,light:asleep-deep-rem,hrv:k===13?38.4:Math.round(Math.exp(Math.log(46)+.07*gs(r)-.1*def)*10)/10,rhr:k===13?60:Math.round(57+gs(r)+1.6*def)}});
+{const ln=NIGHTS.map(n=>Math.log(n.hrv)),m=mean(ln),sd=Math.sqrt(mean(ln.map(x=>(x-m)**2)));const rm=med(NIGHTS.map(n=>n.rhr)),sm=med(NIGHTS.map(n=>n.asleep));
+ NIGHTS.forEach((n,k)=>{const w=ln.slice(Math.max(0,k-6),k+1);n.avg7=Math.round(Math.exp(mean(w))*10)/10;const z=(mean(w)-m)/sd;n.lo=Math.round(Math.exp(m-.5*sd));n.hi=Math.round(Math.exp(m+.5*sd));n.rm=rm;n.sm=sm;
+ n.score=Math.round(Math.min(100,Math.max(0,50+12*z-10*(n.rhr-rm)/1.5+6*(n.asleep-sm)/40)));n.state=n.score<35?'strained':n.score>=65?'recovered':'normal';
+ n.why=[];if(n.asleep<.85*sm)n.why.push(['moon',`Slept ${dur(n.asleep)}, under your usual ${dur(sm)}`]);if(z<-.25)n.why.push(['activity',`HRV under your usual band over 7 nights`]);if(n.rhr-rm>=1)n.why.push(['heart',`Resting heart rate ${Math.round(n.rhr-rm)} bpm over your usual`]);if(!n.why.length)n.why.push(['check','Everything in your usual range']);});}
+const SESS=DAYS.map((d,k)=>{if(k===13)return[{start:534,len:30,name:'Read chapter 4',tag:'reading'},{start:599,len:44,name:'Exam revision',tag:'study'},{start:763,len:53,name:'Linear algebra problem set',tag:'study'},{start:920,len:48,name:'Thesis draft',tag:'writing'}];
+ const r=rng(500+k*7),dow=d.getDay(),n=dow===0||dow===6?2:3+Math.round(r());const out=[];let t=510+Math.round(r()*60);
+ for(let i=0;i<n;i++){const[name,tag]=TOPICS[Math.floor(r()*TOPICS.length)];const len=28+Math.round(r()*60);out.push({start:t,len,name,tag});t+=len+40+Math.round(r()*110);}return out});
+const cache=new Map();
+function day(k){if(cache.has(k))return cache.get(k);const r=rng(1000+k*31),nt=NIGHTS[k],ss=SESS[k],end=k===13?NOW:1440,bed=k===13?2000:1418+Math.round(10*r());
+ const hr=new Float32Array(1440).fill(NaN),steps=new Uint16Array(1440);let walk=0,last=-99;
+ for(let i=0;i<end;i++){if(r()<.025)continue;
+  if(i<nt.wake||i>=bed){hr[i]=52+2*gs(r);continue}
+  const s=ss.find(s=>i>=s.start&&i<s.start+s.len);
+  if(s){const into=i-s.start;hr[i]=CALM+TAG[s.tag].lift*(1+.22*nt.def)+(i>=840&&i<1080?2:0)+Math.max(0,into-40)*.12+2*gs(r);steps[i]=r()<.05?Math.round(r()*3):0;last=s.start+s.len;continue}
+  const after=i-last<8?(8-(i-last))*1.1:0;
+  if(walk<=0&&r()<.012&&i-last>2)walk=5+Math.round(r()*10);
+  if(walk>0){walk--;steps[i]=85+Math.round(25*r());hr[i]=94+5*gs(r);}else hr[i]=CALM-1+3*Math.sin((i/60-9)/24*2*Math.PI)+after+2.2*gs(r);}
+ const still=i=>{if(isNaN(hr[i])||steps[i]>3)return false;for(let j=Math.max(0,i-8);j<i;j++)if(steps[j]>20)return false;return true};
+ const scored=ss.filter(s=>s.start<end).map(s=>{const v=[],x=[];for(let i=s.start;i<s.start+s.len;i++)if(still(i)){v.push(hr[i]);x.push(i-s.start)}
+  const m=med(v),elev=m-CALM,load=Math.round(100*(1-Math.exp(-Math.max(0,elev)/12)));const mx=mean(x),my=mean(v);let a=0,b=0;x.forEach((xi,j)=>{a+=(xi-mx)*(v[j]-my);b+=(xi-mx)**2});
+  const lastv=[],aft=[];for(let i=s.start+s.len-5;i<s.start+s.len;i++)if(still(i))lastv.push(hr[i]);for(let i=s.start+s.len+3;i<s.start+s.len+8;i++)if(i<end&&!isNaN(hr[i])&&steps[i]<=3)aft.push(hr[i]);
+  const bins=[];for(let q=0;q*5<s.len;q++){const bv=[];for(let i=s.start+q*5;i<Math.min(s.start+s.len,s.start+q*5+5);i++)if(still(i))bv.push(hr[i]);bins.push(bv.length?Math.round((med(bv)-CALM)*10)/10:null)}
+  return{...s,cov:v.length/s.len,elev:Math.round(elev*10)/10,load,drift:Math.round(a/b*100)/10,rec:lastv.length&&aft.length?Math.round((med(lastv)-med(aft))*10)/10:null,bins}});
+ // 5-minute curve, walking left out (the walk marks say it)
+ const moving=new Uint8Array(1440);for(let i=0;i<1440;i++)if(steps[i]>20)for(let j=Math.max(0,i-3);j<Math.min(1440,i+9);j++)moving[j]=1;
+ const curve=[];for(let b=0;b<288;b++){const v=[];for(let i=b*5;i<b*5+5;i++)if(!isNaN(hr[i])&&!moving[i])v.push(hr[i]);curve.push(v.length>=2?med(v):NaN)}
+ const walks=[];for(let i=0;i<1440;i++)if(steps[i]>20){const w=walks[walks.length-1];if(w&&i-w.e<=2)w.e=i;else walks.push({s:i,e:i})}
+ const o={k,hr,steps,end,bed,ss:scored,curve,walks};cache.set(k,o);return o}
+const band=l=>l>=75?'Very high':l>=50?'High':l>=25?'Engaged':'Calm';
+const heat=l=>l>=75?'var(--hot)':l>=50?'color-mix(in srgb,var(--warm) 45%,var(--hot))':l>=25?'var(--warm)':'var(--calm)';
+const stC={recovered:'var(--calm)',normal:'var(--ink-4)',strained:'var(--hot)'};
+const V={lime:'#c9f158',cyan:'#5fd6e0',amber:'#f2c14e',orange:'#f4a35e',coral:'#f08a6c',sky:'#8fc8ff',peri:'#a3b3ff',mint:'#7ee0a6'};
+const heatV=l=>l>=75?V.coral:l>=50?V.orange:l>=25?V.amber:V.cyan;const stV={recovered:V.mint,normal:V.peri,strained:V.coral};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+/* ---------- state ---------- */
+const st={conn:'on',over:'',size:'narrow',theme:'dark',stage:'lime',view:'Day',k:13,r:30,band:'obsidian',sess:2};
+const win=document.getElementById('win'),fit=document.getElementById('fit'),stage=document.getElementById('stage');
+/* ---------- pieces ---------- */
+const stat=(c,i,k,v,u='')=>`<div class="stat" style="--c:${c}"><span class="ic">${ic(i)}</span><span class="k">${k}</span><span class="v">${v}${u?`<small>${u}</small>`:''}</span></div>`;
+function head(){const views=['Day','Nights','Patterns'].map(v=>`<button aria-pressed="${st.view===v}" data-view="${v}">${v}</button>`).join('');
+ return st.conn==='off'?`<div class="head"><span class="dot off"></span><span class="title">Health</span><span class="ctx">Not connected</span><span class="sp"></span><button class="ib" aria-label="Health settings" title="Health settings">${ic('sliders')}</button></div>`
+ :`<div class="head"><span class="dot" title="Connected"></span><span class="title">Health</span><span class="sp"></span><div class="views" role="group" aria-label="View">${views}</div><button class="ib" aria-label="Sync now" title="Sync now">${ic('sync')}</button><button class="ib" data-act="device" aria-label="Device and settings" title="Device and settings">${ic('sliders')}</button></div>`}
+function dayView(){const d=day(st.k),D=DAYS[st.k],nt=NIGHTS[st.k];const study=d.ss.reduce((a,s)=>a+s.len,0),avg=d.ss.length?Math.round(mean(d.ss.map(s=>s.load))):null;
+ const range=`<div class="range"><button class="ib" data-act="prev" aria-label="Earlier day" ${st.k===0?'disabled':''}>${ic('left')}</button><b>${st.k===13?'Today, ':''}${dname(D,true)}</b><span class="sp"></span><button class="chip" data-act="today" aria-pressed="${st.k===13}">Today</button><button class="ib" data-act="next" aria-label="Later day" ${st.k===13?'disabled':''}>${ic('right')}</button></div>`;
+ const wide=st.size==='wide';
+ const device=wide?`<div class="pan devbig"><div class="tt" data-tt="hero"><img alt="Fitbit Air in its band; drag to turn it" draggable="false"></div><div class="meta"><div><div class="dname">Fitbit Air</div><div class="dline"><span class="dot" style="width:7px;height:7px"></span>Synced 4 min ago</div></div><div class="now"><span class="v">${ic('heart')}64</span><small>bpm now</small></div><div class="dline">${ic('battery')}82% battery</div><div class="dline">${ic('footprints')}5,212 steps</div></div></div>`
+ :`<div class="pan device"><div class="tt" data-tt="strip"><img alt="Fitbit Air in its band; drag to turn it" draggable="false"></div><div><div class="dname">Fitbit Air</div><div class="dline"><span class="dot" style="width:7px;height:7px"></span>Synced 4 min ago</div><div class="dline">${ic('battery')}82%<span style="margin-left:8px">${ic('footprints')}</span>5,212 steps</div></div><div class="now"><span class="v">${ic('heart')}64</span><small>bpm now</small></div></div>`;
+ const rows=d.ss.map((s,i)=>`<button class="srow" data-sess="${i}"><span class="ic" style="--c:${TAG[s.tag].c}">${ic(s.tag)}</span><span class="nm"><b>${s.name}</b><span>${hm(s.start)}, ${dur(s.len)}, +${s.elev} bpm</span></span><span class="pill" style="--c:${heat(s.load)}"><i></i>${s.load} ${band(s.load).toLowerCase()}</span></button>`).join('');
+ return range+`<div class="body v-day">${wide?'':device}<div class="stats">${stat(V.lime,'timer','Study',dur(study))}${stat(avg===null?V.cyan:heatV(avg),'activity','Load',avg??'–',avg===null?'':band(avg).toLowerCase())}${stat(V.cyan,'heart','Calm',CALM,'bpm')}${stat(stV[nt.state],'moon','Night',cap(nt.state))}</div>
+ <div class="pan chartpan"><div class="ph"><b>Heart rate</b><span class="legend"><span><i style="background:linear-gradient(90deg,var(--calm),var(--warm),var(--hot))"></i>Lift while studying</span><span><i style="background:var(--walk)"></i>Walks</span></span></div><div class="fig" data-fig="heart"><svg></svg><div class="tip"></div></div></div>
+ ${wide?device:''}<div class="pan sess"><div class="ph"><b>Sessions</b><span>${d.ss.length} sessions, ${dur(study)}</span></div><div class="slist">${rows||'<p style="padding:8px 12px;margin:0;color:var(--ink-3)">No study sessions this day.</p>'}</div></div></div>`}
+function nightsView(){const nt=NIGHTS[13];
+ const range=`<div class="range"><button class="ib" aria-label="Earlier">${ic('left')}</button><b>${dname(DAYS[0])} to ${dname(DAYS[13])}</b><span class="sp"></span><button class="chip" aria-pressed="true">Last 14 nights</button><button class="ib" aria-label="Later" disabled>${ic('right')}</button></div>`;
+ const wide=st.size==='wide';
+ const facts=[['activity','HRV, 7 nights',`${nt.avg7} ms`],['layers','Your usual band',`${nt.lo} to ${nt.hi} ms`],['heart','Resting heart rate',`${nt.rhr} bpm`],['moon','Slept',dur(nt.asleep)],['clock','Deep and REM',`${nt.deep}m, ${nt.rem}m`],['check','Readiness',`${nt.score} / 100`]];
+ const side=wide?`<div class="pan facts" style="--n:${facts.length+nt.why.length}"><div class="ph"><b>Last night</b><span class="pill" style="--c:${stC[nt.state]}"><i></i>${cap(nt.state)}</span></div>${facts.map(([i,k,v])=>`<div class="fact">${ic(i)}<span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}${nt.why.map(([i,t])=>`<div class="fact" style="color:var(--ink-2)"><span style="color:${stC[nt.state]}">${ic(i)}</span><span class="k" style="white-space:normal">${t}</span><span></span></div>`).join('')}</div>`
+ :`<div class="pan"><div class="ph"><b>Last night</b><span class="pill" style="--c:${stC[nt.state]}"><i></i>${cap(nt.state)}, ${nt.score}</span></div><ul class="why">${nt.why.map(([i,t])=>`<li style="--c:${stC[nt.state]}">${ic(i)}<span>${t}</span></li>`).join('')}</ul></div>`;
+ return range+`<div class="body v-ngt"><div class="stats">${stat(V.peri,'activity','HRV',nt.avg7,'ms')}${stat(V.coral,'heart','Resting',nt.rhr,'bpm')}${stat(V.sky,'moon','Sleep',dur(mean(NIGHTS.map(n=>n.asleep))))}${stat(V.amber,'down','Strained',NIGHTS.filter(n=>n.state==='strained').length,`of ${N}`)}</div>
+ <div class="pan chartpan"><div class="ph"><b>Sleep and HRV</b><span class="legend"><span><i style="background:#5b6fd6"></i>Deep</span><span><i style="background:#8fc8ff"></i>REM</span><span><i style="background:#c3ccff"></i>Light</span><span><i style="background:color-mix(in srgb,var(--night) 30%,transparent)"></i>Usual HRV</span></span></div><div class="fig" data-fig="nights"><svg></svg><div class="tip"></div></div></div>${side}</div>`}
+function patternsView(){const range=`<div class="range">${[14,30,90].map(r=>`<button class="chip" data-r="${r}" aria-pressed="${st.r===r}">${r} days</button>`).join('')}<span class="sp"></span><span style="font-size:13px;color:var(--ink-3)">75 sessions with the watch on</span></div>`;
+ const finds=[['study',3,'Study sessions load your body the most: 67, against 41 for your other work.','29 study sessions, 46 others'],['up',3,'About 60 minutes into a session your heart rate starts to climb.','39 of 69 long sessions; break near minute 55'],['moon',2,'After shorter nights your sessions run hotter: 55, against 48.','28 days, nights under 7h 16m'],['down',2,'After you stop, your heart rate comes down 10 bpm within 8 minutes.','Median of 62 sessions']];
+ return range+`<div class="body v-pat"><div class="stats">${stat(V.lime,'timer','Sessions',75)}${stat(heatV(51),'activity','Load',51,'high')}${stat(V.coral,'up','Climbs at',60,'min')}${stat(V.cyan,'down','Recovery',10,'bpm')}</div>
+ <div class="pan tags"><div class="ph"><b>Load by tag</b><span>bpm over calm</span></div><div class="bars">${[['study',67,13.4],['writing',60,11.1],['code',49,8.1],['reading',34,5]].map(([t,l,e])=>`<div class="brow"><span class="ic" style="--c:${TAG[t].c}">${ic(t)}</span><span>${cap(t)}</span><span class="track"><i style="width:${l}%;background:${heat(l)}"></i></span><span class="v">${l} <span>+${e}</span></span></div>`).join('')}</div></div>
+ <div class="pan chartpan"><div class="ph"><b>Where sessions start to climb</b><span>minutes in</span></div><div class="fig" data-fig="climb"><svg></svg></div></div>
+ <div class="pan finds"><div class="ph"><b>What stands out</b><span>${st.r} days</span></div>${finds.map(([i,c,t,e])=>`<div class="find"><span class="ic" style="--c:var(--ink-2)">${ic(i)}</span><p>${t}<small>${e}<span class="conf" title="${['','Low','Medium','High'][c]} confidence">${[1,2,3].map(j=>`<i class="${j<=c?'on':''}"></i>`).join('')}</span></small></p></div>`).join('')}</div></div>`}
+function offView(){return`<div class="body v-off"><div class="hero"><div class="tt" data-tt="big"><img alt="Fitbit Air in its band; drag to turn it" draggable="false"></div></div><div class="hello"><h2>See what studying does to your body</h2><p>Connect your Fitbit through Google Health. KRNL0 lays your heart rate, sleep and steps over every study session.</p><div class="facts-row"><span>${ic('lock')}Stored only on this computer</span><span>${ic('watch')}Fitbit Air and other Fitbits</span></div></div></div>
+ <div class="foot"><button class="go" data-act="connect">${ic('cloud')}Connect Google Health</button><button class="quiet" data-over="own">Use my own Google project</button></div>`}
+/* overlay cards */
+function cardTop(i,t){return`<div class="ctop"><span class="ic" style="--c:var(--ink-2)">${ic(i)}</span><h2>${t}</h2><button class="x" data-over="" aria-label="Close">${ic('x')}</button></div>`}
+function deviceCard(){return`<section class="card" aria-label="Fitbit Air">${cardTop('watch','Fitbit Air')}<div class="cardart"><div class="tt" data-tt="card"><img alt="Fitbit Air in its band; drag to turn it" draggable="false"></div></div>
+ <div class="block"><div class="line">${ic('battery')}<span class="k">Battery</span><span class="v batt"><i><b></b></i>82%</span></div><div class="line">${ic('sync')}<span class="k">Synced to KRNL0</span><span class="v">17:36</span></div>
+ <div class="line">${ic('layers')}<span class="k">Band</span>${Object.values(BANDS).filter(b=>b.ready).length>1?`<span class="sw" role="group" aria-label="Band colour">${Object.entries(BANDS).filter(([,b])=>b.ready).map(([k,b])=>`<button aria-pressed="${st.band===k}" data-band="${k}" title="${b.label}" aria-label="${b.label}" style="--c:${b.band}"></button>`).join('')}</span>`:`<span class="w">${BANDS[st.band].label} Performance Loop</span>`}</div>
+ <div class="line">${ic('user')}<span class="k">Account</span><span class="w">student@gmail.com</span></div></div><div class="pair"><button class="go">${ic('sync')}Sync now</button><button class="quiet danger">Disconnect</button></div></section>`}
+function sessionCard(){const s=day(st.k).ss[st.sess]??day(13).ss[2];return`<section class="card" aria-label="${s.name}">${cardTop(s.tag,s.name)}<div class="pan" style="height:96px;padding:12px 12px 6px"><div class="fig" data-fig="bins" style="height:100%"><svg></svg></div></div>
+ <div class="block"><div class="line">${ic('clock')}<span class="k">Time</span><span class="v">${hm(s.start)} to ${hm(s.start+s.len)}</span></div><div class="line">${ic('activity')}<span class="k">Load</span><span class="v"><span class="pill" style="--c:${heat(s.load)}"><i></i>${s.load}, ${band(s.load).toLowerCase()}</span></span></div>
+ <div class="line">${ic('heart')}<span class="k">Over your calm</span><span class="v">+${s.elev} bpm</span></div><div class="line">${ic('up')}<span class="k">Climb</span><span class="v">${s.drift>0?'+':''}${s.drift} bpm / 10 min</span></div><div class="line">${ic('down')}<span class="k">Came down after</span><span class="v">${s.rec===null?'no reading':`${s.rec} bpm`}</span></div></div></section>`}
+function aiCard(){return`<section class="card" aria-label="Assistant access">${cardTop('bot','Let the assistant read your health data?')}
+ <div class="block"><div class="line">${ic('file')}<span class="k">It reads</span><span class="w">A summary: sessions, nights, patterns</span></div><div class="line">${ic('cloud')}<span class="k">It goes to</span><span class="w">Your AI provider, in the chat</span></div><div class="line">${ic('sliders')}<span class="k">Change it</span><span class="w">Health settings, any time</span></div></div>
+ <div class="pair"><button class="go">${ic('check')}Allow</button><button class="quiet" data-over="">Not now</button></div></section>`}
+function ownCard(){const steps=['Make a project','Turn on the Google Health API','Name the app, set it to In production','Allow the four health permissions','Make a Desktop key and download it'];
+ return`<section class="card" aria-label="Your own Google project">${cardTop('cloud','Use your own Google project')}<div class="block">${steps.map((t,i)=>`<div class="line" style="grid-template-columns:24px minmax(0,1fr) auto"><span class="num ok">${ic('check')}</span><span class="k">${t}</span><button class="mini">Open${ic('link')}</button></div>`).join('')}
+ <div class="line" style="grid-template-columns:24px minmax(0,1fr) auto"><span class="num">6</span><span class="k">Key file</span><span class="w" style="color:var(--acid-ink);display:inline-flex;gap:6px;align-items:center">${ic('check')}Found in Downloads</span></div></div><button class="go">${ic('cloud')}Connect with my project</button></section>`}
+/* ---------- charts ---------- */
+const ros=[];
+function smooth(pts){if(pts.length<2)return'';let d=`M${pts[0][0]} ${pts[0][1]}`;for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]??pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]??p2;
+ const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];d+=`C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}return d}
+function runs(arr,x,y,a,b){const out=[];let cur=[];for(let i=a;i<b;i++){const v=arr[i];if(isNaN(v)){if(cur.length)out.push(cur);cur=[];continue}cur.push([x(i),y(v)])}if(cur.length)out.push(cur);return out}
+function heart(f,s,W,H){const d=day(st.k),nt=NIGHTS[d.k];const A=Math.min(360,Math.floor((nt.wake-60)/60)*60),Z=d.k===13?Math.min(1440,Math.max(1200,Math.ceil((NOW+90)/60)*60)):1440;
+ const L=34,R=14,T=26,B=30,PW=W-L-R,PH=H-T-B,lo=50,hi=90;const x=m=>L+(m-A)/(Z-A)*PW,y=v=>T+(1-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo))*PH;const xb=b=>x(b*5+2.5);
+ let g=`<defs><linearGradient id="heat" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(CALM)}" y2="${y(CALM+22)}"><stop offset="0" stop-color="var(--calm)" stop-opacity=".55"/><stop offset=".45" stop-color="var(--warm)" stop-opacity=".85"/><stop offset="1" stop-color="var(--hot)"/></linearGradient></defs>`;
+ for(const v of [60,70,80,90])g+=`<line x1="${L}" x2="${L+PW}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ const sw=x(nt.wake)-x(A);g+=`<rect x="${L}" y="${T}" width="${sw}" height="${PH}" rx="6" fill="var(--night)" opacity=".13"/>`;if(sw>26)g+=`<g transform="translate(${L+sw/2-8} ${T+8}) scale(.68)" fill="none" stroke="var(--night)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${P.moon}</g>`;
+ if(d.bed<Z)g+=`<rect x="${x(d.bed)}" y="${T}" width="${x(Z)-x(d.bed)}" height="${PH}" rx="6" fill="var(--night)" opacity=".13"/>`;
+ for(const ss of d.ss){const a=x(ss.start),b=x(ss.start+ss.len);g+=`<rect x="${a}" y="${T}" width="${b-a}" height="${PH}" rx="5" fill="${TAG[ss.tag].c}" opacity=".09"/>`;
+  const pts=[];for(let k=Math.floor(ss.start/5);k<Math.ceil((ss.start+ss.len)/5);k++)if(!isNaN(d.curve[k]))pts.push([xb(k),y(Math.max(CALM,d.curve[k]))]);
+  if(pts.length>1)g+=`<path d="M${pts[0][0]} ${y(CALM)}L${smooth(pts).slice(1)}L${pts[pts.length-1][0]} ${y(CALM)}Z" fill="url(#heat)"/>`;
+  const pw=30,cx=Math.max(L+pw/2,Math.min(L+PW-pw/2,(a+b)/2));g+=`<rect x="${cx-pw/2}" y="${T-24}" width="${pw}" height="19" rx="9.5" fill="${heat(ss.load)}"/><text x="${cx}" y="${T-10.5}" text-anchor="middle" style="fill:#12110d;font-weight:600">${ss.load}</text>`}
+ g+=`<line x1="${L}" x2="${L+PW}" y1="${y(CALM)}" y2="${y(CALM)}" stroke="var(--calm)" stroke-width="1.4" stroke-dasharray="4 4"/>`;
+ const lab=`calm ${CALM}`,lw=lab.length*7.3+12;g+=`<rect x="${L+PW-lw-4}" y="${y(CALM)+5}" width="${lw}" height="19" rx="9.5" fill="var(--panel)" stroke="var(--calm)" stroke-opacity=".5"/><text x="${L+PW-4-lw/2}" y="${y(CALM)+18.5}" text-anchor="middle" style="fill:var(--calm)">${lab}</text>`;
+ for(const r of runs(d.curve,xb,y,Math.floor(A/5),Math.ceil(Z/5)))g+=`<path d="${smooth(r)}" fill="none" stroke="var(--ink-2)" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>`;
+ for(const w of d.walks)if(w.s>=A&&w.s<Z)g+=`<rect x="${x(w.s)}" y="${T+PH+5}" width="${Math.max(4,x(w.e+1)-x(w.s))}" height="5" rx="2.5" fill="var(--walk)"/>`;
+ const span=(Z-A)/60,step=span/(W<440?5:8)>2?3:2;for(let h=Math.ceil(A/60/step)*step;h<=Z/60;h+=step){const xx=x(h*60);if(xx<L+8||xx>L+PW-8)continue;g+=`<text x="${xx}" y="${H-4}" text-anchor="middle">${pad(h%24)}:00</text>`}
+ if(d.k===13){const xn=x(NOW);g+=`<line x1="${xn}" x2="${xn}" y1="${T}" y2="${T+PH}" stroke="var(--acid-ink)" stroke-width="1.5"/><circle cx="${xn}" cy="${y(d.curve[Math.floor((NOW-6)/5)]||CALM)}" r="4" fill="var(--acid-ink)"/>`}
+ g+=`<line class="cx" x1="0" x2="0" y1="${T}" y2="${T+PH}" stroke="var(--ink)" stroke-opacity=".3" visibility="hidden"/><circle class="cd" r="4.5" fill="var(--win)" stroke="var(--ink)" stroke-width="2" visibility="hidden"/><rect class="hit" x="${L}" y="${T}" width="${PW}" height="${PH}" fill="transparent"/>`;
+ s.innerHTML=g;const tip=f.querySelector('.tip'),cx=s.querySelector('.cx'),cd=s.querySelector('.cd'),hit=s.querySelector('.hit');
+ hit.onpointermove=e=>{const bx=s.getBoundingClientRect(),sc=bx.width/W,m=A+((e.clientX-bx.left)/sc-L)/PW*(Z-A),k=Math.round((m-2.5)/5),v=d.curve[k];if(isNaN(v)||k<0){tip.style.opacity=0;cx.setAttribute('visibility','hidden');cd.setAttribute('visibility','hidden');return}
+  const mm=k*5+2,ss=d.ss.find(q=>mm>=q.start&&mm<q.start+q.len),asleep=mm<nt.wake||mm>=d.bed,over=Math.round(v-CALM);
+  cx.setAttribute('x1',xb(k));cx.setAttribute('x2',xb(k));cx.setAttribute('visibility','visible');cd.setAttribute('cx',xb(k));cd.setAttribute('cy',y(v));cd.setAttribute('visibility','visible');
+  tip.innerHTML=`<b>${hm(mm)}</b>&nbsp; ${Math.round(v)} bpm${asleep?', asleep':over>0?`, ${over} over calm`:''}${ss?`<br>${ss.name}`:''}`;tip.style.left=`${Math.min(W-100,Math.max(100,xb(k)))}px`;tip.style.top=`${y(v)}px`;tip.style.opacity=1};
+ hit.onpointerleave=()=>{tip.style.opacity=0;cx.setAttribute('visibility','hidden');cd.setAttribute('visibility','hidden')}}
+function nights(f,s,W,H){const L=34,R=10,T=8,B=40,PW=W-L-R,PH=H-T-B,cw=PW/N,top=PH*.36,gap=16,base=T+PH;const n0=NIGHTS[13];
+ const hv=v=>T+top-(Math.min(56,Math.max(34,v))-34)/(56-34)*top,sh=m=>m/540*(PH-top-gap);
+ let g=`<rect x="${L}" y="${hv(n0.hi)}" width="${PW}" height="${hv(n0.lo)-hv(n0.hi)}" rx="4" fill="var(--night)" opacity=".16"/>`;
+ for(const v of [40,50])g+=`<text x="${L-8}" y="${hv(v)+4}" text-anchor="end">${v}</text>`;
+ for(const h of [4,8]){const yy=base-sh(h*60);g+=`<line x1="${L}" x2="${L+PW}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L-8}" y="${yy+4}" text-anchor="end">${h}h</text>`}
+ const pts=[];NIGHTS.forEach((n,k)=>{const cx=L+cw*k+cw/2,bw=Math.min(24,cw*.56);let yy=base;
+  for(const[v,c]of[[n.deep,'#5b6fd6'],[n.rem,'#8fc8ff'],[n.light,'#c3ccff']]){const hh=sh(v);yy-=hh;g+=`<rect x="${cx-bw/2}" y="${yy}" width="${bw}" height="${Math.max(0,hh-1.5)}" rx="2" fill="${c}"/>`}
+  g+=`<rect x="${cx-bw/2}" y="${yy}" width="${bw}" height="${base-yy}" rx="4" fill="none"/>`;
+  pts.push([cx,hv(n.avg7)]);g+=`<circle cx="${cx}" cy="${hv(n.hrv)}" r="2.8" fill="var(--win)" stroke="var(--night)" stroke-width="1.5"/>`;
+  g+=`<circle cx="${cx}" cy="${base+11}" r="4" fill="${stC[n.state]}"/>`;if(cw>=26||k%2===1)g+=`<text x="${cx}" y="${base+31}" text-anchor="middle">${DAYS[k].getDate()}</text>`;
+  g+=`<rect class="nh" data-k="${k}" x="${cx-cw/2}" y="${T}" width="${cw}" height="${PH+20}" fill="transparent"/>`});
+ g=g.replace('<rect class="nh"',`<path d="${smooth(pts)}" fill="none" stroke="var(--night)" stroke-width="2.2"/><rect class="nh"`);
+ s.innerHTML=g;const tip=f.querySelector('.tip');s.querySelectorAll('.nh').forEach(r=>{r.onpointerenter=()=>{const k=+r.dataset.k,n=NIGHTS[k];tip.innerHTML=`<b>${dname(DAYS[k])}</b>&nbsp; ${cap(n.state)}, ${n.score}<br>Slept ${dur(n.asleep)}, HRV ${n.hrv} ms`;tip.style.left=`${Math.min(W-100,Math.max(100,L+cw*k+cw/2))}px`;tip.style.top=`${T+12}px`;tip.style.opacity=1};r.onpointerleave=()=>{tip.style.opacity=0}})}
+function climb(s,W,H){const pts=[[15,.2],[20,.4],[25,.6],[30,.9],[35,1.1],[40,1.4],[45,1.8],[50,2.3],[55,2.7],[60,3.1],[65,3.6],[70,4.2],[75,4.6],[80,5.2],[85,5.6],[90,6.1]];
+ const L=34,R=14,T=8,B=24,x=m=>L+(m-15)/75*(W-L-R),y=v=>T+(1-v/7)*(H-T-B);const pp=pts.map(([m,v])=>[x(m),y(v)]);
+ s.innerHTML=`<defs><linearGradient id="clg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(0)}" y2="${y(6)}"><stop offset="0" stop-color="var(--calm)" stop-opacity=".5"/><stop offset=".5" stop-color="var(--warm)" stop-opacity=".85"/><stop offset="1" stop-color="var(--hot)"/></linearGradient></defs>
+ ${[0,3,6].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">+${v}</text>`).join('')}
+ <path d="M${x(15)} ${y(0)}L${smooth(pp).slice(1)}L${x(90)} ${y(0)}Z" fill="url(#clg)"/><path d="${smooth(pp)}" fill="none" stroke="var(--ink-2)" stroke-width="1.7"/>
+ <line x1="${x(60)}" x2="${x(60)}" y1="${T}" y2="${y(0)}" stroke="var(--ink)" stroke-dasharray="3 3" stroke-opacity=".6"/><circle cx="${x(60)}" cy="${y(3.1)}" r="4.5" fill="var(--win)" stroke="var(--ink)" stroke-width="2"/>
+ ${[15,30,45,60,75,90].map(m=>`<text x="${x(m)}" y="${H-4}" text-anchor="middle">${m}m</text>`).join('')}`}
+function bins(s,W,H){const sess=day(st.k).ss[st.sess]??day(13).ss[2],b=sess.bins,n=b.length,bw=W/n,y0=H-18,sc=v=>Math.max(0,v)/20*(y0-4);
+ s.innerHTML=b.map((v,i)=>v===null?'':`<rect x="${i*bw+2}" y="${y0-sc(v)}" width="${bw-4}" height="${Math.max(2,sc(v))}" rx="3" fill="${heat(Math.round(100*(1-Math.exp(-Math.max(0,v)/12))))}"/>`).join('')+`<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--calm)" stroke-dasharray="3 3"/><text x="0" y="${H-2}">0m</text><text x="${W}" y="${H-2}" text-anchor="end">${n*5}m</text>`}
+function draw(){ros.splice(0).forEach(r=>r.disconnect());win.querySelectorAll('.fig').forEach(f=>{const s=f.querySelector('svg'),k=f.dataset.fig;const paint=()=>{const W=f.clientWidth,H=f.clientHeight;if(!W||!H)return;
+ ({heart,nights,climb,bins})[k](f,s,W,H)};paint();const ro=new ResizeObserver(paint);ro.observe(f);ros.push(ro)})}
+/* ---------- render ---------- */
+function render(){document.documentElement.dataset.theme=st.theme;win.classList.toggle('stage-lime',st.stage==='lime');
+ win.style.setProperty('--w',st.size==='wide'?'920px':'520px');win.style.setProperty('--h',st.size==='wide'?'600px':'680px');
+ let h=head();
+ if(st.conn==='off')h+=offView();else h+=st.view==='Day'?dayView():st.view==='Nights'?nightsView():patternsView();
+ const over=st.over==='device'?deviceCard():st.over==='session'?sessionCard():st.over==='ai'?aiCard():st.over==='own'?ownCard():'';
+ if(over)h+=`<div class="scrim" data-scrim>${over}</div>`;
+ win.innerHTML=h;draw();scale();
+ document.querySelectorAll('.bar .seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(st[sg.dataset.k]===b.dataset.v))))}
+function scale(){const w=st.size==='wide'?920:520,h=st.size==='wide'?600:680;const r=stage.getBoundingClientRect();const k=Math.min(1,(r.width-40)/w,(r.height-32)/h);
+ fit.style.width=`${w*k}px`;fit.style.height=`${h*k}px`;win.style.transform=`scale(${k})`}
+document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentElement.dataset.k;st[k]=b.dataset.v;if(k==='conn'&&st.conn==='off'&&st.over==='session')st.over='';render()});
+win.addEventListener('click',e=>{if(e.target.matches('[data-scrim]')){st.over='';render();return}const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.view){st.view=b.dataset.view}else if(b.dataset.r){st.r=+b.dataset.r}else if(b.dataset.sess!==undefined){st.sess=+b.dataset.sess;st.over='session'}
+ else if(b.dataset.over!==undefined){st.over=b.dataset.over}else if(b.dataset.band){st.band=b.dataset.band}
+ else if(b.dataset.act==='prev'&&st.k>0)st.k--;else if(b.dataset.act==='next'&&st.k<13)st.k++;else if(b.dataset.act==='today')st.k=13;else if(b.dataset.act==='device')st.over='device';else if(b.dataset.act==='connect'){st.conn='on'}else return;render()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&st.over){st.over='';render()}});
+addEventListener('resize',scale);
+render();
+}
+</script>
+</body>
+</html>

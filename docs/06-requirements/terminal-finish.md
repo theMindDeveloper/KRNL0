@@ -49,7 +49,7 @@
 | # | Requirement |
 |---|---|
 | TNF1 | The RPC server binds at app startup before any window is created; teardown happens on `app.on('before-quit')` |
-| TNF2 | The RPC token is generated via `crypto.randomBytes(32).toString('hex')` and never persists to disk |
+| TNF2 | The RPC token is generated via `crypto.randomBytes(32).toString('hex')` on every launch. It is written to disk only while Settings › AI tools is on, in the person's own `~/.krnl0/connection.json`, removed on quit or when the switch goes off (Decision 84) |
 | TNF3 | The RPC socket path is `${os.tmpdir()}/krnl0-${pid}.sock` on POSIX and `\\.\pipe\krnl0-${pid}` on Windows |
 | TNF4 | Cascade logic invoked from `krnl` is the same code path as the renderer's `commandDispatch` (shared module at `src/shared/dispatch/`) |
 | TNF5 | The MOTD writes complete within 50ms of PTY spawn; the shell prompt rendering is not delayed |

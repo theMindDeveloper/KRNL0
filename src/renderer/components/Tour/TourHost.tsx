@@ -18,7 +18,10 @@ import { CALENDAR_LAYOUT_EVENT, CALENDAR_REVEAL_EVENT, focusNode, revealElement 
 import { beginPractice, keepPractice, practiceActive, practiceSummary, removePractice, type PracticeSummary } from '../../store/tourPractice';
 import { addExamples, removeExamples } from '../../store/tourExamples';
 import { isStationHidden } from '../Station/stationVisibility';
+import { isWindow } from '../../../shared/splitLayout';
+import { revealWindow } from '../../store/revealWindow';
 import { Z } from '../ui/layers';
+import { SURFACE, dialogSurface } from '../ui/surface';
 import { stepsFor, tourById, type Tour } from './tours';
 import { setGuideSpeaking, setTourActive, setTourAnchor } from './tourAnchor';
 import { fillTour, spokenText, voiceKey } from './tourVoice';
@@ -59,6 +62,15 @@ function bringIntoView(nodeId: string, focus = true): void {
   const board = st.board;
   const node = board?.nodes.find((n) => n.id === nodeId);
   if (!board || !node) return;
+  // A window (the Terminal, Health…) is shown the way its toggle does it, in
+  // Free and every layout, and centred only once drawn (revealWindow.ts): a
+  // hidden one used to send the camera to its stored spot, where nothing is.
+  if (node.isMother && isWindow(node.kind)) {
+    const layers = useLayerVisibility.getState();
+    for (const l of ['tasks', 'texts', 'images'] as const) if (!layers[l]) layers.setLayer(l, true);
+    revealWindow(node.kind, node.kind, focus);
+    return;
+  }
   if (isStationHidden(node)) {
     const cfg = (node.config ?? {}) as MotherNodeConfig & Record<string, unknown>;
     st.updateNode(node.id, { config: { ...cfg, stationHidden: false } });
@@ -610,8 +622,8 @@ export function TourHost(): JSX.Element | null {
       <div data-testid="tour-practice" role="dialog" aria-label="Practice from the tour"
         style={{
           position: 'fixed', left: window.innerWidth / 2 - W0 / 2, top: Math.max(24, window.innerHeight / 2 - 160), width: W0, boxSizing: 'border-box', zIndex: Z.tour,
-          background: 'var(--paper)', border: '1px solid color-mix(in srgb, var(--acid) 45%, var(--paper-3))', borderRadius: 14,
-          padding: '20px 22px 18px', display: 'flex', flexDirection: 'column', gap: 12, color: 'var(--ink)', boxShadow: '0 18px 50px rgba(0,0,0,0.45)',
+          ...dialogSurface(), border: `1px solid color-mix(in srgb, var(--acid) 45%, ${SURFACE.line})`,
+          padding: '20px 22px 18px', display: 'flex', flexDirection: 'column', gap: 12,
         }}>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-2)', fontWeight: 700 }}>Practice from the tour</span>
         <div style={{ fontSize: 15, lineHeight: 1.55, fontFamily: 'var(--font-sans)' }}>
@@ -722,9 +734,8 @@ export function TourHost(): JSX.Element | null {
         aria-label={fillTour(tour.title, ownM, timer)}
         style={{
           position: 'fixed', left: pos.left, top: pos.top, width: W, boxSizing: 'border-box', zIndex: Z.tour,
-          background: 'var(--paper)', border: '1px solid color-mix(in srgb, var(--acid) 45%, var(--paper-3))', borderRadius: 14,
-          padding: '20px 22px 18px', display: 'flex', flexDirection: 'column', gap: 14, color: 'var(--ink)',
-          boxShadow: '0 18px 50px rgba(0,0,0,0.45)',
+          ...dialogSurface(), border: `1px solid color-mix(in srgb, var(--acid) 45%, ${SURFACE.line})`,
+          padding: '20px 22px 18px', display: 'flex', flexDirection: 'column', gap: 14,
           // The card glides to its new spot (from a settled place to a settled place).
           transition: 'left 460ms cubic-bezier(0.22, 1, 0.36, 1), top 460ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}

@@ -18,11 +18,16 @@ describe('F9: switching boards skips the start-up screen', () => {
     // The reload runs only after the mark is written (or could not be).
     expect(fn.indexOf(MARK)).toBeLessThan(fn.indexOf('.then(reload, reload)'));
   });
-  it('the page removes the start-up screen before it paints, and clears the mark', () => {
+  it('the page reads and clears the mark; the start-up screen is a window opened only at app start', () => {
     const page = read('renderer/index.html');
     expect(page).toContain(`sessionStorage.getItem('${MARK}')`);
     expect(page).toContain(`sessionStorage.removeItem('${MARK}')`);
-    expect(page).toContain('if (boardSwitch || ');
+    expect(page).not.toContain('boot-splash');
+    // launch-experience F1: the splash window opens once, in app.whenReady — a reload never reopens it.
+    const index = read('main/index.ts');
+    expect(index.match(/openSplash\(/g)).toHaveLength(1);
+    expect(index.indexOf('openSplash(')).toBeGreaterThan(index.indexOf('app.whenReady()'));
+    expect(read('main/ipc/handlers.ts')).not.toContain('openSplash');
   });
   it('the AI does not say hello after a switch', () => {
     const orb = read('renderer/components/Orb/index.tsx');
@@ -44,13 +49,13 @@ describe('a plan card keeps what was changed when you click elsewhere', () => {
 });
 
 describe('Decision 50 and the narrow-window header', () => {
-  it('only task cards draw connector dots', () => {
-    expect(read('renderer/components/Canvas/rfAdapters.tsx')).toContain("const showHandles = node.kind === 'todo.task';");
+  it('task cards and notes / shapes draw connector dots, nothing else (owner, 2026-12-11)', () => {
+    expect(read('renderer/components/Canvas/rfAdapters.tsx')).toContain("const showHandles = node.kind === 'todo.task' || node.kind === 'text';");
   });
   it('a narrow header never shortens the name, and gives way in order', () => {
     const css = read('renderer/styles/window-frame.css');
     expect(css).toContain('.kw-head, .kw-range { container-type: inline-size; }');
-    expect(css).toContain('.kw-head:has(.kw-views) .kw-ctx { display: none; }');
+    expect(css).toContain('.kw-head--views .kw-ctx { display: none; }');
     expect(css).toContain('.kw-title { flex-shrink: 0; overflow: visible; }');
   });
   it('the tour step "onto today" asks the Calendar for its hours', () => {

@@ -4,7 +4,7 @@
 // layout and returns a new, valid one (NF2, NF3). Shared by the Station
 // (renderer) and `krnl window …` (CLI).
 
-export const LAYOUT_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'term', 'canvas'] as const;
+export const LAYOUT_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'health', 'term', 'canvas'] as const;
 export type LayoutWindow = (typeof LAYOUT_WINDOWS)[number];
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 export type Dir = 'row' | 'column';
@@ -35,11 +35,11 @@ const before = (side: Side): boolean => side === 'left' || side === 'top';
 // ── Names ────────────────────────────────────────────────────────────────────
 
 const NAMES: Record<LayoutWindow, string> = {
-  pomo: 'timer', todo: 'todos', habit: 'habits', calendar: 'calendar', clock: 'clock', analytics: 'analytics', term: 'terminal', canvas: 'canvas',
+  pomo: 'timer', todo: 'todos', habit: 'habits', calendar: 'calendar', clock: 'clock', analytics: 'analytics', health: 'health', term: 'terminal', canvas: 'canvas',
 };
 const ALIASES: Record<string, LayoutWindow> = {
   pomo: 'pomo', timer: 'pomo', pomodoro: 'pomo', todo: 'todo', todos: 'todo', plans: 'todo', habit: 'habit', habits: 'habit',
-  calendar: 'calendar', cal: 'calendar', clock: 'clock', analytics: 'analytics', term: 'term', terminal: 'term', canvas: 'canvas',
+  calendar: 'calendar', cal: 'calendar', clock: 'clock', analytics: 'analytics', health: 'health', watch: 'health', fitbit: 'health', term: 'term', terminal: 'term', canvas: 'canvas',
 };
 /** The name a person uses for a window ("timer" for pomo). */
 export const windowName = (w: LayoutWindow): string => NAMES[w];
@@ -50,17 +50,22 @@ export function parseWindow(word: string | undefined): LayoutWindow | null {
 
 // ── The default (F8) ─────────────────────────────────────────────────────────
 
-/** Draft A: Clock, Timer and Todos stacked on the left; the Calendar top to bottom on the right. */
+/**
+ * Decision 79 — the default and Reset are "Laptop" (the owner's own laptop
+ * layout): Timer, Clock and Todos side by side on top, the Calendar across the
+ * whole bottom. These are its shares with no screen known; the app builds it
+ * for the real screen with `layoutPresets.ts` (same arrangement).
+ */
 export function defaultTree(): Split {
   return {
-    dir: 'row',
+    dir: 'column',
     parts: [
-      { share: 0.31, item: { dir: 'column', parts: [
-        { share: 0.37, item: { window: 'clock' } },
-        { share: 0.27, item: { window: 'pomo' } },
-        { share: 0.36, item: { window: 'todo' } },
+      { share: 0.45, item: { dir: 'row', parts: [
+        { share: 0.353, item: { window: 'pomo' } },
+        { share: 0.333, item: { window: 'clock' } },
+        { share: 0.314, item: { window: 'todo' } },
       ] } },
-      { share: 0.69, item: { window: 'calendar' } },
+      { share: 0.55, item: { window: 'calendar' } },
     ],
   };
 }
@@ -70,10 +75,11 @@ export function defaultLayout(): SplitLayout {
   return {
     tree: defaultTree(),
     hidden: {
-      habit: { near: 'todo', side: 'bottom' },
-      analytics: { near: 'calendar', side: 'bottom' },
-      term: { near: 'calendar', side: 'bottom' },
-      canvas: { near: 'calendar', side: 'bottom' },
+      habit: { near: 'todo', side: 'right' },
+      analytics: { near: 'calendar', side: 'right' },
+      health: { near: 'calendar', side: 'right' },
+      term: { near: 'calendar', side: 'right' },
+      canvas: { near: 'calendar', side: 'right' },
     },
   };
 }

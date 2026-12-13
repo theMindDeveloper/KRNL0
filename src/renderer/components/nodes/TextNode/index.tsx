@@ -1,7 +1,8 @@
 /**
  * TextNode — editable, resizable, connectable text-note card.
  *
- * Click → edit. Debounced 400 ms autosave. Escape cancels.
+ * Click selects (and drags); double-click (or Enter) → edit mode: the text
+ * opens and the style bar shows (store/editMode.ts). Debounced 400 ms autosave. Escape cancels.
  * NodeResizer becomes visible when `selected`. State.width/height persist;
  * absent values render with defaults (260 × 120).
  *
@@ -14,9 +15,11 @@ import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import type { TextState, TextConfig } from './types';
 import { useCornerProximity } from '../../../hooks/useCornerProximity';
+import { useShiftHeld } from '../../../hooks/useShiftHeld';
 import { LookBar } from './LookBar';
 import { STICKY_COLORS, type TextLook } from './types';
 import { TEXT_EDIT_EVENT } from './editEvent';
+import { enterEditMode, showsToolbar, useIsEditing } from '../../../store/editMode';
 
 // Sticky notes are handwritten (Caveat, via Fontsource — loaded on demand).
 const STICKY_FONT = "'Caveat', 'Segoe Print', 'Comic Sans MS', cursive";
@@ -98,7 +101,9 @@ export function TextNode({
     }
   }, [editing]);
 
+  const inEditMode = useIsEditing(node.id);
   const enterEdit = () => {
+    enterEditMode(node.id);
     if (editing) return;
     originalRef.current = text;
     cancellingRef.current = false;
@@ -149,6 +154,7 @@ export function TextNode({
   const showHandle = corner.near || selected === true;
   // Kept mounted for a whole resize, even when the pointer leaves the corner.
   const [resizing, setResizing] = useState(false);
+  const shiftHeld = useShiftHeld(showHandle || resizing);
 
   return (
     <div
@@ -209,7 +215,7 @@ export function TextNode({
           borderTopLeftRadius: 6, borderBottomRightRadius: 14,
         }} />
       )}
-      {selected && <LookBar look={look} onChange={(next) => onCommand('text.setLook', next)} />}
+      {showsToolbar(selected, inEditMode) && <LookBar look={look} onChange={(next) => onCommand('text.setLook', next)} />}
       {/* Resize handle — single bottom-right control with a diagonal-stripe
           glyph. Matches AnalyticsNode for visual consistency; cleaner than
           the 4-corner + 4-side NodeResizer chrome that selected text nodes
@@ -223,6 +229,8 @@ export function TextNode({
           minHeight={80}
           maxWidth={1200}
           maxHeight={2000}
+          // Shift keeps the proportions while resizing (a square stays square).
+          keepAspectRatio={shiftHeld}
           onResizeStart={() => setResizing(true)}
           onResizeEnd={(e, params) => { setResizing(false); onResizeEnd(e, params); }}
           style={{
@@ -245,8 +253,9 @@ export function TextNode({
               cursor: 'nwse-resize',
               color: 'var(--ink-4)',
               pointerEvents: 'none',
-              opacity: showHandle ? 1 : 0,
-              transition: 'opacity 140ms ease',
+              ['--m-fade' as string]: showHandle ? 1 : 0,
+              opacity: 'var(--m-fade)',
+              transition: '--m-fade 140ms ease',
             }}
             aria-hidden
           >
@@ -258,9 +267,8 @@ export function TextNode({
         <div style={isShape ? { position: 'absolute', inset: 0, padding: shapePad, boxSizing: 'border-box', display: 'flex', alignItems: 'center' } : { width: '100%', height: '100%' }}>
         <textarea
           ref={taRef}
-          // nodrag: selecting text with the mouse must not move the note;
-          // nowheel: the wheel scrolls a long note instead of zooming.
-          className="text-body nodrag nowheel"
+          // nodrag: selecting text with the mouse must not move the note.
+          className="text-body nodrag"
           data-testid="text-node-textarea"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -300,7 +308,8 @@ export function TextNode({
           ref={bodyRef}
           data-testid="text-node-body"
           data-overflowing={overflowing || undefined}
-          onClick={enterEdit}
+          // One click only selects (and drags); a double-click opens it.
+          onDoubleClick={enterEdit}
           // Keyboard: Tab to the note, Enter (or F2) to edit it.
           role="button"
           tabIndex={0}
@@ -324,7 +333,7 @@ export function TextNode({
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
             overflow: 'hidden',
-            cursor: 'text',
+            cursor: 'inherit',
             boxSizing: 'border-box',
             position: 'relative',
             ...(isShape ? { display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' } : {}),

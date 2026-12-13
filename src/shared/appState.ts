@@ -27,6 +27,8 @@ export interface AppStateFile {
   milestonesSeen: string[];
   /** Mac/Linux: a release the user chose to skip ("Skip version"). */
   skippedVersion: string | null;
+  /** Settings › AI tools (Decision 84): krnl works from any folder on this computer, so Claude Code, Codex and other agents can use KRNL0. On by default. */
+  aiTools: boolean;
 }
 
 export const DEFAULT_APP_STATE: AppStateFile = {
@@ -36,6 +38,7 @@ export const DEFAULT_APP_STATE: AppStateFile = {
   celebrations: true,
   milestonesSeen: [],
   skippedVersion: null,
+  aiTools: true,
 };
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -54,11 +57,12 @@ export function parseAppState(raw: unknown): AppStateFile {
       ? r['milestonesSeen'].filter((x): x is string => typeof x === 'string').slice(-500)
       : [],
     skippedVersion: str(r['skippedVersion']),
+    aiTools: typeof r['aiTools'] === 'boolean' ? r['aiTools'] : true,
   };
 }
 
 /** What the renderer may change (the rest is main's bookkeeping). */
-export type AppPrefsPatch = Partial<Pick<AppStateFile, 'whatsNewSeen' | 'celebrations' | 'milestonesSeen' | 'skippedVersion'>>;
+export type AppPrefsPatch = Partial<Pick<AppStateFile, 'whatsNewSeen' | 'celebrations' | 'milestonesSeen' | 'skippedVersion' | 'aiTools'>>;
 
 export function applyPrefsPatch(state: AppStateFile, raw: unknown): AppStateFile {
   if (typeof raw !== 'object' || raw === null) return state;
@@ -67,6 +71,7 @@ export function applyPrefsPatch(state: AppStateFile, raw: unknown): AppStateFile
   if ('whatsNewSeen' in p) next.whatsNewSeen = str(p['whatsNewSeen']);
   if (typeof p['celebrations'] === 'boolean') next.celebrations = p['celebrations'];
   if ('skippedVersion' in p) next.skippedVersion = str(p['skippedVersion']);
+  if (typeof p['aiTools'] === 'boolean') next.aiTools = p['aiTools'];
   if (Array.isArray(p['milestonesSeen'])) {
     next.milestonesSeen = p['milestonesSeen'].filter((x): x is string => typeof x === 'string').slice(-500);
   }

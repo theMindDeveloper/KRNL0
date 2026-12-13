@@ -179,10 +179,12 @@ describe('Decision 22.1 — pause/resume', () => {
       expect(paused.startedAt).toBe(new Date(T0).toISOString());
     });
 
-    it('no history record is written when pausing', () => {
+    it('pausing records the work so far once (health-biometrics F70; amends Decision 22.1)', () => {
       const running = pomoStart(defaultPomoState(), {}, env(T0));
       const paused = pomoPause(running, {}, env(T0 + 10_000));
-      expect(paused.history).toHaveLength(0);
+      expect(paused.history).toHaveLength(1);
+      expect(paused.history[0]!.kind).toBe('work');
+      expect(paused.pauseRecordId).toBe(paused.history[0]!.id);
     });
 
     it('is a no-op when already paused (idempotent)', () => {

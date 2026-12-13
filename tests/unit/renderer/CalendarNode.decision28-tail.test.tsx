@@ -184,11 +184,14 @@ describe('WeekView — focus vs event tasks pre-drawing (Issue #166)', () => {
 });
 
 describe('Calendar header and gutter (owner, 2026-11-09)', () => {
-  it('one + adds a plan or a repeating event: there is no separate Repeating button', () => {
+  it('no add buttons in the week itself: the header field adds (2026-12-10), no separate Repeating button', () => {
     seedBoard([makePomoNode(), makeTodoNode('todo-h')]);
     renderWeekView();
-    expect(document.querySelector('[data-testid="calendar-new"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="calendar-new"]')).toBeNull();
     expect(document.querySelector('[data-testid="calendar-new-repeating"]')).toBeNull();
+    // The week's arrows sit in the day row's corner.
+    expect(document.querySelector('[data-testid="week-prev"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="week-next"]')).not.toBeNull();
   });
   it('the gutter labels only the hours: no ":30" under each one (owner, 2026-11-21)', () => {
     seedBoard([makePomoNode(), makeTodoNode('todo-g')]);

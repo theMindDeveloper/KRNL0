@@ -40,7 +40,7 @@ export interface RowsPreset {
 export type RowsKind = 'pomo' | 'todo' | 'habit' | 'calendar' | 'clock';
 
 /** Every window a Station can hold; 'canvas' is the embedded canvas (not a node). */
-export const STATION_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'term', 'canvas'] as const;
+export const STATION_WINDOWS = ['pomo', 'todo', 'habit', 'calendar', 'clock', 'analytics', 'health', 'term', 'canvas'] as const;
 export type StationWindow = (typeof STATION_WINDOWS)[number];
 
 export const ROWS_PRESETS: Record<RowsPreset['id'], RowsPreset> = {
@@ -159,10 +159,10 @@ export function freshLayout(geo: StationGeometry | undefined, preset: StationPre
  */
 export const CLASSIC_SLOTS: Readonly<Record<string, string>> = {
   pomo: 'top-left', clock: 'top-center', todo: 'top-right-pre', habit: 'top-right-upper',
-  calendar: 'top-right-lower', term: 'bottom-strip', analytics: 'bottom-right-pre',
+  calendar: 'top-right-lower', term: 'bottom-strip', analytics: 'bottom-right-pre', health: 'bottom-right-pre',
 };
 /** The windows Reset hides (the rest are shown). */
-export const CLASSIC_HIDDEN: ReadonlySet<string> = new Set(['habit', 'term', 'analytics']);
+export const CLASSIC_HIDDEN: ReadonlySet<string> = new Set(['habit', 'term', 'analytics', 'health']);
 
 /** My layout's sizes back to the Reset arrangement (window places come from CLASSIC_SLOTS). */
 export function resetClassicGeometry(geo: StationGeometry | undefined): StationGeometry {

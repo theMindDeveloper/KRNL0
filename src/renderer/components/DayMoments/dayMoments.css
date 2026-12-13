@@ -1,0 +1,264 @@
+/* Day moments: painted skies made from the day's own numbers (scenes.tsx).
+   The scenes keep their own colours in every theme (a night is a night);
+   the words below them use the app's tokens. One entrance per card: it pops
+   in, the dusk drains out, the stars light one by one, the line joins them. */
+
+/* ── The card ─────────────────────────────────────────────────────────── */
+.ln-dialog.dm-card { position: relative; width: 440px; max-width: calc(100vw - 32px); padding: 0; display: flex; flex-direction: column;
+  border-radius: 20px; animation: dm-pop 620ms cubic-bezier(.34, 1.42, .64, 1) both; }
+
+@keyframes dm-pop { 0% { opacity: 0; transform: translateY(24px) scale(.88); } 45% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+
+.dm-x { appearance: none; border: 0; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0;
+  background: transparent; color: var(--ink-3); cursor: pointer; }
+.dm-x:hover { background: var(--paper-2); color: var(--ink); }
+.dm-x:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+.dm-x--sky { position: absolute; top: 12px; right: 12px; z-index: 2; width: 30px; height: 30px; border-radius: 999px;
+  color: rgba(255, 255, 255, .82); background: rgba(8, 6, 30, .42); }
+.dm-x--sky:hover { color: #fff; background: rgba(8, 6, 30, .55); }
+
+.dm-scene { position: relative; line-height: 0; }
+.dm-sky { display: block; width: 100%; height: auto; }
+.dm-scene__words { position: absolute; left: 22px; right: 22px; bottom: 18px; display: flex; flex-direction: column; gap: 4px;
+  line-height: normal; color: #fff; pointer-events: none; }
+.dm-scene--top .dm-scene__words { top: 20px; bottom: auto; right: 60px; }
+.dm-scene__date { font-size: 12px; line-height: 16px; color: rgba(236, 230, 255, .74); }
+.dm-headline { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.015em; color: #fff;
+  text-shadow: 0 2px 18px rgba(6, 4, 30, .55); text-wrap: balance; }
+
+.dm-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px 18px; }
+.dm-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dm-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dm-fig__value { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-fig__label { font-size: 11.5px; line-height: 16px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-moonline { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; color: var(--ink-2); }
+.dm-moonline svg { flex-shrink: 0; color: var(--ink-2); }
+
+.dm-foot { min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 22px; box-shadow: inset 0 1px 0 var(--paper-3); }
+.dm-foot__hint { flex: 1; min-width: 0; font-size: 12px; color: var(--ink-3); }
+
+/* ── Painted layout: the whole card is the picture ─────────────────────── */
+.ln-dialog.dm-card--painted { background: var(--dm-ground); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), 0 40px 100px rgba(4, 2, 20, .6); }
+.dm-words { display: flex; flex-direction: column; gap: 4px; }
+.dm-card--painted .dm-body { padding-top: 10px; gap: 16px; }
+/* The picture melts into the ground, so there is no edge between them. */
+.dm-card--painted .dm-scene::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 10px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--dm-ground) 0%, transparent), var(--dm-ground)); }
+.dm-card--framed .dm-words:not(.dm-scene__words) .dm-scene__date { color: var(--ink-3); }
+.dm-card--framed .dm-words:not(.dm-scene__words) .dm-headline { color: var(--ink); text-shadow: none; }
+.dm-card--painted .dm-headline { font-size: 24px; line-height: 30px; text-shadow: none; }
+.dm-card--painted .dm-figs { padding-top: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.dm-card--painted .dm-fig__value { color: #fff; }
+.dm-card--painted .dm-fig__label { color: rgba(236, 230, 255, .58); }
+.dm-card--painted .dm-moonline, .dm-card--painted .dm-moonline svg { color: rgba(236, 230, 255, .8); }
+.dm-card--painted .dm-foot { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.dm-card--painted .dm-foot__hint { color: rgba(236, 230, 255, .55); }
+.dm-card--painted .dm-cta { background: var(--dm-accent); color: #1a1238; box-shadow: none; } /* flat, no glow or ring (owner, 2026-12-12: "remove the shine from popup buttons") */
+.dm-card--painted .dm-cta:hover { background: color-mix(in srgb, var(--dm-accent) 85%, #fff); color: #1a1238; }
+.dm-card--painted .dm-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.dm-nowrap { white-space: nowrap; }
+.ln-dialog.dm-card { container-type: inline-size; }
+@container (max-width: 400px) {
+  .dm-headline { font-size: 18px; line-height: 24px; }
+  .dm-scene__words { left: 18px; bottom: 14px; }
+  .dm-scene--top .dm-scene__words { top: 16px; right: 54px; }
+  .dm-body { padding: 16px 18px; }
+  .dm-fig__value { font-size: 17px; line-height: 22px; }
+  .dm-foot { padding-left: 18px; }
+  .dm-card--painted .dm-headline { font-size: 20px; line-height: 26px; }
+}
+
+/* ── Night: dusk drains, stars light, the line joins them ─────────────── */
+.dm-sky__dusk { opacity: 0; animation: dm-dusk 1500ms cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes dm-dusk { from { opacity: .92; } to { opacity: 0; } }
+.dm-sky__dust .is-twinkle { animation: dm-twinkle 3.8s ease-in-out infinite; }
+@keyframes dm-twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .15; } }
+.dm-moon { animation: dm-float-up 1300ms cubic-bezier(.2, .8, .2, 1) 200ms both; }
+@keyframes dm-float-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.dm-star.is-lit { animation: dm-ignite 640ms cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes dm-ignite { 0% { opacity: 0; transform: scale(.15); } 55% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+.dm-star.is-dim { animation: dm-fade 700ms ease-out both; }
+@keyframes dm-fade { from { opacity: 0; } to { opacity: 1; } }
+.dm-const { animation: dm-draw 1000ms cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes dm-draw { to { stroke-dashoffset: 0; } }
+.dm-shoot { stroke-dasharray: 34 240; stroke-dashoffset: 34; opacity: 0; animation: dm-shoot 1100ms cubic-bezier(.5, 0, .7, 1) both; }
+@keyframes dm-shoot { 0% { stroke-dashoffset: 34; opacity: 0; } 15% { opacity: 1; } 100% { stroke-dashoffset: -110; opacity: 0; } }
+
+/* ── Lanterns, city, skyline, garden, moons ────────────────────────────── */
+.dm-lantern.is-lit { animation: dm-lift 1600ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes dm-lift { 0% { opacity: 0; transform: translateY(var(--dy, 40px)) scale(.7); } 20% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.dm-lantern.is-dim, .dm-moonday, .dm-shimmer { animation: dm-fade 700ms ease-out both; }
+.dm-shimmer { animation-delay: 500ms; }
+.dm-tower { transform-box: fill-box; transform-origin: 50% 100%; animation: dm-ridge 900ms cubic-bezier(.2, .9, .25, 1) both; }
+.dm-win.is-lit { animation: dm-winon 520ms ease-out both; }
+@keyframes dm-winon { 0% { opacity: 0; } 50% { opacity: 1; filter: brightness(1.7); } 100% { opacity: 1; filter: none; } }
+.dm-stem { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dm-draw 900ms cubic-bezier(.4, 0, .2, 1) forwards; }
+.dm-bloom { animation: dm-ignite 700ms cubic-bezier(.34, 1.56, .64, 1) both; }
+
+/* ── Dawn: the ridges rise back to front, then the sun ─────────────────── */
+.dm-ridge { transform-box: fill-box; transform-origin: 50% 100%; animation: dm-ridge 1000ms cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes dm-ridge { from { opacity: 0; transform: scaleY(.25); } to { opacity: 1; transform: none; } }
+.dm-sun { animation: dm-sunup 1500ms cubic-bezier(.2, .8, .2, 1) 650ms both; }
+@keyframes dm-sunup { from { opacity: 0; transform: translateY(46px); } to { opacity: 1; transform: none; } }
+.dm-peak { animation: dm-fade 500ms ease-out both; }
+.dm-peak__day { font-family: var(--font-sans); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; fill: rgba(236, 228, 255, .6); }
+.dm-peak__day.is-best { fill: #ffe3a0; }
+
+/* ── Morning line: the whole toast is the sunrise ─────────────────────── */
+.dm-morning { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); width: 400px; max-width: calc(100vw - 32px); min-height: 72px;
+  display: flex; align-items: center; gap: 12px; padding: 12px 12px 16px 20px; border-radius: 18px; overflow: hidden; isolation: isolate;
+  color: #fff; box-shadow: 0 18px 44px rgba(40, 18, 60, .42); font-family: var(--font-mono);
+  animation: dm-toast 620ms cubic-bezier(.34, 1.42, .64, 1) both; }
+@keyframes dm-toast { from { opacity: 0; transform: translate(-50%, 22px) scale(.9); } to { opacity: 1; transform: translate(-50%, 0); } }
+.dm-rise { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.dm-rise__sun { animation: dm-sunup-s 1600ms cubic-bezier(.2, .8, .2, 1) 150ms both; }
+@keyframes dm-sunup-s { from { transform: translateY(26px); } to { transform: none; } }
+.dm-rise__rays { transform-origin: 292px 60px; animation: dm-rays 900ms cubic-bezier(.34, 1.56, .64, 1) 1100ms both; }
+@keyframes dm-rays { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.dm-morning__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px;
+  color: rgba(255, 244, 236, .88); text-shadow: 0 1px 10px rgba(40, 18, 60, .5); }
+.dm-morning__text b { color: #fff; font-size: 15px; line-height: 20px; font-weight: 700; }
+.dm-morning__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-morning .dm-x { color: rgba(255, 255, 255, .85); background: rgba(30, 14, 50, .28); border-radius: 999px; }
+.dm-morning .dm-x:hover { color: #fff; background: rgba(30, 14, 50, .5); }
+
+.dm-morning.is-light { box-shadow: 0 18px 44px rgba(90, 70, 150, .3); }
+.dm-morning.is-light .dm-morning__text { color: rgba(42, 29, 85, .78); text-shadow: none; }
+.dm-morning.is-light .dm-morning__text b { color: #1f1546; }
+.dm-morning.is-light .dm-x { color: rgba(42, 29, 85, .75); background: rgba(255, 255, 255, .45); }
+.dm-morning.is-light .dm-x:hover { color: #1f1546; background: rgba(255, 255, 255, .7); }
+
+/* ── Every habit done: a band of flowers over the words ──────────────────── */
+.ln-toast.dm-habits { width: 380px; padding: 0; flex-direction: column; align-items: stretch; gap: 0; border-radius: 18px; overflow: hidden;
+  animation: dm-toast-r 620ms cubic-bezier(.34, 1.42, .64, 1) both; }
+.dm-band { display: block; width: 100%; height: 96px; }
+.ln-toast.dm-habits { background: #1d1638; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), 0 18px 44px rgba(20, 10, 40, .45); }
+.dm-habits__text { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px 16px; }
+.dm-habits .dm-mile__title { color: #fff; }
+.dm-habits .dm-mile__sub { color: rgba(236, 230, 255, .66); }
+
+/* ── Milestone: the burst badge ─────────────────────────────────────────── */
+.ln-toast.dm-mile { width: 380px; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 10px 12px 14px; border-radius: 18px; isolation: isolate; overflow: hidden;
+  animation: dm-toast-r 620ms cubic-bezier(.34, 1.42, .64, 1) both; }
+@keyframes dm-toast-r { from { opacity: 0; transform: translateY(22px) scale(.9); } to { opacity: 1; transform: none; } }
+.dm-mile::before { content: ''; position: absolute; z-index: -1; left: -60px; top: -70px; width: 220px; height: 200px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--dm-burst, #c9f158) 34%, transparent), transparent); pointer-events: none; }
+.dm-mile.is-streak { --dm-burst: #ffb547; }
+.dm-mile__top { display: flex; align-items: center; gap: 14px; }
+.dm-mile__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dm-mile__title { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--ink); }
+.dm-mile__sub { font-size: 11.5px; line-height: 16px; color: var(--ink-3); }
+.dm-mile__actions { display: flex; gap: 8px; padding-right: 4px; }
+.dm-burst { appearance: none; border: 0; padding: 0; position: relative; width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+  background: transparent; cursor: pointer; }
+.dm-burst:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+.dm-burst__art { display: block; width: 100%; height: 100%; }
+.dm-burst__n { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-mono); font-size: 15px; font-weight: 800; color: #c9f158; }
+.dm-burst.is-streak .dm-burst__n { color: #ffc561; }
+.dm-burst__rays { transform-origin: 28px 28px; animation: dm-spin-in 1500ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes dm-spin-in { from { transform: rotate(-60deg); } to { transform: none; } }
+.dm-burst__rays line { transform-origin: 28px 28px; animation: dm-ray 520ms cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes dm-ray { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+
+/* ── Small notices (update, patch): the milestone's frame, a round sky ───── */
+.dm-note { --dm-burst: #ffb27a; }
+/* No pop for these: they only fade in, so their words are never scaled. */
+.ln-toast.dm-mile.dm-note { animation: lnFade 200ms ease-out both; }
+.dm-note.is-night { --dm-burst: #8f9cff; }
+.dm-badge { position: relative; width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; }
+.dm-badge__art { display: block; width: 100%; height: 100%; }
+.dm-badge__sun { animation: dm-sunup-s 1400ms cubic-bezier(.2, .8, .2, 1) 120ms both; }
+
+/* ── A night ground to show a card on (Share a milestone) ───────────────── */
+.dm-stage { background: radial-gradient(90% 70% at 85% 105%, rgba(240, 127, 110, .38), transparent 62%),
+  radial-gradient(70% 50% at 20% 10%, rgba(125, 107, 214, .22), transparent 70%), linear-gradient(#080a26, #1f1a56 70%, #3a2766); }
+
+/* ── A sky band as a dialog's header (Send feedback) ──────────────────── */
+.dm-bandhead { position: relative; flex: none; min-height: 84px; display: flex; align-items: flex-end; padding: 18px 60px 16px 24px;
+  overflow: hidden; isolation: isolate; color: #fff; }
+.dm-bandhead .dm-rise { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.dm-bandhead__words { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+.dm-bandhead .dm-headline { font-size: 20px; line-height: 26px; text-shadow: 0 1px 12px rgba(40, 18, 60, .5); }
+.dm-bandhead .dm-scene__date { color: rgba(255, 244, 236, .86); text-shadow: 0 1px 10px rgba(40, 18, 60, .5); }
+.dm-bandhead .dm-x--sky { top: 12px; right: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-badge__sun,
+  .dm-card, .dm-morning, .dm-mile, .dm-sky__dusk, .dm-sky__dust .is-twinkle, .dm-moon, .dm-star, .dm-const, .dm-ridge, .dm-sun, .dm-peak,
+  .dm-rise__sun, .dm-rise__rays, .dm-burst__rays, .dm-burst__rays line,
+  .dm-lantern, .dm-shimmer, .dm-tower, .dm-win, .dm-stem, .dm-bloom, .dm-moonday, .dm-habits { animation: none; }
+  .dm-stem { stroke-dashoffset: 0; }
+  .dm-morning { transform: translateX(-50%); }
+  .dm-const { stroke-dashoffset: 0 !important; }
+  .dm-shoot { display: none; }
+}
+
+/* ── Welcome back (Launch/WelcomeBack.tsx): the framed card, wider, with a
+   checklist on the app's paper. The sky is a band; on short windows it gets
+   shorter (cropped from the top) and the list scrolls, the action bar stays.
+   No pop: the card only fades in, so its text is never scaled. ─────────── */
+.ln-dialog.dm-card.dmw { width: 580px; animation: lnFade 200ms ease-out both; }
+/* As tall as the picture at full width, shorter on short windows. When short,
+   the picture is cut a little from the top and more from the bottom, so the
+   moons never meet the words and the sun and hills stay in view. */
+.ln-dialog.dm-card.dmw { --dmw-sh: max(150px, min(35cqw, calc(100vh - 470px))); }
+.dmw .dm-scene { flex: none; height: var(--dmw-sh); overflow: hidden; }
+.dmw .dm-away { width: 100%; height: max(var(--dmw-sh), 35cqw); margin-top: calc((var(--dmw-sh) - max(var(--dmw-sh), 35cqw)) * .45); }
+.dmw .dm-scene--top .dm-scene__words { top: 18px; }
+.dmw .dm-headline { font-size: 26px; line-height: 32px; }
+.dmw .dm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 18px; padding: 14px 22px 16px; }
+.dmw .dm-foot { flex: none; flex-wrap: wrap; row-gap: 8px; padding-right: 12px; }
+.dmw-spacer { flex: 1; }
+.dmw .dm-cta { margin-left: auto; }
+.dmw-tally { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.dmw-tally b { font-weight: 600; color: var(--acid-ink, var(--acid)); }
+.dmw-ic { gap: 6px; }
+.dmw-lead { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); }
+
+.dmw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dmw-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; box-shadow: inset 0 -1px 0 var(--k-pop-line, var(--paper-3)); }
+.dmw-row:last-child { box-shadow: none; }
+.dmw-row.is-follower { padding-left: 24px; }
+.dmw-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dmw-row__title { font-size: 13px; line-height: 18px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmw-row:is(.is-done, .is-dropped) .dmw-row__title { color: var(--ink-3); text-decoration: line-through; }
+.dmw-row.is-moved .dmw-row__title { color: var(--ink-3); }
+.dmw-row__follows { display: inline-flex; vertical-align: -2px; margin-right: 6px; color: var(--ink-4, var(--ink-3)); }
+.dmw-row__meta { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 11.5px; line-height: 16px; color: var(--ink-3); }
+.dmw-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmw-when.is-late { color: color-mix(in srgb, var(--rust) 75%, var(--ink)); }
+.dmw-status { white-space: nowrap; }
+.dmw-status.is-done { color: var(--acid-ink, var(--acid)); }
+.dmw-tag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; text-transform: capitalize; }
+.dmw-tag i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.dmw-row__actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.dmw-quiet { color: var(--ink-3); }
+.dmw-icon { width: 28px; padding: 0; color: var(--ink-3); }
+.dmw-icon:hover { color: var(--ink); }
+
+.dmw-group { display: flex; flex-direction: column; gap: 4px; }
+.dmw-group h3 { margin: 0; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--ink-2); }
+.dmw-habits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dmw-habit { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 13em); align-items: center; gap: 14px; min-height: 36px; }
+.dmw-habit__name { font-size: 12.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmw-habit__week { display: flex; gap: 3px; }
+.dmw-habit__week i { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--paper-3); display: inline-block; }
+.dmw-habit__week i.is-today { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.dmw-habit__say { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dmw-habit__say span { color: var(--ink-3); }
+.dmw-habit__say.is-going { color: var(--acid-ink, var(--acid)); font-weight: 600; }
+
+@container (max-width: 470px) {
+  .dmw .dm-headline { font-size: 21px; line-height: 26px; }
+  .dmw .dm-body { padding: 12px 18px 14px; }
+  /* An open row puts its buttons on a line of their own; a settled row keeps its one icon beside it. */
+  .dmw-row.is-open { flex-wrap: wrap; row-gap: 4px; }
+  .dmw-row.is-open .dmw-row__main { flex-basis: calc(100% - 40px); }
+  .dmw-row.is-open .dmw-row__actions { margin-left: 30px; }
+  .dmw-habit { grid-template-columns: minmax(0, 1fr) auto; }
+  .dmw-habit__say { grid-column: 1 / -1; margin-top: -8px; }
+}
+@media (prefers-reduced-motion: reduce) { .ln-dialog.dm-card.dmw, .ln-toast.dm-mile.dm-note { animation: none; } }

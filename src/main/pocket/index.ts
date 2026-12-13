@@ -27,6 +27,7 @@ import {
 } from '../../shared/pocket';
 import { POCKET_LABEL_COMMAND, isPocketLabelArgs, isPomoControlCommand } from '../../renderer/components/nodes/PomoNode/derive';
 import { getMainWindow, revealMainWindow } from '../mainWindow';
+import { isSplashOpen } from '../splashWindow';
 
 export interface PocketOptions {
   /** URL of the renderer for the pocket view (same bundle, `?pocket=1`). */
@@ -188,7 +189,8 @@ function reevaluate(): void {
   const want = shouldShowPocket({
     prefs,
     live: live(),
-    mainMinimized: main ? main.isMinimized() || !main.isVisible() : false,
+    // Still loading behind the splash is not minimised: no pocket flashing up at start.
+    mainMinimized: main && !isSplashOpen() ? main.isMinimized() || !main.isVisible() : false,
     forced,
   });
   if (want) {

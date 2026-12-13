@@ -300,7 +300,7 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
       {/* At most five lines, the box as tall as what it shows: names, or the kinds while the pill is open. */}
       <div data-testid={id('rows')} style={{ maxHeight: ROWS * ROW_H + (ROWS - 1), display: 'flex', flexDirection: 'column', gap: 1, overflow: 'hidden' }}>
         {kindOpen ? (
-          <div role="listbox" aria-label="Kind of work" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, alignContent: 'start', maxHeight: ROWS * ROW_H + (ROWS - 1), overflowY: 'auto', scrollbarWidth: 'thin' }}>
+          <div role="listbox" aria-label="Kind of work" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, alignContent: 'start', maxHeight: ROWS * ROW_H + (ROWS - 1), overflowY: 'auto' }}>
             {[...library.map((t) => ({ id: t.id as string | null, label: t.label, color: t.color })), { id: null as string | null, label: 'No kind', color: 'var(--ink-4)' }].map((t) => (
               <button
                 key={t.id ?? 'none'}
@@ -339,7 +339,7 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
                   setNewKind(null);
                   if (made) { setKindPick(made); setKindOpen(false); }
                 }}
-                style={{ gridColumn: '1 / -1', height: 28, boxSizing: 'border-box', padding: '0 8px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
+                style={{ gridColumn: '1 / -1', height: 28, boxSizing: 'border-box', padding: '0 8px', borderRadius: ctlRadius(7), border: '1px solid transparent', background: SURFACE.fill, color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
               />
             )}
           </div>

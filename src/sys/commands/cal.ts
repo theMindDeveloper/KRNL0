@@ -10,7 +10,8 @@ import type { Board } from '../../shared/types';
 import { routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { AnyNode as SharedAnyNode } from '../../shared/dispatch/types';
-import { isValidYMD } from '../../shared/ymd';
+import { isValidYMD, localYMD } from '../../shared/ymd';
+import { searchCalendar, hitWhen } from '../../renderer/components/nodes/CalendarNode/calendarSearch';
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import { lineUp } from '../../renderer/components/nodes/CalendarNode/lineUp';
 import { taskSchedule } from './task';
@@ -51,6 +52,35 @@ function hhmm(iso: string): string {
  * reaches for when asked "show me tomorrow's calendar" (user report
  * 2026-05-17 r2).
  */
+/** `krnl cal search <words>` — plans and events whose name matches, best first. */
+export async function calSearch(ctx: CalCtx, query: string, json = false): Promise<SysResult> {
+  if (!query.trim()) return { ok: false, message: 'cal search needs some words, e.g. cal search dentist' };
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'Board not found or empty.' };
+  const today = localYMD(new Date());
+  const hits = searchCalendar(board as unknown as Parameters<typeof searchCalendar>[0], query, today, 20);
+  if (json) return { ok: true, message: JSON.stringify(hits, null, 2), data: { hits } };
+  if (hits.length === 0) return { ok: true, message: `Nothing on the calendar called "${query.trim()}".`, data: { hits } };
+  const lines = hits.map((h) => `${h.kind === 'plan' ? 'plan ' : 'event'}  ${h.name}  —  ${hitWhen(h, today)}`);
+  return { ok: true, message: lines.join('\n'), data: { hits } };
+}
+
+/** `krnl cal goto <words>` — move the Calendar to the day of the best match (its view stays). */
+export function calGoto(ctx: CalCtx & { onBoardChanged?: () => void }, query: string): SysResult {
+  if (!query.trim()) return { ok: false, message: 'cal goto needs some words, e.g. cal goto dentist' };
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'Board not found or empty.' };
+  const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
+  if (!cal) return { ok: false, message: 'No calendar on the board' };
+  const today = localYMD(new Date());
+  const hit = searchCalendar(board as unknown as Parameters<typeof searchCalendar>[0], query, today, 20).find((h) => h.date !== null);
+  if (!hit?.date) return { ok: false, message: `Nothing with a day is called "${query.trim()}".` };
+  cal.state = { ...(cal.state as Record<string, unknown>), anchorDate: hit.date };
+  saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
+  ctx.onBoardChanged?.();
+  return { ok: true, message: `calendar → ${hit.name} · ${hitWhen(hit, today)}`, data: { hit } };
+}
+
 export async function calShow(
   ctx: CalCtx,
   from: string | undefined,

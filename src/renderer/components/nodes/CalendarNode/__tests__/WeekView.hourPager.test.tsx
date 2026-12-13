@@ -33,11 +33,11 @@ afterEach(() => {
 });
 
 describe('WeekView hour pager', () => {
-  it('sits in the header corner above the time gutter, not over the grid', () => {
+  it('sits in the corner of the any-time row, above the time gutter, not over the grid', () => {
     render(<WeekView state={state} config={config} onCommand={() => undefined} />);
     const pager = screen.getByTestId('calendar-hour-pager');
-    // Same row as the day headers: its next sibling is the first day header.
-    expect(pager.nextElementSibling).toBeTruthy();
+    // The day row's corner holds the week's arrows (2026-12-10); the pager is in the row under it.
+    expect(pager.closest('[data-testid="calendar-day-only-row"]')).toBeTruthy();
     expect(pager.style.position).not.toBe('absolute');
     const later = pager.querySelector('button[title="Later hours"]') as HTMLButtonElement;
     const earlier = pager.querySelector('button[title="Earlier hours"]') as HTMLButtonElement;
