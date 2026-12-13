@@ -175,3 +175,32 @@ describe('googlePrivacy (pure)', () => {
     expect(hideGoogleInText('anything', g)).toBe('anything');
   });
 });
+
+// 0.21.1 (owner's real board): a Google event "GenAI" hid every line holding the person's own
+// task "GenAI VL", so `health sessions` showed nothing but "5 lines … not shown".
+describe('own words that hold a Google event title stay visible (0.21.1)', () => {
+  const board = {
+    calendarLinks: [{ kind: 'google', name: 'Uni', events: [{ title: 'GenAI', place: 'B 101' }] }],
+    nodes: [{ kind: 'todo', isMother: true, state: { items: [{ id: 't1', text: 'GenAI VL', tag: 'Study' }] } }],
+  };
+  it('a line about the person’s own task is kept; a line naming the Google event is still hidden', async () => {
+    const { googleDataOf, hideGoogleInText } = await import('../../../src/shared/calsync/googlePrivacy');
+    const g = googleDataOf(board);
+    const out = hideGoogleInText('session 10:00 GenAI VL 45 min\nGenAI 12:00 in B 101\nother line', g);
+    expect(out).toContain('GenAI VL 45 min');
+    expect(out).not.toContain('12:00');
+    expect(out).not.toContain('B 101');
+    expect(out).toContain('1 line from Google Calendar not shown');
+  });
+  it('in JSON, a record holding only the person’s own task is kept', async () => {
+    const { googleDataOf, hideGoogleInValue } = await import('../../../src/shared/calsync/googlePrivacy');
+    const g = googleDataOf(board);
+    const out = hideGoogleInValue({ sessions: [{ task: 'GenAI VL', min: 45 }, { title: 'GenAI', at: '12:00' }] }, g) as { sessions: unknown[] };
+    expect(out.sessions).toEqual([{ task: 'GenAI VL', min: 45 }]);
+  });
+  it('an own item named exactly like the Google event does not unhide the event', async () => {
+    const { googleDataOf, hideGoogleInText } = await import('../../../src/shared/calsync/googlePrivacy');
+    const g = googleDataOf({ ...board, nodes: [{ kind: 'todo', isMother: true, state: { items: [{ id: 't2', text: 'GenAI' }] } }] });
+    expect(hideGoogleInText('GenAI 12:00', g)).not.toContain('12:00');
+  });
+});

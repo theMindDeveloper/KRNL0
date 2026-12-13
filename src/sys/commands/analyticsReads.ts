@@ -155,7 +155,7 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
     focus: { focusMin: t.focusMin, breakMin: t.breakMin, sessions: t.sessions, activeDays: t.activeDays, days: range.days },
     before: { from: prevRange.from, to: prevRange.to, focusMin: p.focusMin, sessions: p.sessions, tasksDone: p.tasksDone, habitsDone: p.habitsDone },
     tasks: { tasksDone: t.tasksDone, open: openItems.length, overdue, accuracy: acc === null ? null : round2(acc), n: withBoth.length, overPlan: withBoth.filter((x) => x.ratio! > 1.1).length },
-    habits: hab.map((h) => ({ name: h.name, done: h.done, due: h.due, rate: h.rate, current: h.current, unit: h.unit })),
+    habits: hab.map((h) => ({ name: h.name, done: h.done, doneOnDue: h.doneOnDue, due: h.due, rate: h.rate, current: h.current, unit: h.unit })),
     tags: tg,
     best: { dow: best.dow, hour: best.hour, medianSpanMin: best.medianSpanMin, longestSpanMin: best.longestSpanMin },
     calendar: { eventsMin: evMin, eventCount: evCount },
@@ -167,7 +167,8 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
   const ch = (a: number, b: number, f: (n: number) => string): string => (b === 0 ? (a === 0 ? '' : ' (none the period before)') : ` (${a >= b ? '+' : '−'}${f(Math.abs(a - b))} on the period before)`);
   return out(env, json, () => renderText(env, 'Analytics brief', [
     { title: 'Focus', lines: [
-      `${fmtMin(t.focusMin)} focus in ${t.sessions} sessions${ch(t.focusMin, p.focusMin, fmtMin)}`,
+      // 0.21.1: focus is the time log; `sessions` counts only finished timer sessions (19h focus "in 5 sessions" read as wrong)
+      `${fmtMin(t.focusMin)} focus${ch(t.focusMin, p.focusMin, fmtMin)} · ${t.sessions} timer session${t.sessions === 1 ? '' : 's'} finished`,
       `breaks ${fmtMin(t.breakMin)} · active ${t.activeDays} of ${range.days} days`,
       best.dow !== null ? `most focus on ${DOW[best.dow]}s, around ${String(best.hour).padStart(2, '0')}:00 · usual span ${best.medianSpanMin ?? 0} min, longest ${best.longestSpanMin} min` : 'no recorded focus',
     ] },
@@ -175,7 +176,7 @@ function brief(ctx: InsightCtx, range: ReadRange, prevArg: ReadRange | null, jso
       `${t.tasksDone} done${ch(t.tasksDone, p.tasksDone, String)} · ${openItems.length} open${overdue.length ? ` · overdue: ${overdue.map((o) => `${o.task} (${o.dueOn})`).join(', ')}` : ''}`,
       acc === null ? 'plan vs spent: not enough tasks with both a plan and tracked time' : `plan vs spent: ×${acc.toFixed(2)} over ${withBoth.length} tasks (${data.tasks.overPlan} over plan)`,
     ] },
-    { title: 'Habits', lines: hab.length ? hab.slice(0, 10).map((h) => `${h.name}: ${h.done} done${h.due ? ` of ${h.due} due` : ''}${h.rate !== null ? ` (${Math.round(h.rate * 100)}%)` : ''} · streak ${h.current} ${h.unit}${h.current === 1 ? '' : 's'}`) : ['no habits'] },
+    { title: 'Habits', lines: hab.length ? hab.slice(0, 10).map((h) => `${h.name}: ${habitDoneText(h)} · streak ${h.current} ${h.unit}${h.current === 1 ? '' : 's'}`) : ['no habits'] },
     { title: 'Tags', lines: tg.map((x) => `${x.tag}: ${fmtMin(x.focusMin)} (${Math.round(x.tagShare * 100)}%) · ${x.tasksDone} done`) },
     { title: 'Calendar', lines: evCount ? [`${evCount} events, ${fmtMin(evMin)}`] : [] },
     { title: 'Data', lines: [`time log has entries on ${data.quality.daysWithLog} of ${range.days} days${data.quality.manualSpans ? ` · ${data.quality.manualSpans} spans added by hand` : ''}`] },
@@ -244,7 +245,7 @@ function habits(ctx: InsightCtx, range: ReadRange, args: readonly string[], json
   return out(env, json, () => renderText(env, 'Habits', rows.map((h) => ({
     title: h.name,
     lines: [
-      `${h.done} done${h.due ? ` of ${h.due} due (${h.rate === null ? '-' : `${Math.round(h.rate * 100)}%`})` : ''}${h.perWeek ? ` · target ${h.perWeek} a week` : ''} · streak ${h.current} (best ${h.best}) ${h.unit}s`,
+      `${habitDoneText(h)}${h.perWeek ? ` · target ${h.perWeek} a week` : ''} · streak ${h.current} (best ${h.best}) ${h.unit}s`,
       `by weekday done/due: ${DOW.map((d, i) => `${d} ${h.doneByDow[i]}/${h.dueByDow[i]}`).join(' ')}`,
       ...(h.missed.length ? [`missed: ${h.missed.slice(-14).join(', ')}${h.missed.length > 14 ? ` (and ${h.missed.length - 14} earlier, in --json)` : ''}`] : []),
     ],
@@ -437,3 +438,14 @@ function timeline(ctx: InsightCtx, range: ReadRange, args: readonly string[], js
   }, ['krnl analytics sessions', 'krnl analytics days'], { sources: { ...sourcesOf(L, linked, ctx.hideGoogle === true), health: access ?? 'not asked' }, notes: tnotes, demo: tdemo });
 }
 
+
+/**
+ * A habit's check-ins in words (0.21.1): the rate counts check-ins on due days, so say that, and
+ * name the ones on other days apart ("1 done of 4 due (0%)" read as a wrong sum).
+ */
+export function habitDoneText(h: { done: number; doneOnDue: number; due: number; rate: number | null }): string {
+  if (!h.due) return `${h.done} done`;
+  const extra = h.done - h.doneOnDue;
+  const pct = h.rate === null ? '' : ` (${Math.round(h.rate * 100)}%)`;
+  return `${h.doneOnDue} of ${h.due} due days done${pct}${extra > 0 ? ` · ${extra} more on other days` : ''}`;
+}
