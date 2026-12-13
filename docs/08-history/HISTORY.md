@@ -4817,3 +4817,15 @@ Typecheck clean; all tests pass.
 - "Your days" day tracks; Timer digits with container units.
 - Health: data cached per day and range; the window stays hidden (max 1.2 s) until the first answer, so frame and content appear together.
 - Typecheck clean; full suite 446 files passed earlier on the branch, Health tests passed after the last change.
+
+## [2026-12-13] — Release v0.21.2
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.21.2`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.21.1 → 0.21.2`. Notes: `docs/releases/v0.21.2.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.
