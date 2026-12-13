@@ -79,6 +79,7 @@ export const RELEASES: readonly WhatsNewRelease[] = [
       },
     ],
     more: [
+      'Claude Code, Codex and other AI tools on your computer can use KRNL0 from any folder (Settings › AI tools).',
       'Live heart rate over Bluetooth while a session runs.',
       'With your own KRNL0 server, Health reaches your other computers and your phone; your server can keep reading your watch while your computer is off.',
       'Health on the phone is under More, and in the side rail on the iPad.',

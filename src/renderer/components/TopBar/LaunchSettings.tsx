@@ -40,3 +40,20 @@ export function CelebrationsSection() {
     </div>
   );
 }
+
+/** Settings › AI tools (Decision 84): krnl from any folder on this computer. On by default. */
+export function AiToolsSection() {
+  const loaded = useLaunchStore((s) => s.prefs);
+  const on = loaded?.aiTools ?? true;
+  return (
+    <div data-testid="settings-ai-tools" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ ...small, flex: 1 }}>Claude Code, Codex and other AI tools on this computer can read and change your plan through krnl, from any folder, while KRNL0 is open</span>
+        <Switch checked={on} onChange={(v) => { void setAppPrefs({ aiTools: v }); }} testId="settings-ai-tools-switch" title="AI tools" />
+      </div>
+      <span style={{ ...small, color: 'var(--ink-3)' }}>
+        {on ? 'Off means only KRNL0\u2019s own Terminal can use krnl.' : 'Only KRNL0\u2019s own Terminal can use krnl now.'}
+      </span>
+    </div>
+  );
+}

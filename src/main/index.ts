@@ -5,7 +5,8 @@ import { readFile, stat } from 'fs/promises';
 import { tmpdir } from 'os';
 import { createServer, type Server } from 'http';
 import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload, runSys } from './ipc/handlers';
-import { initAppState, registerAppStateHandlers, trackActivity } from './appState';
+import { getAppPrefs, initAppState, onAppPrefsChange, registerAppStateHandlers, trackActivity } from './appState';
+import { connectionFilePath, publishConnection, withdrawConnection } from './aiConnect';
 import { isSplashOpen, openSplash, revealWhenReady, splashStep } from './splashWindow';
 import { initTaskbar } from './taskbar';
 import {
@@ -334,6 +335,19 @@ app.whenReady().then(async () => {
   rpcServer = createRpcServer(boardPath, getCliDispatch);
 
   registerHandlers(rpcServer);
+  // Decision 84: AI tools on this computer reach this app through krnl from any folder, while Settings › AI tools is on.
+  const connectFile = connectionFilePath(process.env, app.isPackaged);
+  if (connectFile) {
+    const rpc = rpcServer;
+    const follow = (on: boolean): void => {
+      if (on) publishConnection({ file: connectFile, socket: rpc.socketPath, token: rpc.token, version: app.getVersion(), cliDir: process.env['KRNL0_CLI_DIR'] ?? '' });
+      else withdrawConnection(connectFile);
+    };
+    let was = getAppPrefs().aiTools;
+    follow(was);
+    onAppPrefsChange((s) => { if (s.aiTools !== was) { was = s.aiTools; follow(was); } });
+    app.on('will-quit', () => withdrawConnection(connectFile));
+  }
   // Decision 35 / time-log F4: one-time backfill of the time log from the
   // board, before the window (and so any renderer append) exists.
   backfillTimeLogAtStartup();

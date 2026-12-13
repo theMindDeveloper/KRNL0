@@ -141,6 +141,7 @@ export type SysCommand =
   | { kind: 'share'; sub: 'list'; json: boolean }
   | { kind: 'app'; sub: 'status' | 'backups'; json: boolean }
   | { kind: 'app'; sub: 'celebrations'; on: boolean | undefined }
+  | { kind: 'app'; sub: 'ai-tools'; on: boolean | undefined }
   | { kind: 'settings'; sub: 'show'; json: boolean }
   | { kind: 'settings'; sub: 'mode'; mode: string | undefined }
   | { kind: 'settings'; sub: 'layout'; layout: string | undefined }
@@ -550,7 +551,12 @@ export class SysParser {
         if (v !== undefined && v !== 'on' && v !== 'off') return { kind: 'invalid', message: 'Usage: app celebrations [on|off]' };
         return { kind: 'app', sub: 'celebrations', on: v === undefined ? undefined : v === 'on' };
       }
-      return { kind: 'invalid', message: `Unknown subcommand: app ${sub}. Try: app status | backups | celebrations [on|off]` };
+      if (sub === 'ai-tools') {
+        const v = rest[0];
+        if (v !== undefined && v !== 'on' && v !== 'off') return { kind: 'invalid', message: 'Usage: app ai-tools [on|off]' };
+        return { kind: 'app', sub: 'ai-tools', on: v === undefined ? undefined : v === 'on' };
+      }
+      return { kind: 'invalid', message: `Unknown subcommand: app ${sub}. Try: app status | backups | celebrations [on|off] | ai-tools [on|off]` };
     }
 
     if (cmd === 'settings') {

@@ -3391,3 +3391,15 @@ Requirements: health-biometrics F63-F69.
 **Decision.** No `:has()` in any renderer CSS or component style. A parent that looks different because of what it holds gets a class from the component that renders it (`kw-head--views`, `kw-btn--word`, `pomo-btn--word`, `m-body--*`, `m-shell--add`, `hw-mr--best`, `ar-bar__opt--glyph`, `is-streak`, `ln-scrim--wn`, `.react-flow.krnl-wiring` while a line is drawn), or the markup puts the deciding element first so a sibling rule (`~`, `+`) reaches the rest (the planned-now card, the stat card's note, the view icon, the pulse in the Health strip). The controls' one-line rule is now: controls `nowrap`, their `div`/`p`/hint parts `normal` inside them.
 
 **Guard.** `tests/unit/renderer/canvasSmoothness.test.tsx`: no `:has(` in any renderer CSS file, nor in a renderer component's code outside comments.
+
+## Decision 84 — AI tools on this computer can use KRNL0 from any folder, on by default (2026-12-13)
+
+**Context.** The public KRNL0 skill lets Claude Code, Codex and other agents plan a person's day from inside their own project. But `krnl` only worked in KRNL0's own Terminal: the socket and token are given only to its terminal processes. The owner (2026-12-13): "I want the skill to be actually supported ... the Claude Code should actually have access. You can switch it off, but ... it should be on by default."
+
+**Decision.**
+1. **Settings › AI tools**, on by default (`aiTools` in the app's settings file; `krnl app ai-tools [on|off]`). Not offered on the website.
+2. **Connection file.** While it is on, the running installed app writes `~/.krnl0/connection.json` (socket, this launch's token, pid, version, path of the stable `krnl`). It is removed when the app quits or the switch goes off. The token is still new on every launch. POSIX: mode 0600; Windows: the user profile is already this account's only. Dev runs and worktrees write none unless `KRNL0_CONNECT_FILE` is set, so they never take over the installed app's.
+3. **A stable `krnl`.** `~/.krnl0/bin/krnl` (`krnl.cmd` on Windows) beside `krnl.js`, run by KRNL0's own executable as Node (`ELECTRON_RUN_AS_NODE`), so no Node install is needed. Nothing is added to PATH; agents call it by its path (the skill knows it).
+4. **`krnl` falls back to the file** when it is not in KRNL0's Terminal, and ignores a file whose app is no longer running. The privacy rules are unchanged: an assistant still has to be allowed once before it reads health data (Decision 76), and Google account and calendar names never reach it (Decision 73).
+
+**Consequences.** Any program running as this person on this computer can use KRNL0 while it is open and the switch is on, as it could already read the board file. Turning the switch off removes the file; a tool that copied the token keeps it until KRNL0 quits. Terminal-finish TNF2 is narrowed accordingly.

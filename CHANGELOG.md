@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - My layout: one or two rows, window minimums, presets and a layout maker (Decision 79).
 - One plan, many boards (Decision 80).
 - Painted day-moment cards; a loading card before the app opens; a new app icon.
+- Settings › AI tools, on by default (Decision 84): Claude Code, Codex and other AI tools on this computer can use KRNL0 through `krnl` from any folder (`~/.krnl0/bin/krnl`); `krnl app ai-tools on|off`.
 
 ### Changed
 - One floating surface for every popup, menu, picker, dialog and toast; popups follow zoom (Decisions 81).

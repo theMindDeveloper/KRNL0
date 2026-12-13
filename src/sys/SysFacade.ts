@@ -211,6 +211,7 @@ export class SysFacade {
         const port = this.deps.appState;
         if (!port) return { ok: false, message: 'This belongs to the running KRNL0 app — run it in its terminal.', data: { exitCode: 2 } };
         if (command.sub === 'celebrations') return launchCmd.appCelebrations(port, command.on);
+        if (command.sub === 'ai-tools') return launchCmd.appAiTools(port, command.on);
         return command.sub === 'backups' ? launchCmd.appBackups(port, command.json) : launchCmd.appStatus(port, command.json);
       }
     }

@@ -7,11 +7,15 @@
 // Transport: line-delimited JSON (same wire format as server.ts).
 // Auth:      $KRNL0_RPC_TOKEN — injected by pty:create into the PTY env.
 // Address:   $KRNL0_RPC_SOCKET — injected by pty:create into the PTY env.
+// Outside KRNL0's Terminal (Decision 84): the running app's connection file,
+// $KRNL0_CONNECT_FILE or ~/.krnl0/connection.json, written while
+// Settings › AI tools is on.
 
 import * as net from 'net';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 
@@ -20,7 +24,24 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
+// Decision 84: the running app's connection, for tools outside KRNL0's Terminal.
+function readConnection() {
+  const file = process.env['KRNL0_CONNECT_FILE'] || path.join(os.homedir(), '.krnl0', 'connection.json');
+  try {
+    const c = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (typeof c.socket !== 'string' || typeof c.token !== 'string') return null;
+    // A file left by a KRNL0 that is no longer running is ignored.
+    if (typeof c.pid === 'number') { try { process.kill(c.pid, 0); } catch (e) { if (e && e.code === 'ESRCH') return null; } }
+    return c;
+  } catch {
+    return null;
+  }
+}
+const inTerminal = !!(process.env['KRNL0_RPC_SOCKET'] && process.env['KRNL0_RPC_TOKEN']);
+const conn = inTerminal ? null : readConnection();
+
 function readVersion() {
+  if (conn && typeof conn.version === 'string') return conn.version;
   try {
     // bin/krnl.js is one level below project root
     const pkgPath = path.join(__dirname, '..', 'package.json');
@@ -52,9 +73,10 @@ if (cmd === 'version') {
 
 // T11: krnl whoami — diagnostic
 if (cmd === 'whoami') {
-  const socket = process.env['KRNL0_RPC_SOCKET'] ?? '<unset>';
-  const token = process.env['KRNL0_RPC_TOKEN'];
-  const pid = process.env['KRNL0_MAIN_PID'] ?? '<unset>';
+  const socket = process.env['KRNL0_RPC_SOCKET'] ?? conn?.socket ?? '<unset>';
+  const token = process.env['KRNL0_RPC_TOKEN'] ?? conn?.token;
+  const pid = process.env['KRNL0_MAIN_PID'] ?? (conn ? String(conn.pid) : '<unset>');
+  process.stdout.write(`via    : ${inTerminal ? "KRNL0's Terminal" : conn ? 'AI tools connection (~/.krnl0)' : 'not connected'}\n`);
   process.stdout.write(`socket : ${socket}\n`);
   process.stdout.write(`token  : ${token ? '(set)' : '(unset)'}\n`);
   process.stdout.write(`pid    : ${pid}\n`);
@@ -76,13 +98,13 @@ if (argv.includes('--password-stdin')) {
 }
 
 // Route to RPC
-const socketPath = process.env['KRNL0_RPC_SOCKET'];
-const token = process.env['KRNL0_RPC_TOKEN'];
+const socketPath = process.env['KRNL0_RPC_SOCKET'] || conn?.socket;
+const token = process.env['KRNL0_RPC_TOKEN'] || conn?.token;
 
 if (!socketPath || !token) {
   process.stderr.write(
-    'krnl: KRNL0_RPC_SOCKET or KRNL0_RPC_TOKEN not set.\n' +
-    'Are you running inside a KRNL0 terminal session?\n',
+    'krnl: KRNL0 is not reachable. Open the KRNL0 app (Settings › AI tools must be on),\n' +
+    "or run this in KRNL0's own Terminal.\n",
   );
   process.exit(1);
 }

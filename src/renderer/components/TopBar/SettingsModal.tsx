@@ -15,7 +15,7 @@ import { ServerUpdateCard } from '../Sync/ServerUpdate';
 import { useSyncStore } from '../../store/syncStore';
 import { PocketSection } from './PocketSection';
 import { ServicesSection } from './ServicesSection';
-import { CelebrationsSection, RecentVersions } from './LaunchSettings';
+import { AiToolsSection, CelebrationsSection, RecentVersions } from './LaunchSettings';
 import { BackupsPage } from './BackupsPage';
 import { SoundSection } from './SoundSection';
 import { FinishedSection } from './FinishedSection';
@@ -29,13 +29,15 @@ import { CalendarsEmbedded, OtherCalendarsCard } from '../nodes/CalendarNode/Oth
 import { useDockStyle, VISIBLE_DOCK_STYLES } from '../ChassisLayer/useDockStyle';
 import { DOCK_REGISTRY } from '../ChassisLayer/dockRegistry';
 export type Theme = 'light' | 'dark';
-export type SettingsSection = 'general' | 'calendars' | 'services' | 'timer' | 'sounds' | 'finished' | 'celebrations' | 'backups' | 'updates' | 'reset';
+export type SettingsSection = 'general' | 'calendars' | 'services' | 'ai' | 'timer' | 'sounds' | 'finished' | 'celebrations' | 'backups' | 'updates' | 'reset';
 
 const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; label: string; title: string; blurb: string }> = [
   { id: 'general', icon: 'general', label: 'General', title: 'General', blurb: 'How KRNL0 looks, and how much of it you see.' },
   // Decision 64 — the Calendar's Other calendars card, also here (owner, 2026-11-22: "so we have both").
   { id: 'calendars', icon: 'calendar', label: 'Calendars', title: 'Calendars', blurb: 'Your iPhone, Google and other calendars on this board, and your plans on your phone.' },
   { id: 'services', icon: 'services', label: 'Connected services', title: 'Connected services', blurb: 'Let other apps and screens read your day. They can never change it.' },
+  // Decision 84 — on by default (owner, 2026-12-13: "I want the skill to be actually supported").
+  { id: 'ai', icon: 'aitools', label: 'AI tools', title: 'AI tools', blurb: 'Let Claude Code, Codex and other AI tools on this computer use KRNL0.' },
   { id: 'timer', icon: 'timer', label: 'Floating timer', title: 'Floating timer', blurb: 'Keep the Timer in sight while you work in other apps.' },
   { id: 'sounds', icon: 'sound', label: 'Sounds', title: 'Sounds', blurb: 'Small sounds that confirm what you just did.' },
   { id: 'finished', icon: 'finished', label: 'Finished cards', title: 'Finished cards', blurb: 'Done tasks and past events clear off the board so today stays in focus.' },
@@ -49,7 +51,7 @@ const SECTIONS: ReadonlyArray<{ id: SettingsSection; icon: SettingsIconName; lab
 /** Which section holds a Settings element (tours open Settings on the right page). */
 const TARGET_SECTION: ReadonlyArray<[string, SettingsSection]> = [
   ['settings-sound', 'sounds'], ['settings-finished', 'finished'], ['settings-show-finished', 'finished'],
-  ['settings-pocket', 'timer'], ['settings-celebrations', 'celebrations'], ['settings-updates', 'updates'],
+  ['settings-pocket', 'timer'], ['settings-celebrations', 'celebrations'], ['settings-ai-tools', 'ai'], ['settings-updates', 'updates'],
   ['settings-backups', 'backups'], ['settings-tab-backups', 'backups'], ['backups-', 'backups'], ['backup-', 'backups'], ['settings-factory-reset', 'reset'], ['settings-theme', 'general'],
   ['settings-mode', 'general'], ['Easy or Advanced', 'general'], ['Light or dark', 'general'],
   ['settings-services', 'services'], ['settings-tab-services', 'services'], ['services-', 'services'],
@@ -97,7 +99,7 @@ export function SettingsModal({ onClose, theme, onTheme, initial = 'general' }: 
         <nav className="st-nav" aria-label="Settings sections">
           <div className="st-nav__title"><SettingsIcon name="settings" />Settings</div>
           {/* easy-mode D25 — Finished cards (how done cards clear off the canvas) is Advanced. */}
-          {SECTIONS.filter((s) => !(easyMode && s.id === 'finished') && !(IS_WEB && s.id === 'timer') && !(IS_WEB && s.id === 'backups') && !(IS_WEB && s.id === 'updates' && !serverConnected) && !(s.id === 'services' && !IS_WEB && !serverConnected)).map((s) => (
+          {SECTIONS.filter((s) => !(easyMode && s.id === 'finished') && !(IS_WEB && s.id === 'timer') && !(IS_WEB && s.id === 'ai') && !(IS_WEB && s.id === 'backups') && !(IS_WEB && s.id === 'updates' && !serverConnected) && !(s.id === 'services' && !IS_WEB && !serverConnected)).map((s) => (
             <button
               key={s.id}
               type="button"
@@ -125,6 +127,7 @@ export function SettingsModal({ onClose, theme, onTheme, initial = 'general' }: 
             {section === 'general' && <General theme={theme} onTheme={onTheme} />}
             {section === 'calendars' && <Card><CalendarsEmbedded.Provider value><OtherCalendarsCard x={0} y={0} onClose={onClose} /></CalendarsEmbedded.Provider></Card>}
             {section === 'services' && <ServicesSection />}
+            {section === 'ai' && <Card><AiToolsSection /></Card>}
             {section === 'timer' && <Card><PocketSection /></Card>}
             {section === 'sounds' && <SoundSection />}
             {section === 'finished' && <FinishedSection />}

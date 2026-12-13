@@ -152,9 +152,17 @@ export function getAppPrefs(): AppStateFile {
   return state;
 }
 
+const prefsListeners = new Set<(s: AppStateFile) => void>();
+/** Called after every change of the app's settings (Decision 84 follows the AI tools switch). */
+export function onAppPrefsChange(fn: (s: AppStateFile) => void): () => void {
+  prefsListeners.add(fn);
+  return () => { prefsListeners.delete(fn); };
+}
+
 export function setAppPrefs(patch: unknown): AppStateFile {
   state = applyPrefsPatch(state, patch);
   save();
+  for (const fn of prefsListeners) { try { fn(state); } catch { /* a listener never breaks a save */ } }
   return state;
 }
 
