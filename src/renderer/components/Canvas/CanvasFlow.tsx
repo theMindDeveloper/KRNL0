@@ -63,6 +63,7 @@ import type { TextLook } from '../nodes/TextNode/types';
 import { ChassisLayer } from '../ChassisLayer';
 import { CanvasGrid } from './CanvasGrid';
 import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
+import { createZoomRaster } from './zoomRaster';
 import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
 import { finishedCardIds, finishedClockKey, useFinishedCards } from '../../store/finishedCards';
@@ -612,7 +613,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const rfStore = useStoreApi();
   // canvas-smoothness F15 — every window on whole device pixels once the zoom rests
   // (a window's own GPU layer between pixels was drawn blurred).
-  useEffect(() => installNodeSnap(rfStore as never, () => canvasContainerRef.current), [rfStore]);
+  // Fast and sharp zoom (#353): the canvas is scaled as one picture while the zoom moves
+  // and drawn sharp at intervals and when it stops (zoomRaster.ts).
+  const zoomRaster = useMemo(() => createZoomRaster(() => canvasContainerRef.current?.querySelector<HTMLElement>('.react-flow__viewport') ?? null), []);
+  useEffect(() => () => zoomRaster.dispose(), [zoomRaster]);
+  useEffect(() => rfStore.subscribe((s, prev) => { if (s.transform[2] !== prev.transform[2]) zoomRaster.step(); }), [rfStore, zoomRaster]);
+  useEffect(() => installNodeSnap(rfStore as never, () => canvasContainerRef.current, undefined, zoomRaster), [rfStore, zoomRaster]);
 
   // Dock-frame variant (classic | synthesizer | telemetry | phosphor).
   // Hook applies `data-dock` to <html> and persists in localStorage.

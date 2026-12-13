@@ -102,7 +102,7 @@ export const NODE_SNAP_SETTLE_MS = 120;
  * resize slides its neighbours with `translate` while you drag and clears it
  * after, and the next settle puts the correction back.
  */
-export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElement | null, settleMs = NODE_SNAP_SETTLE_MS): () => void {
+export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElement | null, settleMs = NODE_SNAP_SETTLE_MS, zoom?: { zooming: boolean; onSettle(fn: () => void): () => void }): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const snap = (): void => {
     timer = null;
@@ -131,9 +131,13 @@ export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElemen
     // the whole zoom and then jumped and was drawn again 120 ms later, a small shift
     // and a flicker in the heavy windows (Analytics, Habits). Moves and resizes still
     // wait for the rest (a resize slides its neighbours with `translate` meanwhile).
-    if (s.transform[2] !== prev.transform[2]) { if (timer !== null) { clearTimeout(timer); timer = null; } snap(); }
+    // While a zoom is scaled as one picture (zoomRaster.ts) a window moved by a fraction
+    // of a pixel would make the GPU draw it again on every frame: the windows are put on
+    // whole pixels when the zoom stops, in the same frame it is drawn sharp.
+    if (s.transform[2] !== prev.transform[2]) { if (timer !== null) { clearTimeout(timer); timer = null; } if (!zoom?.zooming) snap(); }
     else if (s.nodes !== prev.nodes) schedule();
   });
+  const offSettle = zoom?.onSettle(snap);
   schedule();
-  return () => { off(); if (timer !== null) clearTimeout(timer); };
+  return () => { off(); offSettle?.(); if (timer !== null) clearTimeout(timer); };
 }
