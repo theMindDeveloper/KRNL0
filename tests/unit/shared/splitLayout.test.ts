@@ -20,7 +20,7 @@ const A = DRAFT_A;
 describe('the default (F8)', () => {
   it('is draft A: Clock, Timer, Todos stacked left; the Calendar top to bottom right', () => {
     // Decision 79 — Laptop: Timer, Clock, Todos on top; the Calendar across the bottom.
-    expect(printTree(defaultTree())).toBe('column 45/55 [ row 35/33/31 [ timer, clock, todos ], calendar ]');
+    expect(printTree(defaultTree())).toBe('column 45/55 [ row 27/21/52 [ timer, clock, todos ], calendar ]');
     expect(isValidLayout(A())).toBe(true);
     expect(Object.keys(A().hidden).sort()).toEqual(['analytics', 'canvas', 'habit', 'health', 'term']);
   });

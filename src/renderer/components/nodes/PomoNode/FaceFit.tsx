@@ -1,15 +1,15 @@
-// Fits the timer face into the space its window has left, so START and the
-// task picker under it are never cut off (the station's Pomo slot is shorter
-// than a face plus its controls: at 1280×800 START sat 148 px below the edge).
+// The Timer face's row: the room its window has left after START and the task
+// picker under it, so those are never cut off (the station's Pomo slot is
+// shorter than a face plus its controls: at 1280x800 START sat 148 px below the
+// edge).
 //
-// The face keeps its own design and is scaled down as a whole. Below
-// COMPACT_BELOW its small labels would drop under the 11 px floor (at 0.45 a
-// 11 px label is 5 px), so the panel shows `compact` instead — big digits, a
-// progress bar, one label — and returns to the face when there's room again.
-// Measured with ResizeObserver; the face's natural height comes from
-// offsetHeight, which a transform doesn't change, so there's no feedback loop.
+// Since 0.21.2 the fit is CSS only: the row is a size container that takes the
+// free height, and the clock sizes its figures from it (clockFit in
+// ObserveDash.tsx). It used to measure the face with a ResizeObserver and
+// scale it with a transform; during My layout's animated resize that lagged a
+// frame and the figures grew, shrank and snapped.
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 /**
  * The scale that fits a face `natural` px tall into `room` px (4 px spare:
@@ -35,75 +35,31 @@ export function compactLevelFor(h: number): 0 | 1 | 2 | 3 {
   return h >= 330 ? 0 : h >= 295 ? 1 : h >= 262 ? 2 : 3;
 }
 
-export function FaceFit({ children, grow = true }: { children: ReactNode; compact?: ReactNode; /** False: take only the face's own height, so the face and what follows it sit together in the middle. */ grow?: boolean }) {
-  const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  // The face you picked always stays: a short window scales it down, and when
-  // its small labels would fall under the 11 px floor they are left out
-  // (never drawn over the digits). No switch to another look on resize.
-  const [labelsOff, setLabelsOff] = useState(false);
-  const labelsOffRef = useRef(false);
-  /** The face's natural height with its labels (kept while they are off). */
-  const withLabelsRef = useRef(0);
-
-  useLayoutEffect(() => {
-    const o = outer.current;
-    const i = inner.current;
-    if (!o || !i || typeof ResizeObserver === 'undefined') return;
-    const fit = (): void => {
-      const room = o.clientHeight;
-      const cur = i.offsetHeight;
-      if (!labelsOffRef.current) withLabelsRef.current = cur;
-      const withLabels = withLabelsRef.current;
-      if (withLabels <= 0 || room <= 0 || cur <= 0) return;
-      const wantFull = fitScale(withLabels, room);
-      const off = wantFull < COMPACT_BELOW;
-      if (off !== labelsOffRef.current) {
-        labelsOffRef.current = off;
-        setLabelsOff(off);
-        // Measure again once the face has re-laid out (its height may not change,
-        // so the observer alone would not call back).
-        requestAnimationFrame(fit);
-      }
-      const next = fitScale(off ? cur : withLabels, room);
-      setScale((c) => (Math.abs(c - next) < 0.01 ? c : next));
-    };
-    const ro = new ResizeObserver(fit);
-    ro.observe(o);
-    ro.observe(i);
-    fit();
-    return () => ro.disconnect();
-  }, []);
-
+export function FaceFit({ children, row }: { children: ReactNode; compact?: ReactNode; /** Kept for callers; the row always takes the room it is given. */ grow?: boolean; /** The row's max-height (clockFit().row): the room the figures need at the window's width. */ row?: string | undefined }) {
+  // Pure CSS (0.21.2): the row takes the height the other rows leave (flex,
+  // never its content) up to `row`, and is a size container, so the clock's
+  // figures size from its height in cqh in the same layout pass as the
+  // window's own resize. No ResizeObserver, no scale(): a measured fit lagged a
+  // frame behind My layout's animated resize and the figures grew, shrank and
+  // snapped. No transform either (Decision 65: it blurs on the zoomed canvas).
   return (
     <div
-      ref={outer}
       data-testid="pomo-face-fit"
-      data-scale={scale}
-      data-labels={labelsOff ? 'off' : undefined}
-      // Takes what's left after the controls; never forces the window taller.
-      style={{ flex: grow ? '1 1 auto' : '0 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', justifyContent: 'center' }}
+      style={{
+        flex: '1 1 0px',
+        minHeight: 0,
+        maxHeight: row,
+        overflow: 'hidden',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        container: 'pomoface / size',
+      }}
     >
       <div
-        ref={inner}
         data-face="full"
-        style={{
-          // Scaled from its top centre at the window's own width. It was widened
-          // by 1/scale, but the clock's digits are sized from that width, so
-          // widening made them grow as the face shrank and the face never fit
-          // (owner, 2026-12-09: the digits were still cut off at the top).
-          width: '100%',
-          flexShrink: 0,
-          // With room to spare the face sits in the middle of it (window-frame.md, Timer).
-          alignSelf: scale >= 1 ? 'center' : 'flex-start',
-          transform: scale < 1 ? `scale(${scale})` : undefined,
-          transformOrigin: 'top center',
-          // Labels inside the face are drawn at 11 px / scale, so after the
-          // scale they still read at the 11 px floor (the big digits scale);
-          // with no room for them they are left out.
-          ['--face-label' as string]: labelsOff ? '0px' : `${(11 / scale).toFixed(2)}px`,
-        }}
+        // At the window's own width: the clock's digits are sized from it.
+        style={{ width: '100%', flexShrink: 0 }}
       >
         {children}
       </div>

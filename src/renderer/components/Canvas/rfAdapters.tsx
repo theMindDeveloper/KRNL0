@@ -61,8 +61,8 @@ const INITIAL_DIMS_BY_KIND: Record<string, { width: number; height: number }> = 
   'text':        { width: 260, height: 120 },
   'image':       { width: 240, height: 180 },
   'frame':       { width: 360, height: 240 },
-  'analytics':   { width: 540, height: 540 },
-  'health':      { width: 540, height: 700 }, // Decision 76: taller, so every view fits (F20)
+  'analytics':   { width: 540, height: 690 }, // the same size as Health, beside the Calendar (motherLayout.ts)
+  'health':      { width: 540, height: 690 }, // Decision 76: taller, so every view fits (F20); as tall as Analytics
   'media':       { width: 480, height: 300 },
 };
 

@@ -299,6 +299,7 @@
    list of layouts that shows each arrangement as a line drawing. */
 [data-testid="layout-menu"]:hover { background: var(--paper-3) !important; }
 .krnl-layout-option:hover { background: var(--paper-2) !important; }
+.krnl-layout-quick:hover { background: var(--paper-3) !important; }
 [data-testid="topbar-panel-toggles"] .krnl-panel-toggle {
   font-family: var(--font-read) !important; font-size: 12.5px !important; letter-spacing: 0 !important; text-transform: none !important;
 }

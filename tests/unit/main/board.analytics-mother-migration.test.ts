@@ -36,12 +36,12 @@ describe('Decision 32 — analytics mother', () => {
     return loadBoardFrom(boardPath) as B;
   };
 
-  it('F1 (revised #207): a new board puts Analytics after Habits — bottom row, rightmost', () => {
+  it('F1 (owner, 2026-12-13): on a new board\'s Free canvas Analytics stands right of the Calendar, Health under it', () => {
     const m = (seedBoard().nodes as N[]).find((n) => n.id === 'mother-analytics');
     expect(m).toBeDefined();
     expect(m!.kind).toBe('analytics');
     expect(m!.isMother).toBe(true);
-    expect(m!.position).toEqual({ x: 1400, y: 0 });
+    expect(m!.position).toEqual({ x: 1960, y: 0 });
     // Decision 68 — a new board opens on My layout as Reset makes it: Analytics hidden in its slot.
     expect(m!.config).toMatchObject({ stationSlot: 'bottom-right-pre', stationHidden: true });
   });

@@ -613,7 +613,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'hide', usage: 'window hide <name>', summary: 'Hide a window' },
       { name: 'swap', usage: 'window swap <a> <b>', summary: 'Swap the places and sizes of two windows' },
       { name: 'move', usage: 'window move <window> <left|right|top|bottom> <other|screen>', summary: 'Put a window beside another (taking half its place), or along the edge of the screen (full height or width). With another window, the Free canvas follows: beside its column, above it or under it' },
-      { name: 'preset', usage: 'window preset <laptop|calendar-first>', summary: 'Use a ready-made layout: Laptop (Timer, Clock, Todos on top; the Calendar across the bottom) or Calendar first (Clock, Timer, Todos stacked left; the Calendar top to bottom)' },
+      { name: 'preset', usage: 'window preset <laptop|calendar-first>', summary: 'Use a ready-made layout, as the quick buttons in the layout menu: Laptop (Timer 27 %, Clock 21 %, Todos 52 % on top; the Calendar across the bottom) or Calendar first ("calendar" works too: Clock, Timer, Todos stacked in a 20 % column on the left; the Calendar top to bottom). Reset: krnl settings layout reset' },
       { name: 'size', usage: 'window size <name> [size]', summary: 'Show a window\'s size on the Free canvas, or resize the calendar (it keeps its shape, 540 to 1400 px; this device only)' },
     ],
   },

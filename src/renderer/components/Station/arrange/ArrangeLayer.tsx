@@ -18,10 +18,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useArrange } from '../../../store/arrangeState';
 import { arrangePreset, cancelArrange, commitQuickMove, finishArrange, liveLayout, setDraft } from '../../../store/splitLayout';
 import { LAYOUT_PRESETS } from '../../../../shared/layoutPresets';
-import { contains, hideWindow, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
+import { contains, hideWindow, windowsIn, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
 import { useElementSize } from '../../../analytics/useElementSize';
-import { boardOf, makePicker, planDrop, rectsOf, type Box, type DropTarget } from './boardGeometry';
+import { boardOf, makePicker, planDrop, type Box, type DropTarget } from './boardGeometry';
 import { carryWindow } from './carry';
+import { PresetGlyph } from './PresetGlyph';
 
 export const WINDOW_TITLE: Readonly<Record<LayoutWindow, string>> = {
   pomo: 'Timer', todo: 'Todos', habit: 'Habits', calendar: 'Calendar', clock: 'Clock', analytics: 'Analytics', health: 'Health', term: 'Terminal', canvas: 'Canvas',
@@ -115,18 +116,6 @@ export function startWindowCarry(e: React.PointerEvent<HTMLElement>, w: LayoutWi
 }
 
 /** A ready-made layout, drawn as boxes (the bar's preset buttons). */
-function PresetGlyph({ tree }: { tree: Item | null }) {
-  const r = rectsOf(tree, { x: 0.5, y: 0.5, w: 27, h: 17 }, 1.6);
-  return (
-    <svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true">
-      {[...r.entries()].map(([w, b]) => (
-        <rect key={w} x={b.x} y={b.y} width={Math.max(0.5, b.w)} height={Math.max(0.5, b.h)} rx="1.6"
-          fill={w === 'calendar' ? 'currentColor' : 'none'} fillOpacity={w === 'calendar' ? 0.3 : 0} stroke="currentColor" strokeWidth="1.2" />
-      ))}
-    </svg>
-  );
-}
-
 /** The window's icon from its button in the bar (one drawing of each icon). */
 function copyIcon(el: HTMLElement | null, w: LayoutWindow): void {
   if (!el || el.firstChild) return;

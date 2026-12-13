@@ -26,10 +26,17 @@ export const MOTHER_SNAP = 28;
 /** Decision 60 — the Calendar starts at its largest size on the canvas (the owner). */
 export const DEFAULT_SIZE_BY_KIND: Readonly<Record<string, number>> = { calendar: 1400 };
 const defaultSide = (kind: string): number => DEFAULT_SIZE_BY_KIND[kind] ?? MOTHER_SIZE;
+/**
+ * Analytics and Health on the Free canvas (owner, 2026-12-13): the same size,
+ * stacked beside the Calendar, together exactly as tall as it (its default
+ * 1400 = 690 + gap + 690), so their top and bottom edges line up with its.
+ */
+export const STACKED_BESIDE_CALENDAR_HEIGHT = (DEFAULT_SIZE_BY_KIND['calendar']! - MOTHER_GAP) / 2;
 /** Windows drawn taller than the rest on the Free canvas (their real height there):
- *  Health is 540 x 700 (HealthNode HEALTH_CANVAS_HEIGHT). The row, the columns and
- *  push-aside all use it, so nothing is placed under its lower part. */
-export const CANVAS_HEIGHT_BY_KIND: Readonly<Record<string, number>> = { health: 700 };
+ *  Analytics (AnalyticsMother) and Health (HealthNode HEALTH_CANVAS_HEIGHT) are
+ *  540 x 690. The row, the columns and push-aside all use it, so nothing is
+ *  placed under their lower part. */
+export const CANVAS_HEIGHT_BY_KIND: Readonly<Record<string, number>> = { analytics: STACKED_BESIDE_CALENDAR_HEIGHT, health: STACKED_BESIDE_CALENDAR_HEIGHT };
 
 interface LayoutNode {
   id: string;

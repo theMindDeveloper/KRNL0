@@ -4,7 +4,9 @@ import { describe, it, expect } from 'vitest';
 import { needsOf, fitsArea, minAlong, shortfallOf } from '../../../src/shared/windowSizes';
 import { isAllowedShape, layoutGate, rowsOf, placeInRow, shapeDebt } from '../../../src/shared/layoutShape';
 import { LAYOUT_PRESETS, presetFits, presetOf } from '../../../src/shared/layoutPresets';
-import { insertAtEdge, isValidLayout, moveBeside, type Item } from '../../../src/shared/splitLayout';
+import { printTree as printTreeOf } from '../../../src/shared/splitLayout';
+import { defaultTree, insertAtEdge, isValidLayout, isLeaf, moveBeside, type Item, type LayoutWindow } from '../../../src/shared/splitLayout';
+import { WINDOW_MINS, SPLIT_GAP } from '../../../src/shared/windowSizes';
 
 const SCREENS = { s1280: { width: 1256, height: 737 }, s1440: { width: 1416, height: 837 }, s1920: { width: 1896, height: 1017 } };
 const laptop = presetOf('laptop')!;
@@ -80,5 +82,38 @@ describe('F3 no room, no change', () => {
     const l = laptop.build(tiny);
     expect(shortfallOf(l.tree, tiny)).toBeGreaterThan(0);
     expect(layoutGate(l.tree, l.tree, tiny).ok).toBe(true);
+  });
+});
+
+describe('the owner\'s preset sizes (2026-12-13)', () => {
+  type Sp = { dir: string; parts: { share: number; item: Item }[] };
+  const sharesOf = (it: Item): number[] => (it as Sp).parts.map((p) => p.share);
+  const partsOf = (it: Item): Item[] => (it as Sp).parts.map((p) => p.item);
+  const windowOf = (it: Item): LayoutWindow => { if (!isLeaf(it)) throw new Error('not a window'); return it.window; };
+
+  it('Laptop: Timer 27 %, Clock 21 %, Todos 52 %, the same as the default and Reset', () => {
+    expect(laptop.build(null).tree).toEqual(defaultTree());
+    const row = partsOf(laptop.build(SCREENS.s1920).tree!)[0]!;
+    sharesOf(row).forEach((s, i) => expect(s).toBeCloseTo([0.27, 0.21, 0.52][i]!, 3));
+  });
+
+  it('Laptop on a smaller screen: no top window under its minimum, the Todos give the room', () => {
+    for (const a of [SCREENS.s1280, SCREENS.s1440]) {
+      const row = partsOf(laptop.build(a).tree!)[0]!;
+      const room = a.width - SPLIT_GAP * 2;
+      partsOf(row).forEach((w, i) => expect(sharesOf(row)[i]! * room).toBeGreaterThanOrEqual(WINDOW_MINS[windowOf(w)][0]!.width - 0.5));
+      expect(sharesOf(row)[2]).toBe(Math.max(...sharesOf(row)));
+    }
+  });
+
+  it('Calendar first: a 20 % column of Clock, Timer, Todos (about a third each), the Calendar full height', () => {
+    expect(printTreeOf(calFirst.build(null).tree)).toBe('row 20/80 [ column 33/33/34 [ clock, timer, todos ], calendar ]');
+    const a = { width: 1896, height: 1137 };
+    const t = calFirst.build(a).tree!;
+    expect(sharesOf(t)[0]).toBeCloseTo(0.2, 5);
+    const stack = partsOf(t)[0]!;
+    const room = a.height - SPLIT_GAP * 2;
+    partsOf(stack).forEach((w, i) => expect(sharesOf(stack)[i]! * room).toBeGreaterThanOrEqual(WINDOW_MINS[windowOf(w)][0]!.height - 0.5));
+    sharesOf(stack).forEach((s) => expect(s).toBeGreaterThan(0.3));
   });
 });

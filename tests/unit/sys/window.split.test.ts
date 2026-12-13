@@ -20,7 +20,7 @@ const layoutOf = (ctx: { boardPath: string }): string => (windowList(ctx, true).
 describe('krnl window on the split tree', () => {
   it('a new board is the default (Decision 79): Laptop, zoomed in', () => {
     const ctx = fresh();
-    expect(layoutOf(ctx)).toBe('column 45/55 [ row 35/33/31 [ timer, clock, todos ], calendar ]');
+    expect(layoutOf(ctx)).toBe('column 45/55 [ row 27/21/52 [ timer, clock, todos ], calendar ]');
     const board = JSON.parse(readFileSync(ctx.boardPath, 'utf8')) as { nodes: Array<{ kind: string; isMother?: boolean; state?: { zoom?: number } }> };
     expect(board.nodes.find((n) => n.kind === 'calendar' && n.isMother)?.state?.zoom).toBe(2);
   });
@@ -56,7 +56,7 @@ describe('krnl window on the split tree', () => {
   it('a preset: Calendar first, then Laptop again', () => {
     const ctx = fresh();
     expect(windowPreset(ctx, 'calendar first').ok).toBe(true);
-    expect(layoutOf(ctx)).toBe('row 31/69 [ column 33/35/31 [ clock, timer, todos ], calendar ]');
+    expect(layoutOf(ctx)).toBe('row 20/80 [ column 33/33/34 [ clock, timer, todos ], calendar ]');
     expect(windowPreset(ctx, 'laptop').ok).toBe(true);
     expect(layoutOf(ctx)).toMatch(/^column 45\/55/);
     expect(windowPreset(ctx, 'nope').ok).toBe(false);
@@ -65,10 +65,10 @@ describe('krnl window on the split tree', () => {
   it('swap, hide and show again where it was', () => {
     const ctx = fresh();
     windowSwap(ctx, 'todos', 'calendar');
-    expect(layoutOf(ctx)).toBe('column 45/55 [ row 21/19/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
+    expect(layoutOf(ctx)).toBe('column 45/55 [ row 22/18/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
     windowSetShown(ctx, 'clock', false);
     expect(layoutOf(ctx)).not.toContain('clock');
     windowSetShown(ctx, 'clock', true);
-    expect(layoutOf(ctx)).toBe('column 45/55 [ row 21/19/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
+    expect(layoutOf(ctx)).toBe('column 45/55 [ row 22/18/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
   });
 });

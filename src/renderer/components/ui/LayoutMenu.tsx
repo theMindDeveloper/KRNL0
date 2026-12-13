@@ -16,9 +16,10 @@ import { Z } from './layers';
 import { cardBox } from './addCard';
 import { ROW, SURFACE, ctlRadius } from './surface';
 import { CLASSIC_HIDDEN, CLASSIC_SLOTS, RESET_CALENDAR_ZOOM, LAYOUT_OPTIONS, freshLayout, layoutChoiceOf, presetOf, resetClassicGeometry, type LayoutChoice, type LayoutOption } from '../../../shared/stationLayouts';
-import { presetOf as layoutPresetOf, DEFAULT_PRESET } from '../../../shared/layoutPresets';
+import { presetOf as layoutPresetOf, DEFAULT_PRESET, LAYOUT_PRESETS, type LayoutPreset, type PresetId } from '../../../shared/layoutPresets';
 import { changeSplit, enterArrange } from '../../store/splitLayout';
 import { splitAreaSize } from '../Station/minSize';
+import { PresetGlyph } from '../Station/arrange/PresetGlyph';
 import type { MotherNodeConfig } from '../../../shared/types';
 
 const READ = 'var(--font-read)';
@@ -68,8 +69,55 @@ export function resetMyLayout(): void {
   if (useBoardStore.getState().board?.layoutMode !== 'station') useBoardStore.getState().setLayoutMode('station');
   // Sized for this screen from the windows' minimums (layoutPresets.ts).
   const laptop = layoutPresetOf(DEFAULT_PRESET);
-  if (laptop) changeSplit(() => laptop.build(splitAreaSize()), { force: true });
+  if (laptop) buildForScreen(laptop);
 }
+
+/**
+ * Saves `p` built for the Station's area. Coming from the Free canvas the area
+ * is not drawn yet: the preset goes in with its own shares, then is built
+ * again for the real screen once the Station is on it (a window never stays
+ * under its minimum).
+ */
+function buildForScreen(p: LayoutPreset): void {
+  const area = splitAreaSize();
+  changeSplit(() => p.build(area), { force: true });
+  if (area || typeof requestAnimationFrame !== 'function') return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (splitAreaSize()) changeSplit(() => p.build(splitAreaSize()), { force: true });
+  }));
+}
+
+/** A ready-made layout straight from the menu (Laptop, Calendar first), as the Arrange bar's buttons, without arranging. */
+export function applyLayoutPreset(id: PresetId): void {
+  const p = layoutPresetOf(id);
+  if (!p || !useBoardStore.getState().board) return;
+  if (useBoardStore.getState().board?.layoutMode !== 'station') applyLayoutChoice('classic');
+  // Laid out afresh from the new sizes (the dividers start from them).
+  const { board, setLayoutGeometry } = useBoardStore.getState();
+  const geo = board?.layoutGeometry?.station;
+  if (geo) setLayoutGeometry({ ...board!.layoutGeometry, station: { ...geo, rev: (geo.rev ?? 0) + 1 } });
+  buildForScreen(p);
+}
+
+/** A counter-clockwise arrow: back to how it came (the line icons' stroke). */
+function ResetGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, display: 'block' }}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+/** The quick buttons' short names (the Arrange bar says "Calendar first"; the menu's row is narrow). */
+const QUICK_LABEL: Readonly<Record<PresetId, string>> = { laptop: 'Laptop', 'calendar-first': 'Calendar' };
+
+const quickBtn: React.CSSProperties = {
+  flex: '1 1 0', minWidth: 0, height: 30, padding: '0 8px', border: 'none', borderRadius: ctlRadius(8),
+  background: SURFACE.fill, color: 'var(--ink)', cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+  fontFamily: READ, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', letterSpacing: 0, textTransform: 'none',
+};
 
 export function LayoutMenu() {
   const layoutMode = useBoardStore((s) => s.board?.layoutMode ?? 'canvas');
@@ -143,13 +191,14 @@ export function LayoutMenu() {
           aria-label="Layouts"
           data-testid="layout-menu-list"
           className="kw-card"
-          style={{ ...cardBox, width: 320, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: Z.popover }}
+          style={{ ...cardBox, width: 340, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: Z.popover }}
         >
           {LAYOUT_OPTIONS.map((o, i) => {
             const on = o.id === choice;
             const firstOfGroup = i === 0 || LAYOUT_OPTIONS[i - 1]!.group !== o.group;
             return (
-              <div key={o.id} style={{ position: 'relative', ...(firstOfGroup && i > 0 ? { borderTop: `1px solid ${ROW.rule}`, marginTop: 4, paddingTop: 4 } : {}) }}>
+              <div key={o.id} style={{ ...(firstOfGroup && i > 0 ? { borderTop: `1px solid ${ROW.rule}`, marginTop: 4, paddingTop: 4 } : {}) }}>
+                <div style={{ position: 'relative' }}>
                 <button
                   type="button"
                   role="menuitemradio"
@@ -189,6 +238,26 @@ export function LayoutMenu() {
                   >
                     Arrange
                   </button>
+                )}
+                </div>
+                {o.group === 'yours' && (
+                  // One click: My layout back as it came, or a ready-made layout (the Arrange bar's own drawings).
+                  <div role="group" aria-label="My layout: quick layouts" data-testid="layout-quick" style={{ display: 'flex', gap: 6, padding: '2px 2px 6px' }}>
+                    <button type="button" role="menuitem" data-testid="layout-reset" className="krnl-layout-quick"
+                      title="Reset: My layout back as it came (Laptop, the Calendar zoomed in)"
+                      onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }} style={quickBtn}>
+                      <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><ResetGlyph /></span>
+                      Reset
+                    </button>
+                    {LAYOUT_PRESETS.map((p) => (
+                      <button key={p.id} type="button" role="menuitem" data-testid={`layout-preset-${p.id}`} className="krnl-layout-quick"
+                        title={`${p.label}: ${p.hint}`}
+                        onClick={(e) => { e.stopPropagation(); setOpen(false); applyLayoutPreset(p.id); }} style={quickBtn}>
+                        <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><PresetGlyph tree={p.build(null).tree} /></span>
+                        {QUICK_LABEL[p.id]}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             );

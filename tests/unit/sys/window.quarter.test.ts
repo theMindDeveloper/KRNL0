@@ -16,6 +16,6 @@ describe('krnl window and the quarter rule', () => {
     writeFileSync(ctx.boardPath, JSON.stringify(seedBoard()));
     expect(windowSwap(ctx, 'todos', 'calendar').ok).toBe(true);
     const layout = (windowList(ctx, true).data as { layout: string }).layout;
-    expect(layout).toBe('column 45/55 [ row 21/19/60 [ timer, clock, calendar ], todos ]');
+    expect(layout).toBe('column 45/55 [ row 22/18/60 [ timer, clock, calendar ], todos ]');
   });
 });

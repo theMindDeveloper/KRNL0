@@ -315,8 +315,8 @@ describe('Decision 22 — board migration', () => {
       .find((n) => n.id === 'mother-clock');
     expect(clock).toBeDefined();
     expect(clock!.kind).toBe('clock');
-    // #207 — first start: Pomo, Todo, Calendar, Clock, Habits, Analytics.
-    expect(clock!.position).toEqual({ x: 280, y: 0 });
+    // Owner, 2026-12-13 — the Free canvas: Timer, Clock, Todos, the Calendar, Analytics over Health.
+    expect(clock!.position).toEqual({ x: -280, y: 0 });
     expect(clock!.isMother).toBe(true);
     // ADR 0004 §3 — selectedDate defaults to today (local) in the seed.
     expect(clock!.state).toMatchObject({ linkedTodoId: null, viewWindow: 0 });

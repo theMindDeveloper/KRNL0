@@ -53,7 +53,8 @@ import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onCo
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
 
-export const HEALTH_CANVAS_HEIGHT = 700;
+/** Its height on the Free canvas: as tall as Analytics, the two together as tall as the Calendar (motherLayout.ts). */
+export const HEALTH_CANVAS_HEIGHT = 690;
 
 const TAG_COLORS: Record<string, string> = { study: 'var(--hw-t-study)', writing: 'var(--hw-t-writing)', code: 'var(--hw-t-code)', reading: 'var(--hw-t-reading)' };
 const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : null);

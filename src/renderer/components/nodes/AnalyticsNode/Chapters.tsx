@@ -174,7 +174,13 @@ function Overview({ ctx }: { ctx: ChapterCtx }) {
         return (
           <button key={k} type="button" className="an-key" aria-pressed={on} data-testid={`analytics-emphasis-${k}`}
             onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); ctx.run('analytics.setEmphasis', { emphasis: ctx.emphasis === k ? null : k }); }}>
-            <span style={k === 'focus' ? { width: 6, height: 12, borderRadius: 9, background: on ? 'var(--an-focus)' : 'var(--an-quiet)' } : { width: 7, height: 7, borderRadius: '50%', background: on ? 'var(--an-tasks)' : 'var(--an-quiet)' }} />
+            {/* the same marks as the chart: a solid block on the day's track, a tick at the minute a task was done */}
+            <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true" data-key={k}>
+              <rect x="2" y="0.5" width="6" height="13" rx="3" fill="var(--an-track)" />
+              {k === 'focus'
+                ? <rect x="2" y="2.5" width="6" height="9" rx="3" fill={on ? 'var(--an-focus)' : 'var(--an-quiet)'} />
+                : <path d="M1.2 7L3.9 9.3L8.8 4.6" fill="none" stroke={on ? 'var(--an-ink)' : 'var(--an-quiet)'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
+            </svg>
             {k === 'focus' ? 'Focus' : 'Task done'}
           </button>
         );
