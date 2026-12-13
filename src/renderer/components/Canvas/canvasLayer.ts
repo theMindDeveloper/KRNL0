@@ -126,7 +126,13 @@ export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElemen
     timer = setTimeout(snap, settleMs);
   };
   const off = store.subscribe((s, prev) => {
-    if (s.transform[2] !== prev.transform[2] || s.nodes !== prev.nodes) schedule();
+    // A zoom step puts the windows on whole pixels in the same frame (#354): corrected
+    // only after the zoom rested, each window was drawn a fraction of a pixel off for
+    // the whole zoom and then jumped and was drawn again 120 ms later, a small shift
+    // and a flicker in the heavy windows (Analytics, Habits). Moves and resizes still
+    // wait for the rest (a resize slides its neighbours with `translate` meanwhile).
+    if (s.transform[2] !== prev.transform[2]) { if (timer !== null) { clearTimeout(timer); timer = null; } snap(); }
+    else if (s.nodes !== prev.nodes) schedule();
   });
   schedule();
   return () => { off(); if (timer !== null) clearTimeout(timer); };
