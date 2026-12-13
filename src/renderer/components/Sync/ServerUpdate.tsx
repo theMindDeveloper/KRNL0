@@ -9,7 +9,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Z } from '../ui/layers';
-import cubeDark from '../../assets/launch/cube-dark.webp';
+import { SCRIM, dialogSurface } from '../ui/surface';
+import mark from '../../assets/brand/shift.svg';
 import { SheetButton } from './SyncChip';
 import { refreshServerUpdate, setServerAuto, startServerUpdate, useServerUpdateStore, useSyncStore } from '../../store/syncStore';
 import { needsNewerApp, STEP_WORDS, type ServerUpdate, type ServerUpdateJob } from '../../../shared/sync/serverUpdate';
@@ -251,12 +252,12 @@ export function ServerUpdateSheet({ onClose, mode = 'update', autoOn }: { onClos
 
   return (
     <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: 'fixed', inset: 0, zIndex: Z.dialog, background: 'rgba(0, 0, 0, 0.45)', display: 'flex', alignItems: narrow ? 'flex-end' : 'center', justifyContent: 'center', padding: narrow ? 0 : 24 }}>
+      style={{ position: 'fixed', inset: 0, zIndex: Z.dialog, background: SCRIM, display: 'flex', alignItems: narrow ? 'flex-end' : 'center', justifyContent: 'center', padding: narrow ? 0 : 24 }}>
       <div role="dialog" aria-modal="true" aria-labelledby="server-update-title" data-testid="server-update-sheet"
-        style={{ width: narrow ? '100%' : 'min(820px, 100%)', maxHeight: narrow ? '92vh' : 'calc(100vh - 48px)', display: 'flex', overflow: 'hidden', borderRadius: narrow ? '18px 18px 0 0' : 14, background: 'var(--node-bg)', border: '1px solid var(--paper-3)', boxShadow: '0 2px 0 rgba(0,0,0,.2), 0 24px 60px rgba(0,0,0,.45)', fontFamily: 'var(--font-mono)', color: 'var(--ink)' }}>
+        style={{ width: narrow ? '100%' : 'min(820px, 100%)', maxHeight: narrow ? '92vh' : 'calc(100vh - 48px)', display: 'flex', overflow: 'hidden', ...dialogSurface(), ...(narrow ? { borderRadius: 'var(--k-pop-radius, 18px) var(--k-pop-radius, 18px) 0 0' } : {}), fontFamily: 'var(--font-mono)' }}>
         {!narrow && (
           <div aria-hidden="true" style={{ width: 240, flexShrink: 0, background: 'var(--term-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <img src={cubeDark} alt="" style={{ width: 210, height: 210, WebkitMaskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)', maskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)' }} />
+            <img src={mark} alt="" style={{ width: 110, height: 'auto' }} />
           </div>
         )}
         <div style={{ flex: '1 1 auto', minWidth: 0, padding: narrow ? '22px 20px 28px' : '26px 28px', display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto' }}>

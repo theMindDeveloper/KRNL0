@@ -1,0 +1,221 @@
+/* The assistant (Decision 82): the round bubble, without glow or shine, and a
+   quiet chat card that opens from it. Every colour, corner and shadow is a theme token
+   (Decision 81, ui/surface.ts), so all themes and light / dark apply. Text
+   never clips: it wraps (overflow-wrap) and nothing sets a fixed text height. */
+
+/* ── The bubble ──────────────────────────────────────────────────────────── */
+.orb-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 50%;
+}
+.orb-button[data-dragging="true"] { cursor: grabbing; }
+.orb-button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 2px; }
+/* It floats as before, only while it rests (not open, not dragged, no flow running). */
+.orb-button[data-float="true"] { animation: ai-float 6s ease-in-out infinite; }
+.orb-ball {
+  position: relative; display: block;
+  /* A plain contact shadow for depth, in neutral grey: no glow. */
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
+}
+.orb-ball__swirl { position: absolute; inset: 0; display: block; animation: ai-swirl 8s linear infinite; }
+.orb-ball[data-look="thinking"] .orb-ball__swirl { animation-duration: 1.8s; }
+.orb-ball[data-look="speaking"] .orb-ball__swirl { animation-duration: 3s; }
+.orb-ball[data-look="running"] .orb-ball__swirl { animation-duration: 2.5s; }
+.orb-ball__rings > span {
+  position: absolute; inset: 3px; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--acid) 50%, transparent);
+  pointer-events: none;
+  animation: ai-ring 1.6s ease-out infinite;
+}
+.orb-ball__rings > span:nth-child(2) { animation-delay: 0.5s; }
+.orb-ball__rings > span:nth-child(3) { animation-delay: 1s; }
+.orb-ball[data-look="running"] .orb-ball__rings > span { border-color: rgba(160, 130, 230, 0.55); animation-duration: 2.2s; }
+.orb-ball[data-look="running"] .orb-ball__rings > span:nth-child(n+2) { display: none; }
+
+/* ── The card: a quiet chat ─────────────────────────────────────────────────
+   One surface in the theme's popup tone. No boxes inside it, no captions, no
+   coloured buttons: tone steps only, and plenty of room. */
+.orb-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: var(--k-pop-bg, var(--paper));
+  border: 1px solid var(--k-pop-line, var(--paper-3));
+  border-radius: var(--k-pop-radius, 22px);
+  box-shadow: var(--k-pop-shadow, 0 16px 40px rgba(0, 0, 0, 0.5));
+  overflow: hidden;
+  animation: orb-card-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes orb-card-in {
+  from { opacity: 0; transform: translateY(var(--orb-card-from, 6px)) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+.orb-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 0 18px;
+  flex-shrink: 0;
+}
+.orb-head__mark { flex: 1; min-width: 0; display: flex; align-items: center; }
+.orb-icon-btn {
+  width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center;
+  border: 0; padding: 0; cursor: pointer;
+  border-radius: min(var(--k-ctl-radius, 999px), 50%);
+  background: transparent; color: var(--ink-3);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.orb-icon-btn:hover { background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); }
+.orb-icon-btn[aria-expanded="true"] { background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); }
+
+/* The one kind of button inside: a quiet tone step. */
+.orb-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; min-height: 32px; padding: 6px 14px; box-sizing: border-box;
+  border: 0; border-radius: var(--k-ctl-radius, 999px);
+  background: var(--k-pop-fill, var(--paper-2)); color: var(--ink);
+  font-family: inherit; font-size: 12.5px; font-weight: 500; line-height: 1.3; cursor: pointer;
+  white-space: normal; text-align: center;
+  transition: background-color 120ms ease;
+}
+.orb-btn:hover { background: var(--k-pop-ctl, var(--paper-3)); }
+.orb-btn--plain { background: transparent; color: var(--ink-3); }
+.orb-btn--plain:hover { background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); }
+.orb-icon-btn:focus-visible, .orb-btn:focus-visible, .orb-row:focus-visible, .orb-send:focus-visible {
+  outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 2px;
+}
+
+.orb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.orb-body p { margin: 0; }
+
+/* The start: one calm line in the middle of the room. */
+.orb-start {
+  min-height: 120px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  text-align: center; padding: 8px 8px 12px;
+}
+.orb-start__line { color: var(--ink-3); max-width: 240px; overflow-wrap: anywhere; }
+
+/* Setup, one step at a time. */
+.orb-setup { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 4px; overflow-wrap: anywhere; }
+.orb-setup__lead { font-size: 15px; font-weight: 550; color: var(--ink); }
+.orb-setup__text { font-size: 12.5px; color: var(--ink-3); }
+.orb-setup__cmd {
+  align-self: stretch;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
+  color: var(--ink-2);
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: all;
+}
+.orb-setup__row { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+.orb-setup__wait { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-4); padding-top: 6px; }
+
+/* Messages: questions are soft tone-step bubbles on the far side; answers are plain text. */
+.orb-q {
+  align-self: flex-end; max-width: 82%; box-sizing: border-box;
+  padding: 8px 13px; border-radius: var(--k-pop-radius-sm, 18px);
+  background: var(--k-pop-fill, var(--paper-2)); color: var(--ink);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.orb-a { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.orb-a[data-error="true"] { color: var(--ink-3); }
+.orb-ran { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; white-space: normal; }
+.orb-ran > span { font-size: 12px; color: var(--ink-4); overflow-wrap: anywhere; min-width: 0; }
+
+.orb-dots { display: inline-flex; gap: 4px; padding: 4px 0; }
+.orb-dots > span { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); animation: orb-dot 1s ease-in-out infinite; }
+.orb-dots > span:nth-child(2) { animation-delay: 0.15s; }
+.orb-dots > span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes orb-dot { 0%, 70%, 100% { opacity: 0.3; } 35% { opacity: 1; } }
+
+/* Tutorials: a compact list, one line each with its icon. */
+.orb-list { display: flex; flex-direction: column; margin: -4px -10px 0; }
+.orb-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box;
+  min-height: 34px; padding: 6px 10px; border: 0; cursor: pointer; text-align: left;
+  border-radius: var(--k-pop-row-radius, 12px);
+  background: transparent; color: var(--ink-2);
+  font-family: inherit; font-size: 13px; line-height: 1.3;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.orb-row > svg { color: var(--ink-4); }
+.orb-row:hover { background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); }
+.orb-row:hover > svg { color: var(--ink-2); }
+.orb-row__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* The one input: a pill in the tone step, at the card's foot. */
+.orb-ask {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  margin: 0 10px 10px; min-height: 42px;
+  box-sizing: border-box; padding: 0 5px 0 16px;
+  background: var(--k-pop-fill, var(--paper-2));
+  border-radius: var(--k-ctl-radius, 999px);
+}
+.orb-ask input {
+  flex: 1; min-width: 0; height: 40px;
+  background: transparent; border: 0; outline: 0;
+  color: var(--ink); font-family: var(--font-sans); font-size: 13.5px;
+}
+.orb-ask input::placeholder { color: var(--ink-4); }
+.orb-ask input:disabled { cursor: default; }
+.orb-send {
+  width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center;
+  border: 0; padding: 0; cursor: pointer;
+  border-radius: min(var(--k-ctl-radius, 999px), 50%);
+  background: transparent; color: var(--ink-4);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.orb-send[data-ready="true"], .orb-send[data-testid="orb-chat-stop"] { background: var(--k-pop-ctl, var(--paper-3)); color: var(--ink); }
+.orb-send:disabled { cursor: default; }
+.orb-stop { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
+
+/* ── The voice caption over the orb ──────────────────────────────────────── */
+.orb-caption {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 13px;
+  background: var(--k-pop-bg, var(--paper));
+  border: 1px solid var(--k-pop-line, var(--paper-3));
+  border-radius: var(--k-pop-radius-sm, 16px);
+  box-shadow: var(--k-pop-shadow, 0 16px 40px rgba(0, 0, 0, 0.5));
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: orb-card-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.orb-caption[data-running="true"] { font-family: var(--font-mono); font-size: 12px; }
+
+/* Reduced motion: nothing moves on its own, nothing slides in. */
+@media (prefers-reduced-motion: reduce) {
+  .orb-card, .orb-caption, .orb-anim, .orb-dots > span,
+  .orb-button, .orb-ball__swirl, .orb-ball__rings > span { animation: none !important; transition: none !important; }
+  .orb-root { transition: none !important; animation: none !important; }
+}
+[data-motion="reduced"] .orb-card, [data-motion="reduced"] .orb-caption,
+[data-motion="reduced"] .orb-anim, [data-motion="reduced"] .orb-dots > span,
+[data-motion="reduced"] .orb-button, [data-motion="reduced"] .orb-ball__swirl, [data-motion="reduced"] .orb-ball__rings > span { animation: none !important; transition: none !important; }
+[data-motion="reduced"] .orb-root { transition: none !important; animation: none !important; }

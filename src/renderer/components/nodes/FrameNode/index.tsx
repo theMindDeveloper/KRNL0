@@ -161,9 +161,11 @@ export function FrameNode({
       <div
         style={{
           position: 'absolute',
-          top: 6,
-          left: 14,
-          right: 14,
+          // inset from the corner's curve; the tonal dock's corner is 30px (themes-2026.css)
+          top: 'var(--frame-head-y, 8px)',
+          left: 'var(--frame-head-x, 14px)',
+          right: 'var(--frame-head-x, 14px)',
+          lineHeight: '16px',
           display: 'flex',
           alignItems: 'center',
           gap: 8,

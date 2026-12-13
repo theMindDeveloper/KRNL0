@@ -12,7 +12,7 @@
 //
 // Pure: used by the renderer's spawn paths and by the sys CLI.
 
-import { MOTHER_ROW_START_X, motherRowXs, motherSizeOf } from './motherLayout';
+import { MOTHER_ROW_START_X, motherPlaces, motherSizeOf } from './motherLayout';
 
 export interface PlaceNode {
   id: string;
@@ -66,14 +66,14 @@ export function motherRowYOf(nodes: readonly PlaceNode[]): number {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-/** The windows of the row where the canvas draws them. */
+/** The windows of the row where the canvas draws them (in columns). */
 export function drawnMotherBoxes(nodes: readonly PlaceNode[], isHidden: (n: PlaceNode) => boolean = defaultHidden): Box[] {
   const row = nodes.filter((n) => n.isMother && !isHidden(n)).slice().sort((a, b) => posOf(a).x - posOf(b).x);
   if (row.length === 0) return [];
   const startX = Math.min(...row.map((n) => posOf(n).x), MOTHER_ROW_START_X);
-  const xs = motherRowXs(row, startX);
-  const y = motherRowYOf(nodes);
-  return row.map((n) => { const s = motherSizeOf(n); return { x: xs.get(n.id)!, y, w: s.width, h: s.height }; });
+  // Columns: a window may stand under another (motherLayout.ts).
+  const at = motherPlaces(row, startX, motherRowYOf(nodes), nodes.filter((n) => n.isMother));
+  return row.map((n) => { const s = motherSizeOf(n); const p = at.get(n.id)!; return { x: p.x, y: p.y, w: s.width, h: s.height }; });
 }
 
 const touches = (a: Box, b: Box, gap: number): boolean =>
@@ -135,37 +135,4 @@ export function placeClear<T extends PlaceNode>(nodes: readonly PlaceNode[], nod
 /** The same for the CLI's loosely typed boards (text / image add). */
 export function placeClearLoose<T extends Record<string, unknown>>(nodes: readonly Record<string, unknown>[], node: T): T {
   return placeClear(nodes as unknown as PlaceNode[], node as unknown as PlaceNode) as unknown as T;
-}
-
-const inside = (a: Box, b: Box): boolean => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
-const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/**
- * No card is ever drawn under a window (owner, 2026-12-11: new nodes "appear on
- * top of the calendar"). Cards that touch a drawn window (a CLI / AI write with
- * an old spot, a window grown taller, an older board) move to the nearest free
- * spot. Cards inside a frame stay with their frame. Returns the same array when
- * nothing moved.
- */
-export function clearCardsOffWindows<T extends PlaceNode>(nodes: readonly T[], isHidden?: (n: PlaceNode) => boolean): readonly T[] {
-  const windows = drawnMotherBoxes(nodes, isHidden);
-  if (windows.length === 0) return nodes;
-  const frames = nodes.filter((n) => n.kind === 'frame').map(boxOf);
-  const moved = new Map<string, { x: number; y: number }>();
-  const boxNow = (n: PlaceNode): Box => { const p = moved.get(n.id); return p ? { ...boxOf(n), ...p } : boxOf(n); };
-  for (const n of nodes) {
-    if (n.isMother || n.kind === 'frame' || !n.position) continue;
-    const b = boxOf(n);
-    if (!windows.some((w) => overlaps(b, w))) continue;
-    if (frames.some((f) => inside(b, f))) continue;
-    const obstacles: Box[] = [...windows];
-    for (const o of nodes) {
-      if (o.isMother || o.id === n.id || o.kind === 'frame') continue;
-      if (n.canvasId && o.canvasId && o.canvasId !== n.canvasId) continue;
-      obstacles.push(boxNow(o));
-    }
-    moved.set(n.id, clearSpot(obstacles, b));
-  }
-  if (moved.size === 0) return nodes;
-  return nodes.map((n) => { const p = moved.get(n.id); return p ? { ...n, position: p } : n; });
 }

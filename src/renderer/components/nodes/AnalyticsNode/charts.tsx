@@ -5,14 +5,15 @@
 // every label in its own clear space: a label that would collide is dropped,
 // never stacked.
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { DayLine } from '../../../analytics/days';
 import { hourWindow, weekBoard } from '../../../analytics/days';
 import type { DayBucket } from '../../../analytics/types';
 import type { TagDay, TagItem, TagSlice } from '../../../analytics/tags';
 import type { DayPlanActual, TaskEstimate } from '../../../analytics/estimates';
 import type { AnalyticsEmphasis } from './types';
-import { Chevron, MON, MONL, WD, WDL, clock, dLong, dMonth, dShort, hh, hm, localPoint, useReadout, type Read } from './kit';
+import { Chevron, MON, MONL, WD, WDL, clock, dLong, dMonth, dShort, hh, hm, localPoint, type Read } from './kit';
+import { setAttr } from '../readout';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const f1 = (n: number): string => n.toFixed(1);
@@ -30,7 +31,11 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
   openIndex: number | null; onOpen: (i: number | null) => void; compact: boolean; width: number; height: number; habits: readonly HabitInfo[]; onRead?: Read | undefined;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hov, setHov] = useState<{ col: number; hour: number } | null>(null);
+  // What is pointed at moves two always-mounted marks by their attributes and writes the
+  // title row's readout: no state, so pointing never re-renders the picture (readout.tsx).
+  const hov = useRef<string | null>(null);
+  const colMark = useRef<SVGRectElement>(null);
+  const hourMark = useRef<SVGLineElement>(null);
   const fold = lines.length > 92;
   const cols = useMemo(() => {
     if (!fold) return lines.map((l) => [l]);
@@ -99,36 +104,46 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
   const todayBand = todayMarked ? <rect x={f1(aL + (n - 1) * pitch + 1)} y={0} width={f1(pitch - 2)} height={f1(ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.05} /> : null;
   const openCol = openIndex !== null && !fold ? openIndex : null;
 
+  const point = (p: { col: number; hour: number } | null): void => {
+    const pointed = p && cols[p.col] && openCol === null ? p : null;
+    const key = pointed ? `${pointed.col}:${pointed.hour}:${n}` : null;
+    if (key === hov.current) return;
+    hov.current = key;
+    const cm = colMark.current, hm2 = hourMark.current;
+    if (cm) setAttr(cm, 'visibility', pointed ? 'visible' : 'hidden');
+    if (hm2) setAttr(hm2, 'visibility', pointed ? 'visible' : 'hidden');
+    if (!pointed) { onRead?.(null); return; }
+    const c = cols[pointed.col]!, cx = aL + (pointed.col + 0.5) * pitch, yy = y(pointed.hour + 0.5);
+    if (cm) setAttr(cm, 'x', f1(cx - pitch / 2 + 1));
+    if (hm2) { setAttr(hm2, 'y1', f1(yy)); setAttr(hm2, 'y2', f1(yy)); }
+    const m = c.reduce((a, l) => a + l.focusMin, 0), t = c.reduce((a, l) => a + l.done.length, 0);
+    const at = cols.filter((cc) => cc.some((l) => l.spans.some((s) => s.a < pointed.hour + 1 && s.b > pointed.hour))).length;
+    onRead?.({ head: fold ? `Week of ${dMonth(c[0]!.date)}` : dShort(c[0]!.date), parts: [{ text: `${m ? hm(m) : 'No focus'}, ${t} ${t === 1 ? 'task' : 'tasks'}` }, { text: `${hh(pointed.hour)} on ${at} of ${n} ${fold ? 'weeks' : 'days'}`, kind: 'more' }] });
+  };
   const onMove = (e: React.PointerEvent) => {
     if (!svgRef.current) return;
     const [x, yy] = localPoint(e, svgRef.current, W, H);
     const i = Math.floor((x - aL) / pitch);
-    if (i < 0 || i >= n || yy > top + ph + 4) { setHov(null); return; }
-    const hour = Math.max(h0, Math.min(h1 - 1, Math.floor(h0 + (Math.max(0, yy - top) / ph) * (h1 - h0))));
-    if (!hov || hov.col !== i || hov.hour !== hour) setHov({ col: i, hour });
+    if (i < 0 || i >= n || yy > top + ph + 4) { point(null); return; }
+    point({ col: i, hour: Math.max(h0, Math.min(h1 - 1, Math.floor(h0 + (Math.max(0, yy - top) / ph) * (h1 - h0)))) });
   };
-  let reading: ReactNode = null;
-  let hoverMarks: ReactNode = null;
-  const pointed = hov && cols[hov.col] && openCol === null ? hov : null;
-  if (pointed) {
-    const c = cols[pointed.col]!, cx = aL + (pointed.col + 0.5) * pitch, yy = y(pointed.hour + 0.5);
-    const m = c.reduce((a, l) => a + l.focusMin, 0), t = c.reduce((a, l) => a + l.done.length, 0);
-    const at = cols.filter((cc) => cc.some((l) => l.spans.some((s) => s.a < pointed.hour + 1 && s.b > pointed.hour))).length;
-    hoverMarks = <><rect x={f1(cx - pitch / 2 + 1)} y={0} width={f1(pitch - 2)} height={f1(ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.08} /><line x1={aL} x2={W} y1={f1(yy)} y2={f1(yy)} stroke="var(--an-ink)" strokeOpacity={0.35} /></>;
-    reading = <><b>{fold ? `Week of ${dMonth(c[0]!.date)}` : dShort(c[0]!.date)}</b><span>{m ? hm(m) : 'No focus'}, {t} {t === 1 ? 'task' : 'tasks'}</span><span className="an-read__more">{hh(pointed.hour)} on {at} of {n} {fold ? 'weeks' : 'days'}</span></>;
-  }
-  useReadout(onRead, pointed ? `${pointed.col}:${pointed.hour}:${n}` : null, reading);
+  // the picture drawn again (new data, size or an opened day) starts with nothing pointed
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { point(null); }, [W, H, lines, openCol]);
+  useLayoutEffect(() => () => onRead?.(null), [onRead]);
   const total = lines.reduce((a, l) => a + l.focusMin, 0);
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
       <svg ref={svgRef} className={`an-svg${fold ? '' : ' an-hit'}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-day-columns"
         aria-label={`Each ${fold ? 'week' : 'day'} as a column, ${hh(h0)} at the top to ${hh(h1)} at the bottom, focus drawn where it happened. ${hm(total)} of focus in all.`}
-        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setHov(null); }}
+        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType !== 'touch') point(null); }}
         onClick={(e) => { stop(e); if (fold || !svgRef.current) return; const [x] = localPoint(e, svgRef.current, W, H); const col = Math.floor((x - aL) / pitch); if (col >= 0 && col < n) onOpen(col === openCol ? null : col); }}>
         {grid}{band ? <><line x1={aL} x2={W} y1={band - 2} y2={band - 2} stroke="var(--an-line-2)" /><text x={aL - 7} y={band - 4} textAnchor="end" fontSize={10.5} fill="var(--an-ink-3)">{fold ? 'avg' : 'total'}</text></> : null}
         {todayBand}
         {openCol !== null && <rect x={f1(aL + openCol * pitch + 1)} y={1} width={f1(pitch - 2)} height={f1(ph + top - 1)} rx={5} fill="var(--an-ink)" fillOpacity={0.07} stroke="var(--an-ink)" strokeOpacity={0.55} />}
-        {marks}{labels}{hoverMarks}
+        {marks}{labels}
+        <rect ref={colMark} x={0} y={0} width={f1(Math.max(0, pitch - 2))} height={f1(ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.08} pointerEvents="none" visibility="hidden" />
+        <line ref={hourMark} x1={aL} x2={W} y1={0} y2={0} stroke="var(--an-ink)" strokeOpacity={0.35} pointerEvents="none" visibility="hidden" />
       </svg>
       {openCol !== null && lines[openCol] && <DayCard line={lines[openCol]!} habits={habits} today={todayMarked && openCol === lines.length - 1} onClose={() => onOpen(null)} onStep={(d) => onOpen(Math.max(0, Math.min(lines.length - 1, openCol + d)))} atStart={openCol === 0} atEnd={openCol === lines.length - 1} />}
     </div>
@@ -172,7 +187,10 @@ function DayCard({ line, habits, today, onClose, onStep, atStart, atEnd }: { lin
 
 export function LightBoard({ lines, best, compact, width: W, height: H, onRead }: { lines: readonly DayLine[]; best: { dow: number; hour: number } | null; compact: boolean; width: number; height: number; onRead?: Read | undefined }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hov, setHov] = useState<{ c: number; d: number } | null>(null);
+  // the light under the pointer gets a ring (one always-mounted rect, moved by attributes) and its
+  // words go to the title row; pointing never re-renders the board (readout.tsx)
+  const hov = useRef<string | null>(null);
+  const ring = useRef<SVGRectElement>(null);
   const B = useMemo(() => weekBoard(lines), [lines]);
   const { h0, h1 } = hourWindow(lines, 12);
   const cols = h1 - h0, aL = 34, aR = compact ? 0 : 58, aT = compact ? 0 : 30, aB = compact ? 0 : 18;
@@ -199,29 +217,36 @@ export function LightBoard({ lines, best, compact, width: W, height: H, onRead }
   }
   if (aT) { g.push(<text key="tl" x={0} y={12} fontSize={TICK} fill="var(--an-ink-3)">Tasks done</text>); }
   if (aR) g.push(<text key="al" x={W} y={12} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">A day</text>);
-  let reading: ReactNode = null, hl: ReactNode = null;
-  if (hov) {
-    const h = h0 + hov.c, cx = aL + (hov.c + 0.5) * cwid, cy = aT + (hov.d + 0.5) * rh, v = B.focus[hov.d]![h]!, tk = B.tasks[hov.d]![h]!;
+  const show = (p: { c: number; d: number } | null): void => {
+    const key = p ? `${p.c}:${p.d}` : null;
+    if (key === hov.current) return;
+    hov.current = key;
+    const r = ring.current;
+    if (r) setAttr(r, 'visibility', p ? 'visible' : 'hidden');
+    if (!p) { onRead?.(null); return; }
+    const h = h0 + p.c, cx = aL + (p.c + 0.5) * cwid, cy = aT + (p.d + 0.5) * rh, v = B.focus[p.d]![h]!, tk = B.tasks[p.d]![h]!;
     // The ring sits a stroke's width inside the cell, so the edge of the picture never cuts it.
-    hl = <rect x={f1(cx - cwid / 2 + 1)} y={f1(cy - rh / 2 + 1)} width={f1(Math.max(0, cwid - 2))} height={f1(Math.max(0, rh - 2))} rx={5} fill="none" stroke="var(--an-ink)" strokeOpacity={0.6} />;
-    reading = <><b>{WDL[hov.d]}s {hh(h)}</b><span>{v ? hm(v) : 'No focus'}, {tk} {tk === 1 ? 'task' : 'tasks'}</span></>;
-  }
-  useReadout(onRead, hov ? `${hov.c}:${hov.d}` : null, reading);
+    if (r) { setAttr(r, 'x', f1(cx - cwid / 2 + 1)); setAttr(r, 'y', f1(cy - rh / 2 + 1)); }
+    onRead?.({ head: `${WDL[p.d]}s ${hh(h)}`, parts: [{ text: `${v ? hm(v) : 'No focus'}, ${tk} ${tk === 1 ? 'task' : 'tasks'}` }] });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { show(null); }, [W, H, lines]);
+  useLayoutEffect(() => () => onRead?.(null), [onRead]);
   // A tap on a touch screen sends no move, only a press: both point at a light.
   const point = (e: React.PointerEvent<SVGSVGElement>): void => {
     if (!svgRef.current) return;
     const [x, y] = localPoint(e, svgRef.current, W, H);
     const c = Math.floor((x - aL) / cwid), d = Math.floor((y - aT) / rh);
-    const nx = c >= 0 && c < cols && d >= 0 && d < 7 ? { c, d } : null;
-    if (nx?.c !== hov?.c || nx?.d !== hov?.d) setHov(nx);
+    show(c >= 0 && c < cols && d >= 0 && d < 7 ? { c, d } : null);
   };
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
       <svg ref={svgRef} className="an-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-light-board"
         aria-label={`Each weekday as a row of lights, one an hour; a bigger, brighter light is more focus.${best ? ` Best day ${WDL[best.dow]}, best hour ${hh(best.hour)}, ringed.` : ''}`}
         onPointerMove={point} onPointerDown={point}
-        onPointerLeave={(e) => { if (e.pointerType !== 'touch') setHov(null); }}>
-        {g}{hl}
+        onPointerLeave={(e) => { if (e.pointerType !== 'touch') show(null); }}>
+        {g}
+        <rect ref={ring} x={0} y={0} width={f1(Math.max(0, cwid - 2))} height={f1(Math.max(0, rh - 2))} rx={5} fill="none" stroke="var(--an-ink)" strokeOpacity={0.6} pointerEvents="none" visibility="hidden" />
       </svg>
     </div>
   );

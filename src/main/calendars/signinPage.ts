@@ -2,7 +2,8 @@
 // page "Google sign-in page", direction C, picked 2026-11-23). It is served by KRNL0 itself on
 // 127.0.0.1, so it is fully self-contained: no fonts, images or scripts from anywhere.
 
-const LOGO = `<div class="logo" aria-hidden="true"><span></span></div><span class="word">KRNL<b>0</b></span>`;
+import { BRAND_CSS, BRAND_HTML } from '../brandHtml';
+
 const CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>`;
 const CROSS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
@@ -14,11 +15,6 @@ body{background:#131210;color:#f4efe2;font-family:"Segoe UI Variable Display","S
 .wrap{width:100%;max-width:1120px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center}
 .wrap.one{grid-template-columns:minmax(0,1fr);max-width:560px}
 .text{display:flex;flex-direction:column;gap:22px}
-.brand{display:flex;align-items:center;gap:12px}
-.logo{width:40px;height:40px;border-radius:11px;background:#0a0908;display:grid;place-items:center}
-.logo span{width:13px;height:13px;border-radius:3px;background:#c9f158;box-shadow:0 0 12px rgba(201,241,88,.5)}
-.word{font:500 15px ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.08em}
-.word b{font-weight:500;color:#8f8572}
 .badge{align-self:flex-start;height:30px;padding:0 12px;border-radius:99px;display:inline-flex;align-items:center;gap:8px;
   font:500 12px ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.08em}
 .badge.ok{background:rgba(201,241,88,.14);color:#c9f158}
@@ -51,13 +47,13 @@ const WEEK = `<div class="week" role="img" aria-label="An example week: KRNL0 pl
 
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
-    + `<meta name="color-scheme" content="dark"><title>${title}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+    + `<meta name="color-scheme" content="dark"><title>${title}</title><style>${CSS}${BRAND_CSS}</style></head><body>${body}</body></html>`;
 }
 
 /** After a finished sign-in. */
 export const SIGNED_IN_PAGE = page('KRNL0 · Signed in', `<main class="wrap">
 <div class="text">
-<div class="brand">${LOGO}</div>
+${BRAND_HTML}
 <span class="badge ok">${CHECK}SIGNED IN WITH GOOGLE</span>
 <h1>Your Google events now sit next to your plans.</h1>
 <p>Go back to KRNL0: they're already on your Calendar, outlined so you can tell them apart. Your KRNL0 plans show up in Google too. You can close this tab.</p>
@@ -68,7 +64,7 @@ ${WEEK}
 /** After a cancelled or failed sign-in. */
 export const SIGN_IN_FAILED_PAGE = page('KRNL0 · Sign-in did not finish', `<main class="wrap one">
 <div class="text">
-<div class="brand">${LOGO}</div>
+${BRAND_HTML}
 <span class="badge bad">${CROSS}NOT SIGNED IN</span>
 <h1>Sign-in didn't finish.</h1>
 <p>Nothing was changed. Go back to KRNL0 and choose Google again to try once more. You can close this tab.</p>

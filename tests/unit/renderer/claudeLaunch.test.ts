@@ -2,7 +2,8 @@
 /** Issue #206 — start Claude Code in the board terminal (Orb + `krnl term claude`). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useBoardStore } from '../../../src/renderer/store/boardStore';
-import { launchClaudeInTerminal, claudeCommandLine, revealTerminal } from '../../../src/renderer/store/claudeLaunch';
+import { launchClaudeInTerminal, claudeCommandLine, revealTerminal, showTerminal, typeInTerminal } from '../../../src/renderer/store/claudeLaunch';
+import { setStationEasy } from '../../../src/renderer/components/Station/stationVisibility';
 import { setLiveTerminal } from '../../../src/renderer/components/nodes/TerminalNode/liveTerminals';
 import type { LiveTerminal } from '../../../src/renderer/components/nodes/TerminalNode/liveTerminals';
 import { FOCUS_NODE_EVENT } from '../../../src/renderer/store/scheduleActions';
@@ -44,14 +45,64 @@ describe('revealTerminal', () => {
     expect((t.config as { stationHidden?: boolean }).stationHidden).toBe(false);
   });
 
-  it('centres the terminal in Canvas mode', () => {
-    setBoard([term()], 'canvas');
+  it('centres the terminal in Canvas mode once it is drawn', async () => {
+    vi.useFakeTimers();
+    setBoard([term({ stationHidden: false })], 'canvas');
     const seen: string[] = [];
     const on = (e: Event): void => { seen.push((e as CustomEvent<{ nodeId: string }>).detail.nodeId); };
     window.addEventListener(FOCUS_NODE_EVENT, on);
+    const drawn = document.createElement('div');
+    drawn.className = 'react-flow__node';
+    drawn.setAttribute('data-id', 'mother-term');
+    document.body.appendChild(drawn);
     revealTerminal();
+    await vi.advanceTimersByTimeAsync(100);
     window.removeEventListener(FOCUS_NODE_EVENT, on);
+    drawn.remove();
     expect(seen).toEqual(['mother-term']);
+  });
+
+  // Owner, 2026-12-13: the camera went to a terminal that wasn't on the canvas.
+  it('a hidden terminal on the Free canvas is shown first, and the camera waits until it is drawn', async () => {
+    vi.useFakeTimers();
+    setBoard([term({ stationHidden: true })], 'canvas');
+    const seen: string[] = [];
+    const on = (e: Event): void => { seen.push((e as CustomEvent<{ nodeId: string }>).detail.nodeId); };
+    window.addEventListener(FOCUS_NODE_EVENT, on);
+    expect(revealTerminal()).toBe('mother-term');
+    const t = useBoardStore.getState().board!.nodes.find((n) => n.kind === 'term')!;
+    expect((t.config as { stationHidden?: boolean }).stationHidden).toBe(false);
+    // Not drawn yet: the camera does not move to its stored spot.
+    await vi.advanceTimersByTimeAsync(200);
+    expect(seen).toEqual([]);
+    // Drawn: now it is centred.
+    const drawn = document.createElement('div');
+    drawn.className = 'react-flow__node';
+    drawn.setAttribute('data-id', 'mother-term');
+    document.body.appendChild(drawn);
+    await vi.advanceTimersByTimeAsync(100);
+    window.removeEventListener(FOCUS_NODE_EVENT, on);
+    drawn.remove();
+    expect(seen).toEqual(['mother-term']);
+  });
+
+  it('where the terminal cannot be shown (Easy), it says so and nothing moves or is typed', async () => {
+    setStationEasy(true);
+    try {
+      setBoard([term({ stationHidden: true })], 'canvas');
+      const seen: string[] = [];
+      const on = (): void => { seen.push("focus"); };
+      window.addEventListener(FOCUS_NODE_EVENT, on);
+      const r = showTerminal();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.message).toMatch(/Terminal can't be shown/);
+      const write = vi.fn(async () => undefined);
+      const typed = await typeInTerminal('claude', { write, stepMs: 5, timeoutMs: 20 });
+      window.removeEventListener(FOCUS_NODE_EVENT, on);
+      expect(typed.ok).toBe(false);
+      expect(write).not.toHaveBeenCalled();
+      expect(seen).toEqual([]);
+    } finally { setStationEasy(false); }
   });
 
   it('returns null without a terminal', () => {
@@ -62,7 +113,7 @@ describe('revealTerminal', () => {
 
 describe('launchClaudeInTerminal', () => {
   it('types the bypass command into the shell session and focuses it', async () => {
-    setBoard([term()], 'canvas');
+    setBoard([term({ stationHidden: false })], 'canvas');
     const lt = live('sess-1');
     setLiveTerminal('mother-term', lt);
     const write = vi.fn(async () => undefined);

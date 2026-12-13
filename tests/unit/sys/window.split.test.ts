@@ -35,6 +35,24 @@ describe('krnl window on the split tree', () => {
     expect(windowMove(ctx, 'todos', 'sideways', 'clock').ok).toBe(false);
   });
 
+  it('move under another window: the Free canvas puts it in that window\'s column', () => {
+    const ctx = fresh();
+    const res = windowMove(ctx, 'habits', 'bottom', 'todos');
+    expect(res.ok).toBe(true);
+    expect(res.message).toMatch(/Free canvas: .*Todos \/ Habits/i);
+    expect((windowList(ctx, true).data as { free: string }).free).toMatch(/Todos \/ Habits/i);
+    const board = JSON.parse(readFileSync(ctx.boardPath, 'utf8')) as { nodes: Array<{ id: string; kind: string; isMother?: boolean; config?: { canvasUnder?: string } }> };
+    const todo = board.nodes.find((n) => n.kind === 'todo' && n.isMother)!;
+    expect(board.nodes.find((n) => n.kind === 'habit' && n.isMother)?.config?.canvasUnder).toBe(todo.id);
+  });
+
+  it('under a window where My layout has no room: the Free canvas still takes it', () => {
+    const ctx = fresh();
+    const res = windowMove(ctx, 'todos', 'bottom', 'calendar');
+    expect(res.ok).toBe(true);
+    expect((windowList(ctx, true).data as { free: string }).free).toMatch(/Calendar \/ Todos/i);
+  });
+
   it('a preset: Calendar first, then Laptop again', () => {
     const ctx = fresh();
     expect(windowPreset(ctx, 'calendar first').ok).toBe(true);
@@ -47,10 +65,10 @@ describe('krnl window on the split tree', () => {
   it('swap, hide and show again where it was', () => {
     const ctx = fresh();
     windowSwap(ctx, 'todos', 'calendar');
-    expect(layoutOf(ctx)).toBe('column 45/55 [ row 35/33/31 [ timer, clock, calendar ], todos ]');
+    expect(layoutOf(ctx)).toBe('column 45/55 [ row 21/19/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
     windowSetShown(ctx, 'clock', false);
     expect(layoutOf(ctx)).not.toContain('clock');
     windowSetShown(ctx, 'clock', true);
-    expect(layoutOf(ctx)).toBe('column 45/55 [ row 35/33/31 [ timer, clock, calendar ], todos ]');
+    expect(layoutOf(ctx)).toBe('column 45/55 [ row 21/19/60 [ timer, clock, calendar ], todos ]'); // the Calendar keeps a quarter
   });
 });

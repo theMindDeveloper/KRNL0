@@ -44,6 +44,15 @@ export default defineConfig({
         '@voice': resolve(__dirname, 'src/voice'),
       }
     },
+    // Two pages: the app, and the startup splash's own small window (launch-experience F1).
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          splash: resolve(__dirname, 'src/renderer/splash.html'),
+        }
+      }
+    },
     server: {
       // Per-worktree isolated port set by scripts/dev.mjs. Falls back to the
       // Vite default (5173) when running outside the isolation wrapper.

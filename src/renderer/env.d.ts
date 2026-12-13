@@ -133,6 +133,9 @@ interface KrnlBridge {
   pocketSettingsSet?: (on: boolean) => Promise<{ ok: boolean; message: string }>
   // Decision 38 — launch experience. Use renderer/launch/*, not these directly.
   appLaunch?: () => Promise<unknown>
+  /** launch-experience F1–F3: a loading step for the splash window; ready shows the main window. */
+  splashStep?: (step: { step?: string; progress?: number }) => void
+  splashReady?: () => void
   appPrefsSet?: (patch: unknown) => Promise<unknown>
   appBackupsOpen?: () => Promise<{ ok: boolean; message: string }>
   appOpenExternal?: (url: string) => Promise<{ ok: boolean; message: string }>
@@ -178,6 +181,10 @@ declare module '*?url' {
 declare const __APP_VERSION__: string | undefined;
 
 // Images imported as URLs (Vite asset handling).
+declare module '*.svg' {
+  const src: string;
+  export default src;
+}
 declare module '*.webp' {
   const src: string;
   export default src;

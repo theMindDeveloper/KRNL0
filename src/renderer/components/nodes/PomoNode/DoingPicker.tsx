@@ -339,7 +339,7 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
                   setNewKind(null);
                   if (made) { setKindPick(made); setKindOpen(false); }
                 }}
-                style={{ gridColumn: '1 / -1', height: 28, boxSizing: 'border-box', padding: '0 8px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'var(--paper-2)', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
+                style={{ gridColumn: '1 / -1', height: 28, boxSizing: 'border-box', padding: '0 8px', borderRadius: ctlRadius(7), border: '1px solid transparent', background: SURFACE.fill, color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
               />
             )}
           </div>

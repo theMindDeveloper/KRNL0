@@ -300,15 +300,6 @@
   to   { opacity: 1; transform: translateY(0)    scale(1);    }
 }
 
-/* AIOrb — drop-gravity spring settle after drag-end. Applied via key bump
-   on the orb root div so it replays on every drag release. */
-@keyframes orb-drop-settle {
-  0%   { transform: translateY(-6px); }
-  30%  { transform: translateY(10px); }
-  60%  { transform: translateY(-3px); }
-  100% { transform: translateY(0);    }
-}
-
 /* HabitSwapModal — time picker mount-in animation. Small fade + slide up so
    the picker doesn't pop into place when the modal opens or re-renders. */
 @keyframes krnl-time-picker-in {
@@ -407,7 +398,9 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
    them (except `none`, for lists that hide their bar on purpose). */
 *::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+/* In a window the track stops before the window's corner arc (--k-scroll-inset, below), so the thumb never crosses it. */
 *::-webkit-scrollbar-track { background: transparent; margin: 12px; }
+.mother-frame *::-webkit-scrollbar-track { margin: var(--k-scroll-inset, 12px); }
 *::-webkit-scrollbar-thumb { background-color: transparent; border: 3px solid transparent; background-clip: padding-box; border-radius: 999px; min-height: 36px; min-width: 36px; }
 *:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, currentColor 24%, transparent); }
 *::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, currentColor 40%, transparent); }
@@ -420,6 +413,52 @@ strong, b, h1, h2, h3, h4, h5, h6 { font-weight: 700; }
 /* The Terminal's text colour is its own: the same slim thumb, in its ink. */
 .term-body *:hover::-webkit-scrollbar-thumb, [data-term] *:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--term-fg, currentColor) 26%, transparent); }
 .term-body *::-webkit-scrollbar-thumb:hover, [data-term] *::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--term-fg, currentColor) 45%, transparent); }
+
+/* ── Floating surfaces (Decision 81, ui/surface.ts) ──────────────────────────
+   Every popover, menu, submenu, dropdown list, date/time picker, dialog and
+   toast reads these. A theme sets them in its manifest (Tonal, Digital);
+   every other theme gets them from its own ramp here, so a popup is always
+   one tonal step above the window it opens from, never the board's ground. */
+:root {
+  --k-pop-bg: color-mix(in srgb, var(--node-bg) 62%, #ffffff);
+  --k-pop-line: color-mix(in srgb, var(--ink) 7%, transparent);
+  --k-pop-shadow: 0 18px 44px color-mix(in srgb, var(--ink) 16%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 6%, transparent);
+  --k-pop-radius: 22px;
+  --k-pop-radius-sm: 16px;
+  --k-pop-fill: color-mix(in srgb, var(--ink) 5%, var(--k-pop-bg));
+  --k-pop-ctl: color-mix(in srgb, var(--ink) 10%, var(--k-pop-bg));
+  --k-pop-sel: color-mix(in srgb, var(--ink) 8%, var(--k-pop-bg));
+  /* The inset of a menu's rows, and their corner: concentric with the surface's. */
+  --k-pop-pad: 6px;
+  --k-pop-row-radius: max(0px, calc(var(--k-pop-radius-sm) - var(--k-pop-pad)));
+  /* What dims the board behind a dialog. */
+  --k-pop-scrim: rgba(0, 0, 0, 0.42);
+  /* A scrollbar in a window: its track ends this far from each end (the window's arc). */
+  --k-scroll-inset: max(12px, calc(var(--k-mother-radius, 12px) * 0.8));
+}
+[data-theme="dark"] {
+  --k-pop-bg: color-mix(in srgb, var(--node-bg) 92%, var(--ink));
+  --k-pop-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.2);
+  --k-pop-scrim: rgba(0, 0, 0, 0.55);
+}
+
+/* ── Sliders (every input[type=range], Decision 81) ──────────────────────────
+   A thin rounded track in the surface's control tone, filled to the value in
+   the accent (set --st-fill to the percentage; --range-fill for another
+   colour), and a thumb that follows the theme's control corner. */
+input[type="range"] {
+  -webkit-appearance: none; appearance: none; margin: 0; height: 6px; cursor: pointer;
+  border-radius: var(--k-ctl-radius, 999px);
+  background: linear-gradient(to right, var(--range-fill, var(--acid)) 0 var(--st-fill, 0%), var(--k-pop-ctl) var(--st-fill, 0%) 100%);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; cursor: pointer;
+  border-radius: min(var(--k-ctl-radius, 999px), 50%);
+  background: var(--k-pop-bg); box-shadow: 0 0 0 2px var(--range-fill, var(--acid)), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: min(var(--k-ctl-radius, 999px), 50%); background: var(--k-pop-bg); box-shadow: 0 0 0 2px var(--range-fill, var(--acid)); }
+input[type="range"]:disabled { cursor: default; }
+input[type="range"]:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 4px; }
 
 /* ── ClockNode day-selector controls (ADR 0004 §3.3) ───────────────────
    Shared button + chip styling so the row reads as a coherent control
@@ -941,12 +980,35 @@ select option { background: var(--paper); color: var(--ink); }
    (a div, a p, a hint/desc part) wrap as before; data-wrap opts out.
    Zero specificity: any explicit white-space still wins. Guarded in dev by
    src/renderer/dev/overflowGuard.ts. docs/04-visual-system/design-tokens.md.
-   Decision 65 — the hint/desc parts are NAMED, never matched with
-   [class*=…]: a "class contains" test inside :has() made Chromium re-check
-   the whole canvas on every class change anywhere (starting a drag,
-   selecting a card: ~23 ms each, the lag when a pan starts). A new hint or
-   desc part inside a control goes in this list (and WRAP_PARTS in
-   overflowGuard.ts; a test keeps the two equal). */
-:where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], .task-tag):where(:not(:has(div, p, .hint, .desc, .col-desc, .st-row__hint, .st-choice__hint, .dock-key-hint, .enter-hint, .todo-empty-hint, .week-empty-hint, .sync-offline-hint, .calendar-linked-hint)):not([data-wrap])) {
+   Decision 83 — no :has() anywhere in the app's CSS: with these rules on
+   the page Chromium restyled the whole board (~50 ms) whenever an element
+   they name was added or removed anywhere (a chart page, a card sheet, a
+   habit view, the clock's hand), the lag on every click and pan start.
+   So the control is nowrap and its title/description parts wrap again
+   inside it. A new hint or desc part inside a control goes in this list
+   (and WRAP_PARTS in overflowGuard.ts; a test keeps the two equal). */
+:where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], .task-tag):where(:not([data-wrap])) {
   white-space: nowrap;
 }
+:where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], .task-tag):where(:not([data-wrap])) :where(div, p, .hint, .desc, .col-desc, .st-row__hint, .st-choice__hint, .dock-key-hint, .enter-hint, .todo-empty-hint, .week-empty-hint, .sync-offline-hint, .calendar-linked-hint) {
+  white-space: normal;
+}
+
+/* The wordmark (official identity): Geist 760, -0.06em, white. On a light
+   surface it takes the ink colour, as white would vanish. The font is the
+   app's own copy, so it is right offline too. */
+@font-face {
+  font-family: 'Geist Brand';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/geist-latin.woff2') format('woff2');
+}
+.krnl-wordmark {
+  font-family: 'Geist Brand', 'Geist', system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: #fff;
+}
+html[data-theme='light'] .krnl-wordmark { color: var(--ink); }

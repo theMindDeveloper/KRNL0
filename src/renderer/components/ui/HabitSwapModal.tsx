@@ -11,6 +11,7 @@ import { IconCalendarDay, IconRepeat, IconCheck } from './repeatIcons';
 import { RepeatEditor, describeRepeat, isRepeatValid, toSchedule, type RepeatValue } from './RepeatEditor';
 import { CloseButton } from './CloseButton';
 import { Z } from './layers';
+import { SCRIM, SURFACE, ctlRadius, dialogSurface } from './surface';
 
 const DOW_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
@@ -66,7 +67,7 @@ export function HabitSwapModal(props: HabitSwapModalProps): JSX.Element | null {
     <div
       onClick={(e) => { e.stopPropagation(); onCancel(); }}
       onPointerDown={stop} onPointerUp={stop} onMouseDown={stop} onMouseUp={stop} onContextMenu={stop}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(6,6,4,0.55)', zIndex: Z.dialog, display: 'grid', placeItems: 'center' }}
+      style={{ position: 'fixed', inset: 0, background: SCRIM, zIndex: Z.dialog, display: 'grid', placeItems: 'center' }}
     >
       <div
         data-testid="habit-swap-modal"
@@ -76,9 +77,8 @@ export function HabitSwapModal(props: HabitSwapModalProps): JSX.Element | null {
         onClick={stop} onPointerDown={stop} onPointerUp={stop} onMouseDown={stop} onMouseUp={stop} onContextMenu={stop}
         style={{
           width: 440, maxWidth: 'calc(100vw - 32px)', boxSizing: 'border-box',
-          background: 'var(--paper)', color: 'var(--ink)', fontFamily: 'var(--font-sans)',
-          border: '1px solid var(--paper-3)', borderRadius: 16,
-          boxShadow: '0 30px 80px rgba(0,0,0,0.5)', overflow: 'hidden',
+          ...dialogSurface(), fontFamily: 'var(--font-sans)',
+          overflow: 'hidden',
           animation: 'krnl-habit-pop 160ms ease-out',
         }}
       >
@@ -86,7 +86,7 @@ export function HabitSwapModal(props: HabitSwapModalProps): JSX.Element | null {
 
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 16px 14px 18px' }}>
-          <div style={{ width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center', fontSize: 19, background: 'var(--paper-2)', border: '1px solid var(--paper-3)', flexShrink: 0 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 'min(var(--k-ctl-radius, 11px), 19px)', display: 'grid', placeItems: 'center', fontSize: 19, background: SURFACE.fill, flexShrink: 0 }}>
             <HabitIcon icon={habitIcon} size={19} fallback="↻" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -110,13 +110,13 @@ export function HabitSwapModal(props: HabitSwapModalProps): JSX.Element | null {
           </button>
         </div>
 
-        <div style={{ padding: '14px 18px 18px', borderTop: '1px solid var(--paper-3)' }}>
+        <div style={{ padding: '4px 18px 18px' }}>
           <input data-testid="habit-swap-time-input" type="hidden" value={value.timeOfDay} readOnly />
           <RepeatEditor value={value} onChange={setValue} testIdPrefix="habit-swap" />
         </div>
 
         {/* Footer */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 12px 18px', background: 'var(--paper-2)', borderTop: '1px solid var(--paper-3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 12px 18px', background: SURFACE.fill }}>
           <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: valid ? 'var(--ink-2)' : 'var(--rust, #ff8e64)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {valid ? describeRepeat(value) : 'Pick at least one day'}
           </span>
@@ -140,19 +140,19 @@ export function HabitSwapModal(props: HabitSwapModalProps): JSX.Element | null {
 
 const pick = (on: boolean): React.CSSProperties => ({
   display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3,
-  padding: '12px 14px', borderRadius: 12, cursor: 'pointer', textAlign: 'left', font: 'inherit',
-  border: `1.5px solid ${on ? 'var(--acid)' : 'var(--paper-3)'}`,
-  background: on ? 'color-mix(in srgb, var(--acid) 12%, var(--paper))' : 'var(--paper-2)',
+  padding: '12px 14px', borderRadius: 'max(0px, calc(var(--k-pop-radius, 16px) - 10px))', cursor: 'pointer', textAlign: 'left', font: 'inherit',
+  border: `1.5px solid ${on ? 'var(--acid)' : 'transparent'}`,
+  background: on ? `color-mix(in srgb, var(--acid) 12%, ${SURFACE.bg})` : SURFACE.fill,
   color: 'var(--ink)', transition: 'border-color 120ms, background 120ms',
 });
 const pickTitle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 14, fontWeight: 650, whiteSpace: 'nowrap' };
 const pickSub: React.CSSProperties = { fontSize: 11.5, color: 'var(--ink-3)', paddingLeft: 21 };
 const primaryBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6,
-  height: 34, padding: '0 16px', borderRadius: 9, border: 'none', background: 'var(--btn-primary-bg)',
+  height: 34, padding: '0 16px', borderRadius: ctlRadius(9), border: 'none', background: 'var(--btn-primary-bg)',
   color: 'var(--btn-primary-fg)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 650,
 };
 const ghostBtn: React.CSSProperties = {
-  height: 34, padding: '0 12px', borderRadius: 9, border: 'none', background: 'transparent',
+  height: 34, padding: '0 12px', borderRadius: ctlRadius(9), border: 'none', background: SURFACE.fill,
   color: 'var(--ink-3)', fontFamily: 'var(--font-sans)', fontSize: 13, cursor: 'pointer',
 };

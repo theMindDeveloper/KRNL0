@@ -58,19 +58,55 @@ export function calendarCarryStart(id: string, x: number, y: number): void {
 }
 /** Moves the carried card; true while it is over a Calendar's slots (then it is in the box, unseen). */
 let carriedEl: { id: string; el: Element } | null = null;
+/** Whether the carried card was over a Calendar at the last move. */
+let overNow = false;
 export function calendarCarryMove(id: string, item: DragItem, x: number, y: number): boolean {
   const over = externalDragMove(item, x, y);
   // The card's element, found once per drag (canvas-smoothness F11: a page search on every move).
   let el = carriedEl?.id === id && carriedEl.el.isConnected ? carriedEl.el : null;
   if (!el) { el = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`); if (el) carriedEl = { id, el }; }
-  // Only when it changes (no style work on every move).
-  if (el && el.hasAttribute('data-over-calendar') !== over) {
-    if (over) el.setAttribute('data-over-calendar', '1'); else el.removeAttribute('data-over-calendar');
-  }
+  // Only when it changes (no style work on every move). Going in it folds at
+  // once; coming out is calendarCarryOut's, called by the canvas once the card
+  // is placed at the pointer (shown first, it grew for a frame where it went in).
+  overNow = over;
+  if (over) outWait?.();
+  if (el && over && !el.hasAttribute('data-over-calendar')) el.setAttribute('data-over-calendar', '1');
   return over;
 }
+/**
+ * Off the Calendar again: the card unfolds out of the package once React Flow
+ * has drawn it at the pointer. React Flow takes the new position in an effect
+ * of its own, a frame after the canvas set it, so the card waits (still
+ * folded) for its position to change on the page, then unfolds in that same
+ * moment, before it is painted. If it does not move (let out where it went
+ * in), it unfolds after a moment anyway.
+ */
+let outWait: (() => void) | null = null;
+export function calendarCarryOut(id: string): void {
+  outWait?.();
+  const el = (carriedEl?.id === id && carriedEl.el.isConnected ? carriedEl.el : document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)) as HTMLElement | null;
+  if (!el || !el.hasAttribute('data-over-calendar')) return;
+  const from = el.style.transform;
+  let mo: MutationObserver | null = null;
+  let timer = 0;
+  const done = () => {
+    mo?.disconnect();
+    window.clearTimeout(timer);
+    if (outWait === done) outWait = null;
+    // Still off the Calendar (it may have gone back in meanwhile).
+    if (carriedEl?.id !== id || !overNow) el.removeAttribute('data-over-calendar');
+  };
+  outWait = done;
+  if (typeof MutationObserver !== 'undefined') {
+    mo = new MutationObserver(() => { if (el.style.transform !== from) done(); });
+    mo.observe(el, { attributes: true, attributeFilter: ['style'] });
+  }
+  timer = window.setTimeout(done, 60);
+}
 export function calendarCarryEnd(id: string): void {
+  outWait?.();
   carriedEl = null;
+  overNow = false;
   const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
   node?.removeAttribute('data-over-calendar');
   window.setTimeout(() => node?.removeAttribute('data-calendar-carry'), 220);

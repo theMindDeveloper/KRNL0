@@ -87,6 +87,10 @@ describe('Welcome back (F13, F14, F14c)', () => {
     expect(screen.getByTestId('welcome-check-a')).toBeTruthy();
     expect(screen.queryByTestId('welcome-check-b')).toBeNull();
     expect(screen.getByTestId('welcome-tally').textContent).toBe('0 done · 1 open');
+    // Drawn in the day moments' family: the framed card, the days away as a sky, one dim mark for the open plan.
+    expect(dialog.querySelector('.dm-card--framed.dmw .dm-away')).not.toBeNull();
+    expect(dialog.querySelector('.dm-scene .dm-headline')?.textContent).toBe('Welcome back.');
+    expect(dialog.querySelectorAll('.dm-away .dm-star.is-dim')).toHaveLength(1);
     fireEvent.click(screen.getByTestId('welcome-done'));
     expect(useLaunchStore.getState().welcome).toBeNull();
     expect((useBoardStore.getState().board!.nodes.find((n) => n.id === 'a')!.state as { scheduledFor?: string }).scheduledFor).toBe('2020-01-02T09:00');
@@ -167,6 +171,9 @@ describe('Welcome back never moves by accident; Did it and Won’t do', () => {
     expect(node('a')['completedAt']).toBe(new Date('2026-11-15T16:00').toISOString());
     await vi.waitFor(() => expect(screen.getByTestId('welcome-row-a').textContent).toContain('done · counts Sun 15'), { timeout: 5000 });
     expect(screen.getByTestId('welcome-tally').textContent).toBe('1 done · 0 open');
+    // The tick lights its mark in the picture, and the bulk move goes once nothing is open.
+    expect(document.querySelectorAll('.dm-away .dm-star.is-lit')).toHaveLength(1);
+    expect(screen.queryByTestId('welcome-move-all')).toBeNull();
     fireEvent.click(screen.getByTestId('welcome-check-a'));
     await vi.waitFor(() => expect(node('a')['done']).toBe(false), { timeout: 5000 });
     expect(node('a')['completedAt']).toBeUndefined();

@@ -4,13 +4,16 @@
 // still open gets Move / Won't do. Nothing moves by itself, and the main button
 // moves nothing. A broken streak is said plainly, with the best run, no guilt.
 //
-// Built from the app's own parts: the days away as calendar-like columns, the
-// task card's tag chips, the habit week grid, icon buttons.
+// Drawn in the day moments' family (DayMoments/cards.tsx Shell, framed): the
+// days away as a sky, one moon per night, today the sun; under each night the
+// plans that waited, lit as you tick them. The list sits calmly on the app's
+// paper below and scrolls; the action bar stays.
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from '../ui/layers';
-import { CloseButton } from '../ui/CloseButton';
+import { Shell } from '../DayMoments/cards';
+import { AWAY_ART, AwaySky, type AwayDay } from '../DayMoments/arts';
 import { closeWelcomeBack, refreshWelcomeBack, todayYMD, useLaunchStore } from '../../launch/launchStore';
 import { landingTimes, type Catchup, type SlippedTask } from '../../launch/catchup';
 import { useBoardStore } from '../../store/boardStore';
@@ -136,36 +139,11 @@ function Icon({ name, size = 14 }: { name: keyof typeof PATHS; size?: number }) 
   );
 }
 
-/** The days away, one column each, like the calendar's week: slipped tasks as dots. */
-function DaysAway({ catchup, fromDay }: { catchup: Catchup; fromDay: string }) {
-  const days: string[] = [];
-  for (let d = fromDay; d <= catchup.today && days.length < 8; d = addDays(d, 1)) days.push(d);
-  return (
-    <div className="wb-days" role="list" aria-label="The days you were away">
-      {days.map((d) => {
-        const slipped = catchup.tasks.filter((t) => t.wasDay === d);
-        const isToday = d === catchup.today;
-        const { dow, num } = dayParts(d);
-        return (
-          <div key={d} role="listitem" className={`wb-day${isToday ? ' is-today' : ''}`} title={isToday ? 'Today' : `${slipped.length} slipped`}>
-            <span className="wb-day__dow">{isToday ? 'Today' : dow}</span>
-            <span className="wb-day__num">{num}</span>
-            <span className="wb-day__marks" aria-hidden>
-              {slipped.slice(0, 4).map((t) => <i key={t.id} style={{ background: toneVarForTask(t.id) }} />)}
-              {isToday && catchup.tasks.length > 0 && <i className="wb-day__in"><Icon name="bring" size={10} /></i>}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
-/** F14c — the loose ends as a checklist: tick first, then place what is left. */
-function Checklist({ rows, today }: { rows: readonly Row[]; today: string }) {
+/** The checklist's live state, shared by the rows, the picture and the footer. */
+function useChecklist(rows: readonly Row[], today: string) {
   const board = useBoardStore((st) => st.board);
   const [moved, setMoved] = useState<ReadonlyMap<string, string>>(new Map());
-  const [menu, setMenu] = useState<{ x: number; y: number; row: Row } | null>(null);
 
   const stateOf = (r: Row): RowState => {
     const node = board?.nodes.find((x) => x.id === r.id && x.kind === 'todo.task');
@@ -204,34 +182,37 @@ function Checklist({ rows, today }: { rows: readonly Row[]; today: string }) {
     }
     setMoved(next);
   };
+  return { board, moved, states, live, open, doneCount, placeRows };
+}
+type Checklist = ReturnType<typeof useChecklist>;
+
+/** F14c — the loose ends as a checklist: tick first, then place what is left. */
+function ChecklistRows({ cl }: { cl: Checklist }) {
+  const [menu, setMenu] = useState<{ x: number; y: number; row: Row } | null>(null);
   const openMenu = (e: MouseEvent, row: Row) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ x: r.left, y: r.bottom + 4, row });
   };
   const menuItems = (row: Row): ContextMenuItem[] => [
-    { label: 'Today', icon: <MenuIcon name="day" />, hint: 'around today’s plans', onSelect: () => placeRows([row], 'today') },
-    { label: 'Tomorrow', icon: <MenuIcon name="when" />, hint: 'same time', onSelect: () => placeRows([row], 'tomorrow') },
-    { label: 'Off the calendar', icon: <MenuIcon name="unschedule" />, hint: 'stays in the list', divider: true, onSelect: () => placeRows([row], 'off') },
+    { label: 'Today', icon: <MenuIcon name="day" />, hint: 'around today’s plans', onSelect: () => cl.placeRows([row], 'today') },
+    { label: 'Tomorrow', icon: <MenuIcon name="when" />, hint: 'same time', onSelect: () => cl.placeRows([row], 'tomorrow') },
+    { label: 'Off the calendar', icon: <MenuIcon name="unschedule" />, hint: 'stays in the list', divider: true, onSelect: () => cl.placeRows([row], 'off') },
   ];
 
   return (
-    <section className="wb-section" data-testid="welcome-checklist">
-      <div className="wb-section__head">
-        <h3>While you were away</h3>
-        <span className="ln-meta" data-testid="welcome-tally"><span style={{ color: 'var(--acid-ink, var(--acid))' }}>{doneCount} done</span> · {open.length} open</span>
-      </div>
-      {live.map((r) => {
-        const st = states.get(r.id)!;
+    <>
+    <ul className="dmw-list" data-testid="welcome-checklist" aria-label="Plans that waited">
+      {cl.live.map((r) => {
+        const st = cl.states.get(r.id)!;
         const tone = toneVarForTask(r.id);
-        const node = board?.nodes.find((x) => x.id === r.id);
+        const node = cl.board?.nodes.find((x) => x.id === r.id);
         const doneAt = (node?.state as { completedAt?: string } | undefined)?.completedAt;
         const status = st === 'done' ? `done · counts ${doneAt ? dayLabel(Date.parse(doneAt)) : 'today'}`
           : st === 'dropped' ? "won't do"
-          : st === 'moved' ? `moved · ${moved.get(r.id)}`
+          : st === 'moved' ? `moved · ${cl.moved.get(r.id)}`
           : null;
         return (
-          <div key={r.id} className={`wb-task wb-row--${st}`} data-testid={`welcome-row-${r.id}`} style={r.headId ? { paddingLeft: 26 } : undefined}>
-            {r.headId && <span style={{ color: 'var(--ink-4)', marginLeft: -20, display: 'inline-flex' }}><Icon name="follows" size={12} /></span>}
+          <li key={r.id} className={`dmw-row is-${st}${r.headId ? ' is-follower' : ''}`} data-testid={`welcome-row-${r.id}`}>
             <button
               type="button"
               className={`task-check${st === 'done' ? ' task-check--done' : ''}`}
@@ -245,36 +226,31 @@ function Checklist({ rows, today }: { rows: readonly Row[]; today: string }) {
             >
               {st === 'done' && <span className="task-check__mark"><Icon name="check" size={11} /></span>}
             </button>
-            <div className="wb-task__main">
-              <div className="wb-task__title" title={r.text} style={st === 'open' ? undefined : { color: 'var(--ink-3)', textDecoration: st === 'moved' ? 'none' : 'line-through' }}>{r.text}</div>
-              <div className="wb-task__meta">
-                {r.tag && <span className="wb-tag" style={{ background: `color-mix(in srgb, ${tone} 16%, transparent)`, color: `color-mix(in srgb, ${tone} 75%, var(--ink))` }}><i style={{ background: tone }} />{r.tag.toLowerCase()}</span>}
-                {status
-                  ? <span style={{ color: st === 'done' ? 'var(--acid-ink, var(--acid))' : 'var(--ink-3)', whiteSpace: 'nowrap' }}>{status}</span>
-                  : <span className="wb-was">missed · {r.when}</span>}
-              </div>
+            <div className="dmw-row__main">
+              <span className="dmw-row__title" title={r.text}>
+                {r.headId && <span className="dmw-row__follows" aria-label="follows the task above"><Icon name="follows" size={12} /></span>}
+                {r.text}
+              </span>
+              <span className="dmw-row__meta">
+                {r.tag && <span className="dmw-tag" style={{ color: `color-mix(in srgb, ${tone} 70%, var(--ink))` }}><i style={{ background: tone }} />{r.tag.toLowerCase()}</span>}
+                <span className={status ? `dmw-status is-${st}` : 'dmw-when'}>{status ?? r.when}</span>
+              </span>
             </div>
-            <div className="wb-task__actions">
+            <div className="dmw-row__actions">
               {st === 'open' && (
                 <>
-                  <button type="button" className="ln-btn ln-btn--xs wb-ic" data-testid={`welcome-move-${r.id}`} aria-haspopup="menu" onClick={(e) => openMenu(e, r)}>Move<Icon name="tomorrow" size={12} /></button>
-                  {todoRowOf(r.id) && <button type="button" className="ln-btn ln-btn--xs ln-btn--line" data-testid={`welcome-wontdo-${r.id}`} onClick={() => { wontDoTask(r.id); }} title="Skip it on purpose: kept in your list as won't do, not counted as missed">Won't do</button>}
+                  <button type="button" className="ln-btn ln-btn--xs ln-btn--line dmw-ic" data-testid={`welcome-move-${r.id}`} aria-haspopup="menu" onClick={(e) => openMenu(e, r)}>Move<Icon name="tomorrow" size={12} /></button>
+                  {todoRowOf(r.id) && <button type="button" className="ln-btn ln-btn--xs dmw-quiet" data-testid={`welcome-wontdo-${r.id}`} onClick={() => { wontDoTask(r.id); }} title="Skip it on purpose: kept in your list as won't do, not counted as missed">Won't do</button>}
                 </>
               )}
-              <button type="button" className="ln-btn ln-btn--xs wb-icon" onClick={() => { closeWelcomeBack(); focusNode(r.id); }} title="Show it on the canvas" aria-label="Show on the canvas"><Icon name="locate" size={14} /></button>
+              <button type="button" className="ln-btn ln-btn--xs dmw-icon" onClick={() => { closeWelcomeBack(); focusNode(r.id); }} title="Show it on the canvas" aria-label="Show on the canvas"><Icon name="locate" size={14} /></button>
             </div>
-          </div>
+          </li>
         );
       })}
-      {open.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 10 }}>
-          <button type="button" className="ln-btn ln-btn--xs ln-btn--line wb-ic" data-testid="welcome-move-all" onClick={() => placeRows(open, 'today')}>
-            <Icon name="bring" size={13} />Move the {open.length} open to today
-          </button>
-        </div>
-      )}
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.row)} onDismiss={() => setMenu(null)} />}
-    </section>
+    </ul>
+    {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.row)} onDismiss={() => setMenu(null)} />}
+    </>
   );
 }
 
@@ -283,96 +259,133 @@ export function WelcomeBack() {
 
   useEffect(() => {
     if (!welcome) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeWelcomeBack(); };
+    // Escape over an open Move menu closes only the menu (it is still in the page when this runs).
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="menu"]')) closeWelcomeBack(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [welcome]);
 
   if (!welcome) return null;
-  return <WelcomeDialog key={welcome.catchup.today} welcome={welcome} />;
+  return createPortal(
+    <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={closeWelcomeBack} data-testid="welcome-back">
+      <WelcomeCard key={welcome.catchup.today} welcome={welcome} onClose={closeWelcomeBack} />
+    </div>,
+    document.body,
+  );
 }
 
-function WelcomeDialog({ welcome }: { welcome: NonNullable<ReturnType<typeof useLaunchStore.getState>['welcome']> }) {
+type Welcome = NonNullable<ReturnType<typeof useLaunchStore.getState>['welcome']>;
+
+/** The most nights the picture draws (a longer absence keeps its last nights). */
+const MAX_NIGHTS = 60;
+
+/** The card itself, without the scrim (the dev gallery shows it side by side with the day cards). */
+export function WelcomeCard({ welcome, onClose }: { welcome: Welcome; onClose: () => void }) {
   const { catchup, awayMs } = welcome;
   // Fixed when the dialog opens: a ticked or moved row stays, marked.
   const [rows] = useState(() => rowsOf(catchup.tasks));
   const today = catchup.today;
+  const cl = useChecklist(rows, today);
   const days = awayMs !== null ? Math.max(1, Math.floor(awayMs / DAY)) : null;
   const fromDay = awayMs !== null ? todayYMD(new Date(Date.now() - awayMs)) : addDays(today, -3);
-  const n = catchup.tasks.length;
-  const range = `${dayParts(fromDay).dow} ${dayParts(fromDay).num} – ${dayParts(today).dow} ${dayParts(today).num}`;
+  const from = dayParts(fromDay);
+  const to = dayParts(today);
 
-  return createPortal(
-    <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={closeWelcomeBack} data-testid="welcome-back">
-      <div className="ln-dialog wb" role="dialog" aria-modal="true" aria-labelledby="ln-wb-title" onClick={(e) => e.stopPropagation()}>
-        <header className="wb-head">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 id="ln-wb-title" className="ln-display" style={{ fontSize: 40 }}>Welcome back.</h2>
-            <p className="wb-sub">
-              {days !== null ? <>You were away <b>{days} day{days === 1 ? '' : 's'}</b> · {range}. </> : null}
-              {n === 0 ? 'No tasks slipped — your board is as you left it.' : 'Tick what you did: it counts on the day it was planned. Nothing moves unless you choose.'}
-            </p>
-          </div>
-          <CloseButton onClick={closeWelcomeBack} label="Close" />
-        </header>
+  // The picture: one entry per day from the day you left to today, each with its plans.
+  const sky: AwayDay[] = [];
+  for (let d = fromDay < addDays(today, -MAX_NIGHTS) ? addDays(today, -MAX_NIGHTS) : fromDay; d <= today; d = addDays(d, 1)) sky.push({ date: d, marks: [] });
+  if (sky.length === 1) sky.unshift({ date: addDays(today, -1), marks: [] });
+  for (const r of cl.live) {
+    const st = cl.states.get(r.id);
+    const at = sky.findIndex((d) => d.date >= r.move.wasDay);
+    const slot = sky[Math.max(0, Math.min(sky.length - 2, at < 0 ? sky.length - 2 : at))];
+    slot?.marks.push(st === 'done' ? 'done' : st === 'open' ? 'open' : 'off');
+  }
 
-        <div className="wb-body">
-          <DaysAway catchup={catchup} fromDay={fromDay} />
+  const due = catchup.due ?? [];
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  // The month only when the absence crosses one, so "Fri 13 to Sun 13" never reads as the same day.
+  const month = (ymd: string) => (fromDay.slice(0, 7) === today.slice(0, 7) ? '' : ` ${new Date(`${ymd}T00:00:00`).toLocaleDateString('en-GB', { month: 'short' })}`);
+  const date = days !== null
+    ? `Away ${days} day${days === 1 ? '' : 's'}, ${from.dow} ${from.num}${month(fromDay)} to ${to.dow} ${to.num}${month(today)}`
+    : `Since ${from.dow} ${from.num}${month(fromDay)}`;
 
-          {rows.length > 0 && <Checklist rows={rows} today={today} />}
+  return (
+    <Shell
+      label="Welcome back"
+      testId="welcome-card"
+      className="dmw"
+      art={AWAY_ART}
+      layout="framed"
+      scene={<AwaySky days={sky} />}
+      date={date}
+      headline="Welcome back."
+      wordsAt="top"
+      action={rows.length > 0 ? 'Close' : 'Plan today'}
+      ctaTestId="welcome-done"
+      footer={(
+        <>
+          {rows.length > 0 && <span className="dmw-tally" data-testid="welcome-tally"><b>{cl.doneCount} done</b> · {cl.open.length} open</span>}
+          <span className="dmw-spacer" />
+          {/* The main button never moves anything (F14b/F14c); this one says what it moves. */}
+          {cl.open.length > 0 && (
+            <button type="button" className="ln-btn ln-btn--sm ln-btn--line dmw-ic" data-testid="welcome-move-all" onClick={() => cl.placeRows(cl.open, 'today')}>
+              <Icon name="bring" size={13} />Move the {cl.open.length} open to today
+            </button>
+          )}
+        </>
+      )}
+      onClose={onClose}
+    >
+      {rows.length > 0
+        ? <>
+            <p className="dmw-lead">Tick what you did. It counts on the day you planned it.</p>
+            <ChecklistRows cl={cl} />
+          </>
+        : due.length === 0 && <p className="dmw-lead">Nothing slipped. Your board is as you left it.</p>}
 
-          {(catchup.due ?? []).length > 0 && (
-            <section className="wb-section" data-testid="welcome-due">
-              <div className="wb-section__head"><h3>Due</h3></div>
-              {(catchup.due ?? []).map((d) => {
-                const was = dayParts(d.dueOn);
-                return (
-                  <div key={d.id} className="wb-task">
-                    <div className="wb-task__main">
-                      <div className="wb-task__title" title={d.text}>{d.text}</div>
-                      <div className="wb-task__meta">
-                        <span className="wb-was" style={d.overdue ? { color: 'var(--rust)' } : undefined}>{d.overdue ? `overdue · was due ${was.dow} ${was.num}` : 'due today'}</span>
-                      </div>
-                    </div>
+      {due.length > 0 && (
+        <section className="dmw-group" data-testid="welcome-due">
+          <h3>Due</h3>
+          <ul className="dmw-list">
+            {due.map((d) => {
+              const was = dayParts(d.dueOn);
+              return (
+                <li key={d.id} className="dmw-row">
+                  <div className="dmw-row__main">
+                    <span className="dmw-row__title" title={d.text}>{d.text}</span>
+                    <span className="dmw-row__meta"><span className={d.overdue ? 'dmw-when is-late' : 'dmw-when'}>{d.overdue ? `was due ${was.dow} ${was.num}` : 'due today'}</span></span>
                   </div>
-                );
-              })}
-            </section>
-          )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-          {catchup.habits.length > 0 && (
-            <section className="wb-section">
-              <div className="wb-section__head"><h3>Habits</h3></div>
-              <div className="wb-habits">
-                {catchup.habits.map((h) => {
-                  const colour = `var(--pick-${h.color})`;
-                  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-                  return (
-                    <div key={h.id} className="wb-habit">
-                      <div className="wb-habit__name" title={h.name}>{h.name}</div>
-                      <div className="wb-habit__grid" aria-hidden>
-                        {week.map((d) => <i key={d} className={d === today ? 'is-today' : undefined} style={h.log.includes(d) ? { background: colour, boxShadow: 'none' } : undefined} />)}
-                      </div>
-                      <div className="wb-habit__say">
-                        {h.broken
-                          ? <>Start again {h.unit === 'week' ? 'this week' : 'today'} <span>· best {h.best}{h.unit === 'week' ? 'w' : ''}</span></>
-                          : <span className="wb-going"><Icon name="flame" size={12} />{h.current} {h.unit === 'week' ? (h.current === 1 ? 'week' : 'weeks') : h.current === 1 ? 'day' : 'days'}, still going</span>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-        </div>
-
-        <footer className="wb-foot">
-          <span style={{ flex: 1 }} />
-          {/* The main button never moves anything (F14b/F14c). */}
-          <button type="button" className="ln-btn ln-btn--sm ln-btn--primary wb-ic" data-testid="welcome-done" onClick={closeWelcomeBack}><Icon name="check" size={14} />{rows.length > 0 ? 'Close' : 'Plan today'}</button>
-        </footer>
-      </div>
-    </div>,
-    document.body,
+      {catchup.habits.length > 0 && (
+        <section className="dmw-group" data-testid="welcome-habits">
+          <h3>Habits</h3>
+          <ul className="dmw-habits">
+            {catchup.habits.map((h) => {
+              const colour = `var(--pick-${h.color})`;
+              return (
+                <li key={h.id} className="dmw-habit">
+                  <span className="dmw-habit__name" title={h.name}>{h.name}</span>
+                  <span className="dmw-habit__week" aria-hidden>
+                    {week.map((d) => <i key={d} className={d === today ? 'is-today' : undefined} style={h.log.includes(d) ? { background: colour, boxShadow: 'none' } : undefined} />)}
+                  </span>
+                  <span className={h.broken ? 'dmw-habit__say' : 'dmw-habit__say is-going'}>
+                    {h.broken
+                      ? <>Start again {h.unit === 'week' ? 'this week' : 'today'}<span> · best {h.best}{h.unit === 'week' ? 'w' : ''}</span></>
+                      : <><Icon name="flame" size={12} />{h.current} {h.unit === 'week' ? (h.current === 1 ? 'week' : 'weeks') : h.current === 1 ? 'day' : 'days'}, still going</>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </Shell>
   );
 }

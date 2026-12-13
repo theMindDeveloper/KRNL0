@@ -8,6 +8,7 @@
 // with the rest behind More; the main button says "Save", never a second "Done".
 
 import { pickerOpen } from './Popover';
+import { useFollowAnchor } from './followAnchor';
 import { useEasyMode } from '../../store/uiMode';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -52,6 +53,8 @@ interface Props {
   /** Adding a plan: sits just above the add row, no backdrop, and the text
    *  field keeps the focus (typing goes on while the card is open). */
   anchorAbove?: { left: number; top: number };
+  /** The add row itself: on the Free canvas the card rides on it while it pans and zooms. */
+  anchorEl?: () => Element | null;
   /** The main button's words ("Save ↵" when editing, "Add ↵" when adding). */
   primaryLabel?: string;
   /** Decision 60 — double-click the name to rename it (Enter keeps, Escape cancels). */
@@ -88,7 +91,7 @@ export function dayWord(day: string, today: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-export function WhenPopover({ x, y, today, value, tab: tab0 = 'when', onApply, onClose, title, actions, onChange, anchorAbove, primaryLabel, onRename }: Props) {
+export function WhenPopover({ x, y, today, value, tab: tab0 = 'when', onApply, onClose, title, actions, onChange, anchorAbove, anchorEl, primaryLabel, onRename }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(title?.text ?? '');
   const [shownName, setShownName] = useState(title?.text ?? '');
@@ -231,6 +234,12 @@ export function WhenPopover({ x, y, today, value, tab: tab0 = 'when', onApply, o
   const W = CARD_W;
   const left = Math.max(8, Math.min(anchorAbove ? anchorAbove.left : x, window.innerWidth - W - 8));
   const top = anchorAbove ? Math.max(8, anchorAbove.top - cardH - 8) : Math.max(8, Math.min(y, window.innerHeight - cardH - 8));
+  // On the Free canvas it stays on what it was opened on (its add row, or the
+  // spot it was opened at) while the canvas pans and zooms (ui/followAnchor.ts).
+  useFollowAnchor(cardRef, true, anchorAbove
+    // Its bottom 8 px above the add row, 8 px in from its left (its height is measured once drawn).
+    ? { target: anchorEl, at: { x: left, y: anchorAbove.top }, hang: { at: { x: 0, y: 0 }, origin: { x: -8, y: cardH + 8 } } }
+    : { at: { x, y }, onGone: onClose });
   const monthLabel = new Date(`${days[14]}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return createPortal(

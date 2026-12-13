@@ -5,6 +5,8 @@
 //   06 couldn't check      only after "Check now"  · Retry
 // A ready update waits until no Pomo session is running before it shows, so
 // it never interrupts focus. "Later" still installs it on quit (Windows).
+// Drawn in the day moments' family (DayMoments/cards.tsx SkyNotice): dawn for
+// a new version, the sun up once it is ready, night when the check failed.
 
 import {
   checkForUpdates,
@@ -15,7 +17,7 @@ import {
 } from '../../store/updateStore';
 import { useBoardStore } from '../../store/boardStore';
 import { setAppPrefs, useLaunchStore } from '../../launch/launchStore';
-import { CloseButton } from './CloseButton';
+import { SkyNotice } from '../DayMoments/cards';
 import { Z } from './layers';
 
 function usePomoRunning(): boolean {
@@ -37,19 +39,19 @@ export function UpdateNoticeBar() {
 
   if (manualError !== null) {
     return (
-      <div role="status" data-testid="update-notice-error" className="ln-toast" style={{ zIndex: Z.notice }}>
-        <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 999, background: 'var(--rust)', flexShrink: 0 }} />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span className="ln-toast__title">Couldn&apos;t reach GitHub</span>
-          <span className="ln-meta">trying again in 4 h · {manualError}</span>
-          <div className="ln-row" style={{ marginTop: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="ln-btn ln-btn--xs ln-btn--line" disabled={checking} onClick={() => { void checkForUpdates(); }}>
-              {checking ? 'Checking…' : 'Retry'}
-            </button>
-          </div>
-        </div>
-        <CloseButton onClick={clearManualUpdateError} label="Close" />
-      </div>
+      <SkyNotice
+        sky="night"
+        testId="update-notice-error"
+        title="Couldn't reach GitHub"
+        sub={`Trying again in 4 h. ${manualError}`}
+        style={{ zIndex: Z.notice }}
+        onClose={clearManualUpdateError}
+        actions={(
+          <button type="button" className="ln-btn ln-btn--sm ln-btn--line" disabled={checking} onClick={() => { void checkForUpdates(); }}>
+            {checking ? 'Checking…' : 'Retry'}
+          </button>
+        )}
+      />
     );
   }
 
@@ -59,36 +61,37 @@ export function UpdateNoticeBar() {
   if (!ready && skipped !== null && skipped === state.latestVersion) return null;
 
   return (
-    <div role="status" data-testid="update-notice" className="ln-toast" style={{ zIndex: Z.notice }}>
-      <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 999, background: 'var(--acid)', flexShrink: 0 }} />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span className="ln-toast__title">{ready ? `KRNL0 ${state.latestVersion ?? ''} is ready` : `KRNL0 ${state.latestVersion ?? ''} is out`}</span>
-        <span className="ln-meta">
-          {ready
-            ? 'Installs when you quit, or restart now. Takes about 10 seconds.'
-            : 'Download it and open it over this one. Your board stays put.'}
-        </span>
-        <div className="ln-row" style={{ marginTop: 8, gap: 4, justifyContent: 'flex-end' }}>
+    <SkyNotice
+      sky={ready ? 'risen' : 'dawn'}
+      testId="update-notice"
+      title={ready ? `KRNL0 ${state.latestVersion ?? ''} is ready` : `KRNL0 ${state.latestVersion ?? ''} is out`}
+      sub={ready
+        ? 'Installs when you quit, or restart now. Takes about 10 seconds.'
+        : 'Download it and open it over this one. Your board stays put.'}
+      style={{ zIndex: Z.notice }}
+      onClose={dismissUpdateNotice}
+      actions={(
+        <>
           {ready ? (
-            <button type="button" data-testid="update-notice-later" className="ln-btn ln-btn--xs" onClick={dismissUpdateNotice} title="Hide — it installs when you quit KRNL0">
+            <button type="button" data-testid="update-notice-later" className="ln-btn ln-btn--sm ln-btn--line" onClick={dismissUpdateNotice} title="Hide — it installs when you quit KRNL0">
               Later
             </button>
           ) : (
             <button
               type="button"
               data-testid="update-notice-later"
-              className="ln-btn ln-btn--xs"
+              className="ln-btn ln-btn--sm ln-btn--line"
               title="Don't tell me about this version again"
               onClick={() => { dismissUpdateNotice(); void setAppPrefs({ skippedVersion: state.latestVersion ?? null }); }}
             >
               Skip version
             </button>
           )}
-          <button type="button" data-testid="update-notice-action" className="ln-btn ln-btn--xs ln-btn--primary" title={action.title} onClick={() => { void action.run(); }}>
+          <button type="button" data-testid="update-notice-action" className="ln-btn ln-btn--sm ln-btn--primary" title={action.title} onClick={() => { void action.run(); }}>
             {ready ? 'Restart now' : action.label}
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    />
   );
 }

@@ -216,6 +216,9 @@ contextBridge.exposeInMainWorld('krnl', {
 
   // Decision 38 — launch experience: version, backup, time away, app prefs.
   appLaunch: (): Promise<unknown> => ipcRenderer.invoke('app:launch'),
+  // launch-experience F1–F3 — the splash window shows these steps; ready shows this window.
+  splashStep: (step: { step?: string; progress?: number }) => ipcRenderer.send('splash:step', step),
+  splashReady: () => ipcRenderer.send('splash:ready'),
   appPrefsSet: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('app:prefs:set', patch),
   appBackupsOpen: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('app:backups:open'),
   appOpenExternal: (url: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('app:open-external', url),

@@ -19,7 +19,7 @@ Nothing here needs a paid GitHub feature or a personal token.
 
 | # | What | Command | Who |
 |---|---|---|---|
-| 1 | Release notes + What's new designed and approved; feature PRs merged | — | owner approves |
+| 1 | Release notes + What's new designed and approved; feature PRs merged. Feature release: its splash art too (see "Splash art" below) | — | owner approves |
 | 2 | Release PR: version, CHANGELOG date, history; typecheck + tests | `npm run release -- prepare patch` or `minor` | agent |
 | 3 | Merge the release PR | `gh pr merge <n> --merge` | agent, after green |
 | 4 | Tag; CI builds the draft (installer, `latest.yml`, `krnl0-web-X.Y.Z.tar.gz` + `.sha256`) | `npm run release -- tag` | agent, with the owner's OK to release |
@@ -104,6 +104,26 @@ macOS/Linux show *"is out — Download"*. Apps that are closed pick it up on the
 **Pulling a bad release:** mark it as a draft again (or delete it) on GitHub. Apps stop
 being offered it at once. Apps that already downloaded it will still install it, so ship
 the fix as the next patch quickly. Never "fix" it under the same version.
+
+---
+
+## Splash art — every feature release
+
+The startup splash (launch-experience.md F1) shows one piece of art per release, like a
+Photoshop splash. A feature release adds its own; a patch keeps the art of its release.
+
+1. Render it in Blender from the website's 3D objects — never drawn by hand. Pick the objects
+   from the release's headline features (0.21, visuals and statistics: the chart bars, the colour
+   fan, the notebook and the pencil), vibrant on a dark ground. `scripts/splash-art.py` is the 0.21 composition: copy it, change the objects, their places
+   and the ground colour. It needs the website's studio scripts (`studio.py`, `objects.py`,
+   in the krnl0-preview folder); see the header of the script.
+2. Save it as `src/renderer/assets/splash/<major.minor>.webp`, 880 × 880, under ~60 KB.
+3. Add one line to `src/renderer/splash/art.ts`: `since`, the image, a few-word `title`, and
+   the render's `ground` colour.
+4. Check it in the real splash (`npm run dev`), and show it to the owner with the release notes.
+
+`tests/unit/splash.test.ts` fails if a line in `art.ts` has no image, or the table is empty. A release
+that forgets its art still opens (it shows the newest art before it), so this step is on the checklist.
 
 ---
 

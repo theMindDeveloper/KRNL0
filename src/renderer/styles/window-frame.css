@@ -28,7 +28,23 @@
   color: var(--ink-3);
   min-width: 0;
 }
-.kw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); flex-shrink: 0; display: inline-block; }
+/* The window's mark (components/ui/WindowIcon.tsx): a solid icon in the window's colour. */
+.kw-icon { width: 17px; height: 17px; flex: none; display: block; margin: 0 0 0 -2px; fill: currentColor; color: var(--ink-4); }
+.kw-icon[data-icon='clock'] { color: var(--k-dot-1, var(--cyan)); }
+.kw-icon[data-icon='pomo'] { color: var(--k-dot-2, var(--rust)); }
+.kw-icon[data-icon='todo'] { color: var(--k-dot-3, var(--cyan)); }
+.kw-icon[data-icon='calendar'] { color: var(--k-dot-4, var(--cyan)); }
+.kw-icon[data-icon='habit'] { color: var(--k-dot-5, var(--rust)); }
+.kw-icon[data-icon='analytics'] { color: var(--acid-ink, var(--acid)); }
+.kw-icon[data-icon='health'] { color: var(--hw-heart, var(--rust)); }
+/* State outranks the window's own colour, in every theme. */
+.kw-icon[data-icon][data-state='running'] { color: var(--acid-ink, var(--acid)); }
+.kw-icon[data-icon][data-state='paused'],
+.kw-icon[data-icon][data-state='break'] { color: var(--k-dot-5, #d9a021); } /* amber: apart from the idle Timer's red and coral */
+.kw-icon[data-icon][data-state='away'],
+.kw-icon[data-icon][data-state='ended'] { color: var(--ink-4); }
+.kw-icon[data-icon][data-state='ready'] { color: var(--accent-on-dark, var(--acid)); }
+.kw-icon[data-icon][data-state='busy'] { color: var(--k-dot-5, #f1cd73); }
 /* In a narrow window the name gives way first; the views and buttons stay whole. */
 .kw-title { color: var(--ink-2); font-weight: 500; white-space: nowrap; overflow: visible; min-width: 36px; flex-shrink: 0; } /* never shortened (owner, 2026-12-11: "Cale…"); the header gives the name up instead */
 .kw-ctx { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -198,9 +214,11 @@
 .kc-group > * + * { border-top: 1px solid var(--k-pop-ctl, var(--paper-3)); }
 
 /* Timer, not running: when a plan is due now its card is the one choice shown;
-   "pick something else" hides the card and the picker row comes back. */
-.pomo-body[data-idle="true"] .pomo-what:has(> [data-testid="pomo-planned-now"]) > [data-testid="pomo-now"],
-.pomo-body[data-idle="true"] .pomo-what:has(> [data-testid="pomo-planned-now"]) > [data-testid="pomo-tag"] { display: none !important; }
+   "pick something else" hides the card and the picker row comes back.
+   The card comes first in the page (drawn last, order 1), so a sibling rule
+   finds the picker after it. Decision 83: no :has() anywhere in the app's CSS. */
+.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-now"],
+.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-tag"] { display: none !important; }
 
 /* One height for header and time-row controls. A wider rule (tokens.css, the
    24 px click floor) made some segments 24 px inside a 22 px switch, so the
@@ -222,7 +240,6 @@
    segments 24, icon buttons 28, footer buttons 34; 16 px at the left edge,
    12 px at the right, 8 px between parts. */
 .kw-head { height: 40px; padding: 0 12px 0 16px; font-family: var(--font-read); font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
-.kw-dot { width: 7px; height: 7px; }
 .kw-title { font-family: var(--font-read); font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
 .kw-ctx { font-family: var(--font-read); font-size: 12.5px; letter-spacing: 0; text-transform: none; }
 
@@ -248,8 +265,8 @@
 .kw-range .kw-btn:hover { background: var(--paper-3); }
 .kw-range__label, .kw-range > span.kw-range__label { height: 24px; color: var(--ink); font-weight: 600; }
 /* A word button in the time row (Today): a small filled chip. */
-.kw-range .kw-btn:not(:has(svg)) { display: inline-block; height: 24px; line-height: 24px; min-width: 0; padding: 0 9px; border-radius: 6px; color: var(--ink-2); text-transform: lowercase; }
-.kw-range .kw-btn:not(:has(svg))::first-letter { text-transform: uppercase; }
+.kw-range .kw-btn--word { display: inline-block; height: 24px; line-height: 24px; min-width: 0; padding: 0 9px; border-radius: 6px; color: var(--ink-2); text-transform: lowercase; }
+.kw-range .kw-btn--word::first-letter { text-transform: uppercase; }
 .kw-btn.clock-day-today, .kw-btn.clock-day-today[data-state="other"] { font-size: 12.5px; letter-spacing: 0; padding: 0 9px; background: var(--paper-2); color: var(--ink-2); }
 .kw-btn.clock-day-today[data-state="other"]:hover { background: var(--paper-3); color: var(--ink); }
 
@@ -300,11 +317,11 @@
    the narrow rule below hides the one fact that used to push it there. */
 .kw-head > .kw-views { margin-left: auto; }
 @container (max-width: 400px) {
-  .kw-head:has(.kw-views) .kw-ctx { display: none; }
+  .kw-head--views .kw-ctx { display: none; }
   .kw-title { flex-shrink: 0; overflow: visible; }
   .kw-views > button, html[data-dock] .kw-head .kw-views > button { padding: 0 6px; font-size: 12px; }
   .kw-range__label, .kw-range > span.kw-range__label { font-size: 12.5px; }
-  .kw-range .kw-btn:not(:has(svg)) { padding: 0 6px; }
+  .kw-range .kw-btn--word { padding: 0 6px; }
 }
 /* The buttons at the right never leave the window: below 300 px, where even
    the tightest views and the whole name cannot both fit, the name gives way
@@ -313,7 +330,7 @@
 @container (max-width: 340px) {
   /* The views already sit at the right (margin-left: auto): the spacer and an
      empty fact would only cost a gap each. */
-  .kw-head:has(> .kw-views) > .kw-sp, .kw-head > .kw-ctx:empty { display: none; }
+  .kw-head--views > .kw-sp, .kw-head > .kw-ctx:empty { display: none; }
 }
 @container (max-width: 299px) {
   .kw-head .kw-title { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; min-width: 28px; }
@@ -328,7 +345,7 @@
    words, which stay in each button's tooltip and label. */
 .kw-views__icon { display: none; }
 @container (max-width: 299px) {
-  .kw-head > .kw-views > button:has(> .kw-views__icon) > .kw-views__word { display: none; }
+  .kw-head > .kw-views > button > .kw-views__icon + .kw-views__word { display: none; }
   .kw-head > .kw-views > button > .kw-views__icon { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
 }
 /* Narrower still: the name gives way (window-frame.md); the window's dot stays. */
@@ -343,8 +360,8 @@
 /* Only a header's own switch with four or more views needs the letters
    (Day Week Month Year); three always fit, and ranges like 7d / 30d never shorten. */
 @container (max-width: 295px) {
-  .kw-head > .kw-views:not([aria-label="Range"]):has(> button:nth-child(4)) > button { font-size: 0; padding: 0 8px; }
-  .kw-head > .kw-views:not([aria-label="Range"]):has(> button:nth-child(4)) > button::first-letter { font-size: 12px; }
+  .kw-head > .kw-views:not([aria-label="Range"]) > button:nth-last-child(n+4),
+  .kw-head > .kw-views:not([aria-label="Range"]) > button:nth-last-child(n+4)::first-letter,
 }
 
 /* Decision 58 — the Clock's big-clock icon: quiet until you reach for it. */
@@ -353,17 +370,25 @@
 .clock-list { }
 
 /* Decision 60 — the Calendar's resize grip on the Free canvas: quiet until reached for.
-   Windows with a 30 px corner (the default, Pro, Tonal's eased corner) get an arc 7 px
-   inside the corner's own curve (same centre: 30 px in from both edges), and a hit area
-   over the corner you can see. Two short lines in the square corner would fall outside
-   that curve (owner, 2026-12-12: on Tonal its mask cut them into a stray arc). The docks
-   with square corners keep the two lines. */
+   It is the window's own corner drawn again just inside it, from the theme's
+   radius: a wide curve on Tonal's 30 px, a small one on 5 to 8 px, a square
+   bracket on square themes (owner, 2026-12-13: a fixed arc fitted one theme only). */
 .mother-resize--xy { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; cursor: nwse-resize; z-index: 7; }
-.mother-resize__grip { position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; color: var(--ink-4); pointer-events: none; overflow: visible; }
-.mother-resize__lines { display: none; }
-html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize--xy { width: 20px; height: 20px; }
-html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize__lines { display: inline; }
-html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], [data-dock="submarine"], [data-dock="synthesizer"], [data-dock="telemetry"], [data-dock="blueprint"]) .mother-resize__arc { display: none; }
+.mother-resize__grip {
+  --grip-r: var(--k-mother-radius, 8px);
+  --grip-in: min(7px, calc(var(--grip-r) / 2 + 2px));
+  --grip-curve: max(0px, calc(var(--grip-r) - var(--grip-in)));
+  position: absolute; right: var(--grip-in); bottom: var(--grip-in);
+  width: max(12px, var(--grip-curve)); height: max(12px, var(--grip-curve));
+  box-sizing: border-box; border: solid currentColor; border-width: 0 2.4px 2.4px 0;
+  border-bottom-right-radius: var(--grip-curve); color: var(--ink-4); pointer-events: none;
+}
+/* Round ends on the stroke (a border ends square): a dot on each of its two tips. */
+.mother-resize__grip::before, .mother-resize__grip::after { content: ''; position: absolute; width: 2.4px; height: 2.4px; border-radius: 50%; background: currentColor; }
+.mother-resize__grip::before { right: -2.4px; top: -1.2px; }
+.mother-resize__grip::after { bottom: -2.4px; left: -1.2px; }
+html[data-dock="cinema"] .mother-resize__grip { --grip-r: 0px; border-radius: 0 !important; }
+html[data-dock="cinema"] .mother-resize__grip::before, html[data-dock="cinema"] .mother-resize__grip::after { content: none; }
 .mother-resize--xy .mother-resize__grip { --m-fade: 0.7; opacity: var(--m-fade); transition: --m-fade 120ms ease, color 120ms ease; }
 .mother-resize--xy:hover .mother-resize__grip { --m-fade: 1; color: var(--ink-2); }
 
@@ -415,14 +440,14 @@ html:is([data-dock="cinema"], [data-dock="krnl-dock"], [data-dock="macintosh"], 
 }
 .cal-hit {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--k-ctl-radius, 8px);
+  min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--k-pop-row-radius, 8px);
   background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit;
 }
 .cal-hit.is-hi { background: var(--k-pop-sel, var(--paper-3)); }
 .cal-hit__kind { font-family: var(--font-read); font-size: 11.5px; color: var(--ink-3); min-width: 38px; }
 .cal-hit__name { font-family: var(--font-read); font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cal-hit__when { font-family: var(--font-read); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
-.cal-hit--add { grid-template-columns: auto minmax(0, 1fr); color: var(--acid-ink, var(--acid)); margin-top: 2px; box-shadow: 0 -1px 0 var(--k-pop-line, var(--paper-3)); border-radius: 0 0 var(--k-ctl-radius, 8px) var(--k-ctl-radius, 8px); }
+.cal-hit--add { grid-template-columns: auto minmax(0, 1fr); color: var(--acid-ink, var(--acid)); margin-top: 2px; border-radius: var(--k-pop-row-radius, 8px); }
 .cal-hit--add .cal-hit__name { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .cal-hits { animation: none; } }
 /* Month and Year put their arrows and name in the header line. */
@@ -535,12 +560,12 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
   padding: 0 !important; border-radius: 50% !important; justify-content: center; gap: 0;
 }
 .pomo-foot--tight .pomo-btn__text { display: none; }
-.pomo-foot--tight .pomo-controls > button:not(:has(svg)) { display: none; }
+.pomo-foot--tight .pomo-controls > .pomo-btn--word { display: none; }
 
 /* A very narrow Calendar header (iPad landscape, ~290 px, owner 2026-12-11 size
-   sweep): the dot steps aside and the view key drops its caret, so every key fits. */
+   sweep): the icon steps aside and the view key drops its caret, so every key fits. */
 @container (max-width: 330px) {
-  .kw-head > .kw-dot:has(~ .cal-field) { display: none; }
+  .cal-head--field > .kw-icon { display: none; }
   .kw-head > .cal-viewbtn { padding: 0 10px; }
   .kw-head > .cal-viewbtn svg { display: none; }
 }
@@ -601,7 +626,7 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 .kw-stat__ic { grid-area: 1 / 2 / 3 / 3; align-self: start; width: var(--ic); aspect-ratio: 1; display: grid; place-items: center; }
 .kw-stat__ic svg { display: block; width: 100%; height: 100%; stroke: currentColor; stroke-width: 1.9; }
 .kw-stat__l { grid-area: 1 / 1; min-width: 0; display: flex; align-items: center; min-height: var(--ic); font-size: 12.5px; font-weight: 600; line-height: 16px; text-wrap: balance; }
-.kw-stat__v { grid-area: 3 / 1 / 4 / 3; min-width: 0; align-self: end; font-family: 'Roboto Flex Variable', 'Roboto Flex', var(--font-sans); font-size: min(34px, 25cqi); font-weight: 760; font-stretch: 30%; font-variation-settings: 'wdth' 30, 'opsz' 36; letter-spacing: -.005em; line-height: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kw-stat__v { grid-area: 3 / 1 / 4 / 3; min-width: 0; align-self: end; font-family: 'Roboto Flex Variable', 'Roboto Flex', var(--font-sans); font-size: min(34px, 25cqi); font-weight: 760; font-stretch: 30%; font-variation-settings: 'wdth' 30, 'opsz' 36; letter-spacing: -.005em; line-height: .92; padding-bottom: .14em; margin-bottom: -.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .kw-stat__v small { font-size: .46em; font-weight: 650; font-stretch: 100%; font-variation-settings: 'wdth' 100; letter-spacing: 0; margin: 0 .14em 0 .06em; opacity: .78; }
 .kw-stat__v small:last-child { margin-right: 0; }
 .kw-stat__v .kw-stat__sep { margin: 0 .06em; font-weight: 600; }
@@ -609,7 +634,7 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
 .kw-stat__c svg { flex: none; }
 /* the icon's column is fixed, so a long value can never push it off the card; a note sits at the
    bottom right and the number keeps clear of it */
-.kw-stat:has(> .kw-stat__c) > .kw-stat__v { padding-right: 44cqi; }
+.kw-stat > .kw-stat__c ~ .kw-stat__v { padding-right: 44cqi; }
 .kw-stat__c { max-width: 42cqi; }
 /* a narrow card: the icon stays in the top right corner (owner, 2026-12-12); the label centres on it
    and may take two lines; the number keeps the whole bottom row */
@@ -622,8 +647,11 @@ html[data-dock] .pomo-foot--tight .pomo-controls > button {
    room for two label lines, so a section whose labels wrap is as tall as one whose labels don't */
 .kw-stat__l { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 @container kwstat (width < 110px) { .kw-stat > .kw-stat__l { min-height: 32px; font-size: 12px; line-height: 15px; } }
-}
-button.kw-stat { cursor: pointer; scale: var(--m-press); filter: brightness(var(--m-lit)); transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
+/* A filter or scale at rest put every stat card under an effect on the zoomed canvas, so the
+   window's content was split into its own GPU layers and drew blurred, then sharp, while
+   zooming (owner, 2026-12-13): both apply only while the card is pointed at or pressed. */
+button.kw-stat { cursor: pointer; transition: --m-press .16s cubic-bezier(.23, 1, .32, 1), --m-lit .16s; }
+button.kw-stat:is(:hover, :active) { scale: var(--m-press); filter: brightness(var(--m-lit)); }
 button.kw-stat:hover { --m-lit: 1.05; }
 button.kw-stat:active { --m-press: .98; }
 .kw-stat:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
@@ -719,10 +747,10 @@ button.kw-stat:active { --m-press: .98; }
 .an-root .an-key, .hw-root .hw-line .hw-seg, .hw-root .hw-line .hw-seg button { border-radius: 999px; }
 /* a switch in a panel's head sits as far from the panel's side as from its top (7px), nested in the
    panel's round corner; a title keeps its 14px (owner, 2026-12-12: "it's in the wrong place") */
-.hw-root .hw-pan > .hw-ph:has(> :first-child:is(.hw-psw, .hw-sw)) { padding-left: 7px; }
-.hw-root .hw-pan > .hw-ph:has(> :last-child:is(.hw-psw, .hw-sw)) { padding-right: 7px; }
-.an-panel > .an-head:has(> .an-seg:last-child) { margin-right: -7px; }
-.an-panel > .an-head:has(> .an-seg:first-child) { margin-left: -7px; }
+.hw-root .hw-pan > .hw-ph > :first-child:is(.hw-psw, .hw-sw) { margin-left: -7px; }
+.hw-root .hw-pan > .hw-ph > :is(.hw-psw, .hw-sw) + .hw-read:last-child { margin-right: -7px; }
+.an-panel > .an-head > .an-seg:last-child { margin-right: -7px; }
+.an-panel > .an-head > .an-seg:first-child { margin-left: -7px; }
 /* in the settings the header's gear is a green check, the one way out (owner, 2026-12-12: "keep the top
    corner one, make it green to pop") */
 html .kw-head .kw-btn.kw-gear[data-on] { background: var(--acid); color: var(--ink-on-bright); border-color: transparent; }

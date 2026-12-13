@@ -34,7 +34,7 @@ import { clashLabels } from './clashLabels';
 import { lineUp } from './lineUp';
 import { AppSelect } from '../../ui/AppSelect';
 import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../../ui/SpanEditor';
-import { SPACE, popupColumn } from '../../ui/spacing';
+import { popupColumn } from '../../ui/spacing';
 import { useAppMarkers } from '../../../store/appSessions';
 import { trackedSecondsByTask, selectPomoNode, pomoOnlyBoard } from '../../../store/trackedTime';
 import { selectPomoReality, pomoIsLive } from '../../../store/pomoReality';
@@ -80,9 +80,11 @@ import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
 import { useLocalDay } from '../../../hooks/useLocalDay';
-import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { AddFab, usePhoneAdd, useShellAddMark } from '../../ui/PhoneAdd';
 import { useCalPhoneTop } from './phoneTop';
-import { floatingSurface, popRadiusSm } from '../../ui/surface';
+import { floatingSurface, menuSurface, popRadiusSm } from '../../ui/surface';
+import { useFollowAnchor } from '../../ui/followAnchor';
+import { useKeepInView } from '../../ui/keepInView';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -656,10 +658,22 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // nothing changes on release. Drawn again only when the time changes (a
   // 15-minute step), not on every pointer move.
   const [pull, setPull] = useState<{ id: string; kind: DragKind; day: string; startMin: number; endMin: number } | null>(null);
+  // Decision 63 (performance, owner 2026-12-13: "extremely stuttery") — the
+  // drag asks for these on every frame; a state setter called with the value
+  // it already has still re-drew this whole view (about once per pointer
+  // move, 20–70 ms a frame on a zoomed canvas). So they are set only when
+  // the value really changes (the last one kept in a ref).
+  const pullNow = useRef<{ id: string; day: string; startMin: number; endMin: number } | null>(null);
   const pullBlock = (item: DragItem, target: Target | null, origin: DragOrigin | null, mode?: DragMode) => {
-    if (!target || !origin || !mode || mode === 'move') { setPull((p) => (p === null ? p : null)); return; }
+    if (!target || !origin || !mode || mode === 'move') {
+      if (pullNow.current) { pullNow.current = null; setPull(null); }
+      return;
+    }
+    const p = pullNow.current;
+    if (p && p.id === item.id && p.day === origin.day && p.startMin === target.startMin && p.endMin === target.endMin) return;
     const next = { id: item.id, kind: item.kind, day: origin.day, startMin: target.startMin, endMin: target.endMin };
-    setPull((p) => (p && p.id === next.id && p.day === next.day && p.startMin === next.startMin && p.endMin === next.endMin ? p : next));
+    pullNow.current = next;
+    setPull(next);
   };
   // Decision 63 (performance) — where the slots are, measured once per drag
   // (the engine calls measure / release): moving the pointer reads no layout.
@@ -701,6 +715,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     hover: (slot) => surfaceImpl.current?.hover?.(slot),
     measure: () => { geom.current = readGeom(); },
     release: () => { geom.current = null; },
+    liftBox: (origin) => surfaceImpl.current?.liftBox?.(origin) ?? null,
   }), []);
   useEffect(() => registerCalendarSurface(surface), [surface]);
 
@@ -745,6 +760,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
 
   // #6 — info popup for a clicked tracked-reality (pomo) segment.
   const [realityPopup, setRealityPopup] = useState<{ seg: RealitySeg; x: number; y: number } | null>(null);
+  // The card stays on its block while the canvas pans and zooms (ui/followAnchor.ts).
+  const realityRef = useRef<HTMLDivElement>(null);
+  useKeepInView(realityRef, realityPopup && { x: realityPopup.x + 4, y: realityPopup.y + 6 });
+  useFollowAnchor(realityRef, !!realityPopup, { at: realityPopup && { x: realityPopup.x, y: realityPopup.y }, onGone: () => setRealityPopup(null) });
   // Escape closes the span details popup (it used to close only on an outside click).
   useEffect(() => {
     if (!realityPopup) return;
@@ -761,11 +780,15 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // `open`: what picking a row does — its right-click menu, or (left click on
   // overlapping spans, #203) its details popup.
   const [layerMenu, setLayerMenu] = useState<{ x: number; y: number; items: LayerItem[]; open?: 'menu' | 'details' } | null>(null);
+  // Stays on the blocks it lists while the canvas pans and zooms (ui/followAnchor.ts).
+  const layerMenuRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(layerMenuRef, !!layerMenu, { at: layerMenu && { x: layerMenu.x, y: layerMenu.y }, onGone: () => setLayerMenu(null) });
   // A task row dragged out of the layer picker: the picker goes see-through so
   // the drop reaches the grid underneath, and closes when the drag ends.
   const [layerDragging, setLayerDragging] = useState(false);
   // Decision 40 — the ANY TIME cell a plan is dragged over (browser drags that remain: agenda and picker rows).
   const [anyHot, setAnyHot] = useState<string | null>(null);
+  const anyHotNow = useRef<string | null>(null);
   // Right-click menu (shared with the Clock — ContextMenu/scheduleMenus.ts).
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   // Decision 59 — a left click shows what it is (the info card, as on the
@@ -1021,6 +1044,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return hit ? { h: hit.h, occ: hit.occ } : null;
   };
   const [routineMove, setRoutineMove] = useState<{ id: string; name: string; date: string; value: string; x: number; y: number } | null>(null);
+  // These cards stay on what they were opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const eventsRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(eventsRef, !!eventsOpen, { at: eventsOpen, onGone: () => setEventsOpen(null) });
+  const routineMoveRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(routineMoveRef, !!routineMove, { at: routineMove && { x: routineMove.x, y: routineMove.y }, onGone: () => setRoutineMove(null) });
   // ── Decision 59 — drag a repeating event like a plan ──────────────────────
   // Drag it to another time (or another weekday), or pull its bottom / top
   // edge: the event changes for every week, not just this one (owner,
@@ -1221,6 +1249,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const calAddText = fromHeader ? (addField?.text ?? '') : phoneText;
   const setCalAddText = (t: string) => { if (fromHeader) addField?.setText(t); else setPhoneText(t); };
   const calAdding = fromHeader ? calAddText.trim() !== '' && (addField?.cardOn ?? false) : phoneAdding;
+  useShellAddMark(calAdding);
   const setCalAdding = (v: boolean) => setPhoneAdding(v);
   // Decision 59 — one rule with Todo and Habits: while you type, the plan
   // card shows above the field, filled from the words; Enter adds.
@@ -1373,7 +1402,27 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     gran: () => dragStepFor(geom.current && geom.current.hourPx > 0 ? geom.current.hourPx : rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1)),
     edges: (day, exceptId) => edgesOf(day, exceptId),
     edgeRange: () => edgeRangeAt(geom.current && geom.current.hourPx > 0 ? geom.current.hourPx : rowHeight * (rootRef.current ? screenScale(rootRef.current) : 1)),
-    hover:(slot) => setAnyHot(slot && 'anyTime' in slot ? slot.anyTime : null),
+    // Set only when it changes (see pullBlock: a same-value set re-drew the week).
+    hover: (slot) => { const next = slot && 'anyTime' in slot ? slot.anyTime : null; if (anyHotNow.current !== next) { anyHotNow.current = next; setAnyHot(next); } },
+    // Owner, 2026-12-13 — the lifted block starts where its ghost would be
+    // drawn (CalendarGhostLayer's box: the plan area, 2 px in, 3 px gap below),
+    // in screen px from the measurements taken at the drag's start.
+    liftBox: (origin) => {
+      const g = geom.current;
+      const col = g?.cols.find((c) => c.day === origin.day);
+      if (!g || !col || !(g.hourPx > 0)) return null;
+      const zoom = g.hourCss > 0 ? g.hourPx / g.hourCss : 1;
+      const lead = Math.max(0, railPxFor(origin.day)) * zoom;
+      const colW = col.box.r - col.box.l;
+      const top = col.box.t + ((origin.startMin - hourRange.start * 60) / 60) * g.hourPx;
+      return {
+        left: col.box.l + lead + 2 * zoom,
+        top,
+        width: Math.max(12 * zoom, colW - lead - 4 * zoom),
+        height: Math.max(18 * zoom, ((Math.min(1440, origin.endMin) - origin.startMin) / 60) * g.hourPx - 3 * zoom),
+        zoom,
+      };
+    },
     // An edge pulled: the block is not stepped back (it stretches itself).
     setCarried: (id, mode) => { setCarriedId(mode && mode !== 'move' ? null : id); if (id) setTaskPopup(null); },
     preview: (item, target, origin, mode) => {
@@ -3163,7 +3212,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             data-testid="week-today"
             onClick={setToday}
             title="Jump to this week"
-            className="kw-btn"
+            className="kw-btn kw-btn--word"
           >
             Today
           </button>
@@ -3787,6 +3836,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                       setCalEvOv(ov);
                     },
                     anchorAbove: r ? { left: r.left + 8, top: r.top } : { left: 8, top: window.innerHeight - 60 },
+                    anchorEl: () => calAddRowRef.current,
                   }}
                   onSubmit={(d) => submitCalEvent(d, ev.day)}
                   onClose={() => setCalCardHidden(true)}
@@ -3823,6 +3873,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 setCalEvOv(ov);
               },
               anchorBelow: r ? { left: r.left, top: r.bottom } : { left: 8, top: 60 },
+              anchorEl: () => calAddRowRef.current,
             }}
             onSubmit={(d) => submitCalEvent(d, ev.day)}
             onClose={() => setCalCardHidden(true)}
@@ -3919,6 +3970,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <>
           <div onMouseDown={() => setEventsOpen(null)} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
           <div
+            ref={eventsRef}
             data-testid="calendar-events-popover"
             role="dialog"
             aria-label="Events"
@@ -4056,6 +4108,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         {/* A click elsewhere closes it, like the other cards. */}
         <div onMouseDown={(e) => { e.stopPropagation(); setRoutineMove(null); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
         <div
+          ref={routineMoveRef}
           data-testid="routine-move"
           data-owns-keys="true"
           onMouseDown={(e) => e.stopPropagation()}
@@ -4073,7 +4126,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             onEscape={() => setRoutineMove(null)}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" onClick={() => setRoutineMove(null)} style={{ height: 28, padding: '0 10px', borderRadius: 7, border: '1px solid var(--paper-3)', background: 'transparent', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+            <button type="button" onClick={() => setRoutineMove(null)} style={{ height: 28, padding: '0 10px', borderRadius: 'var(--k-ctl-radius, 7px)', border: 'none', background: 'var(--k-pop-fill)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
             <button type="button" data-testid="routine-move-save" onClick={() => { void habitMotherCommand('routine.move', { id: routineMove.id, date: routineMove.date, at: routineMove.value }); setRoutineMove(null); }}
               style={{ height: 28, padding: '0 12px', borderRadius: 7, border: 'none', background: 'var(--btn-primary-bg)', color: 'var(--btn-primary-fg)', cursor: 'pointer', fontSize: 12, fontWeight: 650 }}>Move</button>
           </div>
@@ -4091,6 +4144,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <>
           <div onClick={() => setLayerMenu(null)} onContextMenu={(e) => passRightClick(e, () => setLayerMenu(null))} style={{ position: 'fixed', inset: 0, zIndex: Z.layerMenuBackdrop, pointerEvents: layerDragging ? 'none' : undefined }} />
           <div
+            ref={layerMenuRef}
             data-testid="calendar-layer-menu"
             style={{
               pointerEvents: layerDragging ? 'none' : undefined,
@@ -4099,12 +4153,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               left: Math.min(layerMenu.x + 4, window.innerWidth - 230),
               top: layerMenu.y + 4,
               zIndex: Z.layerMenu,
-              background: 'var(--paper)',
-              border: '1px solid var(--paper-3)',
-              borderRadius: 8,
-              padding: 5,
+              ...menuSurface(),
               minWidth: 200,
-              boxShadow: 'var(--shadow-1)',
               fontFamily: 'var(--font-mono)',
             }}
           >
@@ -4145,14 +4195,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                     textAlign: 'left',
                     background: 'transparent',
                     border: 'none',
-                    borderRadius: 5,
-                    padding: '6px 6px',
+                    borderRadius: 'var(--k-pop-row-radius, 6px)',
+                    padding: '7px 8px',
                     cursor: 'pointer',
                     color: 'var(--ink)',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11,
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--paper-2)'; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--k-pop-sel)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                 >
                   <span aria-hidden style={{ width: 9, height: 9, borderRadius: isTask ? 2 : 999, background: tone, flexShrink: 0 }} />
@@ -4174,21 +4224,18 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <>
           <div onClick={() => setRealityPopup(null)} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
           <div
+            ref={realityRef}
             data-testid="calendar-reality-popup"
             style={{
               position: 'fixed',
               left: Math.min(realityPopup.x + 4, window.innerWidth - 250),
               top: realityPopup.y + 6,
               zIndex: Z.popup,
-              background: 'var(--paper)',
-              border: '1px solid var(--paper-3)',
-              borderRadius: 8,
-              padding: SPACE.panelPad,
+              ...floatingSurface(popRadiusSm(12)),
+              padding: 14,
               ...popupColumn,
               fontFamily: 'var(--font-mono)',
-              color: 'var(--ink)',
               minWidth: 220,
-              boxShadow: 'var(--shadow-1)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

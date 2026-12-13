@@ -19,7 +19,7 @@
 
 import { contains, hideWindow, isLeaf, LAYOUT_WINDOWS, windowsIn, type Item, type LayoutWindow, type SplitLayout } from '../../../../shared/splitLayout';
 import { layoutGate, placeInRow, placesOf, rowsOf } from '../../../../shared/layoutShape';
-import { fitShares } from '../../../../shared/layoutFit';
+import { fitShares, holdMins } from '../../../../shared/layoutFit';
 import { SPLIT_GAP, type Size } from '../../../../shared/windowSizes';
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -61,10 +61,10 @@ export interface ArrangeBoard {
 /**
  * The arrange board for `draft` on a Station `area` big. `fit`: sized to every
  * window's good minimum (Arrange); off for a quick move, which keeps the sizes
- * the windows have (what is drawn is what is saved).
+ * the windows have (only a Calendar or Canvas under a quarter is raised).
  */
 export function boardOf(draft: SplitLayout, area: Size, fit = true): ArrangeBoard {
-  const sized = (t: SplitLayout['tree'], a: Size): SplitLayout['tree'] => (fit ? fitShares(t, a) : t);
+  const sized = (t: SplitLayout['tree'], a: Size): SplitLayout['tree'] => (fit ? fitShares(t, a) : holdMins(t, a));
   const full: Box = { x: 0, y: 0, w: area.width, h: area.height };
   if (!draft.tree) return { cards: new Map(), empty: full, lane: null };
   const rows = rowsOf(draft.tree);

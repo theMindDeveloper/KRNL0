@@ -136,7 +136,7 @@ export function YearView({ state, onCommand, navSlot, navToday }: Props) {
         {phoneSwitch ?? <>
           <div style={{ flex: 1 }} />
           <span data-testid="calendar-year-label" className="kw-range__label" style={{ color: 'var(--ink)', fontWeight: 600 }}>{year}</span>
-          <button type="button" className="kw-btn" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
+          <button type="button" className="kw-btn kw-btn--word" data-testid="calendar-year-today" disabled={year === new Date().getFullYear()} onClick={() => onCommand('calendar.setAnchor', { date: today })}>Today</button>
           <div style={{ flex: 1 }} />
         </>}
         <button type="button" className="kw-btn" aria-label="Next year" onClick={() => stepYear(1)}><LineGlyph name="chevron" /></button>

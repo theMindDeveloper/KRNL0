@@ -53,16 +53,16 @@
 /* A hand, never the cross (owner, 2026-12-11): a port is something you drag from. */
 .react-flow .react-flow__handle,
 .react-flow .react-flow__handle.connectionindicator { cursor: grab; }
-.react-flow:has(.krnl-wire-live),
-.react-flow:has(.krnl-wire-live) .react-flow__handle { cursor: grabbing; }
+.react-flow.krnl-wiring,
+.react-flow.krnl-wiring .react-flow__handle { cursor: grabbing; }
 /* While a line is drawn: every port is a place it can land. */
-.react-flow:has(.krnl-wire-live) .react-flow__handle::before {
+.react-flow.krnl-wiring .react-flow__handle::before {
   --m-fade: .9;
   --m-press: .85;
 }
 .react-flow__handle:hover::before,
 .react-flow__handle.connectingfrom::before,
-.react-flow:has(.krnl-wire-live) .react-flow__handle.connectingto::before {
+.react-flow.krnl-wiring .react-flow__handle.connectingto::before {
   background: var(--acid);
   border-color: var(--acid);
   --m-fade: 1;
@@ -346,24 +346,8 @@
   transition: --m-press 80ms ease, background 80ms ease;
 }
 
-/* ── Calendar WeekView scrollbar ─────────────────────────────────────────── */
-.krnl-week-grid {
-}
-.krnl-week-grid::-webkit-scrollbar {
-  width: 8px;
-}
-.krnl-week-grid::-webkit-scrollbar-track {
-  background: var(--paper-2);
-  border-radius: 4px;
-}
-.krnl-week-grid::-webkit-scrollbar-thumb {
-  background: var(--ink-3);
-  border-radius: 4px;
-  border: 1px solid var(--paper-2);
-}
-.krnl-week-grid::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-2);
-}
+/* Calendar WeekView scrollbar: the app-wide slim thumb (tokens.css, "Scrollbars"),
+   inset from the window's corner; no grey track of its own (Decision 81). */
 
 /* ── Calendar WeekView drop-flash animation ──────────────────────────────── */
 @keyframes krnl-drop-flash {
@@ -536,8 +520,24 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
   font-variant-numeric: tabular-nums; color: var(--ink-on-bright, #0a0908); background: var(--ghost-tone, var(--acid));
 }
 .cal-drop-rule.is-shown { animation: cal-drop-in 120ms ease-out; }
-/* A canvas card over the Calendar: it goes into the box (around the grab point). */
-.react-flow__node[data-calendar-carry] > * { transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease; }
+/* A canvas card carried to the Calendar folds into the package at the pointer
+   and unfolds out of it when it leaves (owner, 2026-12-13: "a good animation
+   ... snappy but also good"). One registered number, --m-carry (1: the card,
+   0: the package), drives its size and fade, so it is drawn sharp at every
+   step and at any zoom (no layer of its own). It grows and shrinks around the
+   spot it is held by, down to the package's size; in quicker than out.
+   Landed (carry gone, still over): unseen at once, it goes home (below). */
+@property --m-carry { syntax: '<number>'; inherits: false; initial-value: 1; }
+.react-flow__node[data-calendar-carry] > *,
+.react-flow__node[data-over-calendar] > * {
+  scale: calc(0.16 + 0.84 * var(--m-carry)); opacity: var(--m-carry) !important;
+  transform-origin: var(--grab-x, 50%) var(--grab-y, 50%);
+}
+/* !important: a card's own inline transition (its border and shadow) took
+   the place of this one, so it popped in and out with no motion at all. */
+.react-flow__node[data-calendar-carry] > * { --m-carry: 1; transition: --m-carry 170ms cubic-bezier(0.22, 1, 0.36, 1) !important; }
+.react-flow__node[data-over-calendar] > * { --m-carry: 0; }
+.react-flow__node[data-calendar-carry][data-over-calendar] > * { transition-duration: 110ms !important; transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0) !important; }
 /* Decision 63 — landed on the Calendar: the card is back in its own place on
    the canvas, unseen, and fades in there (it never grows over the hours or
    flies across the canvas). */
@@ -553,11 +553,10 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    2026-12-08, twice). canvas-smoothness F14.
    Measured on the owner's board: pan p95 4.3 ms, sharpness mid-zoom as at rest. */
 .krnl-canvas .react-flow__viewport { will-change: opacity; }
-.react-flow__node[data-over-calendar] > * { transform: scale(0.04); opacity: 0 !important; transform-origin: var(--grab-x, 50%) var(--grab-y, 50%); }
 @media (prefers-reduced-motion: reduce) {
   .cal-drop-ghost, .cal-drop-ghost.is-shown, .cal-drop-rule, .cal-drop-rule.is-shown, .krnl-carry-box, .krnl-carry-box * { animation: none !important; transition: none; }
   .krnl-carry-box.is-unpacking { opacity: 0; }
-  .react-flow__node[data-over-calendar] > *, .react-flow__node[data-calendar-carry] > * { transition: none; }
+  .react-flow__node[data-over-calendar] > *, .react-flow__node[data-calendar-carry] > * { transition: none !important; }
   .react-flow__node[data-calendar-back] > * { animation: none; }
 }
 

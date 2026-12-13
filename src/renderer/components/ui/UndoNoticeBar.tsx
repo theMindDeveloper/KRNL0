@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useBoardStore } from '../../store/boardStore';
 import { dismissUndoNotice, undoNoticed, useUndoNotice } from '../../store/undoNotice';
 import { Z } from './layers';
+import { ctlRadius, floatingSurface, popRadiusSm } from './surface';
 
 const SHOW_MS = 6000;
 
@@ -29,9 +30,9 @@ export function UndoNoticeBar() {
       style={{
         position: 'fixed', left: '50%', bottom: 40, transform: 'translateX(-50%)', zIndex: Z.notice,
         display: 'flex', alignItems: 'center', gap: 12, maxWidth: 'calc(100vw - 32px)',
-        padding: '7px 8px 7px 14px', borderRadius: 8,
-        background: 'var(--paper)', border: '1px solid var(--paper-3)', boxShadow: 'var(--shadow-1)',
-        fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink)',
+        padding: '7px 8px 7px 16px',
+        ...floatingSurface(popRadiusSm(12)),
+        fontFamily: 'var(--font-mono)', fontSize: 11,
       }}
     >
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{notice.label}</span>
@@ -41,8 +42,8 @@ export function UndoNoticeBar() {
         title="Undo (Ctrl+Z)"
         onClick={() => undoNoticed()}
         style={{
-          flexShrink: 0, height: 24, padding: '0 10px', borderRadius: 6, cursor: 'pointer',
-          border: '1px solid var(--btn-primary-ring)',
+          flexShrink: 0, height: 26, padding: '0 12px', borderRadius: ctlRadius(8), cursor: 'pointer',
+          border: 'none',
           background: 'var(--btn-primary-bg)', color: 'var(--btn-primary-fg)',
           fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.08em',
         }}

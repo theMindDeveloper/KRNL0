@@ -9,11 +9,12 @@
 import { findHealthMother, toggleHealthShown } from '../../store/healthMother';
 import { useMemo, useCallback, useState, useEffect, useLayoutEffect, useRef, createContext, useContext, memo, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createSmoothZoom } from './smoothZoom';
+import { useFollowAnchor } from '../ui/followAnchor';
 import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes/CalendarNode/calendarDrag';
-import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
+import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryOut, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
 import { afterPaint } from '../../utils/afterPaint';
 import { toneVarForTask } from '../../utils/taskColor';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { scheduleBatch } from '../../utils/rafBatcher';
 import { CanvasMiniMap } from './CanvasMiniMap';
 import { rfToScreen, updateViewport, updateCanvasRect } from '../../utils/viewportBus';
@@ -51,7 +52,7 @@ import { makeCommandHandler, deleteTaskNodesCascade } from './commandDispatch';
 import { Dock } from '../Dock';
 import { DrawLayer } from './DrawLayer';
 import { motherRowY } from './motherRow';
-import { motherRowXs, MOTHER_ROW_START_X } from '../../../shared/motherLayout';
+import { motherPlaces, MOTHER_ROW_START_X } from '../../../shared/motherLayout';
 import { DrawStrokeNode, STROKE_NODE_PREFIX, STROKE_Z, strokeBox } from './DrawStrokeNode';
 import type { DrawStroke } from '../../../shared/types/board';
 import { targetNodeIdAt } from './connectTarget';
@@ -87,8 +88,10 @@ import { MOTHER_WIDTH, MOTHER_HEIGHT } from '../nodes/MotherFrame';
 import { isStationHidden } from '../Station/stationVisibility';
 import { isStationShown, useStationViewportGate } from '../Station/useStationViewportGate';
 import { Z } from '../ui/layers';
+import { ROW, SURFACE, menuSurface } from '../ui/surface';
 import { shortcutBlocked, isControlTarget } from '../../utils/keyboardTargets';
 import { requestTextEdit } from '../nodes/TextNode/editEvent';
+import { editingId, enterEditMode, exitEditMode } from '../../store/editMode';
 import { undoable } from '../../store/undoNotice';
 
 // Canvas-mode mother row: first slot x and the step between slots (540 wide +
@@ -293,8 +296,17 @@ function KrnlConnectionLine({ fromX, fromY, toX, toY, fromPosition, toPosition, 
   const [ex, ey] = [toX, toY];
   const [path] = getBezierPath({ sourceX: fx, sourceY: fy, sourcePosition: fromPosition, targetX: ex, targetY: ey, targetPosition: toPosition });
   const snapped = connectionStatus === 'valid';
+  // Decision 83 — the canvas is marked while a line is drawn (reactflow-theme.css
+  // .krnl-wiring), never found with :has(): those rules made every element added
+  // or removed anywhere restyle the whole board.
+  const g = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    const flow = g.current?.closest('.react-flow');
+    flow?.classList.add('krnl-wiring');
+    return () => flow?.classList.remove('krnl-wiring');
+  }, []);
   return (
-    <g className={`krnl-wire-live${snapped ? ' is-snapped' : ''}`}>
+    <g ref={g} className={`krnl-wire-live${snapped ? ' is-snapped' : ''}`}>
       <path d={path} className="krnl-wire-live__line" fill="none" />
       <circle className="krnl-wire-live__start" cx={fx} cy={fy} r={3.25} />
       {snapped && <circle className="krnl-wire-live__ring" cx={ex} cy={ey} r={9} />}
@@ -570,6 +582,18 @@ let lastCanvasSize: { w: number; h: number } | null = null;
 
 // CanvasFlowInner receives the initial viewport as a prop (already loaded).
 // This ensures defaultViewport captures the persisted value from board.json.
+/**
+ * A handler with one identity for the canvas's whole life that always runs the
+ * latest code. React Flow copies every handler prop into its store when its
+ * identity changes; inline arrows did that on every drag frame (each copy runs
+ * every node's store selector).
+ */
+export function useLatest<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
 interface CanvasFlowInnerProps {
   initialViewport: { x: number; y: number; zoom: number };
 }
@@ -620,6 +644,13 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     updateViewport(initialViewport.x, initialViewport.y, initialViewport.zoom);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Every camera change reaches the bus in the moment it happens, also those
+  // React Flow does not report through onMove (the first wheel event of a
+  // trackpad pan only calls onMoveStart; fitView and setCenter): popups that
+  // follow the canvas listen there (ui/followAnchor.ts, Decision 81).
+  useEffect(() => rfStore.subscribe((s, prev) => {
+    if (s.transform !== prev.transform) updateViewport(s.transform[0], s.transform[1], s.transform[2]);
+  }), [rfStore]);
 
   // canvasContainerRef + ResizeObserver keep _canvasLeft/_canvasTop in sync
   // across window resize / layout shifts. Fires rarely — not per-frame.
@@ -957,14 +988,31 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== 'Enter' && e.key !== 'F2') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (shortcutBlocked(e) || isControlTarget(e.target) || !onCanvas(e)) return;
-      const selected = getNodes().filter((n) => n.selected && !isStrokeId(n.id));
-      if (selected.length !== 1 || selected[0]!.type !== 'text') return;
+      const selected = (getNodes() as KrnlRFNode[]).filter((n) => n.selected && !isStrokeId(n.id));
+      if (selected.length !== 1) return;
+      // Edit mode (store/editMode.ts): Enter is the keyboard's double-click.
+      if (selected[0]!.type !== 'text') {
+        if (selected[0]!.data?.node?.isMother) return;
+        e.preventDefault();
+        enterEditMode(selected[0]!.id);
+        return;
+      }
       e.preventDefault();
+      enterEditMode(selected[0]!.id);
       requestTextEdit(selected[0]!.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [getNodes]);
+
+  // Escape leaves edit mode (the toolbar goes; the item stays selected).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && editingId() !== null) exitEditMode();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Delete / Backspace removes what is selected: drawings and free nodes
   // (tasks with their chain cascade, as from the right-click menu). Mother
@@ -1175,8 +1223,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       }
       const mother = args.kind === 'health' ? findHealthMother(current) : findAnalyticsMother(current);
       if (mother) {
-        const y = motherRowY(current?.nodes ?? []);
         const rf = getNodes().find((n) => n.id === mother.id);
+        // A window may stand under another (columns): its drawn height.
+        const y = rf?.position.y ?? motherRowY(current?.nodes ?? []);
         setCenter((rf?.position.x ?? mother.position.x) + MOTHER_WIDTH / 2, y + MOTHER_HEIGHT / 2, { zoom: 1, duration: 380 });
       }
       return;
@@ -1620,8 +1669,10 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // Decision 60 — each window at its own width (the Calendar can be bigger):
     // the next one starts a gap after it, so nothing overlaps.
     void MOTHER_ROW_STEP;
-    const displayX = motherRowXs(motherNodes, rowStartX);
+    // A window may stand under another one: the row is made of columns (motherLayout.ts).
     const rowY = motherRowY(board.nodes);
+    const displayAt = motherPlaces(motherNodes, rowStartX, rowY, board.nodes.filter((n) => n.isMother));
+    const displayX = new Map([...displayAt].map(([id, p]) => [id, p.x]));
     const slotTotal = motherNodes.length;
     const slotIndexMap = new Map<string, number>(
       motherNodes.map((n: KrnlNode, i: number) => [n.id, i + 1])
@@ -1646,6 +1697,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       // Mother node: cache by (node ref, slotIndex, slotTotal).
       const slotIndex = slotIndexMap.get(node.id) ?? 1;
       const x = displayX.get(node.id) ?? node.position.x;
+      const y = displayAt.get(node.id)?.y ?? rowY;
       const cached = rfMotherCache.get(node.id);
       if (
         cached &&
@@ -1653,12 +1705,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         cached.slotIndex === slotIndex &&
         cached.slotTotal === slotTotal &&
         cached.rf.position.x === x &&
-        cached.rf.position.y === rowY
+        cached.rf.position.y === y
       ) {
         return cached.rf;
       }
 
-      const shown = x === node.position.x && rowY === node.position.y ? node : { ...node, position: { x, y: rowY } };
+      const shown = x === node.position.x && y === node.position.y ? node : { ...node, position: { x, y } };
       const rf = toRfNode(shown, {
         onCommand,
         onSelect,
@@ -1722,7 +1774,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // Decision 60 — where the pointer is during a node drag (a task card let go over the Calendar).
   const lastDragPointer = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
+  // Before paint: after a rename the old name must not show for a frame.
+  useLayoutEffect(() => {
     if (!isDraggingRef.current) {
       setNodes(derivedNodes);
     }
@@ -1973,7 +2026,10 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         const moves = pendingMoves.current ?? new Map<string, NodeChange<KrnlRFNode>>();
         for (const c of allChanges) if (c.type === 'position') moves.set(c.id, c);
         pendingMoves.current = moves;
-        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushMoves(); });
+        // Drawn in this same frame: without flushSync React rendered the moves in a
+        // later task, after this frame was painted, so a card trailed the pointer
+        // by a whole extra frame (owner, 2026-12-13: "huge latency").
+        if (movesFrame.current === null) movesFrame.current = requestAnimationFrame(() => { movesFrame.current = null; flushSync(flushMoves); });
         return;
       }
       flushMoves();
@@ -2209,6 +2265,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Double-click on an item: edit mode (its toolbar shows; a note opens its text).
+  const onNodeDoubleClick = useCallback((_e: React.MouseEvent, n: KrnlRFNode) => {
+    if (isStrokeId(n.id) || n.data?.node?.isMother) return;
+    enterEditMode(n.id);
+  }, []);
+
   // ── onSelectionChange — mirror to store only when a single node is picked.
   // For marquee multi-select we leave the store's selectedNodeId as null so
   // single-node-aware features (StatusBar, sys CLI) don't get a confusing
@@ -2216,6 +2278,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const onSelectionChange = useCallback(
     ({ nodes }: OnSelectionChangeParams) => {
       selectNode(nodes.length === 1 && !isStrokeId(nodes[0]!.id) ? nodes[0]!.id : null);
+      // Edit mode ends when its item is no longer the one selected.
+      const editing = editingId();
+      if (editing !== null && !(nodes.length === 1 && nodes[0]!.id === editing)) exitEditMode();
     },
     [selectNode]
   );
@@ -2231,7 +2296,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       edgeTypes={EDGE_TYPES}
       defaultViewport={initialViewport}
       onNodesChange={onNodesChange}
-      onNodeDrag={(e, n) => {
+      onNodeDrag={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
         lastDragPointer.current = { x: e.clientX, y: e.clientY };
         const item = carriedCard.current === n.id ? canvasDragItem((n as KrnlRFNode).data?.node) : null;
         if (!item) return;
@@ -2240,14 +2305,21 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           return;
         }
         if (carriedOver.current === n.id) {
-          // Off the Calendar again: the card is drawn where the pointer is now.
+          // Off the Calendar again: the card is placed where the pointer is
+          // now (drawn at once), and only then unfolds out of the package
+          // there (shown first, it grew for a frame where it went in, then jumped).
           carriedOver.current = null;
-          setCarryHiddenCard(null);
           const pos = { ...n.position };
-          setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
+          flushSync(() => {
+            setCarryHiddenCard(null);
+            setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
+          });
+          calendarCarryOut(n.id);
         }
-      }}
-      onNodeDragStart={(e, n) => {
+      })}
+      onNodeDragStart={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
+        // A drag is a move, never an edit: the toolbar goes.
+        exitEditMode();
         lastDragPointer.current = { x: e.clientX, y: e.clientY };
         carriedOver.current = null;
         // A carry left by a drag that never ended (let go outside the window)
@@ -2255,7 +2327,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         holdCanvasForCarry(false);
         setCarryHiddenCard(null);
         if (canvasDragItem((n as KrnlRFNode).data?.node)) { carriedCard.current = n.id; calendarCarryStart(n.id, e.clientX, e.clientY); holdCanvasForCarry(true); }
-      }}
+      })}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       // Easier wiring: snap to a handle from further away, and dropping
@@ -2265,13 +2337,14 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       onConnectEnd={onConnectEnd}
       onNodeContextMenu={onNodeContextMenu}
       onEdgeContextMenu={handleEdgeContextMenu}
-      onPaneClick={() => { closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); }}
-      onPaneMouseMove={(e) => { lastPointer.current = { x: e.clientX, y: e.clientY }; }}
+      onNodeDoubleClick={onNodeDoubleClick}
+      onPaneClick={useLatest(() => { exitEditMode(); closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); })}
+      onPaneMouseMove={useLatest((e: React.MouseEvent) => { lastPointer.current = { x: e.clientX, y: e.clientY }; })}
       // Right-click on empty canvas → wheel. Handled here, not via
       // onPaneContextMenu: with right-drag panning RF only fires that when the
       // mouse moved 0px, so any jitter swallowed the menu.
-      onPointerDownCapture={(e: React.PointerEvent) => { if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; }}
-      onContextMenu={(e: React.MouseEvent) => {
+      onPointerDownCapture={useLatest((e: React.PointerEvent) => { if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; })}
+      onContextMenu={useLatest((e: React.MouseEvent) => {
         const t = e.target as HTMLElement;
         if (!t.closest('.react-flow__pane') || t.closest('.react-flow__node, .react-flow__edge')) return;
         e.preventDefault();
@@ -2279,7 +2352,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         rightDown.current = null;
         if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; // that was a right-drag pan
         handlePaneContextMenu(e);
-      }}
+      })}
       onDoubleClick={onCanvasDoubleClick}
       onEdgeDoubleClick={onEdgeDoubleClick}
       onDrop={onDrop}
@@ -2368,8 +2441,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       {fileNotice && (
         <div role="status" data-testid="canvas-file-notice" style={{
           position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 50,
-          padding: '8px 14px', borderRadius: 999, background: 'var(--paper-2)', border: '1px solid var(--rust)',
-          color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, boxShadow: 'var(--shadow-1)',
+          padding: '8px 14px', borderRadius: 999, background: SURFACE.bg, border: '1px solid var(--rust)',
+          color: 'var(--ink)', fontFamily: 'var(--font-sans)', fontSize: 12.5, boxShadow: SURFACE.shadow,
         }}>{fileNotice}</div>
       )}
 
@@ -2544,6 +2617,13 @@ function scrollerUnder(target: EventTarget | null, stop: Element, dx: number, dy
   for (let n = target instanceof Element ? target : null; n && n !== stop; n = n.parentElement) {
     if (!(n instanceof HTMLElement)) continue;
     if (n.classList.contains('react-flow__pane') || n.classList.contains('react-flow__viewport')) break;
+    // The terminal scrolls a sibling of what the pointer is on; a program reading the mouse gets the wheel.
+    if (n.classList.contains('xterm')) {
+      const vp = n.querySelector<HTMLElement>('.xterm-viewport');
+      if (n.classList.contains('enable-mouse-events') || (vertical && vp && vp.scrollHeight > vp.clientHeight + 1)) return n;
+      continue;
+    }
+    if (n.classList.contains('xterm-viewport')) continue;   // answered by .xterm above
     const cs = getComputedStyle(n);
     const ov = vertical ? cs.overflowY : cs.overflowX;
     if (ov !== 'auto' && ov !== 'scroll') continue;
@@ -2603,6 +2683,8 @@ function PaneNamePrompt({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // Stays on the canvas spot it was opened at while the canvas pans and zooms (ui/followAnchor.ts).
+  useFollowAnchor(wrapRef, true, { target: () => document.querySelector('.react-flow__viewport'), at: { x, y } });
   const [name, setName] = useState('');
   const [duration, setDuration] = useState('');
   const [phase, setPhase] = useState<'name' | 'duration'>('name');
@@ -2687,11 +2769,7 @@ function PaneNamePrompt({
         top: cy,
         width: W,
         zIndex: Z.topmost,
-        background: 'var(--paper)',
-        border: '1px solid var(--paper-3)',
-        borderRadius: 6,
-        boxShadow: 'var(--shadow-1)',
-        padding: 4,
+        ...menuSurface(),
         fontFamily: 'var(--font-mono)',
         fontSize: 12,
       }}
@@ -2716,9 +2794,9 @@ function PaneNamePrompt({
           width: '100%',
           boxSizing: 'border-box',
           padding: '4px 6px',
-          background: 'var(--paper-2)',
-          border: `1px solid ${durationInvalid ? 'var(--rust)' : 'var(--paper-3)'}`,
-          borderRadius: 3,
+          background: SURFACE.fill,
+          border: `1px solid ${durationInvalid ? 'var(--rust)' : 'transparent'}`,
+          borderRadius: ROW.radius,
           color: 'var(--ink)',
           fontFamily: 'inherit',
           fontSize: 'inherit',

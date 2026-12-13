@@ -6,8 +6,8 @@
 // goes to the part holding the Calendar first ("the calendar should be big"),
 // then to the others in proportion to what they had. Pure.
 
-import { contains, isLeaf, type Item } from './splitLayout';
-import { minAlong, SPLIT_GAP, type Size } from './windowSizes';
+import { contains, isLeaf, windowsIn, type Item } from './splitLayout';
+import { floorFor, minAlong, QUARTER_WINDOWS, SPLIT_GAP, type Size } from './windowSizes';
 
 /** At least this share of its row (or column) for the part holding the Calendar, when the others can give it. */
 export const CALENDAR_SHARE = 0.58;
@@ -46,12 +46,13 @@ function divide(len: number, mins: number[], wants: number[], calendarAt: number
 /** `tree` with every split's shares re-divided for `area` (see above). */
 export function fitShares(tree: Item | null, area: Size | null): Item | null {
   if (!tree || !area || !(area.width > 0) || !(area.height > 0)) return tree;
+  const floor = floorFor(tree, area);
   const walk = (it: Item, w: number, h: number): Item => {
     if (isLeaf(it)) return it;
     const row = it.dir === 'row';
     const len = row ? w : h;
     const cross = row ? h : w;
-    const mins = it.parts.map((p) => minAlong(p.item, row ? 'width' : 'height', cross));
+    const mins = it.parts.map((p) => minAlong(p.item, row ? 'width' : 'height', cross, floor));
     const shares = divide(len, mins, it.parts.map((p) => p.share), it.parts.findIndex((p) => contains(p.item, 'calendar')));
     const room = len - SPLIT_GAP * (it.parts.length - 1);
     return {
@@ -61,6 +62,31 @@ export function fitShares(tree: Item | null, area: Size | null): Item | null {
         item: walk(p.item, row ? room * shares[i]! : w, row ? h : room * shares[i]!),
       })),
     };
+  };
+  return walk(tree, area.width, area.height);
+}
+
+/**
+ * The quarter rule alone (saved and quick-moved layouts, `krnl`): only a split
+ * whose Calendar or Canvas part is under its minimum is re-divided, the others
+ * giving way; nothing grows beyond that. A layout that already holds comes
+ * back as the same object.
+ */
+export function holdMins(tree: Item | null, area: Size | null): Item | null {
+  const floor = floorFor(tree, area);
+  if (!tree || !area || !floor) return tree;
+  const walk = (it: Item, w: number, h: number): Item => {
+    if (isLeaf(it)) return it;
+    const row = it.dir === 'row';
+    const len = row ? w : h;
+    const mins = it.parts.map((p) => minAlong(p.item, row ? 'width' : 'height', row ? h : w, floor));
+    const room = len - SPLIT_GAP * (it.parts.length - 1);
+    // A gap's slack: a divider let go at its stop is saved a few px "under".
+    const under = it.parts.some((p, i) => p.share * room < mins[i]! - SPLIT_GAP && windowsIn(p.item).some((x) => QUARTER_WINDOWS.has(x)));
+    const shares = under ? divide(len, mins, it.parts.map((p) => p.share), -1) : it.parts.map((p) => p.share);
+    const items = it.parts.map((p, i) => walk(p.item, row ? room * shares[i]! : w, row ? h : room * shares[i]!));
+    if (!under && items.every((x, i) => x === it.parts[i]!.item)) return it;
+    return { dir: it.dir, parts: items.map((item, i) => ({ share: shares[i]!, item })) };
   };
   return walk(tree, area.width, area.height);
 }

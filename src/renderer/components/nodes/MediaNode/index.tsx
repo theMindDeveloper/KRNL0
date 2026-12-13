@@ -223,7 +223,8 @@ function AudioPlayer({ url, tone }: { url: string; tone: string }) {
           step={0.1}
           value={t}
           onChange={(e) => { const a = ref.current; if (a) a.currentTime = Number(e.target.value); }}
-          style={{ width: '100%', accentColor: tone, height: 4 }}
+          // The app-wide slider (tokens.css, Decision 81), filled in this clip's colour.
+          style={{ width: '100%', '--range-fill': tone, '--st-fill': `${dur ? (t / dur) * 100 : 0}%` } as React.CSSProperties}
         />
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: error ? 'var(--rust)' : 'var(--ink-3)' }}>
           {error ? "Can't play this audio format here" : `${fmt(t)} / ${fmt(dur)}`}

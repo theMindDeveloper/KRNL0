@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { DoingList } from '../PomoNode/DoingPicker';
 import { mergeFreeName } from '../../../store/scheduleActions';
 import { Z } from '../../ui/layers';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
 
 type Span = 'week' | 'month';
 
@@ -41,7 +42,9 @@ export function rangeOf(span: Span, anchor: Date): { from: string; to: string; t
   const dow = (anchor.getDay() + 6) % 7; // Mon = 0
   const a = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - dow);
   const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6);
-  return { from: ymd(a), to: ymd(b), title: `${a.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${b.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` };
+  // a week across New Year says both years, so it never reads backwards
+  const endFmt: Intl.DateTimeFormatOptions = a.getFullYear() === b.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' };
+  return { from: ymd(a), to: ymd(b), title: `${a.toLocaleDateString(undefined, endFmt)} – ${b.toLocaleDateString(undefined, endFmt)}` };
 }
 
 function shift(span: Span, anchor: Date, dir: -1 | 1): Date {
@@ -252,7 +255,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
             style={{
               position: 'fixed', zIndex: Z.popup, width: 302,
               left: Math.max(8, Math.min(merge.x + 4, window.innerWidth - 310)), top: Math.max(8, Math.min(merge.y + 6, window.innerHeight - 260)),
-              background: 'var(--paper)', border: '1px solid var(--paper-3)', borderRadius: 10, boxShadow: 'var(--shadow-2)', fontFamily: 'var(--font-read)',
+              ...floatingSurface(popRadiusSm(12)), fontFamily: 'var(--font-read)',
             }}
           >
             <div style={{ padding: '10px 12px 2px', fontSize: 12.5, color: 'var(--ink-3)' }}>

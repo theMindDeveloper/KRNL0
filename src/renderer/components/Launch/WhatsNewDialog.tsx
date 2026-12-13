@@ -92,7 +92,7 @@ export function WhatsNewDialog() {
   const from = info?.previousVersion && info.kind === 'feature' ? `Updated · ${info.previousVersion} → ${info.version}` : `New in ${release.minor}`;
 
   return createPortal(
-    <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={() => closeWhatsNew()} data-testid="whatsnew">
+    <div className="ln-scrim ln-scrim--wn" style={{ zIndex: Z.modal }} onClick={() => closeWhatsNew()} data-testid="whatsnew">
       <div className="ln-dialog ln-wn" role="dialog" aria-modal="true" aria-labelledby="ln-wn-title" onClick={(e) => e.stopPropagation()}>
         <div className="ln-wn__art ln-dots">
           <img key={item.art} src={ART[item.art]} alt="" />

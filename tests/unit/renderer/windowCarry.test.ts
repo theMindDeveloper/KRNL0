@@ -40,17 +40,16 @@ describe('the resize grip sits inside the window corner', () => {
   const css = read('src/renderer/styles/window-frame.css');
   const tsx = readFileSync('src/renderer/components/nodes/MotherFrame/index.tsx', 'utf8');
 
-  it('round corners get an arc inside the curve; square corners keep the two lines', () => {
-    expect(tsx).toMatch(/className="mother-resize__arc"/);
-    expect(tsx).toMatch(/className="mother-resize__lines"/);
-    expect(css).toMatch(/\.mother-resize__lines \{ display: none; \}/);
-    expect(css).toMatch(/\[data-dock="cinema"\][^{]*\.mother-resize__lines \{ display: inline; \}/);
-    expect(css).toMatch(/\[data-dock="cinema"\][^{]*\.mother-resize__arc \{ display: none; \}/);
+  it('is the window\'s own corner, drawn from the theme radius', () => {
+    expect(tsx).toMatch(/className="mother-resize__grip"/);
+    expect(css).toMatch(/\.mother-resize__grip \{\s*--grip-r: var\(--k-mother-radius, 8px\);/);
+    expect(css).toMatch(/border-bottom-right-radius: var\(--grip-curve\)/);
+    expect(css).toMatch(/\[data-dock="cinema"\] \.mother-resize__grip \{ --grip-r: 0px/);
   });
 
   it('its place is in the stylesheet (a theme can move it), not inline', () => {
-    const handle = tsx.slice(tsx.indexOf('mother-resize--xy'), tsx.indexOf('</svg>', tsx.indexOf('mother-resize--xy')));
-    expect(handle).not.toMatch(/style=\{\{/);
+    const at = tsx.indexOf('mother-resize--xy');
+    expect(tsx.slice(at, tsx.indexOf('mother-resize__grip', at) + 60)).not.toMatch(/style=\{\{/);
   });
 });
 
@@ -91,8 +90,10 @@ describe('carrying a window onto another', () => {
   it('"Swap here" is a sentence-case pill that eases in through --m-in (no layer in the window)', () => {
     const t = frameEl('mother-todo');
     markDropTarget(t);
-    expect(t.querySelector('.krnl-swap-label')?.textContent).toBe('Swap here');
+    expect(document.querySelector('body > .krnl-swap-label')?.textContent).toBe('Swap here');
+    expect(t.querySelector('.krnl-swap-label')).toBeNull(); // the window itself is not repainted
     const css = read('src/renderer/styles/chassis.css');
+    expect(css).not.toMatch(/\.mother-frame\[data-drop-target/);
     const rule = css.slice(css.indexOf('.krnl-swap-label {'), css.indexOf('}', css.indexOf('.krnl-swap-label {')));
     expect(rule).not.toMatch(/text-transform:\s*uppercase/);
     const pop = css.slice(css.indexOf('@keyframes krnl-swap-pop'), css.indexOf('}', css.indexOf('@keyframes krnl-swap-pop')) + 2);

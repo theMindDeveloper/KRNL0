@@ -1,5 +1,6 @@
 import { useElementSize } from '../../../analytics/useElementSize';
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { nowReachMin } from '../CalendarNode/calendarDrag';
 import { SweepSecondHand, TickingSecondHand } from './SecondHand';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -28,6 +29,9 @@ import { selectSchedule } from '../../../store/scheduleSelector';
 import { selectPomoReality, pomoIsLive, type RealitySegment } from '../../../store/pomoReality';
 import type { TaskState } from '../TaskNode/types';
 import { Z } from '../../ui/layers';
+import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from '../../ui/surface';
+import { useKeepInView } from '../../ui/keepInView';
+import { useFollowAnchor } from '../../ui/followAnchor';
 
 import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { ClockBezel } from './ClockBezel';
@@ -37,7 +41,7 @@ import { segmentMenuItems, taskMenuItems } from '../../ContextMenu/scheduleMenus
 import { spanTaskName, spanTaskTargets } from '../PomoNode/taskTargets';
 import { AppSelect } from '../../ui/AppSelect';
 import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../../ui/SpanEditor';
-import { SPACE, popupColumn } from '../../ui/spacing';
+import { popupColumn } from '../../ui/spacing';
 import { msAtWallHours } from './wallHours';
 import { localYMD } from '../../../../shared/ymd';
 import { CX, CY, R_FACE, pt, arcPath, sectorPath, capInset } from './dialGeometry';
@@ -186,6 +190,10 @@ export function ClockNode({
 
   // #6/#12 — right-click a tracked-reality arc → info popup with delete.
   const [realityPopup, setRealityPopup] = useState<{ seg: RealitySegment; x: number; y: number } | null>(null);
+  // The card stays on its segment while the canvas pans and zooms (ui/followAnchor.ts).
+  const realityRef = useRef<HTMLDivElement>(null);
+  useKeepInView(realityRef, realityPopup && { x: realityPopup.x + 4, y: realityPopup.y + 6 });
+  useFollowAnchor(realityRef, !!realityPopup, { at: realityPopup && { x: realityPopup.x, y: realityPopup.y }, onGone: () => setRealityPopup(null) });
   // Hover feedback: the task (arc or list row) or pomo wedge under the pointer
   // gets a soft highlight, so you can see which one a click will act on.
   const [hoverTaskId, setHoverTaskId] = useState<string | null>(null);
@@ -529,8 +537,8 @@ export function ClockNode({
         }}
       >
         {/* window-frame.md — the standard header: name, then one view switch. */}
-        <div ref={headRef} className="krnl-node-header kw-head" style={{ margin: '-10px -14px 0', minWidth: 0 }}>
-          <span aria-hidden className="kw-dot" style={{ background: isToday ? 'var(--cyan)' : 'var(--ink-4)', boxShadow: isToday ? '0 0 0 2px color-mix(in srgb, var(--cyan) 25%, transparent)' : 'none' }} />
+        <div ref={headRef} className={`krnl-node-header kw-head${headTiny ? '' : ' kw-head--views'}`} style={{ margin: '-10px -14px 0', minWidth: 0 }}>
+          <WindowIcon kind="clock" state={isToday ? undefined : 'away'} />
           {!(headNarrow && !dialOnly) && <WindowName>Clock</WindowName>}
           {/* window-frame.md, one header line, simplified (owner, 2026-12-11): the
               date (press it to come back to now), then Day / Week. Morning or
@@ -579,7 +587,7 @@ export function ClockNode({
             // A very narrow header: one key to the other view (the tour presses it).
             <button
               type="button"
-              className="kw-btn nodrag clock-half-key clock-view-key"
+              className="kw-btn kw-btn--word nodrag clock-half-key clock-view-key"
               data-testid="clock-week-toggle"
               title="Last 7 days at a glance"
               onClick={(e) => { e.stopPropagation(); onCommand('clock.setWeekView', { on: true }); }}
@@ -590,7 +598,7 @@ export function ClockNode({
           ) : headTiny && weekView ? (
             <button
               type="button"
-              className="kw-btn nodrag clock-half-key clock-view-key"
+              className="kw-btn kw-btn--word nodrag clock-half-key clock-view-key"
               data-testid="clock-view-day"
               title="The day, with its schedule"
               onClick={(e) => { e.stopPropagation(); onCommand('clock.setWeekView', { on: false }); }}
@@ -1333,21 +1341,18 @@ export function ClockNode({
         <>
           <div onClick={() => setRealityPopup(null)} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
           <div
+            ref={realityRef}
             data-testid="clock-reality-popup"
             style={{
               position: 'fixed',
               left: Math.min(realityPopup.x + 4, window.innerWidth - 250),
               top: realityPopup.y + 6,
               zIndex: Z.popup,
-              background: 'var(--paper)',
-              border: '1px solid var(--paper-3)',
-              borderRadius: 8,
-              padding: SPACE.panelPad,
+              ...floatingSurface(popRadiusSm(12)),
+              padding: 14,
               ...popupColumn,
               fontFamily: 'var(--font-mono)',
-              color: 'var(--ink)',
-              minWidth: 210,
-              boxShadow: 'var(--shadow-1)',
+              minWidth: 220,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1384,7 +1389,7 @@ export function ClockNode({
                 type="button"
                 data-testid="clock-reality-delete"
                 onClick={() => { deleteClockSegment(realityPopup.seg.id); setRealityPopup(null); }}
-                style={{ width: '100%', fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: 'var(--rust)', background: 'transparent', border: '1px solid var(--rust)', borderRadius: 4, padding: '5px 8px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                style={{ width: '100%', fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: 'var(--rust)', background: `color-mix(in srgb, var(--rust) 12%, ${SURFACE.fill})`, border: 'none', borderRadius: ctlRadius(8), padding: '7px 10px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.06em' }}
               >
                 Delete segment
               </button>

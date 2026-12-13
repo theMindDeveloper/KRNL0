@@ -6,7 +6,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Z } from '../ui/layers';
-import cubeDark from '../../assets/launch/cube-dark.webp';
+import { SCRIM, dialogSurface } from '../ui/surface';
+import mark from '../../assets/brand/shift.svg';
 import { beginConnect, finishConnect } from '../../store/syncStore';
 import { SheetButton } from './SyncChip';
 
@@ -74,17 +75,17 @@ export function ConnectSheet({ onClose }: { onClose: () => void }) {
     <div
       role="presentation"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: 'fixed', inset: 0, zIndex: Z.dialog, background: 'rgba(0, 0, 0, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+      style={{ position: 'fixed', inset: 0, zIndex: Z.dialog, background: SCRIM, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sync-connect-title"
         data-testid="sync-connect-sheet"
-        style={{ width: 'min(820px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', overflow: 'hidden', borderRadius: 14, background: 'var(--node-bg)', border: '1px solid var(--paper-3)', boxShadow: '0 2px 0 rgba(0,0,0,.2), 0 24px 60px rgba(0,0,0,.45)', fontFamily: 'var(--font-mono)', color: 'var(--ink)' }}
+        style={{ width: 'min(820px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', overflow: 'hidden', ...dialogSurface(), fontFamily: 'var(--font-mono)' }}
       >
         <div aria-hidden="true" style={{ width: 260, flexShrink: 0, background: 'var(--term-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <img src={cubeDark} alt="" style={{ width: 230, height: 230, WebkitMaskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)', maskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)' }} />
+          <img src={mark} alt="" style={{ width: 120, height: 'auto' }} />
         </div>
         <form
           onSubmit={(e) => { e.preventDefault(); void (found ? connect() : find()); }}

@@ -21,6 +21,7 @@ import { addPastSegment, editSegmentTimes, stopSessionAt } from '../../store/sch
 import { TimeField, parseTime } from './TimeField';
 import { AppSelect } from './AppSelect';
 import { Z } from './layers';
+import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from './surface';
 import { DoingList, ChoiceIcon, type DoingChoice } from '../nodes/PomoNode/DoingPicker';
 import { LogTimeBar, LogTimeDayStepper } from './LogTimeDial';
 import { SPACE, popupColumn } from './spacing';
@@ -28,21 +29,22 @@ import { toneVarForTask } from '../../utils/taskColor';
 import { boardTagLibrary } from '../../store/spanTags';
 import { CategoryIcon } from '../nodes/PomoNode/CategoryIcon';
 import { Popover } from './Popover';
+import { useFollowAnchor } from './followAnchor';
 import { setSegmentWhat } from '../../store/scheduleActions';
 import { LineGlyph } from './LineGlyph';
 import { CARD_W, CardClose, CardGroup, cardBox, cardCtls, cardFoot, cardHead, cardLabel, cardNote, cardPrimary, cardRow, cardTime, cardTitle } from './addCard';
 
 const chip = (active: boolean, accent = false): CSSProperties => ({
-  fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '3px 8px', borderRadius: 4,
-  border: active ? '1px dashed var(--ink-3)' : '1px solid transparent',
-  background: accent ? 'var(--rust)' : 'var(--paper-2)',
+  fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '4px 10px', borderRadius: ctlRadius(8),
+  border: active ? '1px solid var(--acid-ink, var(--acid))' : '1px solid transparent',
+  background: accent ? 'var(--rust)' : SURFACE.ctl,
   color: accent ? 'var(--ink-on-bright)' : 'var(--ink)', cursor: 'pointer', fontFamily: 'var(--font-mono)',
 });
 const btn = (primary: boolean, disabled = false): CSSProperties => ({
   fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase',
-  padding: '5px 10px', borderRadius: 4, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1,
-  border: `1px solid ${primary ? 'var(--ink)' : 'var(--paper-3)'}`,
-  background: primary ? 'var(--ink)' : 'transparent', color: primary ? 'var(--paper)' : 'var(--ink-2)',
+  padding: '6px 12px', borderRadius: ctlRadius(8), cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1,
+  border: 'none',
+  background: primary ? 'var(--btn-primary-bg)' : SURFACE.fill, color: primary ? 'var(--btn-primary-fg)' : 'var(--ink-2)',
 });
 const toMinutes = (hm: string): number => { const [h, m] = hm.split(':').map(Number) as [number, number]; return h * 60 + m; };
 const durLabel = (ms: number): string => {
@@ -230,7 +232,7 @@ export function WhatPickButton({ value, onChange, testId, emptyLabel = 'Nothing 
         onClick={() => setOpen((o) => !o)}
         style={{
           flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: SPACE.caption, cursor: 'pointer', textAlign: 'left',
-          height: 30, padding: '0 10px', borderRadius: 8, border: 'none', background: 'var(--paper-3)', boxSizing: 'border-box',
+          height: 30, padding: '0 10px', borderRadius: ctlRadius(8), border: 'none', background: SURFACE.ctl, boxSizing: 'border-box',
           color: value ? 'var(--ink)' : 'var(--ink-3)', fontFamily: 'var(--font-read)', fontSize: 13, textTransform: 'none', letterSpacing: 0,
         }}
       >
@@ -305,6 +307,9 @@ export function LogTimeHost(): JSX.Element | null {
   const [day, setDay] = useState('');
   const [error, setError] = useState<string | null>(null);
   const pomo = usePomoState();
+  // Stays on what it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, !!req, { at: req && { x: req.x, y: req.y }, onGone: () => setReq(null) });
 
   useEffect(() => {
     const on = (e: Event): void => {
@@ -344,6 +349,7 @@ export function LogTimeHost(): JSX.Element | null {
     <>
       <div onClick={() => setReq(null)} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
       <div
+        ref={cardRef}
         data-testid="log-time-popover"
         role="dialog"
         aria-label="Log time"
@@ -416,6 +422,8 @@ export function openRetagPicker(req: RetagRequest): void {
 export function RetagPickerHost(): JSX.Element | null {
   const [req, setReq] = useState<RetagRequest | null>(null);
   const { tasks, library } = useWhatOptions();
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, !!req, { at: req && { x: req.x, y: req.y }, onGone: () => setReq(null) });
   useEffect(() => {
     const on = (e: Event): void => setReq((e as CustomEvent<RetagRequest>).detail);
     window.addEventListener(RETAG_EVENT, on);
@@ -427,13 +435,14 @@ export function RetagPickerHost(): JSX.Element | null {
     <>
       <div onClick={() => setReq(null)} style={{ position: 'fixed', inset: 0, zIndex: Z.popupBackdrop }} />
       <div
+        ref={cardRef}
         data-testid="retag-popover"
         role="dialog"
         aria-label="What it was"
         style={{
           position: 'fixed', width: W, left: Math.max(8, Math.min(req.x + 4, window.innerWidth - W - 8)),
           top: Math.max(8, Math.min(req.y + 6, window.innerHeight - 420)), zIndex: Z.popup,
-          background: 'var(--paper)', border: '1px solid var(--paper-3)', borderRadius: 8, boxShadow: 'var(--shadow-1)',
+          ...floatingSurface(popRadiusSm(12)),
         }}
       >
         <DoingList

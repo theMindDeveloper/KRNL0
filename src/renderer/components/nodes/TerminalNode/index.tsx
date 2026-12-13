@@ -10,6 +10,7 @@ import { startTerminalSession, folderName, type TermMeta } from './session';
 import { getLiveTerminal, setLiveTerminal, type LiveTerminal } from './liveTerminals';
 import { fitAndSyncPty } from './fitGuard';
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { MenuIcon } from '../../ui/menuIcons';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { ContextMenu, anchorOf } from '../../ContextMenu';
@@ -357,7 +358,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
             (amber while something runs), the name, the shell's folder, what is
             happening, one menu. No traffic lights, no LIVE badge, no banner. */}
         <div className="term-head krnl-node-header kw-head">
-          <span className="kw-dot" data-testid="term-dot" style={{ background: ended ? 'var(--ink-4)' : meta.busy ? 'var(--k-dot-5, #f1cd73)' : 'var(--accent-on-dark, var(--acid))' }} />
+          <WindowIcon kind="terminal" testId="term-dot" state={ended ? 'ended' : meta.busy ? 'busy' : 'ready'} />
           <WindowName>Terminal</WindowName>
           {headerLabel && (
             <span className="term-where" data-testid="term-context" title={meta.cwd ?? headerLabel}>{headerLabel}</span>
@@ -377,7 +378,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
         </div>
 
         <div className="term-screen">
-        {/* xterm mount — nodrag/nopan/nowheel keep RF from consuming pointer
+        {/* xterm mount — nodrag/nopan keep RF from consuming pointer
             events. tabIndex=-1 + nodesFocusable={false} on <ReactFlow> stop RF
             from grabbing focus from xterm's internal textarea.
 
@@ -393,7 +394,7 @@ export function TerminalNode({ node, onCommand, slotIndex = 4, slotTotal = MOTHE
         <div
           ref={containerRef}
           tabIndex={-1}
-          className="term-body nodrag nopan nowheel"
+          className="term-body nodrag nopan"
           // BUBBLE phase, not capture. Capture-phase stopPropagation here kills
           // xterm's own mousedown listener on the screen element (same trap as
           // onKeyDownCapture in issue #72) — and that listener is what starts

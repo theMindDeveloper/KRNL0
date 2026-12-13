@@ -690,6 +690,7 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
                     <div
                       key={task.id}
                       data-testid="month-task-chip"
+                      data-cal-item={task.id}
                       title={`${task.text} · click for details, drag to another day`}
                       onPointerDown={(e) => {
                         e.stopPropagation();
@@ -721,6 +722,7 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
                     <div
                       key={`day-${d.id}`}
                       data-testid={d.kind === 'deadline' ? 'month-deadline-chip' : 'month-day-only-chip'}
+                      data-cal-item={d.id}
                       title={d.kind === 'deadline' ? `Deadline: ${d.text}` : `${d.text} — this day, any time. Drag it to another day, or into the hours of the week view.`}
                       onPointerDown={d.kind === 'plan' ? (e) => {
                         e.stopPropagation();
@@ -754,6 +756,7 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
                         key={`ln-${link.id}-${ev.id}`}
                         type="button"
                         data-testid="month-linked-chip"
+                        data-cal-item={ev.id}
                         title={`${ev.title} · from ${link.name}`}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => { e.stopPropagation(); setLinkedInfo({ link, ev, x: e.clientX, y: e.clientY }); }}

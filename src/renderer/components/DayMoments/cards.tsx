@@ -10,7 +10,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { DaySummary, WeekSummary } from '../../store/dayRecap';
 import { fmtMinutes } from '../../analytics/summary';
 import { moonFill, moonPath, moonWords } from './scenes';
-import { DAY_ARTS, HabitBlooms, MoonMonth, MORNING_ARTS, pickArt, WEEK_ARTS, type Art, type HabitsDone, type MonthSummary } from './arts';
+import { DAY_ARTS, HabitBlooms, MoonMonth, MORNING_ARTS, pickArt, SkyBadge, WEEK_ARTS, type Art, type HabitsDone, type MonthSummary, type SkyBadgeKind } from './arts';
 import './dayMoments.css';
 
 export type Layout = 'painted' | 'framed';
@@ -40,14 +40,21 @@ interface ShellProps {
   headline: ReactNode;
   /** Framed layout: where the words sit on the picture ('below' keeps them off a busy picture). */
   wordsAt: 'top' | 'bottom' | 'below';
-  figures: ReactNode;
+  figures?: ReactNode;
   note?: ReactNode;
-  hint: string;
+  /** More of the card under the numbers (Welcome back's checklist): it scrolls, the footer stays. */
+  children?: ReactNode;
+  hint?: string;
   action: string;
+  /** The footer's own controls, before the main button (Welcome back's tally and bulk move). */
+  footer?: ReactNode;
+  ctaTestId?: string;
+  ctaIcon?: ReactNode;
+  className?: string;
   onClose: () => void;
 }
 
-function Shell({ label, testId, art, layout, scene, date, headline, wordsAt, figures, note, hint, action, onClose }: ShellProps) {
+export function Shell({ label, testId, art, layout, scene, date, headline, wordsAt, figures, note, children, hint, action, footer, ctaTestId = 'day-moment-close', ctaIcon, className, onClose }: ShellProps) {
   const painted = layout === 'painted';
   const overlay = !painted && wordsAt !== 'below';
   const words = (
@@ -64,7 +71,7 @@ function Shell({ label, testId, art, layout, scene, date, headline, wordsAt, fig
       aria-label={label}
       data-testid={testId}
       onClick={(e) => e.stopPropagation()}
-      className={`ln-dialog dm-card dm-card--${layout}`}
+      className={`ln-dialog dm-card dm-card--${layout}${className ? ` ${className}` : ''}`}
       style={style}
     >
       <button type="button" aria-label="Close" className="dm-x dm-x--sky" onClick={onClose}>
@@ -76,13 +83,15 @@ function Shell({ label, testId, art, layout, scene, date, headline, wordsAt, fig
       </div>
       <div className="dm-body">
         {!overlay && words}
-        <div className="dm-figs">{figures}</div>
+        {figures !== undefined && <div className="dm-figs">{figures}</div>}
         {note}
+        {children}
       </div>
       <footer className="dm-foot">
-        <span className="dm-foot__hint">{hint}</span>
-        <button type="button" data-testid="day-moment-close" className="ln-btn ln-btn--sm ln-btn--primary dm-cta" onClick={onClose}>
-          {action}
+        {hint !== undefined && <span className="dm-foot__hint">{hint}</span>}
+        {footer}
+        <button type="button" data-testid={ctaTestId} className="ln-btn ln-btn--sm ln-btn--primary dm-cta" onClick={onClose}>
+          {ctaIcon}{action}
         </button>
       </footer>
     </div>
@@ -221,6 +230,32 @@ export function HabitsToast({ data, onClose, style }: { data: HabitsDone; onClos
           {top && top.streak > 1 ? `, and ${top.name} is on a ${top.streak} day streak.` : '.'}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A small notice in the milestone's frame (update ready, update out, couldn't
+ * check, patch installed): a round piece of sky, one line, one sub line, the
+ * close button in the corner, the actions as buttons underneath.
+ */
+export function SkyNotice({ sky, title, sub, actions, onClose, testId, closeTestId, style, onMouseEnter, onMouseLeave }: {
+  sky: SkyBadgeKind; title: ReactNode; sub: ReactNode; actions?: ReactNode; onClose: () => void;
+  testId?: string; closeTestId?: string; style?: CSSProperties; onMouseEnter?: () => void; onMouseLeave?: () => void;
+}) {
+  return (
+    <div role="status" data-testid={testId} className={`ln-toast dm-mile dm-note is-${sky}`} style={style} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+      <div className="dm-mile__top">
+        <span className="dm-badge"><SkyBadge kind={sky} /></span>
+        <div className="dm-mile__text">
+          <div className="dm-mile__title">{title}</div>
+          <div className="dm-mile__sub">{sub}</div>
+        </div>
+        <button type="button" aria-label="Close" className="dm-x" onClick={onClose} data-testid={closeTestId}>
+          <CloseIcon />
+        </button>
+      </div>
+      {actions && <div className="dm-mile__actions">{actions}</div>}
     </div>
   );
 }

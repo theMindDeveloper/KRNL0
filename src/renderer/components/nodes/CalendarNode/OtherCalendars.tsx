@@ -7,8 +7,9 @@
 // commands the terminal has (hard rule 8); the board then reloads with the
 // change, so nothing here keeps its own copy of a link.
 
-import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { useOneOverlay } from '../../ui/oneOverlay';
 import { Z } from '../../ui/layers';
 import { Switch } from '../../ui/Switch';
@@ -88,6 +89,9 @@ function CardFrame({ x, y, label, testId, onClose, children }: { x: number; y: n
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, embedded]);
+  // Stays on what it was opened on while the canvas pans and zooms (ui/followAnchor.ts).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, !embedded, { at: { x, y }, onGone: onClose });
   if (embedded) {
     return (
       <div data-testid={testId} role="region" aria-label={label} style={{ ...cardBox, width: '100%', maxWidth: 480, boxShadow: 'none', background: 'transparent', border: 'none', padding: 0 }}>
@@ -101,6 +105,7 @@ function CardFrame({ x, y, label, testId, onClose, children }: { x: number; y: n
     <>
       <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />
       <div
+        ref={cardRef}
         data-testid={testId} className="kw-card nodrag nowheel" data-owns-keys="true" role="dialog" aria-label={label}
         onMouseDown={(e) => e.stopPropagation()}
         style={{ ...cardBox, position: 'fixed', left, top, zIndex: Z.popover, maxHeight: `calc(100vh - ${top + 8}px)`, overflowY: 'auto' }}

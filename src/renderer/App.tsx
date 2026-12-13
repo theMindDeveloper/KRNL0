@@ -39,7 +39,7 @@ import { useUpdateBridge } from './store/updateStore';
 import { usePocketBridge } from './pocket/usePocketBridge';
 import { LaunchHost } from './components/Launch/LaunchHost';
 import { runLaunchFlow, useLaunchBridge, useLaunchStore, useMilestoneWatcher } from './launch/launchStore';
-import { hideSplash, removeNow, splashBoard } from './splash';
+import { hideSplashAfterPaint, removeNow, splashBoard } from './splash';
 
 // ── Theme bootstrap (runs synchronously at module import, before first render) ─
 // This is the only code path that satisfies "before first paint" for F6b.
@@ -148,14 +148,15 @@ function AppInner() {
   // patch notice / What's new / Welcome back (launch-experience.md F3, F5).
   useMilestoneWatcher();
   useEffect(() => {
-    let raf = 0;
+    let cancelPaint: (() => void) | null = null;
     let unsubBoard: (() => void) | null = null;
     let unsubInfo: (() => void) | null = null;
     // A switch to another board is not a start: no What's new, no Welcome back.
     const startFlow = (): void => { if (!window.__krnlBoardSwitch) window.setTimeout(runLaunchFlow, 500); };
     const onBoard = (): void => {
       // Two frames: the canvas has painted the board before the splash fades.
-      raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => hideSplash()); });
+      // A window still hidden behind the splash gets no frames: hideSplashAfterPaint falls back to a timer.
+      cancelPaint = hideSplashAfterPaint();
       if (useLaunchStore.getState().info) startFlow();
       else unsubInfo = useLaunchStore.subscribe((st) => { if (st.info) { unsubInfo?.(); unsubInfo = null; startFlow(); } });
     };
@@ -163,7 +164,7 @@ function AppInner() {
     else unsubBoard = useBoardStore.subscribe((st) => { if (st.board) { unsubBoard?.(); unsubBoard = null; onBoard(); } });
     // Never leave the splash up if the board somehow never arrives.
     const failsafe = window.setTimeout(removeNow, 15_000);
-    return () => { cancelAnimationFrame(raf); unsubBoard?.(); unsubInfo?.(); window.clearTimeout(failsafe); };
+    return () => { cancelPaint?.(); unsubBoard?.(); unsubInfo?.(); window.clearTimeout(failsafe); };
   }, []);
 
   if (formFactor !== 'desktop') {
@@ -190,7 +191,7 @@ function AppInner() {
         position: 'relative',
       }}
     >
-      <TopBar />
+      <TopBar floating={effectiveMode === 'canvas'} />
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
         {/* ADR 0008 § 9.3 strategy A — one remount on toggle, same provider. */}
         {effectiveMode === 'station' ? <StationLayout /> : <Canvas />}

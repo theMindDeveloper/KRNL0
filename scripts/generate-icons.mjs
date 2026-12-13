@@ -7,52 +7,54 @@
 //   build/icon.png   1024px, macOS-style margin — Linux AppImage + runtime window icon
 //   build/icon.icns  macOS app bundle icon (PNG-backed entries, 32…1024px)
 //   build/icon.ico   Windows exe / taskbar icon (PNG-backed entries, 16…256px)
+//   build/appx/*.png Microsoft Store tiles
 //
-// macOS icons keep Apple's grid: the tile is 824/1024 of the canvas with a soft
-// shadow under it. Windows icons have no such convention, so the tile fills
-// almost the whole canvas and stays legible at 16px.
+// build/icon.svg is the app icon the owner chose (2026-12-13, "Core four"):
+// a square acid tile with the cube's tiles in black. It is only scaled and
+// centred here, never redrawn. macOS keeps Apple's margin; elsewhere it fills
+// the canvas so it stays legible at 16px. (The logo inside the app is
+// src/renderer/assets/brand/shift.svg.)
 
 import { app, BrowserWindow } from 'electron';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BUILD = join(dirname(fileURLToPath(import.meta.url)), '..', 'build');
 const SVG = readFileSync(join(BUILD, 'icon.svg'), 'utf8');
+const RATIO = 1; // the icon is square
 
-const MAC = { tile: 824 / 1024, shadow: true };
-const WIN = { tile: 0.94, shadow: false };
+/** How much of the canvas's height the mark takes. */
+const MAC = { tile: 824 / 1024 };
+const WIN = { tile: 1 };
 
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.disableHardwareAcceleration();
 // Each size renders in its own window; closing one must not quit the app.
 app.on('window-all-closed', () => {});
 
-function pageFor(size, { tile, shadow }) {
-  const px = Math.round(size * tile);
-  const drop = shadow
-    ? `filter: drop-shadow(0 ${size * 0.01}px ${size * 0.02}px rgba(0,0,0,0.35));`
-    : '';
-  const svg = SVG.replace('<svg ', `<svg style="width:${px}px;height:${px}px;display:block;${drop}" `);
-  return `<!doctype html><html><body style="margin:0;background:transparent;width:${size}px;height:${size}px;display:grid;place-items:center;overflow:hidden">${svg}</body></html>`;
+function pageFor(width, height, { tile }) {
+  const h = height * tile;
+  const svg = SVG.replace('<svg ', `<svg style="width:${h * RATIO}px;height:${h}px;display:block" `);
+  return `<!doctype html><html><body style="margin:0;background:transparent;width:${width}px;height:${height}px;display:grid;place-items:center;overflow:hidden">${svg}</body></html>`;
 }
 
-async function render(size, variant) {
+async function render(size, variant, height = size) {
   const win = new BrowserWindow({
     show: false,
     width: size,
-    height: size,
+    height,
     useContentSize: true,
     frame: false,
     transparent: true,
     webPreferences: { offscreen: true },
   });
-  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(pageFor(size, variant))}`);
-  // Let the glow filter and drop shadow settle before the frame is read back.
+  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(pageFor(size, height, variant))}`);
+  // Let the frame settle before it is read back.
   await new Promise((r) => setTimeout(r, 150));
-  const image = await win.webContents.capturePage({ x: 0, y: 0, width: size, height: size });
+  const image = await win.webContents.capturePage({ x: 0, y: 0, width: size, height });
   win.destroy();
-  return image.resize({ width: size, height: size, quality: 'best' });
+  return image.resize({ width: size, height, quality: 'best' });
 }
 
 // Windows only decodes PNG-compressed ICO entries reliably at 256px; smaller
@@ -134,7 +136,15 @@ app.whenReady().then(async () => {
   }
   writeFileSync(join(BUILD, 'icon.ico'), packIco(ico));
 
-  console.log('[icons] wrote build/icon.png, build/icon.icns, build/icon.ico');
+  mkdirSync(join(BUILD, 'appx'), { recursive: true });
+  for (const [name, w, h, tile] of [
+    ['StoreLogo', 50, 50, 0.92], ['Square44x44Logo', 44, 44, 0.92],
+    ['Square150x150Logo', 150, 150, 0.62], ['Wide310x150Logo', 310, 150, 0.62],
+  ]) {
+    writeFileSync(join(BUILD, 'appx', `${name}.png`), (await render(w, { tile }, h)).toPNG());
+  }
+
+  console.log('[icons] wrote build/icon.png, build/icon.icns, build/icon.ico, build/appx');
   app.quit();
 }).catch((err) => {
   console.error('[icons] failed:', err);

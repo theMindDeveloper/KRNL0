@@ -9,7 +9,8 @@
 
 import { useOneOverlay } from '../../ui/oneOverlay';
 import { pickerOpen } from '../../ui/Popover';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { createPortal } from 'react-dom';
 import { Z } from '../../ui/layers';
 import { TimeField, parseTime } from '../../ui/TimeField';
@@ -45,7 +46,9 @@ interface Props {
    */
   attached?: { value: EventDraft; onChange: (d: EventDraft) => void; anchorAbove?: { left: number; top: number };
     /** Under a field at the top of a window (the Calendar's header field). */
-    anchorBelow?: { left: number; top: number } };
+    anchorBelow?: { left: number; top: number };
+    /** The field itself: on the Free canvas the card rides on it while it pans and zooms. */
+    anchorEl?: () => Element | null };
 }
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -96,12 +99,19 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
   const ay = attached && anchor ? (attached.anchorBelow ? anchor.top + 8 : anchor.top - H - 8) : y;
   const left = Math.max(8, Math.min(ax, window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(ay, window.innerHeight - H - 8));
+  // On the Free canvas the card stays on what it was opened on (its field, or
+  // the spot right-clicked) while the canvas pans and zooms (ui/followAnchor.ts).
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(cardRef, true, attached
+    ? { target: attached.anchorEl, at: anchor ? { x: left, y: anchor.top } : null }
+    : { at: { x, y }, onGone: onClose });
   const toggleDay = (n: number) => setD((p) => ({ ...p, days: p.days.includes(n) ? p.days.filter((v) => v !== n) : [...p.days, n] }));
 
   return createPortal(
     <>
       {!attached && <div onMouseDown={(e) => { e.stopPropagation(); onClose(); }} style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop }} />}
       <div
+        ref={cardRef}
         data-testid="event-card"
         className="kw-card"
         data-owns-keys="true"

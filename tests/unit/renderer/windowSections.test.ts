@@ -197,7 +197,7 @@ describe('one way out of the settings', () => {
     expect(anTsx).toContain('done={!!phoneTop}');
   });
   it('a switch in a panel head sits as far from the side as from the top', () => {
-    expect(frame).toContain('.hw-root .hw-pan > .hw-ph:has(> :first-child:is(.hw-psw, .hw-sw)) { padding-left: 7px; }');
-    expect(frame).toContain('.an-panel > .an-head:has(> .an-seg:last-child) { margin-right: -7px; }');
+    expect(frame).toContain('.hw-root .hw-pan > .hw-ph > :first-child:is(.hw-psw, .hw-sw) { margin-left: -7px; }');
+    expect(frame).toContain('.an-panel > .an-head > .an-seg:last-child { margin-right: -7px; }');
   });
 });

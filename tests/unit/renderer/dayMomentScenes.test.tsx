@@ -182,3 +182,37 @@ describe('the arts take turns', () => {
     expect((container.querySelector('.dm-card') as HTMLElement).style.getPropertyValue('--dm-ground')).toBe(art?.ground);
   });
 });
+
+describe('welcome back: the days away', () => {
+  it('draws one moon per night away and the sun for today, none dropped, all inside the picture', async () => {
+    const { awayPlan, AWAY_W } = await import('../../../src/renderer/components/DayMoments/arts');
+    for (const days of [2, 3, 8, 31, 61]) {
+      const { nights, r, sun } = awayPlan(days);
+      expect(nights).toHaveLength(days - 1);
+      for (const p of nights) {
+        expect(p.x - r).toBeGreaterThan(0);
+        expect(p.x + r).toBeLessThan(sun.x - 20);
+      }
+      // Nights never overlap, however many.
+      for (let i = 1; i < nights.length; i++) expect(nights[i]!.x - nights[i - 1]!.x).toBeGreaterThan(r * 2);
+      expect(sun.x).toBeLessThan(AWAY_W);
+    }
+    // Few nights are drawn bigger than many.
+    expect(awayPlan(3).r).toBeGreaterThan(awayPlan(31).r);
+  });
+
+  it('hangs one mark per plan that waited under its night: lit once ticked, dim while open', async () => {
+    const { AwaySky } = await import('../../../src/renderer/components/DayMoments/arts');
+    const days = [
+      { date: '2026-12-10', marks: ['open', 'done'] as const },
+      { date: '2026-12-11', marks: ['off'] as const },
+      { date: '2026-12-12', marks: [] },
+    ].map((d) => ({ ...d, marks: [...d.marks] }));
+    const { container } = render(<AwaySky days={days} />);
+    expect(container.querySelectorAll('.dm-moonday')).toHaveLength(2);
+    expect(container.querySelectorAll('.dm-star.is-lit')).toHaveLength(1);
+    expect(container.querySelectorAll('.dm-star.is-dim')).toHaveLength(2);
+    expect(container.querySelector('.dm-sun')).not.toBeNull();
+    expect(container.querySelector('.dm-sky')?.getAttribute('aria-label')).toMatch(/2 nights away.*1 of 3 plans/);
+  });
+});

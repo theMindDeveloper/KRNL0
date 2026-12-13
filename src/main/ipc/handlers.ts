@@ -483,6 +483,15 @@ export function registerHandlers(rpcServer?: RpcServer): void {
     const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? (process.platform === 'win32' ? 'Path' : 'PATH');
     const cliDir = process.env['KRNL0_CLI_DIR'] ?? '';
     if (cliDir) env[pathKey] = `${cliDir}${process.platform === 'win32' ? ';' : ':'}${env[pathKey] ?? ''}`;
+    // Decision 82 — Claude Code's native installer puts it in ~/.local/bin and
+    // adds that to PATH for new terminals only: an install made while KRNL0
+    // runs is found without a restart.
+    const claudeBin = join(homedir(), '.local', 'bin');
+    try {
+      if (existsSync(claudeBin) && !(env[pathKey] ?? '').toLowerCase().includes(claudeBin.toLowerCase())) {
+        env[pathKey] = `${env[pathKey] ?? ''}${process.platform === 'win32' ? ';' : ':'}${claudeBin}`;
+      }
+    } catch { /* no home folder */ }
     if (rpcServer) {
       env['KRNL0_RPC_SOCKET'] = rpcServer.socketPath;
       env['KRNL0_RPC_TOKEN'] = rpcServer.token;

@@ -64,6 +64,7 @@ export type SysCommand =
   | { kind: 'clock'; sub: 'week'; arg: string | undefined }
   | { kind: 'cal'; sub: 'zoom'; zoom: number | undefined }
   | { kind: 'cal'; sub: 'search'; query: string; json: boolean }
+  | { kind: 'cal'; sub: 'goto'; query: string }
   | { kind: 'cal'; sub: 'layers'; layer: string | undefined; on: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'lineup'; refs: string[]; json: boolean }
   // Decision 64 — other calendars (calendar-sync F21)
@@ -760,6 +761,7 @@ export class SysParser {
       if (sub === 'lineup') return { kind: 'cal', sub: 'lineup', refs: rest.filter((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
       if (sub === 'layers') return { kind: 'cal', sub: 'layers', layer: rest.find((r) => !r.startsWith('--')), on: rest.filter((r) => !r.startsWith('--'))[1], json: hasFlag(rest, 'json') };
       if (sub === 'search') return { kind: 'cal', sub: 'search', query: rest.filter((r) => !r.startsWith('--')).join(' '), json: hasFlag(rest, 'json') };
+      if (sub === 'goto') return { kind: 'cal', sub: 'goto', query: rest.filter((r) => !r.startsWith('--')).join(' ') };
       if (sub === 'zoom') {
         const z = rest[0] !== undefined ? Number(rest[0]) : NaN;
         return { kind: 'cal', sub: 'zoom', zoom: Number.isFinite(z) ? z : undefined };

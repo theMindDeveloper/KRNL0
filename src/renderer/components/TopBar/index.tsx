@@ -72,7 +72,8 @@ function writeFrameBeforeLight(style: DockStyle | null): void {
   } catch { /* storage unavailable */ }
 }
 
-export function TopBar() {
+/** `floating`: over the Free canvas, with no bar of its own (themes-2026.css). */
+export function TopBar({ floating = false }: { floating?: boolean }) {
   const easyMode = useEasyMode();
   const stationShown = useBoardStore((st) => st.board?.layoutMode === 'station');
   const [theme, setTheme] = useState<Theme>(readStoredTheme);
@@ -116,10 +117,11 @@ export function TopBar() {
       if (!bar || !window.krnl?.titleBarColors) return;
       const bg = getComputedStyle(bar).backgroundColor;
       const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink-2').trim();
-      if (bg && ink && bg !== 'rgba(0, 0, 0, 0)') void window.krnl.titleBarColors(bg, ink);
+      // A floating bar (Free canvas) has no colour of its own: the window buttons sit on the canvas too.
+      if (bg && ink && (floating || bg !== 'rgba(0, 0, 0, 0)')) void window.krnl.titleBarColors(bg, ink);
     }, 60);
     return () => window.clearTimeout(id);
-  }, [shownTheme, dockStyle]);
+  }, [shownTheme, dockStyle, floating]);
 
   // Light/dark is always available. A dark-only frame style has no light
   // tokens, so choosing Light switches to Classic (which has both) — and
@@ -169,6 +171,7 @@ export function TopBar() {
     <div
       ref={barRef}
       data-testid="topbar"
+      data-floating={floating ? '' : undefined}
       className="krnl-topbar"
       data-fold={fold}
       style={{
@@ -198,33 +201,20 @@ export function TopBar() {
       } as React.CSSProperties}
     >
       {/* Left: brand + breadcrumb + live badge */}
-      <div style={{ gridColumn: 1, display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-        {/* Brand mark — the "Lit Core" app icon (build/icon.svg): a dark 3×3
-            voxel cube on a near-black tile, centre voxel lit acid on each
-            face. The tile is dark in every theme so the mark matches the
-            dock / taskbar icon. KRNL0 wordmark keeps its dimmed "0". */}
+      {/* One line of identity: mark, name, board, saved state (themes-2026.css "krnl-id"). */}
+      <div className="krnl-id" style={{ gridColumn: 1, justifySelf: 'start', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        {/* The KRNL0 mark (the same file as the app icon) and the wordmark. */}
         <span
           data-testid="topbar-brand"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 10,
+            gap: 8,
             userSelect: 'none',
           }}
         >
-          <BrandMark />
-          <span
-            className="krnl-topbar-word"
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 13,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              color: 'var(--ink)',
-            }}
-          >
-            KRNL<span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>0</span>
-          </span>
+          <BrandMark size={22} />
+          <span className="krnl-topbar-word krnl-wordmark" style={{ fontSize: 15 }}>KRNL0</span>
         </span>
 
         {/* Decision 33 — canvas switcher (the breadcrumb's last segment).
@@ -256,8 +246,6 @@ export function TopBar() {
         <LayoutMenu />
         <HelpMenu />
         <TopBarButton label={<SettingsIcon name="settings" size={13} />} title="Settings" onClick={() => { setSettingsSection('general'); setSettingsOpen(true); }} testId="topbar-settings" />
-        {/* Decision 55 — in the Station the orb rests here, small, instead of on a window. */}
-        {stationShown && <span data-orb-dock="" aria-hidden style={{ width: 34, height: 28, flexShrink: 0 }} />}
       </div>
 
       {settingsOpen && (

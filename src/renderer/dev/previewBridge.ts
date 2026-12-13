@@ -295,7 +295,27 @@ function analyticsBoard(): Json {
   return b;
 }
 
-const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard };
+/** `?fixture=drag` — a full Free canvas for drag-latency checks: the rich
+ *  board plus 40 notes / stickies / shapes, 12 images, 3 frames. */
+function dragBoard(): Json {
+  const b = richBoard();
+  b['layoutMode'] = 'canvas';
+  const nodes = b['nodes'] as Json[];
+  const looks = [undefined, { kind: 'sticky', color: '#ffe28a' }, { kind: 'rect', color: '#a8e6ff' }, { kind: 'ellipse', color: '#ffb3c7' }, { kind: 'diamond', color: '#b9f5a8' }];
+  for (let i = 0; i < 40; i++) {
+    const look = looks[i % looks.length];
+    nodes.push({ id: `n-${i}`, kind: 'text', position: { x: -1400 + (i % 10) * 300, y: 900 + Math.floor(i / 10) * 200 }, isMother: false, state: { text: `Note ${i}\nsome words here`, width: 240, height: 140, ...(look ? { look } : {}) }, config: {} });
+  }
+  for (let i = 0; i < 12; i++) {
+    nodes.push({ id: `img-${i}`, kind: 'image', position: { x: -1400 + (i % 6) * 320, y: 1800 + Math.floor(i / 6) * 260 }, isMother: false, state: { assetId: null, naturalWidth: 400, naturalHeight: 300, mimeType: 'image/png', width: 280, height: 210 }, config: {} });
+  }
+  for (let i = 0; i < 3; i++) {
+    nodes.push({ id: `fr-${i}`, kind: 'frame', position: { x: 600 + i * 520, y: 1800 }, isMother: false, state: { label: `Frame ${i}`, width: 480, height: 400, childIds: [] }, config: { tint: 'neutral' } });
+  }
+  return b;
+}
+
+const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard, drag: dragBoard };
 
 // Demo health data through the real engine (shared/health), for render checks.
 /** The guided setup's preview state (when the key appears, when Connect finished). */

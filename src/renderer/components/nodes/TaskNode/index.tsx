@@ -549,7 +549,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
             inline textarea (Enter+Cmd/Ctrl commits, Escape cancels, blur commits). */}
         {isEditingNote ? (
           <textarea
-            className="nodrag nowheel"
+            className="nodrag"
             data-testid="task-note-editor"
             value={noteValue}
             autoFocus

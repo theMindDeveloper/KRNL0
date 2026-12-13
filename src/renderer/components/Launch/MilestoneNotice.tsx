@@ -35,7 +35,7 @@ export function MilestoneNotice() {
   // badge, one line and a sub line, a close button in the corner, then the
   // actions as buttons (no underlined link, no "Not now" text button).
   return (
-    <div className="ln-toast dm-mile" role="status" data-testid="milestone-notice" style={{ zIndex: Z.notice }}>
+    <div className={`ln-toast dm-mile${streak ? ' is-streak' : ''}`} role="status" data-testid="milestone-notice" style={{ zIndex: Z.notice }}>
       <div className="dm-mile__top">
         <button type="button" className={streak ? 'dm-burst is-streak' : 'dm-burst'} onClick={() => openShare(m)} title="See the card" aria-label={`See the ${title} card`}>
           <Burst m={m} />

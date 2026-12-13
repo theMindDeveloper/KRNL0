@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { Z } from './layers';
 import { floatingSurface, popRadiusSm } from './surface';
+import { followable, readableScale, screenScale, useFollowAnchor } from './followAnchor';
 
 interface Props {
   anchor: HTMLElement | null;
@@ -27,25 +28,55 @@ export function pickerOpen(): boolean {
 
 export function Popover({ anchor, open, onClose, minWidth, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; above: boolean; h: number } | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !anchor) return;
+    // Laid out in the field's own pixels, under it (above it when there is no
+    // room below). On the zoomed Free canvas, or in a card that follows it,
+    // the list then rides on the field at its zoom (ui/followAnchor.ts): the
+    // follower writes the transform, so nothing here runs while zooming.
     const place = () => {
       const r = anchor.getBoundingClientRect();
-      const h = ref.current?.offsetHeight ?? 240;
-      const w = Math.max(minWidth ?? 0, r.width);
-      const below = r.bottom + 4;
-      const top = below + h > window.innerHeight - 8 && r.top - 4 - h > 8 ? r.top - 4 - h : below;
-      const next = { left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top, width: w };
-      setPos((cur) => (cur && cur.left === next.left && cur.top === next.top && cur.width === next.width ? cur : next));
+      const follows = followable(anchor);
+      const s = follows ? screenScale(anchor) : 1;
+      const k = follows ? readableScale(s) : 1;
+      const H = ref.current?.offsetHeight ?? 240;
+      const w = Math.max(minWidth ?? 0, anchor.offsetWidth || r.width / s);
+      const above = r.bottom + 4 + H * k > window.innerHeight - 8 && r.top - 4 - H * k > 8;
+      const next = {
+        left: Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w * k - 8))),
+        top: Math.round(above ? r.top - 4 - H : r.bottom + 4),
+        width: w,
+        above,
+        h: Math.round(H),
+      };
+      setPos((cur) => (cur && cur.left === next.left && cur.top === next.top && cur.width === next.width && cur.above === next.above && cur.h === next.h ? cur : next));
     };
     place();
-    // Follow the field while open: the card around it can grow (a Reminder
-    // row appears once a time is set) or the canvas can pan under it.
-    let raf = requestAnimationFrame(function tick() { place(); raf = requestAnimationFrame(tick); });
-    return () => cancelAnimationFrame(raf);
+    // The field moves without the canvas: its card grows (a Reminder row
+    // appears once a time is set), a list scrolls, the window is resized.
+    // Measured on those events only, never once a frame.
+    let raf = 0;
+    const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
+    window.addEventListener('resize', later);
+    window.addEventListener('scroll', later, true);
+    const box = anchor.closest('[data-follows], .kw-card, [role="dialog"]') ?? anchor.parentElement;
+    const grown = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later);
+    if (box) grown?.observe(box);
+    if (ref.current) grown?.observe(ref.current);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('resize', later);
+      window.removeEventListener('scroll', later, true);
+      grown?.disconnect();
+    };
   }, [open, anchor, minWidth]);
+  // Hangs from the field's bottom-left, 4 px under it (or its top-left, above it).
+  useFollowAnchor(ref, open && !!pos, {
+    target: () => anchor,
+    hang: pos && (pos.above ? { at: { x: 0, y: 0 }, origin: { x: 0, y: pos.h + 4 } } : { at: { x: 0, y: 1 }, origin: { x: 0, y: -4 } }),
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -93,12 +124,12 @@ export function Popover({ anchor, open, onClose, minWidth, children }: Props) {
       style={{
         position: 'fixed', zIndex: Z.popover,
         left: pos?.left ?? -9999, top: pos?.top ?? -9999, minWidth: pos?.width,
-        ...floatingSurface(popRadiusSm(10)), padding: 4,
+        ...floatingSurface(popRadiusSm(12)), padding: 'var(--k-pop-pad, 6px)',
         fontFamily: 'var(--font-sans)',
         animation: 'krnl-popover-in 110ms ease-out',
       }}
     >
-      <style>{'@keyframes krnl-popover-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }'}</style>
+      <style>{'@keyframes krnl-popover-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }'}</style>
       {children}
     </div>,
     document.body,

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Z } from '../ui/layers';
-import { CloseButton } from '../ui/CloseButton';
+import { CloseIcon } from '../DayMoments/cards';
 import { closeShare, useLaunchStore } from '../../launch/launchStore';
 import { cardFileName, drawMilestoneCard, formatsFor, type CardFormat } from '../../launch/milestoneCard';
 import type { Milestone } from '../../launch/milestones';
@@ -68,7 +68,8 @@ export function ShareDialog() {
     <div className="ln-scrim" style={{ zIndex: Z.modal }} onClick={closeShare} data-testid="share-dialog">
       <div className="ln-dialog" role="dialog" aria-modal="true" aria-labelledby="ln-share-title" onClick={(e) => e.stopPropagation()}
         style={{ width: 860, display: 'flex' }}>
-        <div className="ln-dots" style={{ flex: 1, minWidth: 0, background: 'var(--paper-2)', display: 'grid', placeItems: 'center', padding: 32, boxShadow: 'inset -1px 0 0 var(--paper-3)' }}>
+        {/* The card stands on the day moments' night sky (DayMoments family), not on grey. */}
+        <div className="dm-stage" style={{ flex: 1, minWidth: 0, display: 'grid', placeItems: 'center', padding: 32 }}>
           <div style={{ width: story ? 270 : 440, aspectRatio: story ? '1080 / 1920' : '1 / 1', borderRadius: 16, overflow: 'hidden', boxShadow: '0 18px 44px rgba(0,0,0,.45)', background: 'var(--paper-3)' }}>
             {png && <img src={png} alt={`Card: ${cardLabel(card)}`} style={{ width: '100%', height: '100%', display: 'block' }} data-testid="share-preview" />}
           </div>
@@ -77,7 +78,7 @@ export function ShareDialog() {
           <div className="ln-row">
             <h2 id="ln-share-title" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Share a milestone</h2>
             <span style={{ flex: 1 }} />
-            <CloseButton onClick={closeShare} label="Close" />
+            <button type="button" aria-label="Close" className="dm-x" onClick={closeShare}><CloseIcon /></button>
           </div>
           <div className="ln-field">
             <span className="ln-label">Card</span>

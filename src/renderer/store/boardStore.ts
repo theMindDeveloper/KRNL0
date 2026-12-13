@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { resizeMotherIn } from '../../shared/motherLayout';
-import { placeClear, clearCardsOffWindows, type PlaceNode } from '../../shared/spawnPlace';
+import { dockMotherIn, motherSizeOf, resizeMotherIn, swapMothersIn, underOf, type DockSide } from '../../shared/motherLayout';
+import { pushItemsOffWindows } from '../../shared/pushAside';
+import { placeClear, type PlaceNode } from '../../shared/spawnPlace';
 import { isStationHidden } from '../components/Station/stationVisibility';
 import { presetOf, presetRows, swapInRows, withPreset } from '../../shared/stationLayouts';
 import { saveBoard, setLiveViewportSource } from './eventLog';
@@ -125,6 +126,9 @@ interface BoardStore {
   /** The name shown on a connection (`args.label`); empty text removes it. */
   setEdgeLabel: (id: string, label: string) => void;
   swapMotherSlots: (idA: string, idB: string) => void;
+  /** Free canvas: put a window left / right of another window's column, or above / under it
+   *  (motherLayout.ts). What it now covers moves aside in the same undo step. */
+  dockMother: (id: string, targetId: string, side: DockSide) => void;
   /** Decision 60 — resize a window on the Free canvas (the Calendar); the row makes room. */
   resizeMother: (id: string, width: number, height: number, opts?: { skipHistory?: boolean }) => void;
   reorderMotherSlots: (motherId: string, toSlotIndex: number) => void;
@@ -223,11 +227,27 @@ function clampZoom(zoom: number): number {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 }
 
-/** A board with every card clear of the windows (spawnPlace.ts, clearCardsOffWindows). */
+/** A board with nothing under a window (pushAside.ts). */
 function offWindows(board: Board): Board {
   if (!board?.nodes) return board;
-  const nodes = clearCardsOffWindows(board.nodes, isStationHidden as (n: PlaceNode) => boolean);
+  const nodes = pushItemsOffWindows(board, isStationHidden as (n: PlaceNode) => boolean);
   return nodes === board.nodes ? board : { ...board, nodes: nodes as Board['nodes'] };
+}
+
+/** After the windows changed places or size. My layout draws them as panels, so
+ *  nothing on the canvas is under one there: it is cleared on the way back. */
+function afterWindowChange(board: Board): Board {
+  return board.layoutMode === 'station' ? board : offWindows(board);
+}
+
+/** Did this change alter what a window covers: shown or hidden, or its size? */
+function windowChanged(before: Node, after: Node): boolean {
+  if (!before.isMother) return false;
+  if (isStationHidden(before) !== isStationHidden(after)) return true;
+  if (underOf(before) !== underOf(after)) return true;
+  const a = motherSizeOf(before);
+  const b = motherSizeOf(after);
+  return a.width !== b.width || a.height !== b.height;
 }
 
 export const useBoardStore = create<BoardStore>((set) => ({
@@ -285,12 +305,15 @@ export const useBoardStore = create<BoardStore>((set) => ({
         const merged = { ...n, ...rest };
         return position ? withPositionOn(merged, active, position) : merged;
       };
+      const board = {
+        ...s.board,
+        nodes: s.board.nodes.map((n) => (n.id === id ? apply(n) : n)),
+      };
+      const after = board.nodes.find((n) => n.id === id);
       return {
         ...historyPatch,
-        board: {
-          ...s.board,
-          nodes: s.board.nodes.map((n) => (n.id === id ? apply(n) : n)),
-        },
+        // A window shown or resized: whatever it now covers moves in the same undo step.
+        board: existing && after && patch.config !== undefined && windowChanged(existing, after) ? afterWindowChange(board) : board,
       };
     }),
 
@@ -373,8 +396,6 @@ export const useBoardStore = create<BoardStore>((set) => ({
       const nodeA = s.board.nodes.find((n) => n.id === idA);
       const nodeB = s.board.nodes.find((n) => n.id === idB);
       if (!nodeA || !nodeB) return s;
-      const posA = nodeA.position;
-      const posB = nodeB.position;
       // Station-mode parity: swap config.stationSlot too so dragging a mother
       // in station mode visibly rearranges the panels (ADR 0008 § 4.2).
       const cfgA = (nodeA.config ?? {}) as MotherNodeConfig & Record<string, unknown>;
@@ -392,19 +413,30 @@ export const useBoardStore = create<BoardStore>((set) => ({
       }
       const slotA = cfgA.stationSlot;
       const slotB = cfgB.stationSlot;
+      // (Decision 60 — the canvas draws the row at each window's own width,
+      // so a wide Calendar never covers a neighbour after a swap.) The two
+      // trade their places in the Free canvas's columns too (motherLayout.ts).
+      const swapped = swapMothersIn(s.board.nodes, idA, idB);
       return {
         ...pushHistory(s),
-        board: {
+        board: afterWindowChange({
           ...s.board,
-          // (Decision 60 — the canvas draws the row at each window's own width,
-          // so a wide Calendar never covers a neighbour after a swap.)
-          nodes: s.board.nodes.map((n) => {
-            if (n.id === idA) return { ...n, position: posB, config: { ...cfgA, stationSlot: slotB } };
-            if (n.id === idB) return { ...n, position: posA, config: { ...cfgB, stationSlot: slotA } };
+          nodes: swapped.map((n) => {
+            if (n.id === idA) return { ...n, config: { ...(n.config as Record<string, unknown>), stationSlot: slotB } } as Node;
+            if (n.id === idB) return { ...n, config: { ...(n.config as Record<string, unknown>), stationSlot: slotA } } as Node;
             return n;
           }),
-        },
+        }),
       };
+    }),
+
+  dockMother: (id, targetId, side) =>
+    set((s) => {
+      if (!s.board) return s;
+      const nodes = dockMotherIn(s.board.nodes, id, targetId, side);
+      if (nodes === s.board.nodes) return s;
+      // The window's new place and whatever it now covers: one undo step.
+      return { ...pushHistory(s), board: afterWindowChange({ ...s.board, nodes: nodes as Board['nodes'] }) };
     }),
 
   resizeMother: (id, width, height, opts) =>
@@ -412,9 +444,8 @@ export const useBoardStore = create<BoardStore>((set) => ({
       if (!s.board) return s;
       const resized = resizeMotherIn(s.board.nodes, id, width, height);
       if (resized.every((n, i) => n === s.board!.nodes[i])) return s;
-      // A window grown over cards moves them aside.
-      const nodes = clearCardsOffWindows(resized, isStationHidden as (n: PlaceNode) => boolean) as typeof resized;
-      return { ...(opts?.skipHistory ? {} : pushHistory(s)), board: { ...s.board, nodes } };
+      // A window grown over items moves them aside.
+      return { ...(opts?.skipHistory ? {} : pushHistory(s)), board: offWindows({ ...s.board, nodes: resized }) };
     }),
 
   // Drag-to-reorder: move motherId to the given 0-based toSlotIndex, shifting
@@ -446,14 +477,14 @@ export const useBoardStore = create<BoardStore>((set) => ({
 
       return {
         ...pushHistory(s),
-        board: {
+        board: afterWindowChange({
           ...s.board,
           nodes: s.board.nodes.map((n) => {
             const newX = newXByNodeId.get(n.id);
             if (newX === undefined) return n;
             return { ...n, position: { x: newX, y: n.position.y } };
           }),
-        },
+        }),
       };
     }),
 
@@ -582,7 +613,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
   setLayoutMode: (mode) => {
     set((s) => {
       if (!s.board) return s;
-      const updated: Board = { ...s.board, layoutMode: mode };
+      const updated: Board = afterWindowChange({ ...s.board, layoutMode: mode });
       void saveBoard(updated);
       return { board: updated };
     });

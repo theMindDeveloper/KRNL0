@@ -211,7 +211,7 @@ describe('Cards are a list you read; the Timer is a clock first (window-frame.md
     expect(d).toContain('data-testid="pomo-observe-today"');
     expect(d).toContain('export function TimerClock(');
     expect(d).not.toContain("'work today'");
-    expect(read('styles/window-frame.css')).toContain('.pomo-body[data-idle="true"] .pomo-what:has(> [data-testid="pomo-planned-now"])');
+    expect(read('styles/window-frame.css')).toContain('.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-now"]');
   });
 });
 

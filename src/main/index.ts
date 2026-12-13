@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { createServer, type Server } from 'http';
 import { registerHandlers, getCliDispatch, backfillTimeLogAtStartup, logAppSession, getBoardDir, switchBoardAndReload, runSys } from './ipc/handlers';
 import { initAppState, registerAppStateHandlers, trackActivity } from './appState';
+import { isSplashOpen, openSplash, revealWhenReady, splashStep } from './splashWindow';
 import { initTaskbar } from './taskbar';
 import {
   registerAssetHandlers,
@@ -205,9 +206,12 @@ let rendererPort = 0;
 function createWindow(): BrowserWindow {
   Menu.setApplicationMenu(null);
 
+  // Behind the splash the window loads hidden and shows once its board is on screen.
+  const withSplash = isSplashOpen();
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
+    show: !withSplash,
     // Below this the top bar's right-hand buttons (Help, Settings) no longer fit beside the board name.
     minWidth: 600,
     minHeight: 420,
@@ -235,6 +239,7 @@ function createWindow(): BrowserWindow {
     void win.loadURL(rendererUrl());
   }
 
+  if (withSplash) revealWhenReady(win);
   setMainWindow(win);
   attachMainWindow(win);
   trackActivity(win);
@@ -302,14 +307,26 @@ app.whenReady().then(async () => {
   // A Microsoft Store (MSIX) package already has its own identity from the
   // package; overriding it would split the taskbar icon and notifications.
   if (process.platform === 'win32' && !process.windowsStore) {
-    app.setAppUserModelId('com.theminddevlab.krnl0');
+    // A dev run has its own ID: sharing the installed app's makes Windows show the
+    // installed app's taskbar icon, so a new logo could not be seen before release.
+    app.setAppUserModelId(app.isPackaged ? 'com.theminddevlab.krnl0' : 'com.theminddevlab.krnl0.dev');
   }
+
+  // launch-experience F1: the splash card first, before anything else loads.
+  openSplash({
+    url: process.env['NODE_ENV'] === 'development' ? rendererUrl().replace(/\/(\?.*)?$/, '/splash.html') : undefined,
+    file: join(__dirname, '../renderer/splash.html'),
+    icon: resolveWindowIcon(),
+  });
 
   setupCliDir();
 
   // Decision 38: before anything can load or save the board — copy it aside
   // when this version differs from the last one that opened it.
-  initAppState(getBoardDir());
+  const launch = initAppState(getBoardDir());
+  splashStep(launch.backupFile
+    ? { step: `Board backed up for ${launch.version}`, progress: 0.14 }
+    : { step: 'Checking your board…', progress: 0.12 });
   registerAppStateHandlers();
 
   // TNF1: RPC server starts before any window opens.
@@ -356,6 +373,7 @@ app.whenReady().then(async () => {
   // Review 4.1 — plan reminders, window open or closed to the tray.
   startReminders();
 
+  splashStep({ step: 'Loading the app…', progress: 0.24 });
   createWindow();
 
   app.on('activate', () => {

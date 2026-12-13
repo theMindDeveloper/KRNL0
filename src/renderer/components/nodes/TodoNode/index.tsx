@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { cardIsHere, showCardHere } from '../../Canvas/cardBoards';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { beginCalendarDrag } from '../CalendarNode/calendarDrag';
@@ -36,7 +37,7 @@ import { scheduleTaskAt, setTaskReminder, showTask, unscheduleTask } from '../..
 import { doneLabel, markDoneAsPlanned, plannedEndMs, wontDoItem } from '../../../store/planActions';
 import { parseQuickAdd, type QuickAdd } from '../../../../shared/quickAdd';
 import { effectiveDraft, type PlanDraft, type PlanOverrides } from './PlanAddCard';
-import { AddFab, usePhoneAdd } from '../../ui/PhoneAdd';
+import { AddFab, usePhoneAdd, useShellAddMark } from '../../ui/PhoneAdd';
 import { PhoneTopEnd, usePhoneTop } from '../../ui/PhoneTop';
 
 
@@ -49,6 +50,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
   const [inputFocused, setInputFocused] = useState(false);
   // phone-web F3b — on a phone the add row waits behind a green + and closes after each add.
   const phoneAdd = usePhoneAdd();
+  useShellAddMark(phoneAdd && inputFocused);
   // phone-web F3c — on a phone the name row is the page's title row.
   const phoneTop = usePhoneTop();
   const [pendingName, setPendingName] = useState('');
@@ -824,7 +826,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
         {/* window-frame.md — the standard header row. */}
         <div className="krnl-node-header kw-head">
           <span data-testid="todo-header" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <span className="kw-dot" style={{ color: 'var(--cyan)', background: 'var(--cyan)' }} />
+            <WindowIcon kind="todo" />
             <WindowName phoneSub={<>{undoneCount} open{overdueCount > 0 ? <>, <b className="kw-page-warn">{overdueCount} overdue</b></> : null}</>}>Todos</WindowName>
             {!phoneTop && <span className="kw-ctx" data-testid="todo-open-count">{undoneCount}</span>}
             {/* PR8 — overdue count badge in rust. Only visible when at least
@@ -929,6 +931,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
               onApply={(next) => addPlan(q.text, { day: next.day, time: next.time, lengthMin: next.lengthMin, deadline: next.deadline, remindMin: next.remindMin })}
               onClose={() => { setPendingName(''); setPlanOv({}); setInputFocused(false); }}
               anchorAbove={r ? { left: r.left + 8, top: r.top } : { left: 8, top: window.innerHeight - 60 }}
+              anchorEl={() => addRowRef.current}
               // The card shows the values; the button just says what it does.
               primaryLabel="Add ↵"
             />

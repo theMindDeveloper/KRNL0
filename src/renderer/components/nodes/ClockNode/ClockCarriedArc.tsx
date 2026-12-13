@@ -83,12 +83,17 @@ export function ClockCarriedArc({ planned, ymd, half, baseR, laneStep, stroke }:
     return () => cancelAnimationFrame(frame.current);
   }, [s, e, r, target?.routine]);
 
-  if (!target) return null;
+  // Owner, 2026-12-13 ("still very, very laggy") — the arc is always in the
+  // dial and only shown or hidden: adding or removing an element while a drag
+  // crosses this day re-checked the whole page's style (about 50 ms on a full
+  // board, see DropGhost.tsx). Shown again, it fades in again (its animation
+  // is set anew).
+  const on = !!target;
   return (
-    <g data-testid="clock-carried-arc-group" pointerEvents="none" style={{ animation: 'cal-drop-in 120ms ease-out' }}>
-      <path ref={outer} data-testid="clock-carried-arc" fill="none" stroke={target.tone} strokeWidth={stroke} strokeLinecap="round" opacity={0.95} />
+    <g data-testid="clock-carried-arc-group" pointerEvents="none" visibility={on ? 'visible' : 'hidden'} style={on ? { animation: 'cal-drop-in 120ms ease-out' } : undefined}>
+      <path ref={outer} data-testid="clock-carried-arc" fill="none" stroke={target?.tone ?? 'none'} strokeWidth={stroke} strokeLinecap="round" opacity={0.95} />
       {/* A repeating event is an outline on the Clock (Decision 39). */}
-      {target.routine && <path ref={inner} fill="none" stroke="var(--k-clock-face, var(--node-bg))" strokeWidth={Math.max(1, stroke - 3)} strokeLinecap="round" />}
+      <path ref={inner} data-testid="clock-carried-arc-inner" fill="none" stroke={target?.routine ? 'var(--k-clock-face, var(--node-bg))' : 'none'} strokeWidth={Math.max(1, stroke - 3)} strokeLinecap="round" visibility={target?.routine ? 'inherit' : 'hidden'} />
     </g>
   );
 }

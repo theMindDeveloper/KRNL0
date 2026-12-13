@@ -189,6 +189,42 @@ describe('F33 — a stat card opens into the window in its colour', () => {
   });
 });
 
+describe('F33 — a card opens in the frame of the click (owner, 2026-12-13: "like 1 second until the animation")', () => {
+  it('the sheet is open at once, with no timer, and the chapter and its picture are not drawn again', () => {
+    vi.useFakeTimers();
+    show(board());
+    const body = screen.getByTestId('analytics-overview').querySelector('.an-body')!;
+    const mo = new MutationObserver(() => undefined);
+    mo.observe(body, { childList: true, subtree: true, attributes: true, characterData: true });
+    fireEvent.click(screen.getByTestId('analytics-card-focus'));
+    // no timer advanced: the growth has already started
+    expect(screen.getByTestId('analytics-sheet-focus').hasAttribute('data-open')).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('analytics-sheet-focus').hasAttribute('data-open')).toBe(false); // it starts closing at once too
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(screen.queryByTestId('analytics-sheet-focus')).toBeNull();
+    expect(mo.takeRecords()).toHaveLength(0); // the picture was not touched while the card opened and closed
+    mo.disconnect();
+    vi.useRealTimers();
+  });
+});
+
+describe('F34 — pointing at a picture adds and removes nothing (owner, 2026-12-13: "about 1 second behind")', () => {
+  it('moving over the week board moves one ring and writes the readout: no element added or removed', () => {
+    show(board({ state: { chapter: 'rhythm', rhythmView: 'week' } }));
+    const svg = screen.getByTestId('analytics-light-board');
+    const W = Number(svg.getAttribute('width')), H = Number(svg.getAttribute('height'));
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H, x: 0, y: 0, toJSON: () => ({}) });
+    const root = screen.getByTestId('analytics-rhythm');
+    const mo = new MutationObserver(() => undefined);
+    mo.observe(root, { childList: true, subtree: true });
+    for (let i = 1; i < 9; i++) fireEvent.pointerMove(svg, { clientX: (W * i) / 10, clientY: (H * (i % 7 + 1)) / 9 });
+    expect(mo.takeRecords().filter((r) => r.type === 'childList')).toHaveLength(0);
+    mo.disconnect();
+    expect(screen.getByTestId('analytics-readout').hasAttribute('hidden')).toBe(false);
+  });
+});
+
 describe('F33 — closing a card leaves no ring behind a click (window-frame: nothing is cut at an edge)', () => {
   it('a click or tap on Close: the card does not take the focus; Esc: it does', () => {
     vi.useFakeTimers();
@@ -235,18 +271,25 @@ describe('F33 — closing a card leaves no ring behind a click (window-frame: no
 });
 
 describe('F34 — the readout: what is under the pointer, said in the title row', () => {
+  /** The readout as it shows: its slot always exists (readout.tsx); hidden parts do not count. */
+  const shown = (el: Element | null): string | null => {
+    if (!el || el.hasAttribute('hidden')) return null;
+    return [...el.children].filter((c) => !c.hasAttribute('hidden')).map((c) => c.textContent ?? '').join('');
+  };
   it('pointing at a mark puts its words in place of the title; leaving brings the title back', () => {
     show(board({ state: { chapter: 'rhythm', rhythmView: 'year' } }));
     const chapter = screen.getByTestId('analytics-rhythm');
+    const head = chapter.querySelector('.an-head')!;
     expect(chapter.querySelector('.an-head__t')?.textContent).toBe('Your year, day by day');
     const mark = chapter.querySelector('[data-read]');
     expect(mark).toBeTruthy();
     fireEvent.pointerOver(mark!);
     const readout = screen.getByTestId('analytics-readout');
-    expect(readout.textContent).toBe((mark!.getAttribute('data-read') ?? '').replace(': ', ''));
-    expect(chapter.querySelector('.an-head__t')).toBeNull();
+    expect(shown(readout)).toBe((mark!.getAttribute('data-read') ?? '').replace(': ', ''));
+    expect(head.hasAttribute('data-reading')).toBe(true); // the title steps aside (analytics.css)
     fireEvent.pointerLeave(chapter.querySelector('.an-body')!);
-    expect(screen.queryByTestId('analytics-readout')).toBeNull();
+    expect(shown(screen.getByTestId('analytics-readout'))).toBeNull();
+    expect(head.hasAttribute('data-reading')).toBe(false);
     expect(chapter.querySelector('.an-head__t')?.textContent).toBe('Your year, day by day');
   });
   /** A finger in the middle of a picture: a press (a tap sends no move), then the lift's leave. */
@@ -264,14 +307,14 @@ describe('F34 — the readout: what is under the pointer, said in the title row'
   it('a tap on the week board (a press, no move) reads out that light, and it stays when the finger lifts', () => {
     show(board({ state: { chapter: 'rhythm', rhythmView: 'week' } }));
     const lift = tapMiddle(screen.getByTestId('analytics-light-board'));
-    expect(screen.getByTestId('analytics-readout').textContent).toMatch(/^[A-Z][a-z]+days \d\d:00/);
+    expect(shown(screen.getByTestId('analytics-readout'))).toMatch(/^[A-Z][a-z]+days \d\d:00/);
     lift();
-    expect(screen.getByTestId('analytics-readout')).toBeTruthy();
+    expect(shown(screen.getByTestId('analytics-readout'))).toBeTruthy();
   });
   it('a tap on a year of weeks (no day to open) reads out that week', () => {
     show(board({ state: { rangeDays: 365 } }));
     tapMiddle(screen.getByTestId('analytics-day-columns'));
-    expect(screen.getByTestId('analytics-readout').textContent).toMatch(/^Week of /);
+    expect(shown(screen.getByTestId('analytics-readout'))).toMatch(/^Week of /);
   });
   it('no tooltip box follows the pointer any more', () => {
     const src = readFileSync(join(__dirname, '../../../src/renderer/components/nodes/AnalyticsNode/charts.tsx'), 'utf8');

@@ -10,9 +10,11 @@
  */
 
 import { StatValue, statLabel } from '../StatValue';
+import { OverLayer, OverStore } from './OverLayer';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { DateNav } from '../../ui/DateNav';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { PhoneTopEnd } from '../../ui/PhoneTop';
@@ -64,6 +66,8 @@ const VIEW_ICON: Record<HealthView, HealthIconName> = { now: 'activity', today: 
 type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
 type Open = { kind: 'card'; id: CardId; color: string } | { kind: 'breathe' };
 type Box = { left: number; top: number; width: number; height: number };
+/** What is open over the body, where it sits and the card's box it grows from. */
+type OpenOver = Open & { box: Box; from: string };
 
 
 /** A card's small picture: the four effort steps, or how full something is. */
@@ -191,7 +195,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   }, []);
 
   // ── a card (or the breather) opens over the body: it grows from where it sits ──
-  const [open, setOpen] = useState<(Open & { box: Box; from: string; shown: boolean }) | null>(null);
+  // What is open lives in a small store of its own, read only by <OverLayer>: opening and closing
+  // never re-render this window (its charts), and the growth is started by a class in the same
+  // frame as the click (owner, 2026-12-13: "you click, and there is like 1 second"). OverLayer.tsx.
+  const overStore = useMemo(() => new OverStore<OpenOver>(), []);
   const openFrom = useRef<HTMLElement | null>(null);
   const geometry = useCallback((el: HTMLElement | null): { box: Box; from: string } | null => {
     const root = rootRef.current, body = bodyRef.current;
@@ -202,6 +209,13 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const k = root.offsetWidth > 0 ? rr.width / root.offsetWidth : 1;
     const pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
     const box = { left: (br.left - rr.left) / k + pl, top: (br.top - rr.top) / k + pt, width: br.width / k - pl * 2, height: br.height / k - pt - pb };
+    // As wide as the row of cards it grew from, so none peeks out beside it.
+    const row = el?.closest('.kw-stats')?.getBoundingClientRect();
+    if (row && row.width > 0) {
+      // a little larger than the row, so no card's edge shows around the open one (as in Analytics)
+      box.width = Math.max(box.width, (row.right - rr.left) / k - box.left) + 6;
+      box.height += 6; box.left -= 3; box.top -= 3;
+    }
     const sc = el?.getBoundingClientRect();
     const c = sc
       ? { left: (sc.left - rr.left) / k, right: (sc.right - rr.left) / k, top: (sc.top - rr.top) / k, bottom: (sc.bottom - rr.top) / k }
@@ -209,42 +223,33 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     const from = `${c.top - box.top}px ${box.left + box.width - c.right}px ${box.top + box.height - c.bottom}px ${c.left - box.left}px`;
     return { box, from };
   }, []);
+  const overRef = useRef<HTMLElement>(null);
   const closing = useRef(false);
+  const closeTimer = useRef<number | undefined>(undefined);
   const openOver = useCallback((o: Open, el: HTMLElement | null) => {
     const g = geometry(el); if (!g) return;
+    window.clearTimeout(closeTimer.current);
     closing.current = false;
     openFrom.current = el;
-    setOpen({ ...o, ...g, shown: false });
-  }, [geometry]);
+    overStore.set({ ...o, ...g });
+  }, [geometry, overStore]);
   const closeOver = useCallback(() => {
+    if (!overStore.get() || closing.current) return;
     closing.current = true;
-    // the clip comes back (full size, so nothing shows) before it closes into the card
     const ov = overRef.current;
-    if (ov?.hasAttribute('data-settled')) { ov.style.transition = 'none'; ov.removeAttribute('data-settled'); void ov.offsetWidth; ov.style.transition = ''; }
-    setOpen((cur) => {
-      if (!cur) return null;
+    if (ov) {
+      // the clip comes back (full size, so nothing shows) before it closes into the card, where the card is now
+      if (ov.hasAttribute('data-settled')) { ov.style.transition = 'none'; ov.removeAttribute('data-settled'); void ov.offsetWidth; ov.style.transition = ''; }
       const g = geometry(openFrom.current && openFrom.current.isConnected ? openFrom.current : null);
-      return { ...cur, from: g?.from ?? cur.from, shown: false };
-    });
-    window.setTimeout(() => { if (!closing.current) return; closing.current = false; setOpen(null); openFrom.current?.focus?.({ preventScroll: true }); }, 170); // closes in 150 ms
-  }, [geometry]);
-  // two frames after it mounts at the card's place, it grows to the body (closing sets shown back to false)
-  const opening = !!open && !open.shown && !closing.current;
-  useLayoutEffect(() => {
-    if (!opening) return undefined;
-    let raf2 = 0;
-    const raf = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setOpen((c) => (c && !c.shown ? { ...c, shown: true } : c))); });
-    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(raf2); };
-  }, [opening]);
-  // at rest an opened card has no clip: a clipped picture on a zoomed canvas can go soft (see health.css)
-  const shownNow = !!open?.shown && !closing.current;
-  useEffect(() => {
-    if (!shownNow) return undefined;
-    const t = window.setTimeout(() => { if (!closing.current) overRef.current?.setAttribute('data-settled', ''); }, 240); // opens in 220 ms
-    return () => window.clearTimeout(t);
-  }, [shownNow]);
+      if (g) ov.style.setProperty('--from', g.from);
+      ov.classList.remove('open');
+    }
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+    closeTimer.current = window.setTimeout(() => { closing.current = false; overStore.set(null); openFrom.current?.focus?.({ preventScroll: true }); }, still ? 0 : 170); // closes in 150 ms
+  }, [geometry, overStore]);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   // the view changing closes what is open
-  useEffect(() => { setOpen(null); }, [view]);
+  useEffect(() => { window.clearTimeout(closeTimer.current); closing.current = false; overStore.set(null); }, [view, overStore]);
 
   // Switching views: the content switches at once; only the watch travels
   // (between the Now strip and the header, viewMotion.ts). Nothing moves under
@@ -294,22 +299,6 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     if (!from || !root || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     return playSwitch(root, bodyRef.current, from);
   }, [view]);
-  // Esc, or a click anywhere outside the open card, closes it
-  const overRef = useRef<HTMLElement>(null);
-  const isOpen = !!open;
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); closeOver(); } };
-    const onDown = (e: PointerEvent): void => {
-      const t = e.target as Node | null;
-      if (!t || overRef.current?.contains(t)) return;
-      if (openFrom.current && openFrom.current.contains(t)) return; // its own card toggles it
-      closeOver();
-    };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onDown, true);
-    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
-  }, [isOpen, closeOver]);
 
   const connected = !!data?.state.connected;
   const hasData = !!data && (data.storedDays > 0 || data.state.demo === true);
@@ -356,8 +345,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
-      {/* window-frame.md: the dot and the name, as every window starts (the watch is the device key at the right) */}
-      <span className="kw-dot hw-dot" aria-hidden />
+      {/* window-frame.md: the icon and the name, as every window starts (the watch is the device key at the right) */}
+      <WindowIcon kind="health" />
       <WindowName testId="health-title">Health</WindowName>
       {plain ? <span className="kw-ctx hw-offctx">{inSetup ? 'Setup' : inLiveSetup ? 'Live heart rate' : 'Not connected'}</span> : null}
       <span className="kw-sp" />
@@ -389,10 +378,10 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <div className="hw-cards kw-stats" data-testid="health-stats">
         {cards.map((c, i) => (
           <button key={c.id} type="button" className="hw-card4 kw-stat nodrag" data-card={c.id} style={{ ['--c' as string]: fills[i] }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
-            onClick={(e) => { stop(e); if (open?.kind === 'card' && open.id === c.id) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
+            onClick={(e) => { stop(e); const cur = overStore.get(); if (cur?.kind === 'card' && cur.id === c.id && !closing.current) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
+            {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
             <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{statLabel(c.label)}</span>
             <StatValue>{c.value}</StatValue>
-            {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
           </button>
         ))}
       </div>
@@ -446,7 +435,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <div className={`hw-strip${ring ? ' hw-strip-ring' : ''}`}>
         <AirHead light={light} status={ledStatus} className="hw-strip-air" label={`The Fitbit Air: ${ledWords ?? (word ? `your effort now, ${word}` : light === 'dim' ? 'data is fresh' : 'not synced recently')}`} />
         {ring}
-        <span className="hw-who"><b>{title}</b><span>{sub}</span><PulseNow cloud={pulse} baseline={baseline} inline /></span>
+        <span className="hw-who"><b>{title}</b><PulseNow cloud={pulse} baseline={baseline} inline /><span>{sub}</span></span>
         <PulseNow cloud={pulse} baseline={baseline} />
         {word && <span className={`hw-lightword hw-lc-${wordLight(word)}`}><i />{word}</span>}
       </div>
@@ -588,31 +577,29 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
   }
 
-  // ── what is open over the body ──
-  let over: JSX.Element | null = null;
-  if (open && m) {
+  // ── what is open over the body (drawn by <OverLayer>, which alone re-renders on open and close) ──
+  const renderOver = (open: OpenOver): JSX.Element | null => {
+    if (!m) return null;
     const short = (rootRef.current?.clientHeight ?? 700) < 560;
     const style = { left: open.box.left, top: open.box.top, width: open.box.width, height: open.box.height, ['--from' as string]: open.from } as React.CSSProperties;
     const closeBtn = <button type="button" className="hw-xclose nodrag" aria-label="Close" onClick={(e) => { stop(e); closeOver(); }} onMouseDown={stop} autoFocus><HIcon name="x" size={16} /></button>;
     if (open.kind === 'breathe') {
-      over = (
-        <section ref={overRef} className={`hw-xo hw-breathe${open.shown ? ' open' : ''}`} style={style} role="dialog" aria-label="Breathe for a minute" onMouseDown={stop}>
+      return (
+        <section ref={overRef} className="hw-xo hw-breathe" style={style} role="dialog" aria-label="Breathe for a minute" onMouseDown={stop}>
           <div className="hw-xh"><HIcon name="wind" size={22} /><h2>Breathe for a minute<small>Follow the light on your watch</small></h2>{closeBtn}</div>
           <Breather />
         </section>
       );
-    } else {
-      const d = cardDetail(open.id, m.live ? { ...m, live: { ...safeLive(m.live), stretch: stretchNow, breakIn: breakInNow } } : m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
-      if (d) {
-        over = (
-          <section ref={overRef} className={`hw-xo${open.shown ? ' open' : ''}`} style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
-            <div className="hw-xh"><HIcon name={d.icon} size={22} /><h2>{d.title}<small>{d.sub}</small></h2>{closeBtn}</div>
-            <div className="hw-xb">{d.body}</div>
-          </section>
-        );
-      }
     }
-  }
+    const d = cardDetail(open.id, m.live ? { ...m, live: { ...safeLive(m.live), stretch: stretchNow, breakIn: breakInNow } } : m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
+    if (!d) return null;
+    return (
+      <section ref={overRef} className="hw-xo" style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
+        <div className="hw-xh"><HIcon name={d.icon} size={22} /><h2>{d.title}<small>{d.sub}</small></h2>{closeBtn}</div>
+        <div className="hw-xb">{d.body}</div>
+      </section>
+    );
+  };
 
   // ── the small cards (window-frame card standard) ──
   let card: JSX.Element | null = null;
@@ -748,7 +735,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       {rangeRow}{body}{foot}
       {(overlay === 'device' || sheetLeaving) && card}
       </div>
-      {over}
+      <OverLayer store={overStore} overRef={overRef} openFrom={openFrom} onClose={closeOver} render={renderOver} />
       {note && <div className="hw-note" role="status">{note}</div>}
       {card && overlay !== 'device' && !sheetLeaving && <div className="hw-scrim nodrag" onClick={(e) => { if (e.target === e.currentTarget) setOverlay(null); }} onMouseDown={stop}>{card}</div>}
     </div>

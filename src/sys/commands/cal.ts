@@ -65,6 +65,22 @@ export async function calSearch(ctx: CalCtx, query: string, json = false): Promi
   return { ok: true, message: lines.join('\n'), data: { hits } };
 }
 
+/** `krnl cal goto <words>` — move the Calendar to the day of the best match (its view stays). */
+export function calGoto(ctx: CalCtx & { onBoardChanged?: () => void }, query: string): SysResult {
+  if (!query.trim()) return { ok: false, message: 'cal goto needs some words, e.g. cal goto dentist' };
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'Board not found or empty.' };
+  const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
+  if (!cal) return { ok: false, message: 'No calendar on the board' };
+  const today = localYMD(new Date());
+  const hit = searchCalendar(board as unknown as Parameters<typeof searchCalendar>[0], query, today, 20).find((h) => h.date !== null);
+  if (!hit?.date) return { ok: false, message: `Nothing with a day is called "${query.trim()}".` };
+  cal.state = { ...(cal.state as Record<string, unknown>), anchorDate: hit.date };
+  saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
+  ctx.onBoardChanged?.();
+  return { ok: true, message: `calendar → ${hit.name} · ${hitWhen(hit, today)}`, data: { hit } };
+}
+
 export async function calShow(
   ctx: CalCtx,
   from: string | undefined,

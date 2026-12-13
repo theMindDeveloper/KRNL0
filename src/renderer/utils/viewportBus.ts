@@ -26,13 +26,26 @@ let _vpY = 0;
 let _zoom = 1;
 let _canvasLeft = 0;
 let _canvasTop = 0;
+// Popups that follow the canvas (ui/followAnchor.ts) listen here: they are
+// told in the same moment React Flow's camera changes, before the frame is
+// drawn, so they never trail it by a frame. No listeners: no work.
+const _listeners = new Set<(x: number, y: number, zoom: number) => void>();
 
 /** Called by CanvasFlow's onMove (every viewport change during pan/zoom). */
 export function updateViewport(x: number, y: number, zoom: number): void {
+  // Told twice for one change (React Flow's store, then onMove): once is enough.
+  if (x === _vpX && y === _vpY && zoom === _zoom) return;
   _vpX = x;
   _vpY = y;
   _zoom = zoom;
   wakeBatches(); // trackers follow the camera (rafBatcher runs on demand)
+  for (const fn of _listeners) fn(x, y, zoom);
+}
+
+/** Be told of every camera change, synchronously (pan, zoom, glide steps). Returns the unsubscribe. */
+export function onViewportChange(fn: (x: number, y: number, zoom: number) => void): () => void {
+  _listeners.add(fn);
+  return () => { _listeners.delete(fn); };
 }
 
 /** Called by CanvasFlow's ResizeObserver on the canvas container div. */

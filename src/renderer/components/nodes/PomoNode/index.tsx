@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { NumberStepper } from '../../ui/NumberStepper';
@@ -391,11 +392,8 @@ export function PomoNode({
 
       {/* Header — title + bullet + gear (A.1: gear is last flex child = right side) */}
       {/* window-frame.md — the standard header: name, context, then views and buttons. */}
-      <div className="krnl-node-header kw-head">
-        <span className="kw-dot" style={{
-          background: state.status === 'running' ? 'var(--acid)' : state.status === 'break' || state.status === 'paused' ? 'var(--rust)' : 'var(--ink-4)',
-          boxShadow: state.status === 'running' ? '0 0 0 3px color-mix(in srgb, var(--acid) 22%, transparent)' : 'none',
-        }} />
+      <div className={`krnl-node-header kw-head${easy ? '' : ' kw-head--views'}`}>
+        <WindowIcon kind="pomo" state={state.status === 'running' || state.status === 'break' || state.status === 'paused' ? state.status : undefined} />
         <WindowName testId="pomo-header-label">{headerLeft}</WindowName>
         {/* The session code gives way first: one line, never wrapped. */}
         <span className="kw-ctx" data-testid="pomo-observe-status" role="status" style={{ color: headerTone, fontWeight: 500, flexShrink: 0 }}>{headerRight}</span>
@@ -427,8 +425,8 @@ export function PomoNode({
                 onClick={(e) => { e.stopPropagation(); if (!active) onCommand('pomo.setConfig', { config: { mode: m } }); }}
               >
                 {/* The narrowest windows show the icon (window-frame.css); the word stays in the tooltip. */}
-                <span className="kw-views__word">{m === 'pomodoro' ? 'Sessions' : 'Stopwatch'}</span>
                 <span className="kw-views__icon" aria-hidden="true"><SettingsIcon name={m === 'pomodoro' ? 'dial' : 'timer'} size={14} /></span>
+                <span className="kw-views__word">{m === 'pomodoro' ? 'Sessions' : 'Stopwatch'}</span>
               </button>
             );
           })}
@@ -689,6 +687,10 @@ export function PomoNode({
               {overflowPips > 0 && <span data-testid="pomo-pips-overflow" style={{ fontFamily: 'var(--font-read)', fontSize: 12.5, color: 'var(--ink-3)' }}>+{overflowPips}</span>}
             </span>
           )}
+          {/* time-model F5 (#207): the plan that is due now, one press. It comes
+              first in the page (drawn last: order 1) so window-frame.css can hide
+              the picker after it with `~`, never with :has() (Decision 83). */}
+          {!away && <PlannedNowChip state={state} easy={easy} onCommand={onCommand} />}
           {observe && !easy && !askRec && (
             <DoingPicker
               caption={state.status === 'running' ? 'doing' : 'next'}
@@ -739,8 +741,6 @@ export function PomoNode({
             />
           </label>
           )}
-          {/* time-model F5 (#207): the plan that is due now, one press. */}
-          {!away && <PlannedNowChip state={state} easy={easy} onCommand={onCommand} />}
           </div>
 
           {askRec && (
@@ -815,7 +815,7 @@ export function PomoNode({
           ) : observe && state.status !== 'paused' ? (
             <div className="pomo-controls" style={{ display: 'flex', gap: 6 }}>
               {state.status === 'running' && (
-                <button type="button" data-testid="pomo-break" onClick={handleBreak} className="pomo-btn ghost" style={ghostBtnStyle} title="Break — records the work so far, then times your break">
+                <button type="button" data-testid="pomo-break" onClick={handleBreak} className="pomo-btn pomo-btn--word ghost" style={ghostBtnStyle} title="Break — records the work so far, then times your break">
                   Break
                 </button>
               )}
@@ -826,7 +826,7 @@ export function PomoNode({
                   type="button"
                   data-testid="pomo-new"
                   onClick={() => { onCommand('pomo.tag', { taskId: null }); onCommand('pomo.resume'); }}
-                  className="pomo-btn ghost"
+                  className="pomo-btn pomo-btn--word ghost"
                   style={{ ...ghostBtnStyle, flex: '0 0 auto' }}
                   title="Start something new — you'll be asked what it was when it ends"
                 >
@@ -838,7 +838,7 @@ export function PomoNode({
                   type="button"
                   data-testid="pomo-resume"
                   onClick={() => onCommand('pomo.resume')}
-                  className="pomo-btn ghost"
+                  className="pomo-btn pomo-btn--word ghost"
                   style={{ ...ghostBtnStyle, overflow: 'hidden', textOverflow: 'ellipsis' }}
                   title={continueName ? `Back to "${continueName}" — records the break` : 'Back to work — records the break, starts a new work span'}
                 >
@@ -850,7 +850,7 @@ export function PomoNode({
                   type="button"
                   data-testid="pomo-new"
                   onClick={() => { if (blockedByOtherBoard()) return; onCommand('pomo.tag', { taskId: null }); onCommand('pomo.start'); }}
-                  className="pomo-btn ghost"
+                  className="pomo-btn pomo-btn--word ghost"
                   style={{ ...ghostBtnStyle, flex: '0 0 auto' }}
                   title="Start something new — you'll be asked what it was when it ends"
                 >

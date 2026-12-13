@@ -1,12 +1,13 @@
 // "Updated to 0.11.1 · fixes and polish" (launch-experience.md F8, Update
 // states 01). After a patch release there is no dialog: this small notice
-// fades after 5 s and stays while the pointer is on it.
+// fades after 5 s and stays while the pointer is on it. Drawn in the day
+// moments' family: a round piece of dawn sky (DayMoments/cards.tsx SkyNotice).
 
 import { useEffect, useRef, useState } from 'react';
 import { Z } from '../ui/layers';
 import { useLaunchStore } from '../../launch/launchStore';
 import { RELEASES_URL } from '../../../shared/update';
-import { CloseButton } from '../ui/CloseButton';
+import { SkyNotice } from '../DayMoments/cards';
 
 const SHOW_MS = 5000;
 
@@ -24,25 +25,20 @@ export function PatchNotice() {
 
   if (!version) return null;
   return (
-    <div
-      className="ln-toast"
-      role="status"
-      data-testid="patch-notice"
+    <SkyNotice
+      sky="dawn"
+      testId="patch-notice"
+      title={`Updated to ${version}`}
+      sub="Fixes and polish."
       style={{ zIndex: Z.notice }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-    >
-      <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 999, background: 'var(--acid)', flexShrink: 0 }} />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span className="ln-toast__title">Updated to {version}</span>
-        <span className="ln-meta">fixes and polish</span>
-        <div className="ln-row" style={{ marginTop: 8 }}>
-          <button type="button" className="ln-btn ln-btn--xs ln-btn--line" onClick={() => { void window.krnl?.appOpenExternal?.(`${RELEASES_URL}/tag/v${version}`); close(); }}>
-            What changed
-          </button>
-        </div>
-      </div>
-      <CloseButton onClick={close} label="Close" />
-    </div>
+      onClose={close}
+      actions={(
+        <button type="button" className="ln-btn ln-btn--sm ln-btn--line" onClick={() => { void window.krnl?.appOpenExternal?.(`${RELEASES_URL}/tag/v${version}`); close(); }}>
+          What changed
+        </button>
+      )}
+    />
   );
 }

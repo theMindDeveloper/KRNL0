@@ -54,7 +54,7 @@
   55% { clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%)); opacity: 1; }
   100% { clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%)); opacity: 0; }
 }
-.ar-card:has(.ar-card__fill) .ar-card__icon { animation: ar-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ar-card__fill ~ .ar-card__body .ar-card__icon { animation: ar-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes ar-pop { 0% { scale: 0.5; } 60% { scale: 1.12; } 100% { scale: 1; } }
 .ar-card__x {
   position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; display: grid; place-items: center;
@@ -139,7 +139,7 @@ body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; user-select:
   transition: background 120ms, transform 120ms var(--ar-ease), opacity 120ms;
 }
 .ar-bar__opt { background: transparent; color: inherit; }
-.ar-bar__opt:has(svg) { padding-left: 9px; }
+.ar-bar__opt--glyph { padding-left: 9px; }
 .ar-bar__opt:hover { background: color-mix(in srgb, #000 12%, transparent); }
 .ar-bar__done { background: var(--ink-on-bright, #10130a); color: var(--acid); padding: 0 20px; }
 .ar-bar__done:hover { background: color-mix(in srgb, var(--ink-on-bright, #10130a) 85%, var(--acid)); }
@@ -149,7 +149,7 @@ body.ar-carrying, body.ar-carrying * { cursor: grabbing !important; user-select:
 
 @media (prefers-reduced-motion: reduce) {
   .ar-card, .ar-slot { transition: none; }
-  .ar-card__fill, .ar-card.is-gap, .ar-card:has(.ar-card__fill) .ar-card__icon { animation: none; }
+  .ar-card__fill, .ar-card.is-gap, .ar-card__fill ~ .ar-card__body .ar-card__icon { animation: none; }
   .ar-card__fill { display: none; }
   .ar-bar { animation: none; }
 }

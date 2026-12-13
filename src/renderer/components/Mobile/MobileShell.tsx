@@ -35,7 +35,7 @@ import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/min
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
 import { PhoneAddContext } from '../ui/PhoneAdd';
 import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
-import logo from '../../assets/launch/logo.webp';
+import logo from '../../assets/brand/shift.svg';
 import './mobile.css';
 
 type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'health' | 'canvas' | 'more';
@@ -381,6 +381,14 @@ function DockToday({ onFocus }: { onFocus: () => void }) {
   );
 }
 
+/** Decision 83 — the body's padding follows what it holds, named here instead of found with :has() (mobile.css). */
+function bodyKinds(view: View, ff: Shell): string {
+  if (view === 'today' || view === 'more') return ff === 'phone' ? ' m-body--today-a' : '';
+  if (view === 'calendar') return small(ff) ? ' m-body--fill m-body--cal' : ' m-body--fill';
+  if (view === 'canvas') return ' m-body--fill m-body--canvas';
+  return ' m-body--fill';
+}
+
 function ViewBody({ view, ff, onFocus, onOpenCalendar }: { view: View; ff: Shell; onFocus: () => void; onOpenCalendar: () => void }) {
   switch (view) {
     case 'more':
@@ -546,7 +554,7 @@ export function MobileShell({ ff }: { ff: Shell }) {
           <span className="m-spacer" />
           {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
         </header>}
-        <main className="m-body">
+        <main className={`m-body${bodyKinds(view, ff)}`}>
           {/* A phone on its side is too short to fit a day: an hour keeps 20 px and the hours scroll. */}
           <CalendarMinHourContext.Provider value={ff === 'dock' ? DOCK_MIN_HOUR : 0}>
             <ViewBody view={view} ff={ff} onFocus={() => setFocus(true)} onOpenCalendar={openCalendarToday} />

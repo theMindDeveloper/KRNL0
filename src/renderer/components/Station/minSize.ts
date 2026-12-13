@@ -8,7 +8,7 @@
  */
 
 import type { Item } from '../../../shared/splitLayout';
-import { minAlong, SPLIT_GAP, type Size } from '../../../shared/windowSizes';
+import { minAlong, SPLIT_GAP, type Floor, type Size } from '../../../shared/windowSizes';
 
 export { SPLIT_GAP };
 
@@ -16,8 +16,8 @@ export { SPLIT_GAP };
 export const MIN_WINDOW = { width: 240, height: 240 } as const;
 
 /** What each part of a split needs along `axis` when the split is `cross` px the other way. */
-export function partNeeds(items: readonly Item[], axis: 'width' | 'height', cross: number): number[] {
-  return items.map((it) => minAlong(it, axis, cross));
+export function partNeeds(items: readonly Item[], axis: 'width' | 'height', cross: number, floor?: Floor): number[] {
+  return items.map((it) => minAlong(it, axis, cross, floor));
 }
 
 /**
@@ -29,7 +29,7 @@ export function partMins(mins: readonly number[], containerPx: number): string[]
   if (!(containerPx > 0)) return mins.map(() => '0%');
   const room = containerPx - SPLIT_GAP * Math.max(0, mins.length - 1);
   const total = mins.reduce((a, b) => a + b, 0);
-  const k = total > room * 0.98 ? (room * 0.98) / total : 1;
+  const k = total > room ? (room * 0.98) / total : 1;
   return mins.map((m) => `${Math.floor(((m * k) / containerPx) * 1000) / 10}%`);
 }
 

@@ -6,7 +6,7 @@
 //   Month: MoonMonth          Habits: HabitBlooms
 //   Morning toast: SunriseTile (scenes.tsx) · MistTile
 
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactElement } from 'react';
 import type { DaySummary, WeekSummary } from '../../store/dayRecap';
 import { DawnRidge, delay, moonFill, moonPath, NightSky, r1, seeded, SKY_H, SKY_W, SunriseTile, useSvgId } from './scenes';
 import { GrainDef, GrainRect } from './grain';
@@ -417,7 +417,7 @@ export function HabitBlooms({ data }: { data: HabitsDone }) {
   const ground = 82;
   const rnd = seeded(`blooms:${data.date}`);
   return (
-    <svg className="dm-band" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden>
+    <svg className="dm-band" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin slice" aria-hidden>
       <defs>
         <linearGradient id={`${u}sky`} x1="0" y1="0" x2="1" y2=".4">
           <stop offset="0" stopColor="#2b2466" />
@@ -474,6 +474,211 @@ export function MistTile() {
       <path d="M0 50 C 70 40, 140 54, 210 46 S 340 40, 400 48 L400 72 L0 72Z" fill="#cdb9ef" fillOpacity=".85" />
       <path d="M0 58 C 90 50, 170 62, 250 56 S 360 52, 400 58 L400 72 L0 72Z" fill="#a48ddc" fillOpacity=".9" />
       <path d="M0 65 C 100 60, 200 68, 300 63 S 380 62, 400 64 L400 72 L0 72Z" fill="#7c66c4" />
+    </svg>
+  );
+}
+
+// ─── Welcome back: the days away ─────────────────────────────────────────────
+// The nights you were away cross the sky from left to right, one moon per
+// night, waxing as the days pass; today is the sun coming up on the right.
+// Under each night hang that day's plans that waited for you: dim while
+// still open, lit once you tick them, faint once moved or dropped.
+
+export const AWAY_W = 560;
+export const AWAY_H = 196;
+/** Plans hang down to here, just over the near hills. */
+const HILL_TOP = 166;
+
+export type AwayMark = 'open' | 'done' | 'off';
+export interface AwayDay { date: string; marks: AwayMark[] }
+
+/** Where each night sits on the arc and how big it is drawn; the last day (today) is the sun. */
+export function awayPlan(count: number): { nights: Array<{ x: number; y: number }>; r: number; sun: { x: number; y: number } } {
+  const nights = Math.max(0, count - 1);
+  const left = 40;
+  const right = AWAY_W - 132;
+  // A few nights sit close together in the middle; many spread over the whole arc.
+  const span = Math.min(right - left, Math.max(0, nights - 1) * 84);
+  // Centred a little right of the middle, clear of the words in the top left.
+  const mid = Math.min((left + right) / 2 + 28, right - span / 2);
+  const x0 = Math.max(left, mid - span / 2);
+  const step = nights > 1 ? span / (nights - 1) : 84;
+  const r = r1(Math.max(2.6, Math.min(15, step * 0.36)));
+  const out = Array.from({ length: nights }, (_, i) => {
+    const x = nights === 1 ? mid : x0 + i * step;
+    const t = (x - left) / (right - left);
+    // A low, gentle arc under the words (top left), over the hills.
+    return { x: r1(x), y: r1(112 - Math.sin(Math.PI * t) * 10) };
+  });
+  return { nights: out, r, sun: { x: AWAY_W - 66, y: 134 } };
+}
+
+export function AwaySky({ days }: { days: readonly AwayDay[] }) {
+  const u = useSvgId();
+  // The entrance staggers the marks once; a tick after that lights its mark at once.
+  const settled = useRef(false);
+  useEffect(() => { const t = window.setTimeout(() => { settled.current = true; }, 1600); return () => window.clearTimeout(t); }, []);
+  const at = (ms: number): CSSProperties | undefined => (settled.current ? undefined : delay(ms));
+  const { nights, r, sun } = awayPlan(days.length);
+  const rnd = seeded(`away:${days[0]?.date ?? ''}:${days.length}`);
+  const dust = Array.from({ length: 46 }, () => {
+    const x = rnd() * AWAY_W;
+    return { x: r1(x), y: r1(rnd() * 130), r: r1(0.3 + rnd() * 0.6), o: r1((0.15 + rnd() * 0.45) * (1 - x / AWAY_W) ** 1.4) };
+  });
+  const base = Math.max(2.2, Math.min(4.6, r * 0.42 + 1));
+  const waited = days.reduce((s, d) => s + d.marks.length, 0);
+  const lit = days.reduce((s, d) => s + d.marks.filter((m) => m === 'done').length, 0);
+  return (
+    <svg className="dm-sky dm-away" viewBox={`0 0 ${AWAY_W} ${AWAY_H}`} preserveAspectRatio="xMidYMin slice" role="img"
+      aria-label={`${Math.max(0, days.length - 1)} ${days.length === 2 ? 'night' : 'nights'} away, one moon each; ${waited ? `${lit} of ${waited} plans that waited are ticked` : 'nothing waited'}`}>
+      <defs>
+        <linearGradient id={`${u}sky`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#080a26" />
+          <stop offset=".5" stopColor="#1f1a56" />
+          <stop offset=".78" stopColor="#5e3c80" />
+          <stop offset="1" stopColor="#c8687a" />
+        </linearGradient>
+        <linearGradient id={`${u}top`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#070a24" stopOpacity=".85" />
+          <stop offset=".7" stopColor="#070a24" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={`${u}dawn`} cx={sun.x} cy={sun.y} r="230" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffcf8a" stopOpacity=".85" />
+          <stop offset=".35" stopColor="#f07f6e" stopOpacity=".45" />
+          <stop offset="1" stopColor="#f07f6e" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${u}glow`}>
+          <stop offset="0" stopColor="#fff3c9" stopOpacity=".9" />
+          <stop offset=".35" stopColor="#ffe29a" stopOpacity=".28" />
+          <stop offset="1" stopColor="#ffe29a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${u}sunglow`}>
+          <stop offset=".3" stopColor="#fff4c8" stopOpacity=".9" />
+          <stop offset="1" stopColor="#ffd58a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${u}mg`}>
+          <stop offset=".4" stopColor="#dfe6ff" stopOpacity=".2" />
+          <stop offset="1" stopColor="#dfe6ff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${u}band`}>
+          <stop offset="0" stopColor="#c7a4ff" stopOpacity=".34" />
+          <stop offset=".5" stopColor="#7d6bd6" stopOpacity=".12" />
+          <stop offset="1" stopColor="#7d6bd6" stopOpacity="0" />
+        </radialGradient>
+        <GrainDef id={`${u}grain`} w={AWAY_W} h={AWAY_H} />
+      </defs>
+      <rect width={AWAY_W} height={AWAY_H} fill={`url(#${u}sky)`} />
+      <rect width={AWAY_W} height={AWAY_H} fill={`url(#${u}top)`} />
+      <ellipse cx="230" cy="80" rx="300" ry="38" fill={`url(#${u}band)`} transform="rotate(-8 230 80)" />
+      <rect width={AWAY_W} height={AWAY_H} fill={`url(#${u}dawn)`} />
+      <g aria-hidden>
+        {dust.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="#fff" opacity={d.o} />)}
+      </g>
+      <g className="dm-sun" aria-hidden style={{ transformOrigin: `${sun.x}px ${sun.y}px` }}>
+        <circle cx={sun.x} cy={sun.y} r="62" fill={`url(#${u}sunglow)`} />
+        <circle cx={sun.x} cy={sun.y} r="20" fill="#fff3cf" />
+      </g>
+      <path d={`M0 160 C 90 142, 170 158, 260 152 S 430 138, ${AWAY_W} 154 L${AWAY_W} ${AWAY_H} L0 ${AWAY_H}Z`} fill="#3a2c6e" fillOpacity=".92" />
+      {nights.length > 1 && (
+        <path d={smoothArc(nights)} fill="none" stroke="#dfe6ff" strokeOpacity=".12" strokeWidth="1" strokeDasharray="2 5" aria-hidden />
+      )}
+      {nights.map((p, i) => {
+        const day = days[i];
+        // Waxing from a thin crescent to nearly full: the days passing.
+        const f = nights.length === 1 ? 0.5 : 0.12 + (0.8 * i) / (nights.length - 1);
+        const marks = day?.marks ?? [];
+        // Every plan gets a mark; a crowded night draws them smaller to fit above the hills.
+        const room = HILL_TOP - (p.y + r);
+        const mark = r1(Math.max(1.4, Math.min(base, room / Math.max(1, marks.length) / 2.3)));
+        const gap = mark * 2.3;
+        return (
+          <g key={day?.date ?? i}>
+            <g className="dm-moonday" style={delay(160 + i * Math.min(90, 900 / nights.length))}>
+              {day && <title>{`${new Date(`${day.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${marks.length} planned`}</title>}
+              {r > 5 && <circle cx={p.x} cy={p.y} r={r * 2.2} fill={`url(#${u}mg)`} />}
+              <circle cx={p.x} cy={p.y} r={r} fill="#1c2050" stroke="#dfe6ff" strokeOpacity=".24" />
+              <path d={moonPath(p.x, p.y, r, f)} fill="#f2f0ff" />
+            </g>
+            {marks.map((m, k) => {
+              const x = p.x;
+              const y = r1(p.y + r + gap * (k + 1));
+              if (m === 'done') {
+                return (
+                  <g key={k} className="dm-star is-lit" style={{ ...at(500 + i * 40 + k * 60), transformOrigin: `${x}px ${y}px` }}>
+                    <circle cx={x} cy={y} r={mark * 2.6} fill={`url(#${u}glow)`} />
+                    <path d={sparkle(x, y, mark * 1.3)} fill="#fff6d6" />
+                  </g>
+                );
+              }
+              return m === 'open'
+                ? <path key={k} className="dm-star is-dim" d={sparkle(x, y, mark)} fill="#d4d9ff" fillOpacity=".85" style={at(400 + i * 40)} />
+                : <circle key={k} className="dm-star is-dim" cx={x} cy={y} r={r1(mark * 0.45)} fill="none" stroke="#b9c0f0" strokeOpacity=".35" style={at(400 + i * 40)} />;
+            })}
+          </g>
+        );
+      })}
+      <path d={`M0 178 C 110 166, 210 182, 320 174 S 480 168, ${AWAY_W} 176 L${AWAY_W} ${AWAY_H} L0 ${AWAY_H}Z`} fill="#0d0b26" />
+      <GrainRect id={`${u}grain`} w={AWAY_W} h={AWAY_H} />
+    </svg>
+  );
+}
+
+const sparkle = (x: number, y: number, s: number): string =>
+  `M${x} ${r1(y - s)}C${r1(x + s * 0.12)} ${r1(y - s * 0.12)} ${r1(x + s * 0.12)} ${r1(y - s * 0.12)} ${r1(x + s)} ${y}` +
+  `C${r1(x + s * 0.12)} ${r1(y + s * 0.12)} ${r1(x + s * 0.12)} ${r1(y + s * 0.12)} ${x} ${r1(y + s)}` +
+  `C${r1(x - s * 0.12)} ${r1(y + s * 0.12)} ${r1(x - s * 0.12)} ${r1(y + s * 0.12)} ${r1(x - s)} ${y}` +
+  `C${r1(x - s * 0.12)} ${r1(y - s * 0.12)} ${r1(x - s * 0.12)} ${r1(y - s * 0.12)} ${x} ${r1(y - s)}Z`;
+
+/** The faint path the moons travel along. */
+function smoothArc(pts: ReadonlyArray<{ x: number; y: number }>): string {
+  return pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join('');
+}
+
+export const AWAY_ART = { ground: '#0d0b26', accent: '#ffd9a0' };
+
+// ─── Small notices: a round piece of sky ─────────────────────────────────────
+// The update and patch notices wear the milestone's round badge: dawn for
+// something new (the sun higher once it is ready to install), night with a
+// veiled moon when the check could not get through.
+
+export type SkyBadgeKind = 'dawn' | 'risen' | 'night';
+
+export function SkyBadge({ kind }: { kind: SkyBadgeKind }) {
+  const u = useSvgId();
+  const night = kind === 'night';
+  const sunY = kind === 'risen' ? 27 : 36;
+  return (
+    <svg className="dm-badge__art" viewBox="0 0 56 56" aria-hidden>
+      <defs>
+        <clipPath id={`${u}c`}><circle cx="28" cy="28" r="27" /></clipPath>
+        <linearGradient id={`${u}s`} x1="0" y1="0" x2="0" y2="1">
+          {night
+            ? <><stop offset="0" stopColor="#080a26" /><stop offset="1" stopColor="#2a2160" /></>
+            : <><stop offset="0" stopColor="#2d2466" /><stop offset=".55" stopColor="#c8687a" /><stop offset="1" stopColor="#ffcc86" /></>}
+        </linearGradient>
+        <radialGradient id={`${u}g`}>
+          <stop offset=".3" stopColor="#fff4c8" stopOpacity=".9" />
+          <stop offset="1" stopColor="#ffd58a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g clipPath={`url(#${u}c)`}>
+        <rect width="56" height="56" fill={`url(#${u}s)`} />
+        {night ? (
+          <>
+            {[[12, 14], [40, 10], [20, 24], [46, 22], [9, 32]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r=".7" fill="#fff" opacity=".6" />)}
+            <circle cx="31" cy="22" r="9" fill="#1c2050" stroke="#dfe6ff" strokeOpacity=".24" />
+            <path d={moonPath(31, 22, 9, 0.3)} fill="#f2f0ff" />
+            <path d="M14 34c0-3 2.4-5 5.2-5 1.6-2.6 6.6-2.8 8.4.4 2.8-.2 4.8 1.6 4.8 4.6Z" fill="#7d6bd6" fillOpacity=".55" />
+          </>
+        ) : (
+          <g className="dm-badge__sun">
+            <circle cx="28" cy={sunY} r="18" fill={`url(#${u}g)`} />
+            <circle cx="28" cy={sunY} r="8" fill="#fff3cf" />
+          </g>
+        )}
+        <path d="M0 40 C 12 36, 22 41, 32 38 S 48 35, 56 38 L56 56 L0 56Z" fill={night ? '#1d1744' : '#5e3a74'} />
+        <path d="M0 46 C 14 43, 26 47, 38 45 S 52 43, 56 45 L56 56 L0 56Z" fill="#1d1638" />
+      </g>
     </svg>
   );
 }

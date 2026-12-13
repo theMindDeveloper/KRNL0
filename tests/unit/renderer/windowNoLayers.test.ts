@@ -132,6 +132,42 @@ describe('windows never get a GPU layer (the zoom blur)', () => {
     }
   });
 
+  // The blur when a card scrolls (owner, 2026-12-13: "when you scroll down, there is a huge blur ...
+  // this always comes back"). The tests above only looked at motion; this one came back through a
+  // still property: a mask on a scroll box (Analytics' opened card, .an-sheet__b). A scroller in the
+  // zoomed canvas is scrolled by the compositor; with a mask (or a backdrop filter) on it Chromium
+  // draws the scrolled text into a texture of its own and stretches it onto the zoomed window. The
+  // same came from Tonal's curved corners, a mask on every whole window (.mother-frame): now the
+  // curve is a mask on the window's ::before, which holds nothing. A pseudo-element may carry one.
+  it('no mask or backdrop filter in a window stylesheet, except on a pseudo-element (a scrolled card goes soft)', () => {
+    for (const f of WINDOW_CSS) {
+      for (const { sel, body } of rules(readFileSync(f, 'utf8'))) {
+        if (sel.split(',').every((s) => /::(before|after)\s*$/.test(s.trim()))) continue;
+        const bad = [...body.matchAll(/(^|[;{\s])((?:-webkit-)?(?:mask(?:-[a-z]+)*|backdrop-filter))\s*:\s*([^;]+)/gi)]
+          .filter((m) => m[3]!.trim() !== 'none').map((m) => m[2]!);
+        expect(bad, `${name(f)} "${sel}"`).toEqual([]);
+      }
+    }
+  });
+
+  it('a scroll box in a window carries nothing that lifts it onto a layer of its own', () => {
+    // Every selector that scrolls, then every rule that names one of those selectors (the mask that
+    // blurred .an-sheet__b sat in a second rule for the same selector, fifteen lines below its overflow).
+    for (const f of WINDOW_CSS) {
+      const all = rules(readFileSync(f, 'utf8'));
+      const scrollers = new Set<string>();
+      for (const { sel, body } of all) {
+        if (/overflow(?:-[xy])?\s*:\s*[^;]*\b(auto|scroll)\b/.test(body)) for (const s of sel.split(',')) scrollers.add(s.trim());
+      }
+      for (const { sel, body } of all) {
+        if (!sel.split(',').some((s) => scrollers.has(s.trim()))) continue;
+        const bad = [...body.matchAll(/(^|[;{\s])(filter|will-change|isolation|perspective|transform-style|backface-visibility|contain)\s*:\s*([^;]+)/gi)]
+          .filter((m) => !/^(none|auto|initial|unset|flat|visible)$/.test(m[3]!.trim())).map((m) => `${m[2]}: ${m[3]!.trim()}`);
+        expect(bad, `${name(f)} "${sel}" scrolls`).toEqual([]);
+      }
+    }
+  });
+
   it('the readers exist: registered properties, and inline keyframes read through them', () => {
     const wf = readFileSync(R('styles/window-frame.css'), 'utf8');
     for (const p of ['--m-in', '--m-fade', '--m-blink', '--m-press', '--m-lit', '--m-rise', '--m-bar', '--m-hop', '--m-turn']) {
@@ -139,5 +175,18 @@ describe('windows never get a GPU layer (the zoom blur)', () => {
     }
     expect(wf).toContain('[style*="pomo-blink"]');
     expect(wf).toMatch(/\.clock-sweep \{[^}]*rotate: var\(--m-turn\)/);
+  });
+});
+
+// Owner, 2026-12-13: the Analytics window blurred and sharpened while zooming. Its four stat
+// cards carried `filter: brightness(var(--m-lit))` and `scale: var(--m-press)` at rest, so the
+// window's content sat under effects and was split onto GPU layers of its own on the zoomed canvas.
+describe('a stat card has no filter or scale at rest', () => {
+  it('button.kw-stat sets filter and scale only while pointed at or pressed', () => {
+    const css = strip(readFileSync(R('styles/window-frame.css'), 'utf8'));
+    const rest = css.match(/(^|\n)button\.kw-stat \{[^}]*\}/)?.[0] ?? '';
+    expect(rest).not.toBe('');
+    expect(rest).not.toMatch(/\b(filter|scale)\s*:/);
+    expect(css).toContain('button.kw-stat:is(:hover, :active) { scale: var(--m-press); filter: brightness(var(--m-lit)); }');
   });
 });

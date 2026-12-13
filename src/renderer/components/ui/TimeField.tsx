@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Popover } from './Popover';
+import { ROW, ctlRadius } from './surface';
 
 interface Props {
   value: string;               // "HH:MM"
@@ -63,7 +64,7 @@ export function TimeField({ value, onChange, testId, minuteStep = 5, style, onEn
       ref={wrap}
       style={{
         display: 'flex', alignItems: 'center', gap: 4, boxSizing: 'border-box', height: 34, padding: '0 4px 0 9px',
-        borderRadius: 8, border: `1px solid ${open ? 'var(--acid)' : 'var(--paper-3)'}`, background: 'var(--paper-2)',
+        borderRadius: ctlRadius(8), border: `1px solid ${open ? 'var(--acid)' : 'transparent'}`, background: 'var(--paper-2)',
         ...style,
       }}
     >
@@ -95,7 +96,7 @@ export function TimeField({ value, onChange, testId, minuteStep = 5, style, onEn
         aria-label="Pick a time"
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
         onPointerDown={(e) => e.stopPropagation()}
-        style={{ width: 26, height: 26, flexShrink: 0, display: 'grid', placeItems: 'center', border: 'none', borderRadius: 6, cursor: 'pointer', padding: 0, background: open ? 'var(--paper-3)' : 'transparent', color: 'var(--ink-3)' }}
+        style={{ width: 26, height: 26, flexShrink: 0, display: 'grid', placeItems: 'center', border: 'none', borderRadius: ctlRadius(6), cursor: 'pointer', padding: 0, background: open ? 'var(--paper-3)' : 'transparent', color: 'var(--ink-3)' }}
       >
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><circle cx="7" cy="7" r="5.5" /><path d="M7 4v3.2l2 1.3" /></svg>
       </button>
@@ -171,7 +172,7 @@ function Column({ label, items, selected, onPick }: { label: string; items: numb
                 className="tf-wheel__item"
                 onClick={() => onPick(n)}
                 style={{
-                  flexShrink: 0, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer',
+                  flexShrink: 0, height: 30, borderRadius: ROW.radius, border: 'none', cursor: 'pointer',
                   fontFamily: 'var(--font-mono)', fontSize: 14, fontVariantNumeric: 'tabular-nums',
                   background: on ? 'var(--acid)' : 'transparent',
                   color: on ? 'var(--ink-on-bright, #111)' : 'var(--ink)', fontWeight: on ? 700 : 500,

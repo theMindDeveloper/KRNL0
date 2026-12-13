@@ -41,8 +41,6 @@
   --hw-t-study: #7fa81c; --hw-t-writing: #d4607e; --hw-t-code: #3b98d4; --hw-t-reading: #c8862a;
 }
 .hw-i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-/* the window's dot, the standard one (window-frame.md): Health's colour is its heart colour */
-.hw-head > .kw-dot.hw-dot { background: var(--hw-heart, var(--rust)); }
 .hw-range .kw-btn[aria-pressed='true'] { background: var(--paper-3); color: var(--ink); font-weight: 600; }
 /* Patterns' range row: what it covers on the left, the range switch on the right (the Analytics window's switch) */
 .hw-range .hw-count { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* block, not flex: the space before "with your watch" stays */
@@ -65,7 +63,6 @@
 .hw-head > .kw-btn.hw-devkey { width: 46px; padding: 0; display: inline-grid; place-items: center; flex: none; }
 .hw-devkey .hw-hwatch { display: block; width: 44px; height: 24px; }
 .hw-devkey .hw-devic { display: inline-grid; place-items: center; }
-.hw-devkey:has(.hw-hwatch) .hw-devic { display: none; }
 .hw-hwatch .hw-head-air { width: 100%; height: 100%; }
 
 /* the Now strip: the watch, what is running, the light's word */
@@ -128,27 +125,38 @@
 .hw-sleepblock { fill: var(--hw-sleep); opacity: 0.85; }
 /* pointing at a chart: a point snaps onto the mark, and the header says its value in place of the key */
 .hw-chartpan { container-type: inline-size; }
-.hw-ph > .hw-read { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; opacity: var(--hw-a); animation: hw-read-in 0.12s ease-out; }
+/* The readout is always there (readout.tsx): it shows at once, no fade, and while it shows the key
+   beside it steps aside. Nothing is added or removed while pointing (owner, 2026-12-13: "1 second behind"). */
+.hw-ph > .hw-read { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.hw-ph > .hw-read[hidden], .hw-read [hidden] { display: none; }
+.hw-ph[data-reading] > .hw-read ~ * { display: none; }
 .hw-read > * { flex: none; }
 .hw-read b { color: var(--ink); font-weight: 600; }
 .hw-read .hw-rn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); }
 .hw-rv { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
 .hw-rv i { width: 8px; height: 8px; border-radius: 2px; }
-@keyframes hw-read-in { from { --hw-a: 0; } }
 @container (max-width: 290px) { .hw-p-sw .hw-read { display: none; } }
 .hw-hit { cursor: pointer; }
 .hw-guide { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; }
 .hw-hdot { fill: var(--hw-trace); stroke: var(--paper-2); stroke-width: 2.5; }
 .hw-hring { fill: var(--paper-2); stroke: var(--ink-2); stroke-width: 2; }
 .hw-hbox { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.hw-sbar { opacity: var(--hw-a); transition: --hw-a 0.15s ease-out; }
-.hw-sbar.dim { --hw-a: 0.4; }
+.hw-sbar { opacity: var(--hw-a); }
+.hw-plot[data-spot] .hw-sbar:not(.on) { --hw-a: 0.4; }
+/* what gives way to a snapped point: the "now" and "rises at" labels; the marks hide while dragging a zoom */
+.hw-plot[data-spot] .hw-nospot { visibility: hidden; }
+.hw-plot[data-dragging] .hw-spot { display: none; }
+/* the session under the pointer (Your work): its bar thicker, its name in ink */
+.hw-sg .hw-sgbar-on, .hw-sg.on .hw-sgbar { visibility: hidden; }
+.hw-sg.on .hw-sgbar-on { visibility: visible; }
+.hw-sg.on .hw-sgname { fill: var(--ink); font-size: 11.5px; font-weight: 600; }
 
 /* the week map */
 .hw-map { display: grid; padding: 0 14px 10px; gap: 3px; }
 .hw-mr { display: grid; gap: 3px; min-height: 0; }
 .hw-dl { font-size: 11px; color: var(--ink-3); align-self: center; }
 .hw-hl { font: 10.5px var(--font-mono); color: var(--ink-3); text-align: center; }
+.hw-hl.q:not(.on) { visibility: hidden; }
 .hw-cell { border-radius: 3px; min-height: 0; }
 .hw-cell.on { box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 3.5px var(--ink); position: relative; z-index: 1; }
 .hw-dl.on, .hw-hl.on { color: var(--ink); font-weight: 600; }
@@ -360,7 +368,7 @@
   /* the week map keeps seven readable rows: thin gaps, small day names, the best-hours line left to its card */
   .hw-map { gap: 2px; padding-bottom: 6px; grid-template-rows: 13px repeat(7, minmax(0, 1fr)) !important; }
   .hw-map .hw-mr { gap: 2px; }
-  .hw-map > .hw-mr:has(.hw-bestmark) { display: none; }
+  .hw-map > .hw-mr--best { display: none; }
   .hw-dl { font-size: 10px; line-height: 1; }
 }
 @container hw (min-width: 780px) {
@@ -679,7 +687,7 @@
 /* narrow: the heart rate is one line under the name, and takes no column of its own */
 @container hw (max-width: 500px) {
   .hw-strip > .hw-pulse { display: none; }
-  .hw-strip .hw-who:has(.hw-pulse-in) > span:not(.hw-pulse-in) { display: none; }
+  .hw-strip .hw-who > .hw-pulse-in ~ span:not(.hw-pulse-in) { display: none; }
   .hw-strip .hw-pulse-in { display: inline-flex; }
 }
 @container hw (max-width: 380px) { .hw-strip-ring .hw-strip-air { width: 84px; height: 46px; } }
@@ -835,7 +843,7 @@
 @container hw (max-width: 279px) {
   .hw-root > .hw-range { gap: 6px; }
   .hw-root > .hw-range > .kw-btn[aria-pressed='true'] { display: none; }
-  .hw-root > .hw-range:has(> .kw-views) > .kw-range__label { display: none; }
+  .hw-root > .hw-range > .kw-views ~ .kw-range__label { display: none; }
   .hw-root > .hw-range > .kw-range__label { white-space: normal; min-width: 0; flex-shrink: 1; line-height: 1.15; }
   .hw-chartpan, .hw-p-list, .hw-next { grid-template-rows: auto minmax(0, 1fr); }
   .hw-ph { height: auto; min-height: 28px; flex-wrap: wrap; row-gap: 0; padding-top: 5px; padding-bottom: 3px; }
@@ -953,4 +961,3 @@
 .hw-tagrows .hw-trb i { height: 6px; }
 .hw-tagrows .hw-trw { grid-column: 3; grid-row: 1; color: var(--ink-3); }
 @container hwtags (height < 90px) { .hw-tagrows .hw-tr { font-size: 11.5px; line-height: 14px; } }
-}

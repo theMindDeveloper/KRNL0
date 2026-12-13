@@ -13,6 +13,7 @@
  */
 
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { SettingsIcon } from '../../ui/SettingsIcons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { movePill, useLeaving, useSectionDir, useTabPill } from '../sectionMotion';
@@ -32,6 +33,7 @@ import type { AnalyticsCardId, AnalyticsConfig, AnalyticsState, ChapterId } from
 import { defaultAnalyticsState } from './types';
 import { VIEW_CHAPTER, chapterOfCard, chaptersFor, isChapterCard, EASY_HIDDEN_CHAPTERS } from './guide';
 import { AnalyticsSettings } from './AnalyticsSettings';
+import { useWindowSettings } from '../windowSettings';
 import { AnalyticsChapter, type ChapterCtx } from './Chapters';
 import type { HabitInfo } from './charts';
 import { dMonth, hm } from './kit';
@@ -53,7 +55,6 @@ const rootStyle: React.CSSProperties = {
 };
 // The same flat header as every window: no gradient, no shadow (window-frame.md).
 const titlebarStyle: React.CSSProperties = { background: 'transparent', boxShadow: 'none' };
-const dotStyle: React.CSSProperties = { background: 'var(--acid)' };
 const toolbarStyle: React.CSSProperties = {
   height: 'auto', minHeight: 36, gap: '6px 8px', padding: '4px 12px 5px',
   borderBottom: '1px solid var(--k-an-line-2, var(--paper-3))', color: 'var(--k-an-ink-2, var(--ink-2))',
@@ -143,7 +144,8 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
     narrow: rootSize.width > 0 && rootSize.width < 470,
     cardsTwo: rootSize.width > 0 && rootSize.width < 470,
   };
-  const settingsOpen = state.settingsOpen ?? false;
+  // the sheet is the window's own: opening it writes nothing to the board (windowSettings.ts)
+  const [settingsOpen, setSettingsOpen] = useWindowSettings(state.settingsOpen, () => cmd('analytics.setSettingsOpen', { open: false }));
   // phone-web F3c — on a phone: "Insights" and its period in the title row, the
   // range as one chip, the gear for these settings or the app's; the chapters
   // stay as row 2.
@@ -154,18 +156,23 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
   // the settings sheet stays a moment as it closes, to slide away (sectionMotion.ts)
   const [settingsShown, settingsLeaving] = useLeaving(settingsOpen, 100);
 
+  // The charts are drawn again only when something they show changes: opening the
+  // settings over them must not redraw them in the same frames.
+  const page = useMemo(() => <AnalyticsChapter ctx={ctx} />, // eslint-disable-line react-hooks/exhaustive-deps
+    [analytics, board, chapter, rangeDays, offset, today, easy, state.compare, state.emphasis, state.rhythmView, state.timeView, state.plansView, openDay, state.hiddenCards, rootSize.width, rootSize.height]);
+
   return (
     <div ref={rootRef} data-testid="analytics-node-root" className="an-root" style={rootStyle} data-sec-dir={secDir}>
       {/* Decision 59 — the header every window has: the dot, the name, the range at the right, settings last. */}
-      <div className="krnl-node-header an-head-row kw-head" style={titlebarStyle}>
-        <span className="kw-dot" style={dotStyle} aria-hidden />
+      <div className={`krnl-node-header an-head-row kw-head${phoneTop ? '' : ' kw-head--views'}`} style={titlebarStyle}>
+        <WindowIcon kind="analytics" />
         <WindowName phoneTitle="Insights" phoneSub={`${dMonth(range.start)} to ${dMonth(range.end)}`}>Analytics</WindowName>
         <span className="kw-sp" />
         {phoneTop && (
           <PhoneTopEnd
             before={<PhoneChoiceChip label={`${rangeDays} days`} ariaLabel={`Range: the last ${rangeDays} days`} testId="analytics-range-chip"
               items={RANGE_PRESETS.map((days) => ({ label: `The last ${days} days`, on: rangeDays === days, onSelect: () => cmd('analytics.setRangeDays', { days }) }))} />}
-            options={{ label: 'Insights options', open: () => cmd('analytics.setSettingsOpen', { open: true }) }}
+            options={{ label: 'Insights options', open: () => setSettingsOpen(true) }}
           />
         )}
         {/* in the settings the range fades out in its place (the header never moves) */}
@@ -176,7 +183,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
           ))}
         </span>}
         {!phoneTop && <button type="button" data-testid="analytics-gear" aria-label={settingsOpen ? 'Close settings' : 'Open settings'} className="kw-btn kw-gear" data-on={settingsOpen || undefined} aria-expanded={settingsOpen} title={settingsOpen ? 'Done' : 'Charts and Compare'}
-          onClick={(e) => { stop(e); cmd('analytics.setSettingsOpen', { open: !settingsOpen }); }} onMouseDown={stop}>
+          onClick={(e) => { stop(e); setSettingsOpen(!settingsOpen); }} onMouseDown={stop}>
           {settingsOpen ? <SettingsIcon name="check" size={12} /> : <SettingsIcon name="settings" size={12} />}
         </button>}
       </div>
@@ -196,7 +203,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
 
       <div className="kw-pad" style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }} onKeyDown={(e) => { if (e.key === 'Escape' && openDay !== null) { stop(e); setOpenDay(null); } }}>
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, position: 'relative' }} data-testid="analytics-pages">
-          <AnalyticsChapter ctx={ctx} />
+          {page}
         </div>
       </div>
       {settingsShown && (
@@ -210,7 +217,7 @@ export function AnalyticsNode({ node, onCommand }: NodeProps<AnalyticsState, Ana
             onCompare={(on) => cmd('analytics.setCompare', { on })}
             onToggleHidden={(id) => cmd('analytics.toggleCardHidden', { cardId: id })}
             onReset={() => cmd('analytics.resetCardLayout', {})}
-            onClose={() => cmd('analytics.setSettingsOpen', { open: false })}
+            onClose={() => setSettingsOpen(false)}
           />
         )}
       </div>

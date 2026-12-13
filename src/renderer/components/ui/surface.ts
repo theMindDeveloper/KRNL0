@@ -3,11 +3,13 @@
 // "you did not adjust the window popups for themes … make it clean and SOLID
 // so new themes are easier").
 //
-// One contract, nine tokens. A floating surface reads only these; a theme
-// changes how every popup looks by setting them in its manifest, never by
-// editing a component. Each falls back to what the older styles always had
-// (the ground colour, a paper-3 line, a deep shadow), so Pro, Paper and the
-// legacy styles look exactly as before.
+// One contract (Decision 81). A floating surface (popover, context menu,
+// submenu, dropdown list, date/time picker, dialog, toast) reads only these;
+// a theme changes how every popup looks by setting them in its manifest, never
+// by editing a component. Themes that set none get them from their own ramp in
+// styles/tokens.css ("Floating surfaces"): one tonal step above the window,
+// soft corners, no hairline box. floatingSurfaceGuard.test fails when a
+// floating surface hard-codes its own colours.
 //
 //   --k-pop-bg         the surface
 //   --k-pop-line       its outline
@@ -18,6 +20,9 @@
 //   --k-pop-ctl        a control inside that block (time field, stepper, chip)
 //   --k-pop-sel        the chosen row or option
 //   --k-ctl-radius     the corner of controls inside it
+//   --k-pop-pad        the inset of a menu's rows (tokens.css default)
+//   --k-pop-row-radius a menu row's corner: the surface's minus that inset
+//   --k-pop-scrim      what dims the board behind a dialog
 
 import type { CSSProperties } from 'react';
 
@@ -39,6 +44,27 @@ export const ctlRadius = (fallbackPx: number): string => `var(--k-ctl-radius, ${
 export function floatingSurface(radius: string): CSSProperties {
   return { background: SURFACE.bg, border: `1px solid ${SURFACE.line}`, boxShadow: SURFACE.shadow, borderRadius: radius, color: 'var(--ink)' };
 }
+
+/** A menu: the small surface with its rows inset (context menus, submenus, dropdown lists). */
+export function menuSurface(): CSSProperties {
+  return { ...floatingSurface(popRadiusSm(12)), padding: 'var(--k-pop-pad, 6px)' };
+}
+
+/** A dialog or card: the large surface. */
+export function dialogSurface(): CSSProperties {
+  return floatingSurface(popRadius(16));
+}
+
+/** A row in a menu, concentric with the menu's corner; `hover` fills it. */
+export const ROW = {
+  radius: 'var(--k-pop-row-radius, 6px)',
+  hover: SURFACE.sel,
+  /** A soft rule between groups (no hairline box around anything). */
+  rule: SURFACE.line,
+} as const;
+
+/** What dims the board behind a dialog. */
+export const SCRIM = 'var(--k-pop-scrim, rgba(0,0,0,0.45))';
 
 /** The tokens a theme sets to style every popup (themes2026.test checks the 2026 themes set them all). */
 export const SURFACE_TOKENS = ['--k-pop-bg', '--k-pop-line', '--k-pop-shadow', '--k-pop-radius', '--k-pop-radius-sm', '--k-pop-fill', '--k-pop-ctl', '--k-pop-sel', '--k-ctl-radius'] as const;

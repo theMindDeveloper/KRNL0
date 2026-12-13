@@ -8,9 +8,9 @@ Everything here is about the moments around using KRNL0: opening it, after an up
 ## Functional Requirements
 
 **Splash**
-- **F1** A splash card paints the moment the window opens, before any script loads (plain HTML in `index.html`). It shows the lit cube, the KRNL0 wordmark, a checklist and a 30-segment progress bar. The pocket timer window never shows it.
-- **F2** The checklist is honest: `board.json`, then what is on the board (`5 mothers · 12 nodes · 2 wires`), then `canvas`. After an update the kicker reads `Updated · 0.10.1 → 0.11.0`, the cube opens up and a `backup saved` line comes first.
-- **F3** It fades out as soon as the canvas has painted the board — no added delay. It is removed at once when the board can't be read (the error stays visible) and after 15 s at the latest. Only a simulated launch (previews) holds it for 2.6 s.
+- **F1** The splash is its own small window (`src/renderer/splash.html`, opened by `src/main/splashWindow.ts` before anything else loads): frameless and transparent, so only a rounded card with a soft shadow floats on the desktop — nothing behind it. Left: the official mark (`assets/brand/shift.svg`), the KRNL0 wordmark (Geist 760, −0.06em, white), the tagline, the current loading step, the version and the art's title. Right: the art of the running release (one per release, `src/renderer/splash/art.ts`; a version without its own art shows the newest art before it). A thin progress line runs along the bottom. The main window loads hidden behind it. The pocket timer, a board switch, the web app and phones never show it (no second window there).
+- **F2** The step line is honest — each line is reported when that step really runs: `Checking your board…` (or `Board backed up for 0.11.0` after an update), `Loading the app…`, `Reading board.json…` (or `Getting your board ready for 0.11.0…`), `Board loaded: 12 nodes, 2 wires`, `Drawing the canvas…`. Progress only moves forward.
+- **F3** As soon as the canvas has painted the board the main window shows and the splash closes — no added delay. The main window shows at once when the board can't be read (the error stays visible), when its page fails to load or its renderer dies, and after 15 s (renderer) / 20 s (main) at the latest. Only a simulated launch (previews) holds it for 2.6 s. Reduced motion: the progress line jumps instead of gliding.
 
 **Board backup**
 - **F4** When the running version differs from the last one that opened this board (or an existing board has no app-state file yet), `board.json` is copied to `<board folder>/backups/board-v<previous>-before-v<current>.json` before anything can load or save the board. An existing copy is never overwritten; the newest 3 are kept. Settings › Updates shows the count and a **Show folder** button; `krnl app backups` lists them.
@@ -35,6 +35,7 @@ Everything here is about the moments around using KRNL0: opening it, after an up
 - **F14b** (UX review 2026-11-18) Per task also **Did it** (✓: ticks it done where it was planned, `completedAt` = the end of its block, never later than now, so analytics count it on that day — `krnl task toggle <id> --at <YYYY-MM-DDTHH:MM>`) and **Won't do** (⊘: the Todo row's Won't do — off the calendar, not missed, not deleted). The dialog's main button is **Keep as is** and moves nothing; a bulk move is only the explicit **Move all to today**. (Before, the main button was "Bring all N to today", and owners pressed it to close the dialog, moving plans they had already done to today.)
 - **F14c** (UX review pick 1A, 2026-11-18) **Checklist first.** The task section is one list, fixed when the dialog opens: each slipped task and each open follower of it is a row with a checkbox. Ticking a row marks it done **on the day it was planned** (`completedAt` = the end of its calendar block, never later than now); unticking reopens it. A done row stays in the list, struck through, with "done · counts <day>". Open rows show **Move** (Today · Tomorrow · Off the calendar) and **Won't do**. The footer counts "N done · M open", offers **Move the M open to today** as a line button, and closes with **Close** (moves nothing). A follower without its own time is listed under its head with its own checkbox.
 - **F15** Habits: a broken streak is said plainly with the best run (`best 12 · start again today`); a running one says `▲ 6 · still going`. `krnl catchup [--json]` prints the same; `krnl catchup show` opens the dialog even when nothing slipped.
+- **F15b** (owner, 2026-12-13) **The look.** Welcome back is drawn in the day moments' family (`DayMoments/cards.tsx` Shell, framed layout), not as a plain box: a painted sky of the days away (one moon per night, waxing; today is the sun; under each night one mark per plan that waited, lit once ticked, faint once moved or dropped) with "Welcome back." and the dates set into it; the checklist, due items and habits on the app's paper below; the action bar (tally, Move the M open to today, Close) stays while the list scrolls. The sky gets shorter on short windows and never covers the words. The update, patch and couldn't-check notices wear the milestone's frame with a round piece of sky; Send feedback has a sky band header; Share a milestone shows its card on a night ground.
 
 **Help and feedback**
 - **F16** A **?** button in the top bar opens Help: What's new, Take the tour, Catch up (opens Welcome back any time), Share a milestone (a card for the longest streak, or the focus sessions), Send feedback, Copy diagnostics, Source on GitHub, Check for updates, Board backups, and the version.
@@ -87,13 +88,14 @@ Everything here is about the moments around using KRNL0: opening it, after an up
 Feature: Splash (F1–F3)
   Scenario: Board opens normally
     Given KRNL0 starts
-    Then the splash shows "board.json" waiting
+    Then a splash card floats on the desktop with nothing behind it
+    And it shows the art of the running release
     When the board loads
-    Then it shows the mother, node and wire counts
-    And it fades out once the canvas has painted
+    Then it shows the node and wire counts
+    And the main window shows and the splash closes once the canvas has painted
   Scenario: The board can't be read
     When loading the board fails
-    Then the splash is removed and the error is visible
+    Then the splash closes and the main window shows the error
 
 Feature: Board backup (F4)
   Scenario: Version changed

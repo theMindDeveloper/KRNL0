@@ -229,7 +229,7 @@ export function ArrangeLayer() {
         <span className="ar-bar__title">Arranging</span>
         <span className="ar-bar__sep" />
         {LAYOUT_PRESETS.map((p) => (
-          <button key={p.id} type="button" className="ar-bar__opt" data-testid={`arrange-preset-${p.id}`} title={p.hint} onClick={() => arrangePreset(p.id)}>
+          <button key={p.id} type="button" className="ar-bar__opt ar-bar__opt--glyph" data-testid={`arrange-preset-${p.id}`} title={p.hint} onClick={() => arrangePreset(p.id)}>
             <PresetGlyph tree={p.build(null).tree} />
             {p.label}
           </button>

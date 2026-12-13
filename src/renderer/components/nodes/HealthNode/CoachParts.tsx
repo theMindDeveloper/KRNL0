@@ -290,8 +290,8 @@ export function CoachView(p: CoachViewProps): JSX.Element {
   const card = (c: string, icon: HealthIconName, k: string, v: JSX.Element, to: 'learned' | 'trying' | 'history', fillShare: number) => (
     // the stat card standard (window-frame.css .kw-stat); the picked one has its ring inside the card
     <button type="button" className="hw-card4 hw-ctab kw-stat nodrag" style={{ ['--c' as string]: c }} aria-label={`${k}. Show it below`} aria-pressed={sec === to && !(p.wide && to === 'trying')} onClick={(e) => { stop(e); p.setSection(to); }} onMouseDown={stop}>
-      <span className="kw-stat__ic" aria-hidden><HIcon name={icon} size={24} /></span><span className="kw-stat__l">{statLabel(k)}</span><StatValue>{v}</StatValue>
       <span className="kw-stat__c"><span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, fillShare)) * 100)}%` }} /></span></span>
+      <span className="kw-stat__ic" aria-hidden><HIcon name={icon} size={24} /></span><span className="kw-stat__l">{statLabel(k)}</span><StatValue>{v}</StatValue>
     </button>
   );
   // the evidence dots of a block-length idea: one per recent block

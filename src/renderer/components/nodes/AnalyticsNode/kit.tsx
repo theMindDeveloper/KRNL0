@@ -4,6 +4,7 @@
 import { StatValue, statLabel } from '../StatValue';
 import { slotFills } from '../cardPalette';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReadLine } from '../readout';
 import { useElementSize } from '../../../analytics/useElementSize';
 
 const nf = new Intl.NumberFormat('en');
@@ -25,6 +26,10 @@ const dow = (ymd: string): number => (new Date(`${ymd}T12:00:00`).getDay() + 6) 
 export const dShort = (ymd: string): string => `${WD[dow(ymd)]} ${Number(ymd.slice(8, 10))} ${MON[Number(ymd.slice(5, 7)) - 1]}`;
 /** "8 Dec" */
 export const dMonth = (ymd: string): string => `${Number(ymd.slice(8, 10))} ${MON[Number(ymd.slice(5, 7)) - 1]}`;
+/** "8 Dec – 14 Dec"; when the two ends fall in different years, each end says its year
+ *  ("15 Dec 2025 – 13 Dec 2026"), so a year-long span never reads backwards. */
+export const dSpan = (a: string, b: string): string =>
+  a.slice(0, 4) === b.slice(0, 4) ? `${dMonth(a)} – ${dMonth(b)}` : `${dMonth(a)} ${a.slice(0, 4)} – ${dMonth(b)} ${b.slice(0, 4)}`;
 /** "Tuesday 8 December" */
 export const dLong = (ymd: string): string => `${WDL[dow(ymd)]} ${Number(ymd.slice(8, 10))} ${MONL[Number(ymd.slice(5, 7)) - 1]}`;
 
@@ -86,6 +91,9 @@ export interface StatCard {
 
 export interface CardDetail { title: string; sub: string; body: ReactNode }
 
+/** How far an open card reaches past the row of cards, in px (analytics.css .an-sheet has the same). */
+export const SHEET_BLEED = 3;
+
 /** Near-black or near-white, whichever reads on a fill (WCAG relative luminance). */
 function inkFor(css: string): string {
   const m = css.match(/[\d.]+/g);
@@ -102,7 +110,8 @@ export function useInkOn(ref: React.RefObject<HTMLElement>, selector: string): v
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const mo = new MutationObserver(() => setThemeTick((t) => t + 1));
-    mo.observe(document.documentElement, { attributes: true });
+    // only what can change a theme colour: other attributes on <html> (a drag, a sash) must not re-render the cards
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class', 'data-dock', 'data-ui-mode'] });
     return () => mo.disconnect();
   }, []);
   useLayoutEffect(() => {
@@ -123,9 +132,10 @@ export function StatCards({ cards, compact, twoRows, onOpen }: { cards: readonly
       {cards.map((c, i) => {
         const inner = (
           <>
+            {/* the note first in the page (it is placed absolutely): .kw-stat__c ~ .kw-stat__v keeps the number clear of it without :has() */}
+            {!compact && (c.change || c.note) && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note}</span>}
             <span className="kw-stat__ic" aria-hidden="true"><Icon name={c.icon} size={24} /></span><span className="kw-stat__l">{statLabel(c.label)}</span>
             <StatValue>{c.value}</StatValue>
-            {!compact && (c.change || c.note) && <span className="kw-stat__c">{c.change ? <><Arrow dir={c.change.dir} />{c.change.text}</> : c.note}</span>}
           </>
         );
         const style = { ['--c' as string]: fills[i] } as React.CSSProperties;
@@ -154,27 +164,41 @@ function insetOf(sheet: HTMLElement, card: HTMLElement): string {
 }
 export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLElement; onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(false);
+  const backRef = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
+  // `data-open` is set on the elements, never through React state: the growth starts in
+  // the frame of the click, with no second render and no timer before it (owner,
+  // 2026-12-13: "you click, and there is like 1 second"; statCardOpen.test.tsx).
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    closing.current = false;
     // Reading the sheet's style or box makes the browser work out its clip
     // (fully open, as --from is not set yet); setting --from after that would
     // play a transition from open to the card. So the start is set with the
-    // transition off, and the open plays from the card's box.
+    // transition off and flushed, and then it opens: the open plays from the card's box.
     el.style.transition = 'none';
+    el.removeAttribute('data-open'); el.removeAttribute('data-settled');
     el.style.setProperty('--on', inkFor(getComputedStyle(el).backgroundColor));
+    // A little larger than the row of cards under it: two edges in the same place leave a
+    // coloured hairline on a zoomed canvas (owner, 2026-12-13: the neighbours peeked out).
+    const row = from.closest('.kw-stats')?.getBoundingClientRect();
+    if (row && row.width > 0) {
+      el.style.right = '0px';
+      const s = el.getBoundingClientRect(), k = s.width / (el.offsetWidth || 1) || 1;
+      const right = `${Math.min(0, (s.right - row.right) / k) - SHEET_BLEED}px`;
+      el.style.right = right;
+      if (backRef.current) backRef.current.style.right = right;
+    }
     el.style.setProperty('--from', insetOf(el, from));
     void el.offsetWidth;
     el.style.transition = '';
-    // The start (the card's box) is painted, then it opens: a short timer, not a
-    // frame callback, so it also opens in a page the browser is not painting.
-    const t = window.setTimeout(() => setOpen(true), 30);
+    el.setAttribute('data-open', '');
+    backRef.current?.setAttribute('data-open', '');
     // At rest the sheet has no clip (its rounded corners are plain): a clipped picture inside the
     // zoomed canvas can be drawn on a layer of its own and go soft after a zoom.
-    const s = window.setTimeout(() => el.setAttribute('data-settled', ''), 30 + SHEET_MS + 40);
+    const s = window.setTimeout(() => { if (el.hasAttribute('data-open')) el.setAttribute('data-settled', ''); }, SHEET_MS + 40);
     el.querySelector<HTMLButtonElement>('.an-sheet__close')?.focus({ preventScroll: true });
-    return () => { window.clearTimeout(t); window.clearTimeout(s); };
+    return () => window.clearTimeout(s);
   }, [from]);
   const closeTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
@@ -186,7 +210,8 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
     if (ref.current && from.isConnected) ref.current.style.setProperty('--from', insetOf(ref.current, from));
     // The clip comes back (full size, so nothing shows) before it closes into the card.
     if (ref.current?.hasAttribute('data-settled')) { ref.current.style.transition = 'none'; ref.current.removeAttribute('data-settled'); void ref.current.offsetWidth; ref.current.style.transition = ''; }
-    setOpen(false);
+    ref.current?.removeAttribute('data-open');
+    backRef.current?.removeAttribute('data-open');
     // With reduced motion nothing moves, so it goes at once (no sheet held in the card's box).
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
     closeTimer.current = window.setTimeout(() => {
@@ -205,8 +230,8 @@ export function CardSheet({ card, from, onClose }: { card: StatCard; from: HTMLE
   const d = card.detail!;
   return (
     <>
-    <div className="an-sheet-back" data-open={open || undefined} aria-hidden="true" />
-    <section ref={ref} className="an-sheet nodrag" data-open={open || undefined} role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: from.style.getPropertyValue('--c') || card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
+    <div ref={backRef} className="an-sheet-back" aria-hidden="true" />
+    <section ref={ref} className="an-sheet nodrag" role="dialog" aria-label={d.title} data-testid={`analytics-sheet-${card.id}`} style={{ ['--c' as string]: from.style.getPropertyValue('--c') || card.fill } as React.CSSProperties} onMouseDown={stop} onClick={stop}>
       <div className="an-sheet__h">
         <span className="an-sheet__ic"><Icon name={card.icon} size={18} /></span>
         <h3>{d.title}<small>{d.sub}</small></h3>
@@ -311,18 +336,11 @@ export function Period({ label, earlier, later, onEarlier, onLater, unit }: { la
 // chapter's title row says, on one line, what is under it, and goes back to
 // the title when the pointer leaves. The picture marks the spot itself.
 /** Tells the chapter's title row what is under the pointer (null: nothing). */
-export type Read = (r: ReactNode | null) => void;
-/** Sends `content` to the title row whenever `key` (what is pointed at) changes. */
-export function useReadout(read: Read | undefined, key: string | null, content: ReactNode): void {
-  const c = useRef(content);
-  c.current = content;
-  useEffect(() => { read?.(key === null ? null : c.current); }, [read, key]);
-  useEffect(() => () => read?.(null), [read]);
-}
+export type { Read, ReadLine } from '../readout';
 /** A `data-read` text ("Tue 8 Dec: 2h 10m") as a readout: the name in ink, then the value. */
-export function readOf(text: string): ReactNode {
+export function readOf(text: string): ReadLine {
   const i = text.indexOf(': ');
-  return i < 0 ? <b>{text}</b> : <><b>{text.slice(0, i)}</b><span className="an-read__more">{text.slice(i + 2)}</span></>;
+  return i < 0 ? { head: text } : { head: text.slice(0, i), parts: [{ text: text.slice(i + 2), kind: 'more' }] };
 }
 
 /** Pointer to chart coordinates. Divides by the drawn size, so it holds at any canvas zoom. */

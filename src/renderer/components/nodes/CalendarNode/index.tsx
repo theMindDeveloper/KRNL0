@@ -1,4 +1,5 @@
 import { WindowName } from '../WindowName';
+import { WindowIcon } from '../../ui/WindowIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 // ADR 0001 — CalendarNode (Slice 2: MonthView wired).
@@ -14,8 +15,10 @@ import { defaultCalendarConfig } from './types';
 import { MonthView } from './MonthView';
 import { WeekView, requestEventsList, type CalendarAddField } from './WeekView';
 import { searchCalendar, hitWhen, type CalendarHit } from './calendarSearch';
+import { revealHit } from './calendarReveal';
 import { useElementSize } from '../../../analytics/useElementSize';
 import { Z } from '../../ui/layers';
+import { useFollowAnchor } from '../../ui/followAnchor';
 import { todayYMD as todayYmd } from '../../../../shared/ymd';
 import { ContextMenu, anchorOf } from '../../ContextMenu';
 import { MenuIcon } from '../../ui/menuIcons';
@@ -107,6 +110,9 @@ export function CalendarNode({
   const hits = useMemo<CalendarHit[]>(() => (q.trim() ? searchCalendar(board, q, today, 7) : []), [board, q, today]);
   useEffect(() => { setHi(-1); setAddChosen(false); }, [q]);
   const showHits = focused && q.trim() !== '' && hits.length > 0 && !addChosen;
+  // The results hang under the field and follow it as the canvas pans and zooms (ui/followAnchor.ts).
+  const hitsRef = useRef<HTMLDivElement>(null);
+  useFollowAnchor(hitsRef, showHits, { target: () => fieldRef.current });
   const addField: CalendarAddField = {
     text: q,
     setText: setQ,
@@ -115,24 +121,29 @@ export function CalendarNode({
     api: addApi,
   };
   const clearField = () => { setQ(''); setHi(-1); setAddChosen(false); };
+  // Picking a result moves the open view to its day, then scrolls to it and rings it.
   const jumpTo = (h: CalendarHit) => {
-    onCommand('calendar.setAnchor', { date: h.date });
-    if (config.view !== 'day' && config.view !== 'week') onCommand('calendar.setView', { view: 'week' });
+    const frame = fieldRef.current?.closest<HTMLElement>('.kw-head')?.parentElement;
+    if (h.date) onCommand('calendar.setAnchor', { date: h.date });
     clearField();
     inputRef.current?.blur();
+    if (frame) revealHit(frame, h, config.view);
   };
+  // Enter takes the row that is lit: the first result until the arrows move.
+  const lit = hi < 0 ? 0 : hi;
   const onFieldKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation();
     if (e.key === 'Escape') { clearField(); inputRef.current?.blur(); return; }
     if (showHits && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
       const n = hits.length + (canAdd ? 1 : 0);
-      setHi((h) => (e.key === 'ArrowDown' ? (h + 1) % n : (h - 1 + n) % n));
+      setHi((h) => (e.key === 'ArrowDown' ? (Math.max(0, h) + 1) % n : (Math.max(0, h) - 1 + n) % n));
       return;
     }
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (showHits && hi >= 0 && hi < hits.length) { jumpTo(hits[hi]!); return; }
+    if (showHits && lit < hits.length) { jumpTo(hits[lit]!); return; }
+    if (showHits) { setAddChosen(true); return; }
     if (canAdd) { if (addApi.current?.submit()) clearField(); return; }
     if (hits[0]) jumpTo(hits[0]);
   };
@@ -232,8 +243,8 @@ export function CalendarNode({
     >
       {/* window-frame.md — one header line (owner pick C+, 2026-12-10): the name,
           one field that searches and adds, Today when away, the view menu, the menu. */}
-      <div ref={headRef} className={`krnl-node-header kw-head${searching ? ' cal-head--searching' : ''}`}>
-        <span className="kw-dot" style={{ background: 'var(--cyan)' }} />
+      <div ref={headRef} className={`krnl-node-header kw-head${phone ? '' : ' cal-head--field'}${searching ? ' cal-head--searching' : ''}`}>
+        <WindowIcon kind="calendar" />
         {phone ? <>
         <WindowName phoneTitle={top?.title} phoneSub={top?.sub}>Calendar</WindowName>
         <span className="kw-sp" />
@@ -271,7 +282,7 @@ export function CalendarNode({
             week never moves the controls (owner, 2026-12-10). */}
         {!headTight && <button
           type="button"
-          className={`kw-btn nodrag cal-today${awayFromToday ? '' : ' k-slot-hidden'}`}
+          className={`kw-btn kw-btn--word nodrag cal-today${awayFromToday ? '' : ' k-slot-hidden'}`}
           data-testid={awayFromToday ? 'week-today' : undefined}
           aria-hidden={awayFromToday ? undefined : true}
           tabIndex={awayFromToday ? undefined : -1}
@@ -283,7 +294,7 @@ export function CalendarNode({
         </button>}
         <button
           type="button"
-          className="kw-btn nodrag cal-viewbtn"
+          className="kw-btn kw-btn--word nodrag cal-viewbtn"
           data-testid="calendar-view-switch"
           aria-haspopup="menu"
           aria-label={`View: ${VIEW_NAMES[config.view]}`}
@@ -328,12 +339,15 @@ export function CalendarNode({
         if (!r) return null;
         return createPortal(
           <div
+            ref={hitsRef}
             className="cal-hits"
             data-testid="calendar-search-results"
             role="listbox"
             style={(() => {
-              // On screen: as wide as the field (at least 300, at most the window), never past an edge.
-              const w = Math.min(Math.max(r.width, 300), window.innerWidth - 16);
+              // As wide as the field, between 300 and 420 (a wide field times the zoom floor would
+              // draw a list far wider than the field it hangs under), never past an edge.
+              // On the zoomed canvas it is then drawn at the field's zoom, kept readable (useFollowAnchor).
+              const w = Math.min(Math.max(fieldRef.current?.offsetWidth || r.width, 300), 420, window.innerWidth - 16);
               return { position: 'fixed' as const, left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 6, width: w, zIndex: Z.popover };
             })()}
             onMouseDown={(e) => e.preventDefault()}
@@ -343,9 +357,9 @@ export function CalendarNode({
                 type="button"
                 key={`${h.kind}-${h.id}`}
                 role="option"
-                aria-selected={hi === i}
+                aria-selected={lit === i}
                 data-testid="calendar-search-hit"
-                className={`cal-hit${hi === i ? ' is-hi' : ''}`}
+                className={`cal-hit${lit === i ? ' is-hi' : ''}`}
                 onMouseEnter={() => setHi(i)}
                 onClick={() => jumpTo(h)}
               >

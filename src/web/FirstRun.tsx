@@ -4,7 +4,7 @@
 // and offers a fresh board for someone without the desktop app.
 
 import { useState } from 'react';
-import cubeDark from '../renderer/assets/launch/cube-dark.webp';
+import mark from '../renderer/assets/brand/shift.svg';
 
 const btn: React.CSSProperties = {
   minHeight: 44,
@@ -25,7 +25,7 @@ export function FirstRun({ onStart, onLogout }: { onStart: () => void; onLogout:
       }}
     >
       <div style={{ width: 'min(560px, 100%)', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <img src={cubeDark} alt="" width={140} height={140} style={{ alignSelf: 'flex-start', WebkitMaskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)', maskImage: 'radial-gradient(closest-side, #000 60%, transparent 100%)' }} />
+        <img src={mark} alt="" width={84} height={96} style={{ alignSelf: 'flex-start' }} />
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 400, fontSize: 'clamp(32px, 7vw, 44px)', lineHeight: 1.05 }}>Your server is empty</h1>
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>
           Have KRNL0 on a computer? Open it, click <b style={{ color: 'var(--ink)' }}>connect server</b> in the top bar and connect this server. Your boards appear here a moment later.

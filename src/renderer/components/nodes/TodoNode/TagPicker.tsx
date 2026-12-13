@@ -15,6 +15,8 @@ import { tagExamples, todoTagLibrary } from './commands';
 import { scoreTags } from '../../../../shared/tags/classify';
 import type { TagDef } from '../../../../shared/tags/classify';
 import { Z } from '../../ui/layers';
+import { ROW, SURFACE, floatingSurface, popRadiusSm } from '../../ui/surface';
+import { useFollowAnchor } from '../../ui/followAnchor';
 
 export interface TagPickerProps {
   x: number;
@@ -30,6 +32,8 @@ const SUGGESTION_COUNT = 3;
 
 export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // Stays on its task while the canvas pans and zooms (ui/followAnchor.ts).
+  useFollowAnchor(ref, true, { onGone: onDismiss });
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
         gap: 8,
         width: '100%',
         padding: '5px 10px',
-        background: item.tag === t.id ? 'var(--paper-2)' : 'transparent',
+        background: item.tag === t.id ? SURFACE.fill : 'transparent',
         border: 'none',
         cursor: 'pointer',
         fontFamily: 'var(--font-sans)',
@@ -88,8 +92,8 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
         color: 'var(--ink)',
         textAlign: 'left',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--paper-2)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = item.tag === t.id ? 'var(--paper-2)' : 'transparent'; }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = ROW.hover; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = item.tag === t.id ? SURFACE.fill : 'transparent'; }}
     >
       <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
       <span style={{ flex: 1 }}>{t.label}</span>
@@ -125,10 +129,7 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
         maxHeight: H,
         display: 'flex',
         flexDirection: 'column',
-        background: 'var(--paper)',
-        border: '1px solid var(--paper-3)',
-        borderRadius: 6,
-        boxShadow: 'var(--shadow-1)',
+        ...floatingSurface(popRadiusSm(12)),
         overflow: 'hidden',
       }}
     >
@@ -147,7 +148,7 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
         }}
         style={{
           border: 'none',
-          borderBottom: '1px solid var(--paper-3)',
+          borderBottom: `1px solid ${ROW.rule}`,
           outline: 'none',
           background: 'transparent',
           padding: '8px 10px',
@@ -173,7 +174,7 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
               padding: '6px 10px',
               background: 'transparent',
               border: 'none',
-              borderTop: '1px dashed var(--paper-3)',
+              borderTop: `1px dashed ${ROW.rule}`,
               cursor: 'pointer',
               fontFamily: 'var(--font-sans)',
               fontSize: 12,
@@ -194,7 +195,7 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
             padding: '6px 10px',
             background: 'transparent',
             border: 'none',
-            borderTop: '1px solid var(--paper-3)',
+            borderTop: `1px solid ${ROW.rule}`,
             cursor: 'pointer',
             fontFamily: 'var(--font-mono)',
             fontSize: 11,

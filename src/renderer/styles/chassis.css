@@ -2284,16 +2284,21 @@ html:not([data-theme="dark"])[data-dock="telemetry"] .mother-frame {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 14%, transparent) !important;
 }
 .mother-frame[data-mother-dragging='true'] > * { visibility: hidden; }
-/* The window it would swap with. */
-.mother-frame[data-drop-target='true'] {
-  outline: 2px solid var(--acid);
-  outline-offset: -2px;
+/* Takes the pointer during a carry, so windows underneath do not hover. */
+.krnl-carry-shield { position: fixed; inset: 0; z-index: 8999; cursor: grabbing; }
+/* The window it would swap with: drawn above it (motherDrag.ts), never on it. */
+.krnl-swap-mark { position: fixed; z-index: 9000; pointer-events: none; }
+.krnl-swap-mark__ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  border-radius: var(--k-mother-radius, 8px);
+  box-shadow: inset 0 0 0 2px var(--acid);
 }
 .krnl-swap-label {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 50;
+  position: fixed;
+  z-index: 9000; /* behind the held window (9001), over the target (owner, 2026-12-13) */
   display: inline-flex;
   align-items: center;
   gap: 7px;

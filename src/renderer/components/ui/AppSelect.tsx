@@ -3,6 +3,7 @@
 
 import { useRef, useState, type CSSProperties } from 'react';
 import { Popover } from './Popover';
+import { ROW, SURFACE, ctlRadius } from './surface';
 
 export interface AppSelectOption {
   value: string;
@@ -38,7 +39,7 @@ export function AppSelect({ value, options, onChange, testId, ariaLabel, style }
         onPointerDown={(e) => e.stopPropagation()}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', textAlign: 'left',
-          background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid var(--paper-3)', borderRadius: 4,
+          background: 'var(--paper-2)', color: 'var(--ink)', border: '1px solid transparent', borderRadius: ctlRadius(6),
           fontFamily: 'var(--font-mono)', fontSize: 11, padding: '2px 6px', textTransform: 'none',
           ...style,
         }}
@@ -64,18 +65,18 @@ export function AppSelect({ value, options, onChange, testId, ariaLabel, style }
                 onClick={() => pick(o.value)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', cursor: 'pointer',
-                  padding: '6px 8px', borderRadius: 6, border: 'none',
-                  background: on ? 'color-mix(in srgb, var(--acid) 16%, transparent)' : 'transparent',
+                  padding: '7px 10px', borderRadius: ROW.radius, border: 'none',
+                  background: on ? SURFACE.sel : 'transparent',
                   color: on ? 'var(--ink)' : 'var(--ink-2)',
                   fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: on ? 650 : 500,
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 }}
-                onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = 'var(--paper-2)'; }}
+                onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = ROW.hover; }}
                 onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = 'transparent'; }}
               >
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.label}</span>
                 {on && (
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--acid)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 5.2l2 2 4-4.4" /></svg>
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--acid-ink, var(--acid))" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 5.2l2 2 4-4.4" /></svg>
                 )}
               </button>
             );

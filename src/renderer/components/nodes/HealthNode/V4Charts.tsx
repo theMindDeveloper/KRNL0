@@ -9,6 +9,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useElementSize } from '../../../analytics/useElementSize';
 import { effortOf, hhmm, type BestHours, type LiveSession, type SessionRow, type SleepBucket, type UsualPoint, type WeekGrid } from '../../../../shared/health/meaning';
+import { ReadSlot, setAttr, useReadSlot, type PartClasses, type ReadLine, type ReadPart, type Read } from '../readout';
 
 export const WORDS = ['calm', 'steady', 'high', 'very high'] as const;
 export const stepIx = (v: number): 0 | 1 | 2 | 3 => (v < 25 ? 0 : v < 50 ? 1 : v < 75 ? 2 : 3);
@@ -19,44 +20,78 @@ const known = (xs: ReadonlyArray<number | null>): number[] => xs.filter((v): v i
 const topOf = (vals: number[]): number => (vals.length && Math.max(...vals) > 72 ? 100 : 75);
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-/** Tells the chart's header what is under the pointer (null: the pointer left). */
-export type Read = (r: ReactNode | null) => void;
+export type { Read, ReadLine } from '../readout';
+const HW_PARTS: PartClasses = { name: 'hw-rn', value: 'hw-rv' };
 
 /** A chart's panel. Its header holds the title and, at the right, the key; while
- *  you point at the chart, the key gives way to the value under the pointer. */
+ *  you point at the chart, the key gives way to the value under the pointer.
+ *  The panel holds no state: pointing never re-renders it or its chart (readout.tsx). */
 export function ChartPane({ className, title, aside = null, children }: { className: string; title: ReactNode; aside?: ReactNode; children: (read: Read) => ReactNode }): JSX.Element {
-  const [reading, setReading] = useState<ReactNode | null>(null);
+  const { read, slotRef } = useReadSlot(HW_PARTS);
   return (
     <div className={`hw-pan hw-chartpan ${className}`}>
-      <div className="hw-ph">{title}{reading !== null ? <span className="hw-read" aria-hidden>{reading}</span> : aside}</div>
-      {children(setReading)}
+      <div className="hw-ph">{title}<ReadSlot className="hw-read" slotRef={slotRef} testId="health-readout" />{aside}</div>
+      {children(read)}
     </div>
   );
 }
 
-/** The point under the pointer. Kept by key, so the chart redraws only when the pointer reaches another point. */
-type Spot = { key: string; x: number; y: number | null; usual?: boolean; id?: string; box?: [number, number, boolean] | undefined; say: ReactNode };
-function useSpot(read: Read | undefined): [Spot | null, (s: Spot | null) => void] {
-  const [spot, setSpot] = useState<Spot | null>(null);
+/** The point under the pointer. Kept by key: nothing happens until the pointer reaches another point. */
+type Spot = { key: string; x: number; y: number | null; usual?: boolean; id?: string; box?: [number, number, boolean] | undefined; say: ReadLine };
+/** Extra marks a chart moves itself when the spot changes (a session's bar, a cell's ring). */
+type SpotPaint = (s: Spot | null, prev: Spot | null) => void;
+/**
+ * The spot without React state: `set` moves the always-mounted marks (<SpotMarks>)
+ * by their attributes and tells the header, so pointing never re-renders the chart.
+ * The plot gets `data-spot` while a point is snapped (labels that give way to it
+ * carry .hw-nospot).
+ */
+function useSpot(read: Read | undefined, paint?: SpotPaint): { set: (s: Spot | null) => void; marks: React.MutableRefObject<SVGGElement | null>; plot: React.MutableRefObject<HTMLElement | null> } {
   const key = useRef<string | null>(null);
+  const prev = useRef<Spot | null>(null);
+  const marks = useRef<SVGGElement | null>(null);
+  const plot = useRef<HTMLElement | null>(null);
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
   const set = useCallback((s: Spot | null) => {
     const k = s?.key ?? null;
     if (k === key.current) return;
-    key.current = k; setSpot(s); read?.(s ? s.say : null);
+    key.current = k;
+    const g = marks.current;
+    const host = plot.current ?? (g?.closest('.hw-plot') as HTMLElement | null) ?? null;
+    if (host) setAttr(host, 'data-spot', s ? '' : null);
+    if (g) paintSpot(g, s);
+    paintRef.current?.(s, prev.current);
+    prev.current = s;
+    read?.(s ? s.say : null);
   }, [read]);
-  return [spot, set];
+  return { set, marks, plot };
+}
+/** Shows and moves the marks. `display`, never `visibility`: a visible child of a hidden SVG group still paints. */
+function paintSpot(g: SVGGElement, s: Spot | null): void {
+  setAttr(g, 'display', s ? null : 'none');
+  if (!s) return;
+  const line = g.firstElementChild, dot = line?.nextElementSibling;
+  const x = s.x.toFixed(1);
+  if (line) { setAttr(line, 'x1', x); setAttr(line, 'x2', x); }
+  if (dot) {
+    setAttr(dot, 'display', s.y === null ? 'none' : null);
+    if (s.y !== null) { setAttr(dot, 'cx', x); setAttr(dot, 'cy', s.y.toFixed(1)); setAttr(dot, 'r', s.usual ? '4' : '5'); setAttr(dot, 'class', s.usual ? 'hw-hring' : 'hw-hdot'); }
+  }
 }
 /** Where the pointer is across a mark, 0 to 1 (screen units cancel out, so the canvas zoom does not matter). */
 const across = (e: React.PointerEvent | React.MouseEvent): number => { const r = (e.currentTarget as Element).getBoundingClientRect(); return r.width > 0 ? clamp((e.clientX - r.left) / r.width, 0, 1) : 0; };
-/** An effort word with its step's swatch, for a header readout. */
-const Eff = ({ v }: { v: number }): JSX.Element => <span className="hw-rv"><i style={{ background: stepColor(v) }} />{effortOf(v)}</span>;
-/** The snapped point: a guide down the plot and a dot on the line. */
-const SpotMarks = ({ s, top, bottom }: { s: Spot | null; top: number; bottom: number }): JSX.Element | null => (s ? (
-  <g pointerEvents="none" aria-hidden>
-    <line x1={s.x} x2={s.x} y1={top} y2={bottom} className="hw-guide" />
-    {s.y !== null && <circle cx={s.x} cy={s.y} r={s.usual ? 4 : 5} className={s.usual ? 'hw-hring' : 'hw-hdot'} />}
+/** An effort word with its step's swatch, as a readout part. */
+const eff = (v: number): ReadPart => ({ text: effortOf(v), kind: 'value', swatch: stepColor(v) });
+const plainPart = (text: string): ReadPart => ({ text });
+const namePart = (text: string): ReadPart => ({ text, kind: 'name' });
+/** The snapped point: a guide down the plot and a dot on the line. Always mounted, hidden until a point is snapped; useSpot moves it. */
+const SpotMarks = ({ g, top, bottom }: { g: React.MutableRefObject<SVGGElement | null>; top: number; bottom: number }): JSX.Element => (
+  <g ref={g} className="hw-spot" pointerEvents="none" aria-hidden display="none">
+    <line x1={0} x2={0} y1={top} y2={bottom} className="hw-guide" />
+    <circle cx={0} cy={0} r={5} className="hw-hdot" display="none" />
   </g>
-) : null);
+);
 
 /** The y axis of an effort chart: gridlines at the steps, each step's word with its swatch. */
 function EffortAxis({ L, W, y, top, words }: { L: number; W: number; y: (v: number) => number; top: number; words: boolean }): JSX.Element {
@@ -90,7 +125,7 @@ const path = (pts: Array<[number, number]>): string => pts.map((p, i) => `${i ? 
  */
 export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: LiveSession; usual: UsualPoint[]; breakAt: number; onRead?: Read | undefined; fine?: ReadonlyArray<[number, number]> }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  const { set: setSpot, marks } = useSpot(onRead);
   // a missing number is no reason to draw NaN: no break mark, minute 0
   if (!Number.isFinite(breakAt)) breakAt = Infinity;
   if (!Number.isFinite(live.elapsed)) live = { ...live, elapsed: 0 };
@@ -116,15 +151,15 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
       let k = 0;
       for (let j = 1; j < fine.length; j++) if (Math.abs(fine[j]![0] - m) < Math.abs(fine[k]![0] - m)) k = j;
       const [fm, fv] = fine[k]!, u = usualAt(fm);
-      setSpot({ key: `f${k}`, x: x(fm), y: y(fv), say: <><b>{Math.floor(fm)} min</b><Eff v={fv} />{u ? <span className="hw-rn">usually {effortOf(u.mid)}</span> : null}</> });
+      setSpot({ key: `f${k}`, x: x(fm), y: y(fv), say: { head: `${Math.floor(fm)} min`, parts: [eff(fv), ...(u ? [namePart(`usually ${effortOf(u.mid)}`)] : [])] } });
     } else if (n > 0 && m <= Math.max(live.elapsed, 5)) {
       // inside the session so far: snap to its five-minute readings
       const i = clamp(Math.floor(m / 5), 0, n - 1), v = live.trace[i] ?? null, u = usualAt(i * 5 + 2.5);
-      setSpot({ key: `l${i}`, x: x(i * 5 + 2.5), y: v === null ? null : y(v), say: <><b>{i * 5} min</b>{v === null ? <span>no reading</span> : <Eff v={v} />}{u ? <span className="hw-rn">usually {effortOf(u.mid)}</span> : null}</> });
+      setSpot({ key: `l${i}`, x: x(i * 5 + 2.5), y: v === null ? null : y(v), say: { head: `${i * 5} min`, parts: [v === null ? plainPart('no reading') : eff(v), ...(u ? [namePart(`usually ${effortOf(u.mid)}`)] : [])] } });
     } else {
       // ahead of now: snap to your usual session
       const at = Math.round(m / 5) * 5, u = usual.find((p) => p.at === at);
-      setSpot({ key: `u${at}`, x: x(at), y: u ? y(u.mid) : null, usual: true, say: <><b>{at} min</b>{u ? <><span>usually</span><Eff v={u.mid} /></> : <span>no usual yet</span>}</> });
+      setSpot({ key: `u${at}`, x: x(at), y: u ? y(u.mid) : null, usual: true, say: { head: `${at} min`, parts: u ? [plainPart('usually'), eff(u.mid)] : [plainPart('no usual yet')] } });
     }
   };
   return (
@@ -147,11 +182,11 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
           {pts.length > 1 && <path d={path(pts)} className="hw-trace" />}
           {last && <>
             <circle cx={last[0]} cy={last[1]} r={5} className="hw-nowdot" />
-            {!spot && <text x={nearClimb ? last[0] - 9 : last[0]} y={nearClimb ? last[1] + 4 : last[1] - 11} textAnchor={nearClimb ? 'end' : 'middle'} className="hw-lab hw-txthalo">now · {effortOf(nowLoad ?? 0)}</text>}
+            <text x={nearClimb ? last[0] - 9 : last[0]} y={nearClimb ? last[1] + 4 : last[1] - 11} textAnchor={nearClimb ? 'end' : 'middle'} className="hw-lab hw-txthalo hw-nospot">now · {effortOf(nowLoad ?? 0)}</text>
           </>}
           {!last && <text x={(L + W - R) / 2} y={(T + H - B) / 2} textAnchor="middle" className="hw-labq">Waiting for your watch to sync this session</text>}
           {!compact && ticks.map((m) => <text key={m} x={x(m)} y={H - 6} textAnchor={m === 0 ? 'start' : m === span ? 'end' : 'middle'} className="hw-ax">{m}</text>)}
-          <SpotMarks s={spot} top={T} bottom={H - B} />
+          <SpotMarks g={marks} top={T} bottom={H - B} />
           <rect x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent" onPointerMove={point} onPointerLeave={() => setSpot(null)} />
         </svg>
       )}
@@ -162,7 +197,12 @@ export function LiveChart({ live, usual, breakAt, onRead, fine = [] }: { live: L
 /** TODAY (F38): every session's effort placed back to back (no empty hours); breaks as gaps. */
 export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: SessionRow[]; color: (tag: string | null) => string; onOpen: (id: string) => void; liveId: string; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  // the session under the pointer stands out: its bar and name (moved by class, not by a re-render)
+  const { set: setSpot, marks } = useSpot(onRead, (s, prev) => {
+    if (prev?.id === s?.id) return;
+    const root = ref.current; if (!root) return;
+    for (const g of root.querySelectorAll('[data-sid]')) g.classList.toggle('on', g.getAttribute('data-sid') === s?.id);
+  });
   // a short plot (a small window) keeps the tag bars and the effort traces; names and times give way
   const compact = H <= 72;
   const words = W > 330 && !compact, L = words ? 74 : 12, R = 12, T = compact ? 14 : 30, B = compact ? 4 : 22, GAP = 14;
@@ -189,7 +229,7 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
   const point = (e: React.PointerEvent): void => {
     const p = pick(e); if (!p) return;
     const { g, i } = p, v = g.r.trace[i] ?? null;
-    setSpot({ key: `${g.r.id}:${i}`, id: g.r.id, x: g.at(i), y: v === null ? null : y(v), say: <><b>{hhmm(g.r.from + i * 5)}</b>{v === null ? <span>no reading</span> : <Eff v={v} />}<span className="hw-rn">{g.r.name}</span></> });
+    setSpot({ key: `${g.r.id}:${i}`, id: g.r.id, x: g.at(i), y: v === null ? null : y(v), say: { head: hhmm(g.r.from + i * 5), parts: [v === null ? plainPart('no reading') : eff(v), namePart(g.r.name)] } });
   };
   return (
     <div className="hw-plot" ref={ref}>
@@ -199,22 +239,23 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
           <EffortAxis L={L} W={W - R} y={y} top={top} words={words} />
           {geo.map(({ r, w, start, pts }) => {
             const name = r.name.length * 6.6 < w - 4 ? r.name : r.name.split(' ')[0]!.length * 6.6 < w - 4 ? r.name.split(' ')[0]! : '';
-            const isLive = r.id === liveId, on = spot?.id === r.id;
+            const isLive = r.id === liveId;
             return (
-              <g key={r.id}>
+              <g key={r.id} className="hw-sg" data-sid={r.id}>
                 {pts.length > 0 && <path d={`M${start} ${y(0)}L${start} ${pts[0]![1]}${path(pts).replace(/^M/, 'L')}L${start + w} ${pts[pts.length - 1]![1]}L${start + w} ${y(0)}Z`} className="hw-wash" />}
                 {pts.length > 0 && <path d={`M${start} ${pts[0]![1]}${path(pts).replace(/^M/, 'L')}L${isLive ? pts[pts.length - 1]![0] : start + w} ${pts[pts.length - 1]![1]}`} className="hw-trace" />}
-                <rect x={start} y={on ? 5 : 6} width={w} height={on ? 5 : 3} rx={on ? 2.5 : 1.5} fill={color(r.tag)} />
-                {name && !compact && <text x={start} y={22} className={on ? 'hw-lab' : 'hw-labq'}>{name}</text>}
+                <rect x={start} y={6} width={w} height={3} rx={1.5} fill={color(r.tag)} className="hw-sgbar" />
+                <rect x={start} y={5} width={w} height={5} rx={2.5} fill={color(r.tag)} className="hw-sgbar-on" />
+                {name && !compact && <text x={start} y={22} className="hw-labq hw-sgname">{name}</text>}
                 {w > 36 && !compact && <text x={start} y={H - 6} className="hw-ax">{hhmm(r.from)}</text>}
                 {isLive && pts.length > 0 && <>
                   <circle cx={pts[pts.length - 1]![0]} cy={pts[pts.length - 1]![1]} r={4.5} className="hw-nowdot" />
-                  {!spot && <text x={pts[pts.length - 1]![0] - 2} y={pts[pts.length - 1]![1] - 10} textAnchor="end" className="hw-lab hw-txthalo">now</text>}
+                  <text x={pts[pts.length - 1]![0] - 2} y={pts[pts.length - 1]![1] - 10} textAnchor="end" className="hw-lab hw-txthalo hw-nospot">now</text>
                 </>}
               </g>
             );
           })}
-          <SpotMarks s={spot} top={T} bottom={H - B} />
+          <SpotMarks g={marks} top={T} bottom={H - B} />
           <rect x={0} y={0} width={W} height={H} fill="transparent" className="hw-hit" onPointerMove={point} onPointerLeave={() => setSpot(null)}
             onClick={(e) => { const p = pick(e); if (p) onOpen(p.g.r.id); }} />
         </svg>
@@ -226,8 +267,17 @@ export function WorkChart({ rows, color, onOpen, liveId, onRead }: { rows: Sessi
 /** TODAY (F38): the whole day as one ribbon: sleep, the calmest hours, the sessions in their tag colours, now. */
 export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: SessionRow[]; best: BestHours | null; sleep: Array<[number, number]>; nowMin: number | null; color: (tag: string | null) => string; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  const box = useRef<SVGRectElement | null>(null);
   const L = 12, R = 12, x = (m: number): number => L + (m / 1440) * (W - L - R), y0 = 6, h = Math.max(12, H - 28);
+  // the session or night under the pointer gets a box: one rect, moved by its attributes
+  const { set: setSpot, marks } = useSpot(onRead, (s) => {
+    const b = box.current; if (!b) return;
+    setAttr(b, 'visibility', s?.box ? 'visible' : 'hidden');
+    if (!s?.box) return;
+    const [p, q, sess] = s.box;
+    setAttr(b, 'x', (x(p) - 1).toFixed(1)); setAttr(b, 'y', String(y0 + (sess ? 2 : -1)));
+    setAttr(b, 'width', (Math.max(4, x(q) - x(p)) + 2).toFixed(1)); setAttr(b, 'height', String(sess ? h - 4 : h + 2)); setAttr(b, 'rx', sess ? '3' : '5');
+  });
   const ticks: number[] = []; for (let hr = 0; hr <= 24; hr += W < 420 ? 6 : 3) ticks.push(hr);
   const point = (e: React.PointerEvent): void => {
     if (W <= L + R) return;
@@ -238,9 +288,9 @@ export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: 
     setSpot({
       key: r ? `s${r.id}:${t5}` : s ? `z${s[0]}:${t5}` : `f${Math.round(t / 15)}`,
       x: x(r || s ? t5 : Math.round(t / 15) * 15), y: null, box: r ? [r.from, r.to, true] : s ? [s[0], s[1], false] : undefined,
-      say: r ? <><b>{r.name}</b><span>{hhmm(r.from)}–{hhmm(r.to)}</span></>
-        : s ? <><b>Asleep</b><span>{hhmm(s[0])}–{hhmm(s[1])}</span></>
-        : <><b>{hhmm(Math.round(t / 15) * 15)}</b><span>{inBest ? 'in your calmest hours' : 'no work'}</span></>,
+      say: r ? { head: r.name, parts: [plainPart(`${hhmm(r.from)}–${hhmm(r.to)}`)] }
+        : s ? { head: 'Asleep', parts: [plainPart(`${hhmm(s[0])}–${hhmm(s[1])}`)] }
+        : { head: hhmm(Math.round(t / 15) * 15), parts: [plainPart(inBest ? 'in your calmest hours' : 'no work')] },
     });
   };
   return (
@@ -253,8 +303,8 @@ export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: 
           {rows.map((r) => <rect key={r.id} x={x(r.from)} y={y0 + 3} width={Math.max(2, x(r.to) - x(r.from))} height={h - 6} rx={2} fill={color(r.tag)} />)}
           {nowMin !== null && <line x1={x(nowMin)} x2={x(nowMin)} y1={y0 - 4} y2={y0 + h + 4} className="hw-nowline" />}
           {ticks.map((t) => <text key={t} x={x(t * 60)} y={H - 4} textAnchor={t === 0 ? 'start' : t === 24 ? 'end' : 'middle'} className="hw-ax">{String(t % 24).padStart(2, '0')}</text>)}
-          {spot?.box && <rect x={x(spot.box[0]) - 1} y={y0 + (spot.box[2] ? 2 : -1)} width={Math.max(4, x(spot.box[1]) - x(spot.box[0])) + 2} height={spot.box[2] ? h - 4 : h + 2} rx={spot.box[2] ? 3 : 5} className="hw-hbox" pointerEvents="none" />}
-          <SpotMarks s={spot} top={y0 - 4} bottom={y0 + h + 4} />
+          <rect ref={box} x={0} y={0} width={0} height={0} className="hw-hbox" pointerEvents="none" visibility="hidden" />
+          <SpotMarks g={marks} top={y0 - 4} bottom={y0 + h + 4} />
           <rect x={0} y={0} width={W} height={H} fill="transparent" onPointerMove={point} onPointerLeave={() => setSpot(null)} />
         </svg>
       )}
@@ -264,23 +314,33 @@ export function DayRibbon({ rows, best, sleep, nowMin, color, onRead }: { rows: 
 
 /** PATTERNS (F39): average effort while working, by weekday and hour; the calmest hours marked under it. */
 export function WeekMap({ grid, best, onRead }: { grid: WeekGrid; best: BestHours | null; onRead?: Read }): JSX.Element {
-  const [spot, setSpot] = useSpot(onRead);
+  const root = useRef<HTMLDivElement | null>(null);
+  // the cell under the pointer gets its ring, its day and hour go to ink: classes moved on the
+  // existing cells (every hour's label is always there; the in-between ones show only while pointed)
+  const { set: setSpot, plot } = useSpot(onRead, (s, prev) => {
+    const el = root.current; if (!el) return;
+    const mark = (sp: Spot | null, on: boolean): void => {
+      if (!sp) return;
+      const [di, hi] = sp.key.split(':');
+      for (const q of [`[data-cell="${sp.key}"]`, `[data-day="${di}"]`, `[data-hour="${hi}"]`]) el.querySelector(q)?.classList.toggle('on', on);
+    };
+    mark(prev, false); mark(s, true);
+  });
   const cols = `34px repeat(${grid.hours.length}, minmax(0, 1fr))`;
   const bFrom = best ? grid.hours.indexOf(best.from / 60) : -1, bTo = best ? grid.hours.indexOf(best.to / 60 - 1) : -1;
-  const [hd, hh] = spot ? spot.key.split(':').map(Number) as [number, number] : [-1, -1];
   return (
-    <div className="hw-plot hw-map" style={{ gridTemplateRows: `14px repeat(7, minmax(0, 1fr)) ${bFrom >= 0 ? '18px' : '0px'}` }} onPointerLeave={() => setSpot(null)}>
-      <div className="hw-mr" style={{ gridTemplateColumns: cols }}><span />{grid.hours.map((h, hi) => <span key={h} className={`hw-hl${hi === hh ? ' on' : ''}`}>{h % 3 === 0 || hi === hh ? String(h).padStart(2, '0') : ''}</span>)}</div>
+    <div ref={(el) => { root.current = el; plot.current = el; }} className="hw-plot hw-map" style={{ gridTemplateRows: `14px repeat(7, minmax(0, 1fr)) ${bFrom >= 0 ? '18px' : '0px'}` }} onPointerLeave={() => setSpot(null)}>
+      <div className="hw-mr" style={{ gridTemplateColumns: cols }}><span />{grid.hours.map((h, hi) => <span key={h} data-hour={hi} className={h % 3 === 0 ? 'hw-hl' : 'hw-hl q'}>{String(h).padStart(2, '0')}</span>)}</div>
       {grid.days.map((d, di) => (
         <div key={d} className="hw-mr" style={{ gridTemplateColumns: cols }}>
-          <span className={`hw-dl${di === hd ? ' on' : ''}`}>{d}</span>
+          <span className="hw-dl" data-day={di}>{d}</span>
           {grid.load[di]!.map((v, hi) => (
-            <span key={hi} className={`hw-cell${di === hd && hi === hh ? ' on' : ''}`} style={{ background: v === null ? 'var(--paper-3)' : stepColor(v) }}
-              onPointerEnter={() => setSpot({ key: `${di}:${hi}`, x: 0, y: null, say: <><b>{d} {String(grid.hours[hi]).padStart(2, '0')}:00</b>{v === null ? <span>no work</span> : <Eff v={v} />}</> })} />
+            <span key={hi} className="hw-cell" data-cell={`${di}:${hi}`} style={{ background: v === null ? 'var(--paper-3)' : stepColor(v) }}
+              onPointerEnter={() => setSpot({ key: `${di}:${hi}`, x: 0, y: null, say: { head: `${d} ${String(grid.hours[hi]).padStart(2, '0')}:00`, parts: [v === null ? plainPart('no work') : eff(v)] } })} />
           ))}
         </div>
       ))}
-      {bFrom >= 0 && bTo >= bFrom && <div className="hw-mr" style={{ gridTemplateColumns: cols }}><span /><span className="hw-bestmark" style={{ gridColumn: `${bFrom + 2} / ${bTo + 3}` }}>your calmest hours</span></div>}
+      {bFrom >= 0 && bTo >= bFrom && <div className="hw-mr hw-mr--best" style={{ gridTemplateColumns: cols }}><span /><span className="hw-bestmark" style={{ gridColumn: `${bFrom + 2} / ${bTo + 3}` }}>your calmest hours</span></div>}
     </div>
   );
 }
@@ -288,14 +348,14 @@ export function WeekMap({ grid, best, onRead }: { grid: WeekGrid; best: BestHour
 /** PATTERNS (F40): your usual session, where its effort usually rises (a mark, not a reason to break). */
 export function UsualChart({ usual, climbAt, onRead }: { usual: UsualPoint[]; climbAt: number | null; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  const { set: setSpot, marks } = useSpot(onRead);
   const L = 12, R = 12, T = 18, B = 20, top = topOf(usual.map((u) => u.hi));
   const x = (m: number): number => L + (m / 90) * (W - L - R), y = (v: number): number => T + (1 - Math.min(v, top) / top) * (H - T - B);
   const label = W - L - R > 200 ? `rises at ${climbAt} min` : `${climbAt} min`, right = climbAt !== null && x(climbAt) - L < label.length * 6.6;
   if (usual.length < 2) return <p className="hw-empty">This shows after a few sessions longer than 30 minutes.</p>;
   const point = (e: React.PointerEvent): void => {
     const m = Math.round((across(e) * 90) / 5) * 5, u = usual.find((p) => p.at === m);
-    setSpot({ key: String(m), x: x(m), y: u ? y(u.mid) : null, say: <><b>{m} min</b>{u ? <Eff v={u.mid} /> : <span>too few sessions</span>}</> });
+    setSpot({ key: String(m), x: x(m), y: u ? y(u.mid) : null, say: { head: `${m} min`, parts: [u ? eff(u.mid) : plainPart('too few sessions')] } });
   };
   return (
     <div className="hw-plot" ref={ref}>
@@ -306,10 +366,10 @@ export function UsualChart({ usual, climbAt, onRead }: { usual: UsualPoint[]; cl
           <path d={path(usual.map((u) => [x(u.at), y(u.mid)]))} className="hw-trace" />
           {climbAt !== null && <>
             <line x1={x(climbAt)} x2={x(climbAt)} y1={T - 6} y2={H - B} className="hw-climb" />
-            {!spot && <text x={x(climbAt) + (right ? 5 : -5)} y={T + 2} textAnchor={right ? 'start' : 'end'} className="hw-lab hw-txthalo">{label}</text>}
+            <text x={x(climbAt) + (right ? 5 : -5)} y={T + 2} textAnchor={right ? 'start' : 'end'} className="hw-lab hw-txthalo hw-nospot">{label}</text>
           </>}
           {[0, 30, 60, 90].map((m) => <text key={m} x={x(m)} y={H - 5} textAnchor={m === 0 ? 'start' : m === 90 ? 'end' : 'middle'} className="hw-ax">{m}</text>)}
-          <SpotMarks s={spot} top={T - 6} bottom={H - B} />
+          <SpotMarks g={marks} top={T - 6} bottom={H - B} />
           <rect x={0} y={0} width={W} height={H} fill="transparent" onPointerMove={point} onPointerLeave={() => setSpot(null)} />
         </svg>
       )}
@@ -335,7 +395,13 @@ export function TagRows({ tags, color }: { tags: Array<{ tag: string; load: numb
 /** PATTERNS (F41): effort the day after, by hours slept. */
 export function SleepBars({ buckets, onRead }: { buckets: SleepBucket[]; onRead?: Read }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  // the bar under the pointer stays, the others dim (by the plot's data-spot and the bar's class)
+  const { set: setSpot } = useSpot(onRead, (s, prev) => {
+    const el = ref.current; if (!el) return;
+    setAttr(el, 'data-spot', s ? '' : null);
+    if (prev) el.querySelector(`[data-bar="${prev.key}"]`)?.classList.remove('on');
+    if (s) el.querySelector(`[data-bar="${s.key}"]`)?.classList.add('on');
+  });
   const L = 6, R = 6, T = 16, B = 20, bw = (W - L - R) / Math.max(1, buckets.length), y = (v: number): number => T + (1 - v / 100) * (H - T - B);
   return (
     <div className="hw-plot" ref={ref}>
@@ -344,8 +410,8 @@ export function SleepBars({ buckets, onRead }: { buckets: SleepBucket[]; onRead?
           {buckets.map((b, i) => {
             const cx = L + i * bw, w = Math.min(24, bw * 0.5), x0 = cx + (bw - w) / 2, lab = b.label.replace(' to ', '–').replace(' or more', '+').replace('under ', '< ');
             return (
-              <g key={b.label} className={`hw-sbar${spot && spot.key !== String(i) ? ' dim' : ''}`}
-                onPointerEnter={() => setSpot({ key: String(i), x: 0, y: null, say: <><b>{b.label}</b>{b.load === null ? <span>too few days</span> : <><Eff v={b.load} /><span className="hw-rn">{b.days} days</span></>}</> })}>
+              <g key={b.label} className="hw-sbar" data-bar={i}
+                onPointerEnter={() => setSpot({ key: String(i), x: 0, y: null, say: { head: b.label, parts: b.load === null ? [plainPart('too few days')] : [eff(b.load), namePart(`${b.days} days`)] } })}>
                 {b.load === null
                   ? <rect x={x0} y={H - B - 2} width={w} height={2} rx={1} className="hw-track" />
                   : <><path d={`M${x0} ${H - B}V${y(b.load) + 4}Q${x0} ${y(b.load)} ${x0 + 4} ${y(b.load)}H${x0 + w - 4}Q${x0 + w} ${y(b.load)} ${x0 + w} ${y(b.load) + 4}V${H - B}Z`} fill={stepColor(b.load)} />
@@ -415,7 +481,7 @@ export function HeartChart({ minutes, calm, rows, sleep, nowMin, color, range, o
   color: (tag: string | null) => string; range: MinRange; onRange: (r: MinRange) => void; onRead?: Read;
 }): JSX.Element {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
-  const [spot, setSpot] = useSpot(onRead);
+  const { set: setSpot, marks } = useSpot(onRead);
   const [drag, setDrag] = useState<[number, number] | null>(null);
   const [a, b] = range, span = Math.max(1, b - a);
   // a short cell (a small Station slot) keeps the line and the times, and drops the bpm labels and session strip
@@ -457,10 +523,10 @@ export function HeartChart({ minutes, calm, rows, sleep, nowMin, color, range, o
     for (let k = 0; k <= Math.max(3, per); k++) { if (minutes[t - k] != null) { at = t - k; break; } if (minutes[t + k] != null) { at = t + k; break; } }
     const r = rows.find((s) => t >= s.from && t <= s.to);
     const z = !r ? sleep.find(([p, q]) => t >= p && t <= q) : undefined;
-    const where = r ? <span className="hw-rn">{r.name}</span> : z ? <span className="hw-rn">asleep</span> : null;
+    const where: ReadPart[] = r ? [namePart(r.name)] : z ? [namePart('asleep')] : [];
     setSpot(at < 0
-      ? { key: `n${t}`, x: x(t), y: null, say: <><b>{clock(t)}</b><span>no reading</span>{where}</> }
-      : { key: `h${at}`, x: x(at), y: y(minutes[at]!), say: <><b>{clock(at)}</b><span className="hw-rv">{minutes[at]} bpm</span>{where}</> });
+      ? { key: `n${t}`, x: x(t), y: null, say: { head: clock(t), parts: [plainPart('no reading'), ...where] } }
+      : { key: `h${at}`, x: x(at), y: y(minutes[at]!), say: { head: clock(at), parts: [{ text: `${minutes[at]} bpm`, kind: 'value' }, ...where] } });
   };
   const down = (e: React.PointerEvent): void => {
     if (e.button !== 0) return;
@@ -475,7 +541,7 @@ export function HeartChart({ minutes, calm, rows, sleep, nowMin, color, range, o
   };
   if (!minutes.some((v) => v !== null)) return <p className="hw-empty">No heart rate for this day yet. It shows after your phone has sent the watch's data and KRNL0 has synced.</p>;
   return (
-    <div className="hw-plot hw-heart" ref={ref}>
+    <div className="hw-plot hw-heart" ref={ref} data-dragging={drag ? '' : undefined}>
       {W > 0 && H > 36 && (
         <svg width={W} height={H} role="img" aria-label={`Heart rate from ${clock(a)} to ${clock(b)}`}>
           {!tiny && grid.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="hw-gl" /><text x={L - 6} y={y(v) + 3.5} textAnchor="end" className="hw-ax">{v}</text></g>)}
@@ -489,7 +555,7 @@ export function HeartChart({ minutes, calm, rows, sleep, nowMin, color, range, o
           {nowMin !== null && nowMin > a && nowMin < b && <line x1={x(nowMin)} x2={x(nowMin)} y1={T} y2={yb + 6 + band} className="hw-nowline" />}
           {ticks.map((t) => <text key={t} x={x(t)} y={H - (tiny ? 3 : 8)} textAnchor={x(t) < L + 16 ? 'start' : x(t) > W - R - 16 ? 'end' : 'middle'} className="hw-ax">{clock(t === 1440 ? 1439 : t)}</text>)}
           {drag && Math.abs(drag[1] - drag[0]) > 0 && <rect x={x(Math.min(...drag))} y={T} width={Math.abs(x(drag[1]) - x(drag[0]))} height={yb - T} className="hw-heart-sel" />}
-          <SpotMarks s={drag ? null : spot} top={T} bottom={yb} />
+          <SpotMarks g={marks} top={T} bottom={yb} />
           <rect x={0} y={0} width={W} height={H} fill="transparent" className="hw-heart-hit"
             onPointerMove={point} onPointerDown={down} onPointerUp={up} onPointerCancel={() => setDrag(null)}
             onPointerLeave={() => { if (!drag) setSpot(null); }} onDoubleClick={() => onRange([0, 1440])} />

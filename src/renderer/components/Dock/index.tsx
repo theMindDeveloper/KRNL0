@@ -14,6 +14,7 @@
 import { isEasyBoard, useEasyMode } from '../../store/uiMode';
 import { useEffect, useRef, useState, useLayoutEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
+import { menuSurface } from '../ui/surface';
 import type { NodeKind } from '../../../shared/types/node';
 import { DOCK_STYLES, type DockStyle } from '../ChassisLayer/useDockStyle';
 import { DOCK_REGISTRY } from '../ChassisLayer/dockRegistry';
@@ -412,8 +413,7 @@ function DockImpl({ onAddNode, onToolChange, dockStyle, onDockStyleChange }: Doc
             data-testid="dock-shape-menu"
             onMouseDown={(e) => e.stopPropagation()}
             style={{
-              position: 'absolute', zIndex: 50, display: 'flex', gap: 2, padding: 4, borderRadius: 10,
-              background: 'var(--paper-2)', border: '1px solid var(--paper-3)', boxShadow: 'var(--shadow-1)',
+              position: 'absolute', zIndex: 50, display: 'flex', gap: 2, ...menuSurface(),
               ...(horizontal ? { bottom: 'calc(100% + 10px)', left: '50%', transform: 'translateX(-50%)' } : { left: 'calc(100% + 12px)', top: '50%', transform: 'translateY(-50%)' }),
             }}
           >

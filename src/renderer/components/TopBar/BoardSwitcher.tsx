@@ -14,6 +14,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { LineGlyph } from '../ui/LineGlyph';
 import { MenuIcon } from '../ui/menuIcons';
 import { Z } from '../ui/layers';
+import { SCRIM } from '../ui/surface';
 import { CardClose, CardGroup, cardBox, cardHead, cardPrimary, cardTitle } from '../ui/addCard';
 import { useBoardStore } from '../../store/boardStore';
 import { activeCanvasOf, DEFAULT_CANVAS_ID, DEFAULT_CANVAS_NAME, isCard, isEverywhere, isOnCanvas, type CanvasMeta } from '../../../shared/canvas';
@@ -120,6 +121,7 @@ export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
           type="button"
           data-testid="topbar-canvas-switcher"
           data-board-switcher=""
+          data-compact={compact ? '' : undefined}
           aria-haspopup="menu"
           aria-expanded={open}
           title="Your boards: the plan is the same on every board; each board has its own cards, notes and drawings"
@@ -132,7 +134,7 @@ export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
           {compact
             ? <span aria-hidden style={{ width: 12, height: 12, borderRadius: 999, background: dotOf(active.id), boxShadow: `0 0 0 3px color-mix(in srgb, ${dotOf(active.id)} 24%, transparent)` }} />
             : <>
-              <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: dotOf(active.id), flexShrink: 0 }} />
+              {canvases.length > 1 && <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: dotOf(active.id), flexShrink: 0 }} />}
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{active.name}</span>
               <span aria-hidden style={{ color: 'var(--ink-3)', display: 'inline-flex' }}><LineGlyph name="caretDown" size={11} /></span>
             </>}
@@ -224,7 +226,7 @@ export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
 
       {notice && createPortal(
         <>
-          <div style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop, background: 'rgba(5,4,3,0.6)' }} />
+          <div style={{ position: 'fixed', inset: 0, zIndex: Z.popoverBackdrop, background: SCRIM }} />
           <div role="dialog" aria-label="Your boards now share one plan" data-testid="boards-notice" className="kw-card"
             style={{ ...cardBox, width: 420, position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: Z.popover }}>
             <div style={cardHead}>

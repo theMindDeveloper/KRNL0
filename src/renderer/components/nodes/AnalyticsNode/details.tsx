@@ -10,7 +10,7 @@ import type { DaySpan } from '../../../analytics/days';
 import { median } from '../../../analytics/days';
 import { UNTAGGED_ID } from '../../../analytics/tags';
 import type { ChapterCtx } from './Chapters';
-import { WDL, XBlock, XColumns, XFigures, XLead, XPair, XRows, dMonth, fmtN, hh, hm, type CardDetail } from './kit';
+import { WDL, XBlock, XColumns, XFigures, XLead, XPair, XRows, dMonth, dSpan, fmtN, hh, hm, type CardDetail } from './kit';
 
 type Details<K extends string> = Record<K, CardDetail | undefined>;
 
@@ -24,7 +24,7 @@ const pct = (a: number, b: number): string => (b > 0 ? `${Math.round((a / b) * 1
 /** What every chapter's details share: the period, the hours, the week days. */
 function kit(ctx: ChapterCtx) {
   const { byDay, rangeDays, lines } = ctx;
-  const sub = `${dMonth(ctx.range.start)} – ${dMonth(ctx.range.end)}`;
+  const sub = dSpan(ctx.range.start, ctx.range.end);
   const ends: [string, string] = [dMonth(ctx.range.start), ctx.latest ? 'Today' : dMonth(ctx.range.end)];
   const diff = (a: number, b: number, f: (v: number) => string): ReactNode => (b === 0
     ? <>There is nothing in the {rangeDays} days before to compare with.</>

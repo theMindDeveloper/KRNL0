@@ -3,7 +3,9 @@
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { OverStore } from '../overStore';
+import { ReadSlot, useReadSlot, type PartClasses } from '../readout';
 import { useElementSize } from '../../../analytics/useElementSize';
 import type { DayLine } from '../../../analytics/days';
 import { median } from '../../../analytics/days';
@@ -15,7 +17,7 @@ import { UNTAGGED_ID } from '../../../analytics/tags';
 import type { AnalyticsCardId, AnalyticsEmphasis, ChapterId, PlansView, RhythmView, TimeView } from './types';
 import { ANALYTICS_CARD_LABELS } from './types';
 import { DayColumns, Dumbbells, HabitBeads, LightBoard, PlanDays, River, Spread, YearDots, type HabitInfo } from './charts';
-import { CardSheet, Facts, MON, Period, Seg, StatCards, WDL, changeOf, dMonth, fmtN, hh, hm, readOf, type Read, type StatCard } from './kit';
+import { CardSheet, Facts, MON, Period, Seg, StatCards, WDL, changeOf, dSpan, fmtN, hh, hm, readOf, type Read, type StatCard } from './kit';
 import { TimeLogHeatmap } from './TimeLogHeatmap';
 import { habitsDetails, overviewDetails, plansDetails, rhythmDetails, timeDetails } from './details';
 
@@ -64,7 +66,7 @@ function periodLabel(ctx: ChapterCtx): string {
   if (ctx.offset === 0 && ctx.narrow) return ctx.rangeDays === 7 ? 'This week' : `Last ${ctx.rangeDays} days`;
   const a = ctx.range.start, b = ctx.range.end;
   const mon = (ymd: string): string => `${MON[Number(ymd.slice(5, 7)) - 1]} ${ymd.slice(0, 4)}`;
-  return ctx.rangeDays >= 365 ? `${mon(a)} – ${mon(b)}` : `${dMonth(a)} – ${dMonth(b)}`;
+  return ctx.rangeDays >= 365 ? `${mon(a)} – ${mon(b)}` : dSpan(a, b);
 }
 function PeriodCtl({ ctx }: { ctx: ChapterCtx }) {
   return <Period label={periodLabel(ctx)} unit={`${ctx.rangeDays} days`} earlier={ctx.offset < Math.floor(1825 / ctx.rangeDays)} later={ctx.offset > 0}
@@ -87,41 +89,54 @@ function minBodyOf(ctx: ChapterCtx): number {
 
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }, read: Read) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
-  const [sheet, setSheet] = useState<{ card: StatCard; el: HTMLElement } | null>(null);
+  // The open card lives in a store read only by <SheetLayer>: opening or closing it never
+  // re-renders the chapter and its picture (owner, 2026-12-13: "1 second" before it opens).
+  const sheets = useMemo(() => new OverStore<{ card: StatCard; el: HTMLElement }>(), []);
+  const openSheet = useCallback((card: StatCard, el: HTMLElement) => sheets.set({ card, el }), [sheets]);
   // The readout: what the pointer is on, said in the title row in place of the
   // title (one line). A picture sends it itself, or a mark carries `data-read`.
-  const [reading, setReading] = useState<ReactNode | null>(null);
+  // It writes into an always-mounted slot: pointing never re-renders the chapter (readout.tsx).
+  const { read: write, slotRef } = useReadSlot(AN_PARTS);
   const fromMark = useRef(false);
-  const read = useCallback<Read>((r) => { fromMark.current = false; setReading(r); }, []);
-  useEffect(() => { fromMark.current = false; setReading(null); }, [title]);
+  const read = useCallback<Read>((r) => { fromMark.current = false; write(r); }, [write]);
+  useEffect(() => { fromMark.current = false; write(null); }, [title, write]);
   const onOver = (e: React.PointerEvent): void => {
     const mark = (e.target as Element).closest?.('[data-read]');
     const text = mark?.getAttribute('data-read');
-    if (text) { fromMark.current = true; setReading(readOf(text)); }
-    else if (fromMark.current) { fromMark.current = false; setReading(null); }
+    if (text) { fromMark.current = true; write(readOf(text)); }
+    else if (fromMark.current) { fromMark.current = false; write(null); }
   };
   // A finger lifting fires a leave at once: on a touch screen the readout stays
   // until the next tap on the picture (or the view changes), as a selection.
-  const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; setReading(null); } };
+  const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; write(null); } };
   return (
     <>
     <section className="an-chapter kw-sec" data-testid={testId} data-chapter={ctx.chapter}>
-      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.cardsTwo} onOpen={(card, el) => setSheet({ card, el })} />
+      <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.cardsTwo} onOpen={openSheet} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
       {/* the picture sits in a panel, as Health's do (window-frame.css .kw-panel) */}
       <div className="an-panel kw-panel">
       <div className="an-head">
-        {reading !== null ? <span className="an-read" data-testid="analytics-readout" aria-hidden="true">{reading}</span> : <span className="an-head__t">{title}</span>}
+        <span className="an-head__t">{title}</span><ReadSlot className="an-read" slotRef={slotRef} testId="analytics-readout" />
         <span className="an-head__sp" />{controls}
       </div>
       <div ref={ref} className="an-body" style={{ minHeight: minBodyOf(ctx) }} onPointerOver={onOver} onPointerLeave={onOut}>{size.width > 0 && size.height > 0 ? children(size, read) : null}</div>
       {!ctx.short && facts}
       </div>
     </section>
-    {sheet && <CardSheet card={cards.find((c) => c.id === sheet.card.id) ?? sheet.card} from={sheet.el} onClose={() => setSheet(null)} />}
+    <SheetLayer store={sheets} cards={cards} />
     </>
   );
+}
+
+const AN_PARTS: PartClasses = { more: 'an-read__more', name: 'an-read__more' };
+
+/** The opened card, if any: the only part that re-renders when a card opens or closes. */
+function SheetLayer({ store, cards }: { store: OverStore<{ card: StatCard; el: HTMLElement }>; cards: StatCard[] }) {
+  const sheet = useSyncExternalStore(store.subscribe, store.get);
+  const close = useCallback(() => store.set(null), [store]);
+  return sheet ? <CardSheet card={cards.find((c) => c.id === sheet.card.id) ?? sheet.card} from={sheet.el} onClose={close} /> : null;
 }
 
 function Hidden({ id }: { id: AnalyticsCardId }) {

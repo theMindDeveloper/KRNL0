@@ -16,6 +16,7 @@ import { FIT_NODES_EVENT } from '../../store/scheduleActions';
 import { isStationHidden } from '../Station/stationVisibility';
 import type { MotherNodeConfig } from '../../../shared/types/board';
 import { Z } from '../ui/layers';
+import { SURFACE } from '../ui/surface';
 
 export const PLAN_GUIDE_EVENT = 'krnl:plan-guide';
 const SHOW_MS = 3200;
@@ -123,7 +124,7 @@ export function PlanGuide() {
           style={{
             position: 'absolute', left: from.left + 28, top: from.top + 2, maxWidth: 200,
             padding: '3px 9px', borderRadius: 6, background: 'var(--node-bg)', border: '1px solid var(--acid)',
-            boxShadow: 'var(--shadow-2)', fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'var(--ink)',
+            boxShadow: SURFACE.shadow, fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'var(--ink)',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             ['--dx' as string]: `${ghostDx}px`, ['--dy' as string]: `${ghostDy}px`,
             animation: 'krnl-guide-ghost 950ms cubic-bezier(0.32, 0.72, 0, 1) 1 both',
@@ -148,7 +149,7 @@ export function PlanGuide() {
         style={{
           position: 'absolute', left: chipLeft, top: chipTop, height: 22, padding: '0 9px', borderRadius: 999,
           display: 'flex', alignItems: 'center', gap: 6,
-          background: 'var(--paper)', border: '1px solid color-mix(in srgb, var(--acid) 55%, var(--paper-3))', boxShadow: 'var(--shadow-1)',
+          background: SURFACE.bg, border: `1px solid color-mix(in srgb, var(--acid) 55%, ${SURFACE.line})`, boxShadow: SURFACE.shadow,
           fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink)', whiteSpace: 'nowrap',
           animation: `krnl-guide-chip ${SHOW_MS}ms ease 1 both`,
         }}

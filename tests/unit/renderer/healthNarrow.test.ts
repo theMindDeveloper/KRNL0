@@ -22,7 +22,7 @@ const narrow = [...css.matchAll(/@container hw \(max-width: 279px\) \{([\s\S]*?)
 describe('the narrowest Health window: nothing cut', () => {
   it('the rows give way in order instead of running past the edge', () => {
     expect(narrow).toMatch(/\.hw-root > \.hw-range > \.kw-btn\[aria-pressed='true'\] \{ display: none; \}/);
-    expect(narrow).toMatch(/\.hw-root > \.hw-range:has\(> \.kw-views\) > \.kw-range__label \{ display: none; \}/);
+    expect(narrow).toMatch(/\.hw-root > \.hw-range > \.kw-views ~ \.kw-range__label \{ display: none; \}/);
     expect(narrow).toMatch(/\.kw-range__label \{ white-space: normal; min-width: 0; flex-shrink: 1;/);
     expect(narrow).toMatch(/\.hw-count-x \{ display: none; \}/);
   });
