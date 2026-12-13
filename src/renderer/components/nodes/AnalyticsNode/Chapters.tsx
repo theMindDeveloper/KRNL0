@@ -3,7 +3,8 @@
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useScrollOnlyWhenTall } from '../scrollWhenTall';
 import { OverStore } from '../overStore';
 import { ReadSlot, useReadSlot, type PartClasses } from '../readout';
 import { useElementSize } from '../../../analytics/useElementSize';
@@ -85,26 +86,6 @@ function minBodyOf(ctx: ChapterCtx): number {
     case 'habits': return 150;
     default: return 120;
   }
-}
-
-/** Marks the chapter `data-scroll` only while its content is taller than it
- *  (analytics.css): otherwise it only clips, as Health's body does. A scroll box
- *  around the cards and the picture re-drew them a beat after each canvas zoom
- *  (#354). Written on the element, never through React state: no re-render. */
-function useScrollOnlyWhenTall(ref: RefObject<HTMLElement>): void {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const check = (): void => {
-      const tall = el.scrollHeight > el.clientHeight + 1;
-      if (tall !== el.hasAttribute('data-scroll')) el.toggleAttribute('data-scroll', tall);
-    };
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    for (const c of Array.from(el.children)) ro.observe(c);
-    check();
-    return () => ro.disconnect();
-  }, [ref]);
 }
 
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }, read: Read) => ReactNode }) {
