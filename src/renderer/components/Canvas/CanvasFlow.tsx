@@ -1939,6 +1939,11 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
 
         const next = applyNodeChanges<KrnlRFNode>(changes, nds);
         if (frameOverrides.size === 0) return next;
+        // Issue #352 — a member selected together with its frame is dragged by
+        // React Flow itself (it has its own position change here): it must not
+        // be carried by the frame as well, or it moves twice as far.
+        const ownMoves = new Set<string>();
+        for (const c of changes) if (c.type === 'position' && c.position) ownMoves.add(c.id);
         return next.map((n) => {
           const ov = frameOverrides.get(n.id);
           if (ov) {
@@ -1949,6 +1954,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           // Child of a moved frame — translate by the resolved delta. RF did
           // not issue a position change for children, so `n.position` here is
           // the pre-tick child position; add the frame's actual delta.
+          if (ownMoves.has(n.id)) return n;
           let x = n.position.x;
           let y = n.position.y;
           let touched = false;
@@ -1969,6 +1975,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       for (const id of collidedIds) triggerBump(id);
 
       const strokeMoves: Array<{ id: string; dx: number; dy: number }> = [];
+      const dropped: string[] = [];
       for (const change of changes) {
         if (change.type === 'position') {
           if (change.dragging === true) {
@@ -1989,17 +1996,21 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
               // Decision 63 — a card let go over a Calendar lands there now,
               // in the same moment as a move on the Calendar itself.
               if (carriedCard.current === id && landCarriedCard(id)) continue;
-              // Decision 63 (performance) — the card is already drawn where it
-              // was let go (React Flow's own state); the board, which redraws
-              // every window, changes after that frame is on screen.
-              afterPaint(() => commitDragEnd(id));
+              dropped.push(id);
             }
           }
         }
       }
       if (strokeMoves.length) useBoardStore.getState().moveStrokes(strokeMoves);
+      // Decision 63 (performance) — what was let go is already drawn there
+      // (React Flow's own state); the board, which redraws every window,
+      // changes after that frame is on screen. Issue #352 — everything dropped
+      // in one gesture is committed together, in one task: committed one by
+      // one, the first commit redrew the canvas from the board and put every
+      // other dragged window back where it was before the drag.
+      if (dropped.length) afterPaint(() => commitDragEnds(dropped));
     },
-    // commitDragEnd is stable (declared just below via useCallback)
+    // commitDragEnds calls commitDragEnd, which is stable (declared just below via useCallback)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [updateNode, triggerBump]
   );
@@ -2093,8 +2104,20 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     afterPaint(() => { calendarCarryShowHome(draggedId); setCarryHiddenCard(null); updateNodeInternals(draggedId); });
     return true;
   };
-  const commitDragEnd = useCallback((draggedId: string) => {
+  /**
+   * Issue #352 — one gesture's drop: every dropped window is committed from
+   * the same picture of the canvas (taken once, before any commit redraws
+   * it), in one task (one undo step). Frames go last, so a member dropped
+   * together with its frame follows the frame's grid snap.
+   */
+  const commitDragEnds = (ids: readonly string[]): void => {
     const all = getNodes() as KrnlRFNode[];
+    const isFrame = (id: string): boolean => all.find((n) => n.id === id)?.data?.node?.kind === 'frame';
+    for (const id of [...ids.filter((id) => !isFrame(id)), ...ids.filter(isFrame)]) commitDragEnd(id, all);
+    const updated = useBoardStore.getState().board;
+    if (updated) void saveBoard(updated);
+  };
+  const commitDragEnd = useCallback((draggedId: string, all: KrnlRFNode[]) => {
     const dragged = all.find((n) => n.id === draggedId);
     if (!dragged) return;
     const draggedKind = dragged.data?.node?.kind;
@@ -2130,7 +2153,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     }
 
     if (draggedKind === 'frame') {
-      const fs = dragged.data.node.state as FrameState;
+      // Its members as the board has them now (windows dropped in this same
+      // gesture have joined or left already).
+      const fs = (useBoardStore.getState().board?.nodes.find((f) => f.id === draggedId)?.state ?? dragged.data.node.state) as FrameState;
       // A child that is hidden (finished, layer off) is not on the canvas, so
       // the drag didn't move it: move it by the frame's whole drag.
       for (const cid of fs.childIds ?? []) {
@@ -2163,7 +2188,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         }
         for (const n of all) {
           if (n.data?.node?.kind !== 'frame') continue;
-          const fs = n.data.node.state as FrameState;
+          // The frame's members as the board has them now: another window
+          // dropped in this same gesture may have joined or left already.
+          const fs = (useBoardStore.getState().board?.nodes.find((f) => f.id === n.id)?.state ?? n.data.node.state) as FrameState;
           const cur = fs.childIds ?? [];
           const had = cur.includes(draggedId);
           const should = n.id === newParent;
@@ -2185,10 +2212,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         }
       }
     }
-
-    const updated = useBoardStore.getState().board;
-    if (updated) void saveBoard(updated);
-  }, [getNodes, updateNode, setNodes]);
+  }, [updateNode, setNodes]);
 
   // ── Align to grid: turning it on tidies the canvas once ──────────────────
   // Fixed things (windows, frames and what is in them) stay; every other card,

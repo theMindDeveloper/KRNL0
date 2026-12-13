@@ -63,11 +63,10 @@ export function StatusBar({ fallbackNotice = false }: StatusBarProps) {
     })
   );
 
-  // Read zoom directly from RF's internal transform — live, zero Zustand writes.
-  const zoomPct = useStore((s) => Math.round(s.transform[2] * 100));
-
-  // Current day label — read on each render. The bar re-renders frequently
-  // enough (zoom changes, node moves) that a separate tick isn't needed.
+  // Current day label — read on each render (node / timer changes re-render
+  // the bar). The zoom readout is its own component (ZoomPct): on a wheel
+  // zoom it changes every frame, and re-rendering the whole bar for it (eight
+  // items and a date format each time) was work on every zoom frame (#353).
   const dateStr = new Date()
     .toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
     .toUpperCase();
@@ -142,7 +141,7 @@ export function StatusBar({ fallbackNotice = false }: StatusBarProps) {
           {edgeCount}
         </StatusItem>}
         {!easy && <StatusItem label="zoom" testId="statusbar-zoom">
-          {zoomPct}%
+          <ZoomPct />
         </StatusItem>}
         <VersionItem />
       </div>
@@ -157,6 +156,13 @@ const leftRightStyle: React.CSSProperties = {
   minWidth: 0,
   overflow: 'hidden',
 };
+
+/** The zoom readout, read live from React Flow's transform: only this text
+ *  re-renders while the canvas zooms (#353). */
+function ZoomPct() {
+  const zoomPct = useStore((s) => Math.round(s.transform[2] * 100));
+  return <>{zoomPct}%</>;
+}
 
 interface StatusItemProps {
   label?: string;

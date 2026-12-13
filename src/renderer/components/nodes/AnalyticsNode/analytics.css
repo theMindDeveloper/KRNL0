@@ -61,6 +61,11 @@
 /* the scrollbar (10px, tokens.css) lives in the body's right inset: the cards are as wide as Health's
    whether the chapter scrolls or not, and a scrollbar coming never moves them */
 .an-chapter { scrollbar-gutter: stable; margin-right: -10px; }
+/* #354: a chapter that fits only clips, as Health's body does: a scroll box around the cards and
+   the picture re-drew them a beat after each canvas zoom (the blur, then the snap). It becomes a
+   scroll box only while its content is taller than it (Chapters.tsx sets data-scroll). The 10px
+   the gutter keeps is padding here, so the cards are the same width in both states. */
+.an-chapter:not([data-scroll]) { overflow: clip; padding-right: 10px; }
 /* Cards, head and facts keep their size; only the picture gives way, and only
    down to its readable least (minBodyOf): below that the chapter scrolls. */
 .an-chapter > :not(.an-body) { flex-shrink: 0; }

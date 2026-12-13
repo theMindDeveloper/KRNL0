@@ -9,6 +9,10 @@
 
 import { getCanvasOrigin } from '../../utils/viewportBus';
 
+/** Corrections are kept to a millionth of a CSS px: far below what a float
+ *  in the compositor can tell from a whole device pixel. */
+const SNAP_PRECISION = 1e6;
+
 /**
  * The correction that puts a translate of (x, y) CSS px on whole device
  * pixels: always under half a device pixel. `left` / `top` are the canvas's
@@ -18,7 +22,13 @@ import { getCanvasOrigin } from '../../utils/viewportBus';
 export function pixelSnapOffset(x: number, y: number, dpr: number, left = 0, top = 0): { x: number; y: number } {
   const d = dpr > 0 ? dpr : 1;
   const r = (v: number): number => {
-    const o = Math.round((Math.round(v * d) / d - v) * 1000) / 1000;
+    // SNAP_PRECISION, not thousandths (#353): at 125 % / 150 % scaling a device
+    // pixel is 0.8 / 0.667 CSS px, and a correction cut to 0.001 px left the
+    // layer a few ten-thousandths of a device pixel off, a different amount on
+    // every pan frame. Chromium draws a layer again whenever that leftover
+    // changes, so the whole canvas was re-rastered on most pan frames there
+    // (measured: GPU time of a pan 4.7 s at 150 % against 1.0 s at 100 %).
+    const o = Math.round((Math.round(v * d) / d - v) * SNAP_PRECISION) / SNAP_PRECISION;
     return o === 0 ? 0 : o; // never -0
   };
   return { x: r(left + x), y: r(top + y) };
@@ -70,7 +80,7 @@ export function nodeSnapOffset(x: number, y: number, zoom: number, dpr: number):
   const z = zoom > 0 ? zoom : 1;
   const r = (v: number): number => {
     const s = v * z;
-    const o = Math.round(((Math.round(s * d) / d - s) / z) * 1000) / 1000;
+    const o = Math.round(((Math.round(s * d) / d - s) / z) * SNAP_PRECISION) / SNAP_PRECISION;
     return o === 0 ? 0 : o;
   };
   return { x: r(x), y: r(y) };

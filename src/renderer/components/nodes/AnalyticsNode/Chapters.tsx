@@ -3,7 +3,7 @@
 // fills the rest of the window. A short window keeps the cards and the
 // picture only; the rest comes back when it is taller.
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { OverStore } from '../overStore';
 import { ReadSlot, useReadSlot, type PartClasses } from '../readout';
 import { useElementSize } from '../../../analytics/useElementSize';
@@ -87,8 +87,30 @@ function minBodyOf(ctx: ChapterCtx): number {
   }
 }
 
+/** Marks the chapter `data-scroll` only while its content is taller than it
+ *  (analytics.css): otherwise it only clips, as Health's body does. A scroll box
+ *  around the cards and the picture re-drew them a beat after each canvas zoom
+ *  (#354). Written on the element, never through React state: no re-render. */
+function useScrollOnlyWhenTall(ref: RefObject<HTMLElement>): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const check = (): void => {
+      const tall = el.scrollHeight > el.clientHeight + 1;
+      if (tall !== el.hasAttribute('data-scroll')) el.toggleAttribute('data-scroll', tall);
+    };
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    check();
+    return () => ro.disconnect();
+  }, [ref]);
+}
+
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }, read: Read) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
+  const chapterRef = useRef<HTMLElement>(null);
+  useScrollOnlyWhenTall(chapterRef);
   // The open card lives in a store read only by <SheetLayer>: opening or closing it never
   // re-renders the chapter and its picture (owner, 2026-12-13: "1 second" before it opens).
   const sheets = useMemo(() => new OverStore<{ card: StatCard; el: HTMLElement }>(), []);
@@ -111,7 +133,7 @@ function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx
   const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; write(null); } };
   return (
     <>
-    <section className="an-chapter kw-sec" data-testid={testId} data-chapter={ctx.chapter}>
+    <section className="an-chapter kw-sec" ref={chapterRef} data-testid={testId} data-chapter={ctx.chapter}>
       <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.cardsTwo} onOpen={openSheet} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}

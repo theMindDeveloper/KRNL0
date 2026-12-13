@@ -101,3 +101,22 @@ describe('Analytics does not draw again while the canvas moves', () => {
     fireEvent.blur(window);
   });
 });
+
+describe('a chapter is a scroll box only while it is taller than its window (#354)', () => {
+  it('fits: no data-scroll, and the CSS makes it only clip, as Health\'s body', async () => {
+    const { container } = show(true);
+    await act(async () => { await Promise.resolve(); });
+    const ch = container.querySelector('.an-chapter')!;
+    expect(ch).toBeTruthy();
+    expect(ch.hasAttribute('data-scroll')).toBe(false);
+    expect(css).toContain('.an-chapter:not([data-scroll]) { overflow: clip; padding-right: 10px; }');
+  });
+  it('taller than its window: data-scroll, so it still scrolls', async () => {
+    const restore = overflowingChapters();
+    try {
+      const { container } = show(true);
+      await act(async () => { await Promise.resolve(); });
+      expect(container.querySelector('.an-chapter')!.hasAttribute('data-scroll')).toBe(true);
+    } finally { restore(); }
+  });
+});
