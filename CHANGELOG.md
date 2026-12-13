@@ -5,6 +5,27 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] — unreleased
+
+### Added
+- Health (Decisions 74, 76): Google Health (Fitbit Air and other Fitbits) read into minutes and scored against your own calm; views Now, Today, Patterns and Coach; live heart rate over Bluetooth; guided setup with your own Google project; `krnl health …`.
+- Study coach (Decision 75): one offer a day from your own data, every offer checked later.
+- Health and the coach's memory sync through your own KRNL0 server, local first (Decision 77); Health on the phone (More) and iPad (rail); the server can sync Google Health itself.
+- Analytics in five chapters with solid stat cards that open into a sheet (Decision 78).
+- My layout: one or two rows, window minimums, presets and a layout maker (Decision 79).
+- One plan, many boards (Decision 80).
+- Painted day-moment cards; a loading card before the app opens; a new app icon.
+
+### Changed
+- One floating surface for every popup, menu, picker, dialog and toast; popups follow zoom (Decisions 81).
+- The assistant: one home beside the zoom controls, a calm bubble, a quiet chat card (Decision 82).
+- No `:has()` in the app's CSS (Decision 83); no animated opacity, transform or filter inside windows, so nothing blurs on zoom.
+- The wheel zooms the canvas over Habits, the Terminal, Text and Task windows when nothing under the pointer scrolls.
+
+### Fixed
+- Open stat cards in Analytics and Health cover their whole row; chart readouts and stat values are never cut.
+- Many Health fixes: time on task, late syncs, travel and daylight saving, unreadable files, narrow windows.
+
 ## [0.20.0] — 2026-12-09
 
 ### Added

@@ -41,6 +41,57 @@ export interface WhatsNewRelease {
 
 export const RELEASES: readonly WhatsNewRelease[] = [
   {
+    // 0.21: Health and the study coach (Decisions 74-77), Analytics chapters (78), My layout (79),
+    // one plan many boards (80). Waiting for the owner's approval; pictures reuse earlier plates until new art is approved.
+    minor: '0.21',
+    date: 'Dec 2026',
+    summary: 'Your heart rate beside your work, a study coach, Analytics in chapters, your own layout',
+    items: [
+      {
+        label: 'Your body while you work',
+        kicker: 'New · Health',
+        caption: 'Your heart rate next to every session.',
+        title: 'Your body\nwhile you work.',
+        body: 'Connect your Fitbit Air, or any Fitbit on Google Health, and KRNL0 puts your heart rate next to your work sessions. Now follows the session you are in, Today shows how hard the day was on you, Patterns finds your calmest hours, and the coach offers at most one idea a day and checks whether it helped.',
+        art: 'sessions',
+        action: 'tour',
+        tour: 'health',
+      },
+      {
+        label: 'Analytics in chapters',
+        kicker: 'New · Analytics',
+        caption: 'Four cards a chapter, each with its whole story.',
+        title: 'Analytics\nin chapters.',
+        body: 'Analytics reads in five chapters, each opening with four coloured cards. Open a card for its whole story, and point at any chart for the exact value.',
+        art: 'cards',
+        action: 'tour',
+        tour: 'analytics',
+      },
+      {
+        label: 'Your layout, one plan',
+        kicker: 'New · My layout and boards',
+        caption: 'Arrange your windows; every board shares one plan.',
+        title: 'Your layout,\none plan.',
+        body: 'Arrange your windows in one or two rows with the layout maker, or pick a preset. And your plan is now one: every board shows the same calendar, tasks and analytics, and holds only what you put on it.',
+        art: 'layout',
+        action: 'tour',
+        tour: 'layout',
+      },
+    ],
+    more: [
+      'Live heart rate over Bluetooth while a session runs.',
+      'With your own KRNL0 server, Health reaches your other computers and your phone; your server can keep reading your watch while your computer is off.',
+      'Health on the phone is under More, and in the side rail on the iPad.',
+      'A small card while KRNL0 starts, and a new app icon.',
+      'The assistant lives beside the zoom controls in a calm bubble.',
+      'Every popup, menu and picker follows your theme and stays with its window when you zoom.',
+      'Day moments have painted pictures.',
+      'Smoother zoom, pan and window drag; the wheel zooms the canvas over Habits and the Terminal.',
+      'Forget reaches every copy: your server, its backups and your other devices.',
+      'Commands: krnl health status, sync, brief, sessions, day and more.',
+    ],
+  },
+  {
     // 0.20: data safety (Decision 71), Backups, a smoother canvas. Pictures reuse earlier plates until the owner approves new art.
     minor: '0.20',
     date: 'Dec 2026',

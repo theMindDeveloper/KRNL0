@@ -4738,3 +4738,10 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - The carried window no longer looks like a flat picture: it keeps its own corners (no square backing), rises a little on a soft shadow in its own corner shape, draws in a touch over a window it can swap with, and its slot is a quiet empty well instead of a faded window. "Swap here" is a sentence-case pill with a swap icon that eases in through `--m-in` (no layer in a window).
 - The Calendar's resize grip: on windows with a 30 px corner (default, Pro, Tonal) it is an arc inside the corner's curve with a hit area over the visible corner; Tonal's eased corner had cut the old two lines into a stray arc. Square-cornered docks keep the two lines.
 - Health: the watch renders are fetched and decoded when the window's code loads, and drawn with `decoding="sync"`, so the first time the Now view shows the watch it comes with the window, not about a second later (not yet checked in the Electron app).
+
+## [2026-12-13] — Release 0.21.0 prepared
+
+**Type:** Release (feature release, `0.20.0 → 0.21.0`)
+**PRs/Commits:** `feat/release-integration` (merges PR #342 Analytics chapters, PR #345 health server sync, `feat/clock-plan-views`, the boards and day-moment work, and the 0.21 polish batch)
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/releases/v0.21.0.md`, `src/shared/whatsnew.ts`, `docs/08-history/HISTORY.md`
+**Summary:** Version 0.21.0 with its changelog, user-facing notes and three "What's new" slides (Health and the coach, Analytics in chapters, My layout and one plan); the slides reuse earlier pictures until new art is approved. Notes and slides wait for the owner's approval before the release PR merges. Health in this build connects only through the user's own Google project (no shared Health key in the release secrets); Calendar uses the owner's shared Google app (unverified, 100 accounts). The server side ships as KRNL0 server 0.4.0 (krnl0-server #41 data safety, #44 health sync, both brought up to date with main). Full typecheck clean; full suite 436 files passed, 3 skipped.
