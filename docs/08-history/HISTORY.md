@@ -4780,3 +4780,15 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - Typecheck clean; full suite 441 files passed, 3 skipped.
 - (0.21.1, same branch) AI tools see the person's own sessions again: the Google privacy filter takes the person's own words (to-dos, tasks, their own habits, tags) out of a line before looking for a Google event title, so a Google event "GenAI" no longer hides the own task "GenAI VL" (a line naming the event itself stays hidden). Analytics wording: a habit's line counts check-ins on due days ("0 of 4 due days done (0%) · 1 more on other days", new `doneOnDue`), and focus reads "19h06 focus · 5 timer sessions finished". Full suite 442 files passed.
 - (0.21.1) The record-level privacy check skips KRNL0's own fields (tag, colour, kind, ids, dates): a to-do tagged with a word a Google event also uses was dropped whole from `todo list --json`, so AI tools and the KRNL0 skill never saw it. Found by running the KRNL0 skill against the owner's real board.
+
+## [2026-12-13] — Release v0.21.1
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.21.1`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.21.0 → 0.21.1`. Notes: `docs/releases/v0.21.1.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.
