@@ -12,7 +12,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const src = readFileSync(resolve(__dirname, '../../../src/renderer/components/Canvas/CanvasFlow.tsx'), 'utf8');
+const src = readFileSync(resolve(__dirname, '../../../src/renderer/components/Canvas/CanvasFlow.tsx'), 'utf8').replace(/\r\n/g, '\n');
 
 function reactFlowProps(): string {
   const start = src.indexOf('<ReactFlow\n');
