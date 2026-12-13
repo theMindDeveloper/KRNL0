@@ -114,11 +114,11 @@ describe('no two windows ever overlap (owner: "if you put a node under Health, i
     }
   };
 
-  it('Health is drawn 700 tall: a window under it starts below its real bottom', () => {
-    expect(motherSizeOf(m('health', 0))).toEqual({ width: 540, height: 700 });
+  it('Health is drawn 690 tall (as tall as Analytics): a window under it starts below its real bottom', () => {
+    expect(motherSizeOf(m('health', 0))).toEqual({ width: 540, height: 690 });
     const out = dockMotherIn(all(), 'todo', 'health', 'bottom') as N[];
     const at = motherPlaces(out, -1400, 0);
-    expect(at.get('todo')!.y).toBe(700 + MOTHER_GAP);
+    expect(at.get('todo')!.y).toBe(690 + MOTHER_GAP);
     expectApart(out, 'todo under health');
   });
 

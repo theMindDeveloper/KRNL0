@@ -4803,3 +4803,17 @@ Typecheck clean; all tests pass.
 - v0.21.1 published with the Windows installer, `latest.yml`, the Mac `.dmg` (built on the owner's Mac) and the web app. Full suite 442 files passed, typecheck clean.
 - KRNL0 server 0.4.1 published: its website is 0.21.1 and board history is spread over a month. Draft verified, `:latest` is the signed image.
 - Still open: the Analytics blur and flicker while zooming; the Bluetooth recovery is not yet confirmed with a real watch.
+
+## [2026-12-13] — 0.21.2 fixes: zoom, box-select drag, My layout presets, Free-canvas default, Health appears whole
+
+**Type:** Bug Fix
+**PRs/Commits:** `fix/0.21.2` (#352, #353, #354)
+**Files changed:** `Canvas/{CanvasFlow.tsx,canvasLayer.ts,zoomRaster.ts}`, `src/main/index.ts`, `package.json` (Electron 45), `nodes/scrollWhenTall.ts`, `AnalyticsNode/{kit,Chapters,charts}.tsx`, `HabitNode/index.tsx`, `HealthNode/{index.tsx,OverLayer.tsx,useHealthData.ts}`, `PomoNode/{ObserveDash,FaceFit,index}.tsx`, `ui/LayoutMenu.tsx`, `Station/arrange/PresetGlyph.tsx`, `shared/{splitLayout,layoutPresets}.ts`, `boardMigrate.ts`, `docs/06-requirements/{layout-maker,analytics-window}.md`, tests
+**Summary:**
+- Box-select drag commits once per drop and never moves frame members twice (#352).
+- Zoom (#353, #354): Electron 30 → 45; `disable-prefer-compositing-to-lcd-text`; scroll boxes only when tall; nodes snap in the zoom step; the viewport is GPU-scaled while zooming and redrawn sharp every 180 ms and on settle.
+- Analytics cards stay open until X, no back layer; Health cards close only on X or Esc.
+- My layout: quick Laptop / Calendar / Reset buttons; presets resized; new Free-canvas default for new boards.
+- "Your days" day tracks; Timer digits with container units.
+- Health: data cached per day and range; the window stays hidden (max 1.2 s) until the first answer, so frame and content appear together.
+- Typecheck clean; full suite 446 files passed earlier on the branch, Health tests passed after the last change.

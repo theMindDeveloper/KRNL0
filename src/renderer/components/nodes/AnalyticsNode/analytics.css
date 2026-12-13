@@ -61,6 +61,11 @@
 /* the scrollbar (10px, tokens.css) lives in the body's right inset: the cards are as wide as Health's
    whether the chapter scrolls or not, and a scrollbar coming never moves them */
 .an-chapter { scrollbar-gutter: stable; margin-right: -10px; }
+/* #354: a chapter that fits only clips, as Health's body does: a scroll box around the cards and
+   the picture re-drew them a beat after each canvas zoom (the blur, then the snap). It becomes a
+   scroll box only while its content is taller than it (Chapters.tsx sets data-scroll). The 10px
+   the gutter keeps is padding here, so the cards are the same width in both states. */
+.an-chapter:not([data-scroll]) { overflow: clip; padding-right: 10px; }
 /* Cards, head and facts keep their size; only the picture gives way, and only
    down to its readable least (minBodyOf): below that the chapter scrolls. */
 .an-chapter > :not(.an-body) { flex-shrink: 0; }
@@ -140,10 +145,8 @@
 /* ── A card, opened (CardSheet): the window in the card's colour ──────────── */
 /* A card opens: the sheet is solid from the first frame and only its clip
    moves, from the card's own box and corner (14 px) to the whole picture area.
-   A plain layer behind it fades in, so the window does not show in its
-   rounded corners, and fades out again as it closes into the card. */
-.an-sheet-back { position: absolute; inset: -3px; z-index: 6; background: var(--k-an-bg, var(--node-bg)); --m-fade: 0; opacity: var(--m-fade); transition: --m-fade 150ms cubic-bezier(0.23, 1, 0.32, 1); pointer-events: none; }
-.an-sheet-back[data-open] { --m-fade: 1; pointer-events: auto; }
+   Nothing else is layered with it, as Health's open card (#354): a second layer
+   overlapping it gave it a texture of its own that went soft after a zoom. */
 .an-sheet {
   position: absolute; inset: -3px; z-index: 7; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
   background: var(--c); color: var(--on, var(--ink-on-bright)); border-radius: 16px;
@@ -208,7 +211,7 @@
 .an-sheet__figs b { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .an-sheet { container-type: inline-size; }
 @container (min-width: 600px) { .an-sheet__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 22px; } }
-@media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } .an-sheet-back { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .an-sheet { transition: none; } .an-sheet__b > * { transition: none; } }
 
 /* ── Settings: Compare as a tile, a card per chapter in its colour ──────── */
 .an-set { container-type: inline-size; }

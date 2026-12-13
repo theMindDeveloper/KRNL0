@@ -15,9 +15,10 @@ export default defineConfig({
       '@xterm/addon-fit': resolve(__dirname, 'tests/__mocks__/@xterm/addon-fit.ts'),
       '@xterm/xterm/css/xterm.css': resolve(__dirname, 'tests/__mocks__/@xterm/xterm.css.ts'),
       // Stub @xyflow/react for all test environments (ESM-only RF can't run
-      // in Node/jsdom). The .tsx mock is the more complete one.
-      '@xyflow/react': resolve(__dirname, 'tests/__mocks__/@xyflow/react.tsx'),
+      // in Node/jsdom). The .tsx mock is the more complete one. The stylesheet
+      // comes first: aliases match by prefix, in this order.
       '@xyflow/react/dist/style.css': resolve(__dirname, 'tests/__mocks__/@xterm/xterm.css.ts'),
+      '@xyflow/react': resolve(__dirname, 'tests/__mocks__/@xyflow/react.tsx'),
     },
   },
   test: {

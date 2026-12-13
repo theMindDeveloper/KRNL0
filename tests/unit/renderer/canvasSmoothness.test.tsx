@@ -73,6 +73,18 @@ describe('F3 — the layer lands on whole device pixels', () => {
     expect(Math.abs(((10.5 + o.x) * 1.5) - Math.round((10.5 + o.x) * 1.5))).toBeLessThan(0.01);
     expect(Math.abs(o.x)).toBeLessThanOrEqual(1 / 3);
   });
+  it('leaves no leftover a compositor float can see at 125 % and 150 %, on any pan step (#353)', () => {
+    // A leftover that changes from frame to frame made Chromium re-raster the
+    // whole canvas on pan frames at fractional scaling.
+    for (const dpr of [1.25, 1.5, 1.75]) {
+      for (let i = 0; i < 200; i++) {
+        const x = 627.6363636 + i * 3 + (i % 7) / 3;
+        const o = pixelSnapOffset(x, 0, dpr, 0.4, 0);
+        const dev = Math.fround((0.4 + x + o.x) * dpr);
+        expect(dev).toBe(Math.round(dev));
+      }
+    }
+  });
   it('snaps the place on the screen, also when the canvas itself sits between pixels (Station)', () => {
     // The canvas starts half a pixel in: the layer still lands on a whole pixel.
     const o = pixelSnapOffset(10, 0, 1, 0.5, 0);

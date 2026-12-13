@@ -77,6 +77,11 @@ if (!gotSingleInstanceLock) {
 //
 // Windows / Linux ignore the macOS-only feature flag; the rest are
 // platform-neutral.
+// #354: at 125-150 % Windows scaling Chromium otherwise gives every scroll box a GPU
+// layer of its own to keep LCD text off; inside the zoomed canvas such a layer is
+// redrawn a beat after each zoom step, so a window with a scrolling body stutters.
+// Without it a scroll box is drawn with its window and stays sharp while zooming.
+app.commandLine.appendSwitch('disable-prefer-compositing-to-lcd-text');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');

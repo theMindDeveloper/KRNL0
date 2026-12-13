@@ -8,6 +8,7 @@
 // bare so an un-migrated board can't crash.
 
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
+import { STACKED_BESIDE_CALENDAR_HEIGHT } from '../../../../shared/motherLayout';
 import type { NodeProps } from '../types';
 import { AnalyticsNode } from './index';
 import type { AnalyticsConfig, AnalyticsState } from './types';
@@ -22,6 +23,8 @@ export function AnalyticsMother(props: NodeProps<AnalyticsState, AnalyticsConfig
       slotTotal={slotTotal}
       width={MOTHER_WIDTH}
       position={node.position}
+      // On the Free canvas as tall as Health under it (the two as tall as the Calendar).
+      minHeight={STACKED_BESIDE_CALENDAR_HEIGHT}
       // The standard frame, like every window: Analytics no longer paints a
       // background and border of its own inside a transparent frame.
     >

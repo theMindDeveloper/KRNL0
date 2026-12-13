@@ -56,14 +56,17 @@ export function parseWindow(word: string | undefined): LayoutWindow | null {
  * whole bottom. These are its shares with no screen known; the app builds it
  * for the real screen with `layoutPresets.ts` (same arrangement).
  */
+/** Laptop's top row (the owner's own arrangement, 2026-12-13): a narrow Clock, the room to the Todos. */
+export const LAPTOP_TOP_SHARES: Readonly<Record<'pomo' | 'clock' | 'todo', number>> = { pomo: 0.27, clock: 0.21, todo: 0.52 };
+
 export function defaultTree(): Split {
   return {
     dir: 'column',
     parts: [
       { share: 0.45, item: { dir: 'row', parts: [
-        { share: 0.353, item: { window: 'pomo' } },
-        { share: 0.333, item: { window: 'clock' } },
-        { share: 0.314, item: { window: 'todo' } },
+        { share: LAPTOP_TOP_SHARES.pomo, item: { window: 'pomo' } },
+        { share: LAPTOP_TOP_SHARES.clock, item: { window: 'clock' } },
+        { share: LAPTOP_TOP_SHARES.todo, item: { window: 'todo' } },
       ] } },
       { share: 0.55, item: { window: 'calendar' } },
     ],

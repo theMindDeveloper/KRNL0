@@ -24,6 +24,38 @@ export interface ObserveDashProps {
   part?: 'clock' | 'today' | 'both';
 }
 
+/**
+ * The size of the Timer's figures, from the window's own size in CSS only
+ * (container units), so it follows every frame of a resize, the animated one
+ * in My layout too. Nothing is measured: a ResizeObserver feeding the free
+ * height back as a variable lagged a frame behind the window, and the face's
+ * scale-to-fit then shrank and regrew the figures with a snap (0.21.2).
+ *
+ * `font`: the figures' font-size. The width part (cqw) is the clock's own
+ * width (`pomo-timer-clock`, an inline-size container); the height part (cqh)
+ * is the face row's height (FaceFit, a size container), which takes the room
+ * the other rows leave. No height floor, so a short window never clips them.
+ * `row`: the face row's max-height: the room the width-sized figures need, so
+ * in a tall window the spare height stays outside the row (the figures and the
+ * row under them sit together in the middle).
+ */
+export function clockFit(hours: boolean, pill: boolean): { font: string; row: string } {
+  const [lo, w, hi, k] = pill
+    ? (hours ? [40, 18, 180, 0.84] : [52, 25, 240, 0.84])
+    : (hours ? [44, 20, 200, 0.9] : [60, 28, 260, 0.9]);
+  const byWidth = `clamp(${lo}px, ${w}cqw, ${hi}px)`;
+  return { font: `min(${byWidth}, ${Math.round(k * 100)}cqh)`, row: `calc(${byWidth} / ${k})` };
+}
+
+/** The text the Observe clock shows for `liveMs` (h:mm:ss past an hour). */
+export function observeClockText(liveMs: number): string {
+  const totalSec = Math.floor(Math.max(0, liveMs) / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 /** The Timer's clock in both modes (window-frame.md, Timer A): the time,
  *  large and centred, always at full brightness, and nothing else. The state
  *  (Recording, Break, Paused) is said in the header beside the window's name,
@@ -37,7 +69,7 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
   if (digits === 'pill') {
     return (
       <div data-testid="pomo-timer-clock" style={{ display: 'flex', justifyContent: 'center', width: '100%', containerType: 'inline-size' }}>
-        <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1, fontSize: text.length > 5 ? 'clamp(40px, min(18cqw, var(--pomo-time-room, 108px) * 0.84), 180px)' : 'clamp(52px, min(25cqw, var(--pomo-time-room, 150px) * 0.84), 240px)', color: 'var(--ink)' }}>
+        <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1, fontSize: clockFit(text.length > 5, true).font, color: 'var(--ink)' }}>
           <PillTime text={text} />
         </div>
       </div>
@@ -57,8 +89,8 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
           sits low beside large numerals. */}
       <div data-testid={testId} style={{ display: 'flex', alignItems: 'center', fontFamily: 'var(--font-clock)', fontVariantNumeric: 'tabular-nums lining-nums', lineHeight: 1,
         // Grows with the window's width and its free height (owner, 2026-12-11), so a
-        // large window is not mostly empty; smaller once it shows hours.
-        fontSize: text.length > 5 ? 'clamp(44px, min(20cqw, var(--pomo-time-room, 124px) * 0.9), 200px)' : 'clamp(60px, min(28cqw, var(--pomo-time-room, 168px) * 0.9), 260px)', fontWeight: 500, letterSpacing: '-0.05em', color: 'var(--ink)' }}>
+        // large window is not mostly empty; smaller once it shows hours (clockFit).
+        fontSize: clockFit(text.length > 5, false).font, fontWeight: 500, letterSpacing: '-0.05em', color: 'var(--ink)' }}>
         {segments ? <SegmentTime text={text} /> : parts.flatMap((p, k) => (k === 0 ? [<span key={`p${k}`}>{p}</span>] : [colon(k - 1), <span key={`p${k}`}>{p}</span>]))}
       </div>
     </div>
@@ -77,10 +109,6 @@ export function ObserveDash({ state, liveMs, library, nowMs, plain = false, part
   const ticks: number[] = [];
   for (let h = Math.ceil((lo - d0) / 3_600_000); h <= (hi - d0) / 3_600_000; h += 3) ticks.push(h);
 
-  const totalSec = Math.floor(Math.max(0, liveMs) / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
   const todayLine = workMs <= 0 ? 'nothing recorded yet' : `${fmtMin(workMs)} recorded`;
   const todayMore = `${fmtMin(workMs)} recorded in ${workSpans} span${workSpans === 1 ? '' : 's'}${breakMs > 0 ? `, ${fmtMin(breakMs)} of breaks` : ''}`;
 
@@ -92,7 +120,7 @@ export function ObserveDash({ state, liveMs, library, nowMs, plain = false, part
         <TimerClock
           testId="pomo-observe-clock"
           blink={state.status === 'running'}
-          text={h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`}
+          text={observeClockText(liveMs)}
         />
       )}
 

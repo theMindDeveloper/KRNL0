@@ -5,6 +5,18 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.2] — unreleased
+
+### Fixed
+- Canvas zoom: GPU-scaled while zooming with a sharp redraw every 180 ms and on settle; windows snap in the zoom step itself (no late 1-2 px shift); Electron 45.
+- Box-select drag of frames and their windows commits once per drop, no snap-back.
+- Analytics and Habits: scroll boxes only when tall, no composited blur; Analytics cards stay open until X; Health cards close only on X or Esc.
+- My layout menu: Laptop, Calendar and Reset quick buttons; Laptop preset with a smaller Clock; Calendar preset with a Clock/Timer/To-dos column.
+- New boards: Free-canvas default of Timer, Clock, To-dos, then Calendar beside Analytics over Health.
+- Analytics "Your days": day tracks with session blocks and check marks.
+- Timer digits size with CSS container units, no resize stutter.
+- Health: the window waits for its first data so frame and content appear together.
+
 ## [0.21.1] — 2026-12-13
 
 ### Fixed

@@ -31,7 +31,7 @@ import { AirHead, lightOf, type AirLight, type AirStatus } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
 import { cardDetail, type CardId } from './CardDetail';
-import { useHealthData } from './useHealthData';
+import { useHealthData, healthReady, onHealthReady } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { breakOf, pausedOf, useLiveSession } from './useLiveSession';
 import { ledStatusOf, useSyncState } from './useSyncState';
@@ -53,7 +53,8 @@ import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onCo
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
 import './health.css';
 
-export const HEALTH_CANVAS_HEIGHT = 700;
+/** Its height on the Free canvas: as tall as Analytics, the two together as tall as the Calendar (motherLayout.ts). */
+export const HEALTH_CANVAS_HEIGHT = 690;
 
 const TAG_COLORS: Record<string, string> = { study: 'var(--hw-t-study)', writing: 'var(--hw-t-writing)', code: 'var(--hw-t-code)', reading: 'var(--hw-t-reading)' };
 const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : null);
@@ -797,12 +798,22 @@ function LiveChartLive({ start, baseline, ...rest }: { live: LiveSession; usual:
 export function HealthMother(props: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {
   const { node, slotIndex = 8, slotTotal = MOTHER_TOTAL } = props;
   const inner = useMemo(() => <HealthWindow {...props} />, [props]);
-  if (!node.isMother) return inner;
-  return (
+  // The frame waits (hidden, still laid out) for the first health answer, so
+  // the window and what is in it appear together; never longer than 1.2 s.
+  const [shown, setShown] = useState(healthReady);
+  useEffect(() => {
+    if (shown) return undefined;
+    const off = onHealthReady(() => setShown(true));
+    const t = window.setTimeout(() => setShown(true), 1200);
+    return () => { off(); window.clearTimeout(t); };
+  }, [shown]);
+  const frame = !node.isMother ? inner : (
     <MotherFrame nodeId={node.id} slotIndex={slotIndex} slotTotal={slotTotal} width={MOTHER_WIDTH} position={node.position} minHeight={HEALTH_CANVAS_HEIGHT}>
       <div data-testid="health-mother" style={{ flex: 1, minHeight: 0, display: 'flex' }}>{inner}</div>
     </MotherFrame>
   );
+  // one wrapper always, so showing it never mounts the window a second time
+  return <div style={{ display: 'contents', visibility: shown ? undefined : 'hidden' }}>{frame}</div>;
 }
 
 export type { HealthWindowData };

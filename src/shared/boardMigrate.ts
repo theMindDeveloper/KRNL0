@@ -40,6 +40,32 @@ export interface PartialBoard {
   };
 }
 
+/**
+ * The Free canvas of a new board (owner, 2026-12-13). The canvas draws the
+ * windows as columns in the order of their x (motherLayout.ts), a window with
+ * `canvasUnder` under the one it names; the x's stay the canonical slots
+ * (NEW_MOTHER_POSITIONS), so the migration keeps this order. Existing boards
+ * are never moved.
+ *
+ *   ┌─────┐┌─────┐┌─────┐┌──────────────┐┌─────────┐
+ *   │Timer││Clock││Todos││              ││Analytics│
+ *   └─────┘└─────┘└─────┘│   Calendar   │└─────────┘
+ *   ┌─────┐┌─────┐       │  1400 tall   │┌─────────┐
+ *   │Habit││Term │       │              ││ Health  │
+ *   └─────┘└─────┘       └──────────────┘└─────────┘
+ *
+ * Analytics and Health are 540 x 690 each: with the gap, exactly the
+ * Calendar's height. Habits, Terminal, Analytics and Health start hidden
+ * (My layout's Reset); shown, each lands in its place here.
+ */
+export const FREE_CANVAS_DEFAULT: readonly string[][] = [
+  ['mother-pomo', 'mother-habit'],
+  ['mother-clock', 'mother-term'],
+  ['mother-todo'],
+  ['mother-calendar'],
+  ['mother-analytics', 'mother-health'],
+];
+
 export function seedBoard(): PartialBoard {
   // Decision 68 — a new board opens on My layout exactly as Reset makes it.
   return withResetLayout({
@@ -76,11 +102,11 @@ export function seedBoard(): PartialBoard {
         config: { sessionMin: 25, shortBreakMin: 5, longBreakMin: 15, longBreakEvery: 4, mode: 'observe', stationSlot: 'top-left' } /* no face: the frame style picks it (ADR 0009 F7) */,
       },
       {
-        // #207 — first start: Pomo, Todo, Calendar, Clock (top row), then Habits,
-        // Analytics (bottom row, beside the canvas); the Terminal starts hidden.
+        // The Free canvas's order is FREE_CANVAS_DEFAULT (above): Timer, Clock,
+        // Todos, the Calendar, Analytics over Health. My layout comes from Reset.
         id: 'mother-todo',
         kind: 'todo',
-        position: { x: -840, y: 0 },
+        position: { x: 840, y: 0 },
         isMother: true,
         state: { items: [] },
         // ADR 0008 § 4.2
@@ -89,17 +115,18 @@ export function seedBoard(): PartialBoard {
       {
         id: 'mother-habit',
         kind: 'habit',
-        position: { x: 840, y: 0 },
+        position: { x: -840, y: 0 },
         isMother: true,
         state: { habits: [] },
         // ADR 0008 § 4.2 / § 9.1 OQ-1.A decision A: Habit gets its own column
-        config: { maxHabits: 5, weekStartsOn: 'monday', view: 'week', stationSlot: 'bottom-right-pre' },
+        // Free canvas: under the Timer (FREE_CANVAS_DEFAULT above).
+        config: { maxHabits: 5, weekStartsOn: 'monday', view: 'week', stationSlot: 'bottom-right-pre', canvasUnder: 'mother-pomo' },
       },
       // ADR 0001 — fourth mother: Calendar (terminal moved to rightmost slot)
       {
         id: 'mother-calendar',
         kind: 'calendar',
-        position: { x: -280, y: 0 },
+        position: { x: 1400, y: 0 },
         isMother: true,
         // split-layout F9 — a new board's Calendar opens zoomed in.
         state: { selectedDate: null, anchorDate: todayLocalYMD(), zoom: RESET_CALENDAR_ZOOM },
@@ -117,7 +144,7 @@ export function seedBoard(): PartialBoard {
       {
         id: 'mother-clock',
         kind: 'clock',
-        position: { x: 280, y: 0 },
+        position: { x: -280, y: 0 },
         isMother: true,
         state: { linkedTodoId: null, viewWindow: 0, selectedDate: todayLocalYMD() },
         // ADR 0008 § 4.2
@@ -128,19 +155,20 @@ export function seedBoard(): PartialBoard {
       {
         id: 'mother-term',
         kind: 'term',
-        position: { x: 1960, y: 0 },
+        position: { x: 280, y: 0 },
         isMother: true,
         state: { sessionId: null, title: 'Terminal' },
-        // ADR 0008 § 4.2
-        config: { shell: 'default', fontSize: 13, stationSlot: 'bottom-strip' },
+        // ADR 0008 § 4.2. Free canvas: under the Clock.
+        config: { shell: 'default', fontSize: 13, stationSlot: 'bottom-strip', canvasUnder: 'mother-clock' },
       },
       // Decision 32 — seventh mother: Analytics. Fixed window right of the
       // terminal in canvas mode; its own panel beside the terminal in station
       // mode.
       // #207 — on a new board Analytics sits after Habits (bottom row, right).
-      { ...analyticsMotherSeed(), position: { x: 1400, y: 0 }, config: { stationSlot: 'top-right-lower' } },
+      { ...analyticsMotherSeed(), position: { x: 1960, y: 0 }, config: { stationSlot: 'top-right-lower' } },
       // Decision 76 — the Health window, hidden until the owner shows it.
-      healthMotherSeed(),
+      // Free canvas: under Analytics, the same size (motherLayout.ts).
+      (() => { const h = healthMotherSeed(); return { ...h, config: { ...(h['config'] as Record<string, unknown>), canvasUnder: 'mother-analytics' } }; })(),
     ],
     edges: [],
   });

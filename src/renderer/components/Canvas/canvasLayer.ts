@@ -9,6 +9,10 @@
 
 import { getCanvasOrigin } from '../../utils/viewportBus';
 
+/** Corrections are kept to a millionth of a CSS px: far below what a float
+ *  in the compositor can tell from a whole device pixel. */
+const SNAP_PRECISION = 1e6;
+
 /**
  * The correction that puts a translate of (x, y) CSS px on whole device
  * pixels: always under half a device pixel. `left` / `top` are the canvas's
@@ -18,7 +22,13 @@ import { getCanvasOrigin } from '../../utils/viewportBus';
 export function pixelSnapOffset(x: number, y: number, dpr: number, left = 0, top = 0): { x: number; y: number } {
   const d = dpr > 0 ? dpr : 1;
   const r = (v: number): number => {
-    const o = Math.round((Math.round(v * d) / d - v) * 1000) / 1000;
+    // SNAP_PRECISION, not thousandths (#353): at 125 % / 150 % scaling a device
+    // pixel is 0.8 / 0.667 CSS px, and a correction cut to 0.001 px left the
+    // layer a few ten-thousandths of a device pixel off, a different amount on
+    // every pan frame. Chromium draws a layer again whenever that leftover
+    // changes, so the whole canvas was re-rastered on most pan frames there
+    // (measured: GPU time of a pan 4.7 s at 150 % against 1.0 s at 100 %).
+    const o = Math.round((Math.round(v * d) / d - v) * SNAP_PRECISION) / SNAP_PRECISION;
     return o === 0 ? 0 : o; // never -0
   };
   return { x: r(left + x), y: r(top + y) };
@@ -70,7 +80,7 @@ export function nodeSnapOffset(x: number, y: number, zoom: number, dpr: number):
   const z = zoom > 0 ? zoom : 1;
   const r = (v: number): number => {
     const s = v * z;
-    const o = Math.round(((Math.round(s * d) / d - s) / z) * 1000) / 1000;
+    const o = Math.round(((Math.round(s * d) / d - s) / z) * SNAP_PRECISION) / SNAP_PRECISION;
     return o === 0 ? 0 : o;
   };
   return { x: r(x), y: r(y) };
@@ -92,7 +102,7 @@ export const NODE_SNAP_SETTLE_MS = 120;
  * resize slides its neighbours with `translate` while you drag and clears it
  * after, and the next settle puts the correction back.
  */
-export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElement | null, settleMs = NODE_SNAP_SETTLE_MS): () => void {
+export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElement | null, settleMs = NODE_SNAP_SETTLE_MS, zoom?: { zooming: boolean; onSettle(fn: () => void): () => void }): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const snap = (): void => {
     timer = null;
@@ -116,8 +126,18 @@ export function installNodeSnap(store: SnapStore, getContainer: () => HTMLElemen
     timer = setTimeout(snap, settleMs);
   };
   const off = store.subscribe((s, prev) => {
-    if (s.transform[2] !== prev.transform[2] || s.nodes !== prev.nodes) schedule();
+    // A zoom step puts the windows on whole pixels in the same frame (#354): corrected
+    // only after the zoom rested, each window was drawn a fraction of a pixel off for
+    // the whole zoom and then jumped and was drawn again 120 ms later, a small shift
+    // and a flicker in the heavy windows (Analytics, Habits). Moves and resizes still
+    // wait for the rest (a resize slides its neighbours with `translate` meanwhile).
+    // While a zoom is scaled as one picture (zoomRaster.ts) a window moved by a fraction
+    // of a pixel would make the GPU draw it again on every frame: the windows are put on
+    // whole pixels when the zoom stops, in the same frame it is drawn sharp.
+    if (s.transform[2] !== prev.transform[2]) { if (timer !== null) { clearTimeout(timer); timer = null; } if (!zoom?.zooming) snap(); }
+    else if (s.nodes !== prev.nodes) schedule();
   });
+  const offSettle = zoom?.onSettle(snap);
   schedule();
-  return () => { off(); if (timer !== null) clearTimeout(timer); };
+  return () => { off(); offSettle?.(); if (timer !== null) clearTimeout(timer); };
 }

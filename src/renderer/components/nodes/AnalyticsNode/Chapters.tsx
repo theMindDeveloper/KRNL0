@@ -4,6 +4,7 @@
 // picture only; the rest comes back when it is taller.
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useScrollOnlyWhenTall } from '../scrollWhenTall';
 import { OverStore } from '../overStore';
 import { ReadSlot, useReadSlot, type PartClasses } from '../readout';
 import { useElementSize } from '../../../analytics/useElementSize';
@@ -89,6 +90,8 @@ function minBodyOf(ctx: ChapterCtx): number {
 
 function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx: ChapterCtx; testId: string; cards: StatCard[]; title: string; controls?: ReactNode; facts?: ReactNode; children: (size: { width: number; height: number }, read: Read) => ReactNode }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
+  const chapterRef = useRef<HTMLElement>(null);
+  useScrollOnlyWhenTall(chapterRef);
   // The open card lives in a store read only by <SheetLayer>: opening or closing it never
   // re-renders the chapter and its picture (owner, 2026-12-13: "1 second" before it opens).
   const sheets = useMemo(() => new OverStore<{ card: StatCard; el: HTMLElement }>(), []);
@@ -111,7 +114,7 @@ function Chapter({ ctx, testId, cards, title, controls, facts, children }: { ctx
   const onOut = (e: React.PointerEvent): void => { if (e.pointerType !== 'touch' && fromMark.current) { fromMark.current = false; write(null); } };
   return (
     <>
-    <section className="an-chapter kw-sec" data-testid={testId} data-chapter={ctx.chapter}>
+    <section className="an-chapter kw-sec" ref={chapterRef} data-testid={testId} data-chapter={ctx.chapter}>
       <StatCards cards={cards} compact={ctx.short || ctx.narrow} twoRows={ctx.cardsTwo} onOpen={openSheet} />
       {/* The head stays in a short window too: it holds the view switch (Week, Year,
           Spread; River, Log; Tasks, Days), and the chapter scrolls when it must. */}
@@ -171,7 +174,13 @@ function Overview({ ctx }: { ctx: ChapterCtx }) {
         return (
           <button key={k} type="button" className="an-key" aria-pressed={on} data-testid={`analytics-emphasis-${k}`}
             onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); ctx.run('analytics.setEmphasis', { emphasis: ctx.emphasis === k ? null : k }); }}>
-            <span style={k === 'focus' ? { width: 6, height: 12, borderRadius: 9, background: on ? 'var(--an-focus)' : 'var(--an-quiet)' } : { width: 7, height: 7, borderRadius: '50%', background: on ? 'var(--an-tasks)' : 'var(--an-quiet)' }} />
+            {/* the same marks as the chart: a solid block on the day's track, a tick at the minute a task was done */}
+            <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true" data-key={k}>
+              <rect x="2" y="0.5" width="6" height="13" rx="3" fill="var(--an-track)" />
+              {k === 'focus'
+                ? <rect x="2" y="2.5" width="6" height="9" rx="3" fill={on ? 'var(--an-focus)' : 'var(--an-quiet)'} />
+                : <path d="M1.2 7L3.9 9.3L8.8 4.6" fill="none" stroke={on ? 'var(--an-ink)' : 'var(--an-quiet)'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
+            </svg>
             {k === 'focus' ? 'Focus' : 'Task done'}
           </button>
         );

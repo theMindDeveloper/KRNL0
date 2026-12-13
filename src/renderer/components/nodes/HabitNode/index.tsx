@@ -14,6 +14,7 @@
 //   habit → 1 listener.
 
 import { WindowName } from '../WindowName';
+import { useScrollOnlyWhenTall } from '../scrollWhenTall';
 import { WindowIcon } from '../../ui/WindowIcon';
 import { useDismissOutside } from '../../ui/useDismissOutside';
 import { useFollowAnchor } from '../../ui/followAnchor';
@@ -142,6 +143,8 @@ export function HabitNode({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Scrolls only while the list is taller than the window: a scroll box redraws late on zoom (#354).
+  useScrollOnlyWhenTall(bodyRef, true);
 
   const view: HabitView = config.view ?? 'week';
   const easy = useEasyMode();
@@ -353,7 +356,7 @@ export function HabitNode({
 
         {/* Body */}
         {/* No nowheel: CanvasFlow gives the wheel to the list only while it really scrolls. */}
-        <div ref={bodyRef} style={{ padding: '14px 16px', position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        <div ref={bodyRef} style={{ padding: '14px 16px', position: 'relative', flex: 1, minHeight: 0, overscrollBehavior: 'contain' }}>
           {view === 'week' && (
             <WeekView
               habits={habitsOnly}

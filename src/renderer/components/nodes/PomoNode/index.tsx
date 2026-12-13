@@ -31,7 +31,7 @@ import { decodeTargets, encodeTargets, spanTaskTargets, startOfLocalDayMs } from
 import { DoingPicker, type DoingChoice } from './DoingPicker';
 import { SpanLog } from './SpanLog';
 import { useEasyMode } from '../../../store/uiMode';
-import { ObserveDash, TimerClock } from './ObserveDash';
+import { ObserveDash, TimerClock, clockFit, observeClockText } from './ObserveDash';
 import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { CardGroup, cardLabel, cardRow, cardStepBtn, cardStepper } from '../../ui/addCard';
 import { useAwayGap } from './useAwayGap';
@@ -88,37 +88,11 @@ export function PomoNode({
     return () => ro.disconnect();
   }, [inStation, bodyEl]);
   const bodyGap = inStation ? 10 : 16;
-  // The height the time may use (owner, 2026-12-11: "why is the number so small
-  // while it has so much place?"): the body's height minus every other row. The
-  // figures size to the smaller of this and the width (TimerClock). Measured from
-  // the other rows only, so the time growing never feeds back into it.
-  const [timeRoom, setTimeRoom] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const el = bodyEl;
-    if (!el || typeof ResizeObserver === 'undefined') { setTimeRoom(null); return; }
-    const measure = (): void => {
-      const cs = getComputedStyle(el);
-      let room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      let shown = 0;
-      for (const c of Array.from(el.children) as HTMLElement[]) {
-        if (c.offsetHeight === 0 && c.offsetWidth === 0) continue;
-        shown += 1;
-        // The face (the time's own row) is what gets the room.
-        if (c.matches('[data-testid="pomo-face-fit"], [data-testid="pomo-timer-clock"]') || c.querySelector('[data-testid="pomo-timer-clock"]')) continue;
-        room -= c.offsetHeight;
-      }
-      room -= Math.max(0, shown - 1) * bodyGap;
-      const next = Math.max(0, Math.floor(room));
-      setTimeRoom((cur) => (cur !== null && Math.abs(cur - next) < 2 ? cur : next));
-    };
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    for (const c of Array.from(el.children)) ro.observe(c);
-    const mo = new MutationObserver(() => { for (const c of Array.from(el.children)) ro.observe(c); measure(); });
-    mo.observe(el, { childList: true });
-    measure();
-    return () => { ro.disconnect(); mo.disconnect(); };
-  }, [bodyEl, bodyGap]);
+  // The time's size follows the width and the free height (owner, 2026-12-11:
+  // "why is the number so small while it has so much place?") in CSS only: the
+  // face row takes the room the other rows leave and the figures size from it
+  // (clockFit). No measuring, so it follows My layout's animated resize frame
+  // by frame (0.21.2: a measured room lagged and the figures grew and snapped).
   // A small Timer shows the time first (owner, 2026-12-10): the row under it goes
   // and the actions become small round keys, so the figures keep their size.
   const tight = compact >= 2;
@@ -546,7 +520,9 @@ export function PomoNode({
           )}
         </div>
       ) : (
-        <div ref={setBodyEl} className="pomo-body" data-idle={state.status === 'idle' || state.status === 'done' ? 'true' : undefined} style={{ padding: bodyPadding, display: 'flex', flexDirection: 'column', gap: bodyGap, flex: '1 1 auto', minHeight: 0, ...(timeRoom !== null ? { ['--pomo-time-room' as string]: `${timeRoom}px` } : {}) }}>
+        <div ref={setBodyEl} className="pomo-body" data-idle={state.status === 'idle' || state.status === 'done' ? 'true' : undefined} style={{ padding: bodyPadding, display: 'flex', flexDirection: 'column', gap: bodyGap, flex: '1 1 auto', minHeight: 0,
+          // The face row's max-height is in cqw of this width (clockFit().row).
+          containerName: 'pomobody', containerType: 'inline-size' }}>
           {/* PR4 — timer face switch: swap inner face without touching outer chrome.
               In a station slot the face is fitted to the room left, so the
               controls below it (START, task) are never cut off. */}
@@ -558,6 +534,7 @@ export function PomoNode({
             // short window shrinks the digits instead of clipping them (owner, 2026-12-08).
             fit
             grow={!(observe || oneFace)}
+            row={clockFit((observe ? observeClockText(observedMs) : clockText).length > 5, frameManifest.components.pomo.digits === 'pill').row}
             compact={observe
               ? <CompactFace time={formatRemaining(observedMs)} label={state.status === 'break' ? 'On break' : state.status === 'running' ? 'Observing' : 'Ready to observe'} pct={null} />
               : <CompactFace time={clockText} label={state.status === 'break' ? 'Break' : running ? 'Focus' : state.status === 'paused' ? 'Paused' : 'Ready'} pct={state.status === 'idle' || state.status === 'done' ? null : elapsedPct} />}
@@ -963,6 +940,6 @@ function PomoIcon({ kind }: { kind: 'play' | 'pause' | 'stop' | 'break' | 'skip'
 }
 
 /** The face, fitted to the room left in a station slot; as-is elsewhere. */
-function FaceWrap({ fit, grow, compact, children }: { fit: boolean; grow?: boolean; compact?: React.ReactNode; children: React.ReactNode }) {
-  return fit ? <FaceFit compact={compact} grow={grow ?? true}>{children}</FaceFit> : <>{children}</>;
+function FaceWrap({ fit, grow, compact, row, children }: { fit: boolean; grow?: boolean; compact?: React.ReactNode; row?: string; children: React.ReactNode }) {
+  return fit ? <FaceFit compact={compact} grow={grow ?? true} row={row}>{children}</FaceFit> : <>{children}</>;
 }

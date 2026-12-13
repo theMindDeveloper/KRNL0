@@ -6,7 +6,7 @@
 // never stacked.
 
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { DayLine } from '../../../analytics/days';
+import type { DayLine, DaySpan, DayTick } from '../../../analytics/days';
 import { hourWindow, weekBoard } from '../../../analytics/days';
 import type { DayBucket } from '../../../analytics/types';
 import type { TagDay, TagItem, TagSlice } from '../../../analytics/tags';
@@ -23,6 +23,13 @@ const TICK = 11;
 const labelW = (s: string, bold: boolean): number => s.length * (bold ? 7 : 6.5);
 
 export interface HabitInfo { id: string; name: string; color: string }
+
+/** Was the task ticked inside one of the day's focus sessions? */
+const inFocus = (l: DayLine, t: number): boolean => l.spans.some((s) => t >= s.a && t <= s.b);
+/** A check mark of width `s`, its middle at (x, y). */
+const tickPath = (x: number, y: number, s: number): string => `M${f1(x - s / 2)} ${f1(y)}L${f1(x - s / 8)} ${f1(y + s * 0.35)}L${f1(x + s / 2)} ${f1(y - s * 0.35)}`;
+/** "2h10", "45m": a focus total for a narrow column. */
+const hmShort = (min: number): string => { const m = Math.max(0, Math.round(min)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
 
 // ── Overview: every day a column of light ─────────────────────────────────
 
@@ -43,25 +50,44 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
     for (let i = lines.length; i > 0; i -= 7) out.unshift(lines.slice(Math.max(0, i - 7), i));
     return out;
   }, [lines, fold]);
-  const { h0, h1 } = hourWindow(prev ? [...lines, ...prev] : lines);
-  const band = compact ? 0 : 30, aL = 28, aB = compact ? 0 : 18, top = band + 4;
-  const n = Math.max(1, cols.length), pw = Math.max(10, W - aL), ph = Math.max(10, H - aB - top), pitch = pw / n;
-  // thin capsules, not blocks (owner, 2026-12-12: "why do these look like this")
-  const cw = Math.max(2, Math.min(8, pitch * (n > 60 ? 0.7 : 0.34)));
+  // The hours drawn: the ones with focus, widened to every task ticked, so a late task never sits at the edge.
+  const win = hourWindow(prev ? [...lines, ...prev] : lines);
+  const tickHours = fold ? [] : lines.flatMap((l) => l.done.map((d) => d.t));
+  const h0 = Math.max(0, Math.min(win.h0, ...tickHours.map((t) => Math.floor(t))));
+  const h1 = Math.min(24, Math.max(win.h1, ...tickHours.map((t) => Math.ceil(t + 0.01))));
+  const n = Math.max(1, cols.length), aL = 28, top = compact ? 4 : 8;
+  // Under each day: its name, its focus and the tasks it finished, where a day is wide enough to say so.
+  const perDay = !compact && !fold && Math.max(10, W - aL) / n >= 30;
+  const aB = compact ? 0 : perDay ? 44 : 18;
+  const pw = Math.max(10, W - aL), ph = Math.max(10, H - aB - top), pitch = pw / n;
+  // Each day is one slim track, top to bottom (owner, 2026-12-12: thin, not blocks); a tick must fit on it.
+  const tw = Math.max(2, Math.min(12, pitch * (n > 60 ? 0.7 : 0.4)));
   const y = (h: number): number => top + ((Math.min(h1, Math.max(h0, h)) - h0) / (h1 - h0)) * ph;
   const focusFill = emphasis === 'tasks' ? 'var(--an-quiet)' : 'var(--an-focus)';
   const focusOp = emphasis === 'tasks' ? 0.45 : 1;
-  const totals = cols.map((c) => c.reduce((a, l) => a + l.focusMin, 0) / (fold ? c.length : 1));
-  const mxT = Math.max(1, ...totals);
   const step = h1 - h0 > 12 ? 3 : 2;
 
   const grid: ReactNode[] = [];
   for (let h = Math.ceil(h0 / step) * step; h <= h1; h += step) {
     grid.push(<line key={`g${h}`} x1={aL} x2={W} y1={f1(y(h))} y2={f1(y(h))} stroke="var(--an-line)" />);
-    if (y(h) - band >= 15 && y(h) + 5 <= H) grid.push(<text key={`t${h}`} x={aL - 7} y={f1(y(h) + 3.8)} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">{String(h % 24).padStart(2, '0')}</text>);
+    if (y(h) >= 8 && y(h) + 5 <= H) grid.push(<text key={`t${h}`} x={aL - 7} y={f1(y(h) + 3.8)} textAnchor="end" fontSize={TICK} fill="var(--an-ink-3)">{String(h % 24).padStart(2, '0')}</text>);
   }
   const labels: ReactNode[] = [];
-  if (aB) {
+  if (perDay) {
+    // Three short lines under each day, each the longest form that fits its column, or nothing.
+    const fit = (room: number, ...forms: string[]): string | null => forms.find((s) => labelW(s, false) <= room) ?? null;
+    cols.forEach((c, i) => {
+      const l = c[0]!, x = aL + (i + 0.5) * pitch, room = pitch - 6, today = todayMarked && i === n - 1, d = String(Number(l.date.slice(8, 10)));
+      const name = today ? (labelW('Today', true) <= room ? 'Today' : d) : fit(room, `${WD[l.dow]} ${d}`, d);
+      const t = l.done.length;
+      const focus = l.focusMin > 0 ? fit(room, hm(l.focusMin), hmShort(l.focusMin)) : '–';
+      const done = t > 0 ? fit(room, `${t} done`, `${t}`) : null;
+      const base = top + ph + 14;
+      if (name) labels.push(<text key={`l${i}`} x={f1(x)} y={f1(base)} textAnchor="middle" fontSize={TICK} fill={today ? 'var(--an-ink)' : 'var(--an-ink-3)'} fontWeight={today ? 600 : 400}>{name}</text>);
+      if (focus) labels.push(<text key={`f${i}`} x={f1(x)} y={f1(base + 13)} textAnchor="middle" fontSize={10.5} fill={l.focusMin > 0 ? 'var(--an-ink-2)' : 'var(--an-ink-4)'} data-testid={`analytics-day-focus-${i}`}>{focus}</text>);
+      if (done) labels.push(<text key={`d${i}`} x={f1(x)} y={f1(base + 26)} textAnchor="middle" fontSize={10.5} fill="var(--an-ink-3)" data-testid={`analytics-day-done-${i}`}>{done}</text>);
+    });
+  } else if (aB) {
     // Each label keeps clear of its neighbour and of the last one (Today, at
     // the right edge), measured by its own width, not a fixed guess.
     let lastRight = aL - 6; // the first label stays clear of the hour axis too
@@ -81,32 +107,56 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
 
   const marks: ReactNode[] = [];
   cols.forEach((c, i) => {
-    const cx = aL + (i + 0.5) * pitch;
-    if (band) { const bh = (totals[i]! / mxT) * (band - 8); marks.push(<rect key={`b${i}`} x={f1(cx - cw / 2)} y={f1(band - 2 - bh)} width={f1(cw)} height={f1(Math.max(totals[i]! > 0 ? 1.5 : 0, bh))} rx={Math.min(2, cw / 2)} fill="var(--an-focus)" fillOpacity={i === n - 1 && todayMarked ? 1 : 0.42} />); }
+    const cx = aL + (i + 0.5) * pitch, tx = cx - tw / 2;
     if (!fold) {
+      const l = c[0]!;
+      marks.push(<rect key={`k${i}`} x={f1(tx)} y={f1(top)} width={f1(tw)} height={f1(ph)} rx={f1(tw / 2)} fill="var(--an-track)" />);
       const p = prev?.[i];
-      p?.spans.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + 3, y(s.b)); marks.push(<rect key={`p${i}-${k}`} x={f1(cx - cw / 2 - 1.5)} y={f1(y0)} width={f1(cw + 3)} height={f1(y1 - y0)} rx={Math.min(cw / 2 + 1.5, 6)} fill="none" stroke="var(--an-ink-3)" strokeOpacity={0.55} />); });
-      // Sessions a few pixels apart are one bar: a run of short sessions reads as one stretch, not a string of beads.
-      const joinH = (4 / ph) * (h1 - h0);
-      const runs: Array<{ a: number; b: number }> = [];
-      [...c[0]!.spans].sort((p, q) => p.a - q.a).forEach((s) => { const last = runs[runs.length - 1]; if (last && s.a - last.b <= joinH) last.b = Math.max(last.b, s.b); else runs.push({ a: s.a, b: s.b }); });
-      runs.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + cw, y(s.b)); marks.push(<rect key={`s${i}-${k}`} x={f1(cx - cw / 2)} y={f1(y0)} width={f1(cw)} height={f1(y1 - y0)} rx={f1(cw / 2)} fill={focusFill} fillOpacity={focusOp} />); });
-      // A finished task is a dot beside its day's bar, where there is room, never on top of it.
-      const r = Math.max(2, Math.min(3, cw * 0.38));
-      const side = (pitch - cw) / 2 >= 2 * r + 4;
-      if (n <= 92) c[0]!.done.forEach((d, k) => { marks.push(<circle key={`d${i}-${k}`} cx={f1(side ? cx + cw / 2 + r + 2 : cx)} cy={f1(y(d.t))} r={f1(r)} fill={emphasis === 'focus' ? 'var(--an-quiet)' : 'var(--an-tasks)'} {...(side ? {} : { stroke: 'var(--an-bg)', strokeWidth: 1.5 })} />); });
+      p?.spans.forEach((s, k) => { const y0 = y(s.a), y1 = Math.max(y0 + 3, y(s.b)); marks.push(<rect key={`p${i}-${k}`} x={f1(tx - 1.5)} y={f1(y0)} width={f1(tw + 3)} height={f1(y1 - y0)} rx={Math.min(tw / 2 + 1.5, 6)} fill="none" stroke="var(--an-ink-3)" strokeOpacity={0.55} />); });
+      // Every session at its exact length; back-to-back sessions keep a hairline between them.
+      l.spans.forEach((s, k) => {
+        const y0 = y(s.a) + 0.5, y1 = Math.max(y0 + 2, y(s.b) - 0.5);
+        marks.push(<rect key={`s${i}-${k}`} x={f1(tx)} y={f1(y0)} width={f1(tw)} height={f1(y1 - y0)} rx={f1(Math.min(tw / 2, (y1 - y0) / 2))} fill={focusFill} fillOpacity={focusOp} data-mark="focus" />);
+      });
+      // A finished task is a tick on its day's track at the minute it was ticked: cut out of
+      // the focus block when it was finished while focusing, in ink on the empty track otherwise.
+      // A track too slim for a tick gets a short notch across it instead.
+      if (n <= 92) l.done.forEach((d, k) => {
+        const ty = y(d.t), on = inFocus(l, d.t), quiet = emphasis === 'focus';
+        const ink = quiet ? 'var(--an-quiet)' : 'var(--an-ink)';
+        const where = on ? 'focus' : 'track';
+        if (tw >= 9) {
+          const s = tw - 3;
+          marks.push(<path key={`d${i}-${k}`} d={tickPath(cx, ty, s)} fill="none" stroke={on ? 'var(--an-bg)' : ink} strokeOpacity={on && quiet ? 0.55 : 1} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" data-mark="tick" data-in={where} />);
+        } else {
+          marks.push(<g key={`d${i}-${k}`} data-mark="tick" data-in={where}>
+            <line x1={f1(tx - 2)} x2={f1(tx + tw + 2)} y1={f1(ty)} y2={f1(ty)} stroke="var(--an-bg)" strokeWidth={3.4} strokeLinecap="round" />
+            <line x1={f1(tx - 1.5)} x2={f1(tx + tw + 1.5)} y1={f1(ty)} y2={f1(ty)} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
+          </g>);
+        }
+      });
     } else {
       const q = (h1 - h0) * 4, bins = Array<number>(q).fill(0);
       c.forEach((l) => l.spans.forEach((s) => { for (let k = Math.max(0, Math.floor((s.a - h0) * 4)); k < Math.min(q, Math.ceil((s.b - h0) * 4)); k++) bins[k]! += 1; }));
-      bins.forEach((v, k) => { if (v) marks.push(<rect key={`q${i}-${k}`} x={f1(cx - cw / 2)} y={f1(top + (k / q) * ph)} width={f1(cw)} height={f1(ph / q + 0.3)} fill={focusFill} fillOpacity={(focusOp * (0.15 + 0.85 * Math.min(1, v / 4))).toFixed(2)} />); });
+      bins.forEach((v, k) => { if (v) marks.push(<rect key={`q${i}-${k}`} x={f1(tx)} y={f1(top + (k / q) * ph)} width={f1(tw)} height={f1(ph / q + 0.3)} fill={focusFill} fillOpacity={(focusOp * (0.15 + 0.85 * Math.min(1, v / 4))).toFixed(2)} />); });
     }
   });
-  const todayBand = todayMarked ? <rect x={f1(aL + (n - 1) * pitch + 1)} y={0} width={f1(pitch - 2)} height={f1(ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.05} /> : null;
+  const todayBand = todayMarked ? <rect x={f1(aL + (n - 1) * pitch + 1)} y={0} width={f1(pitch - 2)} height={f1(perDay ? H : ph + top)} rx={4} fill="var(--an-ink)" fillOpacity={0.05} /> : null;
   const openCol = openIndex !== null && !fold ? openIndex : null;
 
-  const point = (p: { col: number; hour: number } | null): void => {
+  /** The session or task under the pointer's height in a day, if any (a task wins: it is the smaller mark). */
+  const markAt = (l: DayLine, py: number): { tick: DayTick } | { span: DaySpan } | null => {
+    let best: DayTick | null = null, dist = 6;
+    for (const d of l.done) { const dd = Math.abs(y(d.t) - py); if (dd <= dist) { best = d; dist = dd; } }
+    if (best) return { tick: best };
+    const s = l.spans.find((sp) => py >= y(sp.a) - 2 && py <= Math.max(y(sp.a) + 2, y(sp.b)) + 2);
+    return s ? { span: s } : null;
+  };
+  const point = (p: { col: number; hour: number; py: number } | null): void => {
     const pointed = p && cols[p.col] && openCol === null ? p : null;
-    const key = pointed ? `${pointed.col}:${pointed.hour}:${n}` : null;
+    const mk = pointed && !fold ? markAt(cols[pointed.col]![0]!, pointed.py) : null;
+    const mkKey = mk ? ('tick' in mk ? `t${mk.tick.t}:${mk.tick.taskId}` : `s${mk.span.a}`) : '';
+    const key = pointed ? `${pointed.col}:${pointed.hour}:${n}:${mkKey}` : null;
     if (key === hov.current) return;
     hov.current = key;
     const cm = colMark.current, hm2 = hourMark.current;
@@ -116,16 +166,19 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
     const c = cols[pointed.col]!, cx = aL + (pointed.col + 0.5) * pitch, yy = y(pointed.hour + 0.5);
     if (cm) setAttr(cm, 'x', f1(cx - pitch / 2 + 1));
     if (hm2) { setAttr(hm2, 'y1', f1(yy)); setAttr(hm2, 'y2', f1(yy)); }
+    const head = fold ? `Week of ${dMonth(c[0]!.date)}` : dShort(c[0]!.date);
+    if (mk && 'tick' in mk) { onRead?.({ head, parts: [{ text: `Task done at ${clock(mk.tick.t)}${inFocus(c[0]!, mk.tick.t) ? ', while focusing' : ''}` }, { text: mk.tick.text || 'A task', kind: 'more' }] }); return; }
+    if (mk && 'span' in mk) { onRead?.({ head, parts: [{ text: `Focus ${clock(mk.span.a)} to ${clock(mk.span.b)}, ${hm((mk.span.b - mk.span.a) * 60)}` }, { text: mk.span.label || 'No task', kind: 'more' }] }); return; }
     const m = c.reduce((a, l) => a + l.focusMin, 0), t = c.reduce((a, l) => a + l.done.length, 0);
     const at = cols.filter((cc) => cc.some((l) => l.spans.some((s) => s.a < pointed.hour + 1 && s.b > pointed.hour))).length;
-    onRead?.({ head: fold ? `Week of ${dMonth(c[0]!.date)}` : dShort(c[0]!.date), parts: [{ text: `${m ? hm(m) : 'No focus'}, ${t} ${t === 1 ? 'task' : 'tasks'}` }, { text: `${hh(pointed.hour)} on ${at} of ${n} ${fold ? 'weeks' : 'days'}`, kind: 'more' }] });
+    onRead?.({ head, parts: [{ text: `${m ? hm(m) : 'No focus'}, ${t} ${t === 1 ? 'task' : 'tasks'} done` }, { text: `${hh(pointed.hour)} on ${at} of ${n} ${fold ? 'weeks' : 'days'}`, kind: 'more' }] });
   };
   const onMove = (e: React.PointerEvent) => {
     if (!svgRef.current) return;
     const [x, yy] = localPoint(e, svgRef.current, W, H);
     const i = Math.floor((x - aL) / pitch);
     if (i < 0 || i >= n || yy > top + ph + 4) { point(null); return; }
-    point({ col: i, hour: Math.max(h0, Math.min(h1 - 1, Math.floor(h0 + (Math.max(0, yy - top) / ph) * (h1 - h0)))) });
+    point({ col: i, hour: Math.max(h0, Math.min(h1 - 1, Math.floor(h0 + (Math.max(0, yy - top) / ph) * (h1 - h0)))), py: yy });
   };
   // the picture drawn again (new data, size or an opened day) starts with nothing pointed
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,10 +188,12 @@ export function DayColumns({ lines, prev, emphasis, todayMarked, openIndex, onOp
   return (
     <div className="an-fill" style={{ width: W, height: H }}>
       <svg ref={svgRef} className={`an-svg${fold ? '' : ' an-hit'}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-testid="analytics-day-columns"
-        aria-label={`Each ${fold ? 'week' : 'day'} as a column, ${hh(h0)} at the top to ${hh(h1)} at the bottom, focus drawn where it happened. ${hm(total)} of focus in all.`}
+        aria-label={fold
+          ? `Each week as a column, ${hh(h0)} at the top to ${hh(h1)} at the bottom, darker where more days had focus. ${hm(total)} of focus in all.`
+          : `Each day as a track, ${hh(h0)} at the top to ${hh(h1)} at the bottom: a solid block for each focus session, a tick at the minute a task was done. ${hm(total)} of focus in all.`}
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType !== 'touch') point(null); }}
         onClick={(e) => { stop(e); if (fold || !svgRef.current) return; const [x] = localPoint(e, svgRef.current, W, H); const col = Math.floor((x - aL) / pitch); if (col >= 0 && col < n) onOpen(col === openCol ? null : col); }}>
-        {grid}{band ? <><line x1={aL} x2={W} y1={band - 2} y2={band - 2} stroke="var(--an-line-2)" /><text x={aL - 7} y={band - 4} textAnchor="end" fontSize={10.5} fill="var(--an-ink-3)">{fold ? 'avg' : 'total'}</text></> : null}
+        {grid}
         {todayBand}
         {openCol !== null && <rect x={f1(aL + openCol * pitch + 1)} y={1} width={f1(pitch - 2)} height={f1(ph + top - 1)} rx={5} fill="var(--an-ink)" fillOpacity={0.07} stroke="var(--an-ink)" strokeOpacity={0.55} />}
         {marks}{labels}

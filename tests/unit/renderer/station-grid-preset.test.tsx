@@ -97,6 +97,44 @@ describe('The layout menu (Decision 60, F11)', () => {
     expect(CLASSIC_HIDDEN.has('habit')).toBe(true);
   });
 
+  it('quick buttons under My layout: Arrange, Laptop, Calendar and Reset in one row, the presets drawn as in the Arrange bar (owner, 2026-12-13)', () => {
+    render(<LayoutMenu />);
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    const quick = screen.getByTestId('layout-quick');
+    expect([...quick.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Laptop', 'Calendar', 'Reset My layout', 'Arrange']);
+    // The same drawing the Arrange bar uses (PresetGlyph): one box per window, the Calendar tinted.
+    for (const id of ['laptop', 'calendar-first']) {
+      const rects = screen.getByTestId(`layout-preset-${id}`).querySelectorAll('svg rect');
+      expect(rects).toHaveLength(4);
+      expect([...rects].filter((r) => r.getAttribute('fill') === 'currentColor')).toHaveLength(1);
+    }
+  });
+
+  it('Calendar in one click from the Free canvas: My layout as Calendar first, the menu closed', () => {
+    useBoardStore.setState({ board: board('canvas') });
+    render(<LayoutMenu />);
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    fireEvent.click(screen.getByTestId('layout-preset-calendar-first'));
+    expect(state().layoutMode).toBe('station');
+    expect(printTree(splitOf(state()).tree)).toBe('row 20/80 [ column 33/33/34 [ clock, timer, todos ], calendar ]');
+    expect(screen.queryByTestId('layout-menu-list')).toBeNull();
+  });
+
+  it('Laptop and Reset in one click: Timer 27 %, Clock 21 %, Todos 52 % over the Calendar', () => {
+    render(<LayoutMenu />);
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    fireEvent.click(screen.getByTestId('layout-preset-calendar-first'));
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    fireEvent.click(screen.getByTestId('layout-preset-laptop'));
+    expect(printTree(splitOf(state()).tree)).toBe('column 45/55 [ row 27/21/52 [ timer, clock, todos ], calendar ]');
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    fireEvent.click(screen.getByTestId('layout-preset-calendar-first'));
+    fireEvent.click(screen.getByTestId('layout-menu'));
+    fireEvent.click(screen.getByTestId('layout-reset'));
+    expect(printTree(splitOf(state()).tree)).toBe('column 45/55 [ row 27/21/52 [ timer, clock, todos ], calendar ]');
+    expect(cfg('mother-habit').stationHidden).toBe(true);
+  });
+
   it('Ctrl+Shift+L still flips Station and Free', () => {
     render(<LayoutMenu />);
     fireEvent.keyDown(window, { key: 'L', ctrlKey: true, shiftKey: true });

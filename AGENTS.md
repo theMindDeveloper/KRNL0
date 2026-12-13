@@ -184,7 +184,7 @@ Always run `npm run typecheck` and `npm test` before pushing. UI work additional
 
 ## Tech stack quick reference
 
-Electron 30 · TypeScript 5.4 (strict) · React 18.3 · Zustand 4.5 · Zod 3.23 · `@xyflow/react` 12 · xterm.js 5.3 · node-pty (terminal) · Vitest 1.6 · `@testing-library/react` 16 · Vite 5.2 + electron-vite
+Electron 45 · TypeScript 5.4 (strict) · React 18.3 · Zustand 4.5 · Zod 3.23 · `@xyflow/react` 12 · xterm.js 5.3 · node-pty (terminal) · Vitest 1.6 · `@testing-library/react` 16 · Vite 5.2 + electron-vite
 
 ```
 src/

@@ -47,19 +47,19 @@ describe('installNodeSnap', () => {
     return { store, root };
   };
 
-  it('snaps every window once the zoom has rested, not on each zoom step', () => {
+  it('snaps every window in the zoom step itself, never late (#354)', () => {
     const { store, root } = setup();
     const off = installNodeSnap(store as never, () => root);
     vi.advanceTimersByTime(NODE_SNAP_SETTLE_MS);
     const habit = root.querySelector<HTMLElement>('[data-id=mother-habit]')!;
-    const first = habit.style.translate;
-    expect(first).not.toBe('');
+    expect(habit.style.translate).not.toBe('');
     store.set({ transform: [0, 0, 0.5] });
-    vi.advanceTimersByTime(NODE_SNAP_SETTLE_MS / 2);
-    expect(habit.style.translate).toBe(first); // still zooming: unchanged
-    vi.advanceTimersByTime(NODE_SNAP_SETTLE_MS);
+    // corrected at once, with no timer: no shift and redraw 120 ms after the zoom
     const o = nodeSnapOffset(1377, 400, 0.5, 1);
-    expect(habit.style.translate).toBe(o.x === 0 && o.y === 0 ? '' : `${o.x}px ${o.y}px`);
+    const want = o.x === 0 && o.y === 0 ? '' : `${o.x}px ${o.y}px`;
+    expect(habit.style.translate).toBe(want);
+    vi.advanceTimersByTime(NODE_SNAP_SETTLE_MS * 2);
+    expect(habit.style.translate).toBe(want);
     off();
   });
 

@@ -48,3 +48,39 @@ describe('the Timer face always fits its room', () => {
     expect(MIN_WINDOW.height).toBe(240);
   });
 });
+
+import { clockFit } from '../../../src/renderer/components/nodes/PomoNode/ObserveDash';
+// 0.21.2: in My layout the Timer's figures grew, shrank and snapped while the
+// window resized (animated). The free height was measured with a
+// ResizeObserver into --pomo-time-room and the face was scaled with a
+// transform; both lagged a frame behind the window. The size is CSS only now.
+describe('the Timer figures follow the window in CSS, with no measuring', () => {
+  const src = (f: string): string => readFileSync(`src/renderer/components/nodes/PomoNode/${f}`, 'utf8');
+  it('the figures size from container units only, with no height floor', () => {
+    for (const hours of [false, true]) for (const pill of [false, true]) {
+      const { font, row } = clockFit(hours, pill);
+      expect(font).toMatch(/^min\(clamp\(\d+px, \d+cqw, \d+px\), \d+cqh\)$/);
+      expect(row).toMatch(/^calc\(clamp\(\d+px, \d+cqw, \d+px\) \/ 0\.\d+\)$/);
+      expect(font + row).not.toContain('var(');
+    }
+    // The usual look at rest is kept: 28% of the width, 60 to 260 px, 90% of the room.
+    expect(clockFit(false, false).font).toBe('min(clamp(60px, 28cqw, 260px), 90cqh)');
+    expect(clockFit(true, true).font).toBe('min(clamp(40px, 18cqw, 180px), 84cqh)');
+  });
+  it('the face row is a size container with no ResizeObserver, no scale and no transform', () => {
+    const f = src('FaceFit.tsx');
+    // The component's code only (its comments tell the history).
+    const face = f.slice(f.indexOf('export function FaceFit('), f.indexOf('export function CompactFace(')).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(face).toContain("container: 'pomoface / size'");
+    expect(face).toContain("flex: '1 1 0px'");
+    expect(face).toContain('maxHeight: row');
+    expect(face).not.toMatch(/ResizeObserver|requestAnimationFrame|transform|scale\(|useState|useLayoutEffect/);
+  });
+  it('the Timer measures no room for the figures and its body is the width container', () => {
+    const i = src('index.tsx');
+    expect(i).not.toMatch(/--pomo-time-room|setTimeRoom/);
+    expect(i).toContain("containerName: 'pomobody', containerType: 'inline-size'");
+    expect(i).toContain('row={clockFit(');
+    expect(src('ObserveDash.tsx')).not.toContain('--pomo-time-room');
+  });
+});

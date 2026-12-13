@@ -110,10 +110,11 @@ export function WhatsNewDialog() {
           <div className="ln-row">
             <span className="ln-chip" data-testid="whatsnew-chip">{from}</span>
             <span className="ln-meta" style={{ marginLeft: 'auto' }}>{step + 1} of {release.items.length}</span>
+            <button type="button" className="ln-link" onClick={() => { void window.krnl?.appOpenExternal?.(RELEASES_URL); }}>All notes</button>
           </div>
           <h2 id="ln-wn-title" className="ln-display" style={{ marginTop: 24, fontSize: 'clamp(32px, 9vw, 46px)' }}>{item.title}</h2>
           <p className="ln-body" style={{ marginTop: 16, maxWidth: 400 }}>{item.body}</p>
-          <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div className="ln-wn__steps">
             {release.items.map((it, i) => (
               <button key={it.label} type="button" className="ln-step" aria-pressed={i === step} onClick={() => setStep(i)} data-testid={`whatsnew-step-${i}`}>
                 <span className="ln-step__num">{String(i + 1).padStart(2, '0')}</span>
@@ -122,9 +123,7 @@ export function WhatsNewDialog() {
             ))}
           </div>
           </div>
-          <div className="ln-row ln-wn__foot" style={{ marginTop: 'auto', gap: 8 }}>
-            <button type="button" className="ln-link" onClick={() => { void window.krnl?.appOpenExternal?.(RELEASES_URL); }}>full release notes</button>
-            <span style={{ flex: 1 }} />
+          <div className="ln-row ln-wn__foot">
             <button type="button" className="ln-btn" onClick={() => closeWhatsNew()} data-testid="whatsnew-later">Later</button>
             {/* A tour that only exists in Advanced is not offered in Easy, nor a desktop-only tour on the website. */}
             {item.action !== 'none' && !(item.action === 'tour' && ((easy && tourById(item.tour ?? 'first-day')?.onlyIn === 'advanced') || (IS_WEB && tourById(item.tour ?? 'first-day')?.desktopOnly))) && (
