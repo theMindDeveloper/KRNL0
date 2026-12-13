@@ -97,11 +97,11 @@ describe('The layout menu (Decision 60, F11)', () => {
     expect(CLASSIC_HIDDEN.has('habit')).toBe(true);
   });
 
-  it('quick buttons under My layout: Reset, Laptop and Calendar, the presets drawn as in the Arrange bar (owner, 2026-12-13)', () => {
+  it('quick buttons under My layout: Arrange, Laptop, Calendar and Reset in one row, the presets drawn as in the Arrange bar (owner, 2026-12-13)', () => {
     render(<LayoutMenu />);
     fireEvent.click(screen.getByTestId('layout-menu'));
     const quick = screen.getByTestId('layout-quick');
-    expect([...quick.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Reset', 'Laptop', 'Calendar']);
+    expect([...quick.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Arrange', 'Laptop', 'Calendar', 'Reset My layout']);
     // The same drawing the Arrange bar uses (PresetGlyph): one box per window, the Calendar tinted.
     for (const id of ['laptop', 'calendar-first']) {
       const rects = screen.getByTestId(`layout-preset-${id}`).querySelectorAll('svg rect');

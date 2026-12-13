@@ -222,41 +222,30 @@ export function LayoutMenu() {
                     <span style={{ display: 'block', fontSize: 12.5, lineHeight: 1.35, color: 'var(--ink-3)', marginTop: 1 }}>{o.hint}</span>
                   </span>
                   {on && <span aria-hidden style={{ color: 'var(--acid-ink, var(--acid))', display: 'inline-flex', flexShrink: 0 }}><LineGlyph name="check" size={13} weight={2.4} /></span>}
-                  {o.group === 'yours' && <span aria-hidden style={{ width: 54, flexShrink: 0 }} />}
                 </button>
-                {o.group === 'yours' && (
-                  <button
-                    type="button"
-                    data-testid="layout-arrange"
-                    title="Arrange: the Station empties, and you drag your windows down from the bar"
-                    onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
-                    style={{
-                      position: 'absolute', right: 8, bottom: 14, height: 26, padding: '0 10px', border: 'none', borderRadius: 8,
-                      background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))', fontFamily: READ, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                      letterSpacing: 0, textTransform: 'none',
-                    }}
-                  >
-                    Arrange
-                  </button>
-                )}
                 </div>
                 {o.group === 'yours' && (
                   // One click: My layout back as it came, or a ready-made layout (the Arrange bar's own drawings).
-                  <div role="group" aria-label="My layout: quick layouts" data-testid="layout-quick" style={{ display: 'flex', gap: 6, padding: '2px 2px 6px' }}>
-                    <button type="button" role="menuitem" data-testid="layout-reset" className="krnl-layout-quick"
-                      title="Reset: My layout back as it came (Laptop, the Calendar zoomed in)"
-                      onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }} style={quickBtn}>
-                      <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><ResetGlyph /></span>
-                      Reset
+                  <div role="group" aria-label="My layout: quick layouts" data-testid="layout-quick" style={{ display: 'flex', gap: 6, padding: '2px 10px 8px' }}>
+                    <button type="button" data-testid="layout-arrange"
+                      title="Arrange: the Station empties, and you drag your windows down from the bar"
+                      onClick={(e) => { e.stopPropagation(); setOpen(false); if (layoutMode !== 'station') applyLayoutChoice('classic'); enterArrange(); }}
+                      style={{ ...quickBtn, background: 'var(--btn-primary-bg, var(--acid))', color: 'var(--btn-primary-fg, var(--ink-on-bright))' }}>
+                      Arrange
                     </button>
                     {LAYOUT_PRESETS.map((p) => (
                       <button key={p.id} type="button" role="menuitem" data-testid={`layout-preset-${p.id}`} className="krnl-layout-quick"
                         title={`${p.label}: ${p.hint}`}
                         onClick={(e) => { e.stopPropagation(); setOpen(false); applyLayoutPreset(p.id); }} style={quickBtn}>
-                        <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><PresetGlyph tree={p.build(null).tree} /></span>
+                        <span style={{ color: 'var(--ink-2)', display: 'inline-flex' }}><PresetGlyph tree={p.build(null).tree} width={20} /></span>
                         {QUICK_LABEL[p.id]}
                       </button>
                     ))}
+                    <button type="button" role="menuitem" data-testid="layout-reset" className="krnl-layout-quick" aria-label="Reset My layout"
+                      title="Reset: My layout back as it came (Laptop, the Calendar zoomed in)"
+                      onClick={(e) => { e.stopPropagation(); setOpen(false); resetMyLayout(); }} style={{ ...quickBtn, flex: 'none', width: 30, padding: 0, color: 'var(--ink-2)' }}>
+                      <ResetGlyph />
+                    </button>
                   </div>
                 )}
               </div>
