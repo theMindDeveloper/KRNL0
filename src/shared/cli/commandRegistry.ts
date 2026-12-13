@@ -185,7 +185,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 76)',
     subcommands: [
       { name: 'status', usage: 'health status [--fresh|--no-sync] [--json]', summary: 'Connection, device and battery, last sync, days stored' },
-      { name: 'setup', usage: 'health setup [--client <file> | --find]', summary: 'Use your own Google project (no 100-user limit). Without a file: the steps, with links' },
+      { name: 'setup', usage: 'health setup [--gcloud | --client <file> | --find]', summary: 'Use your own Google project (no 100-user limit). Without a flag: the steps, with links; --gcloud does steps 1 and 2 with the gcloud tool' },
       { name: 'connect', usage: 'health connect [shared|own] [--days N]', summary: 'Sign in with Google (the browser opens) and read the last N days (default 14, max 90)' },
       { name: 'sync', usage: 'health sync [--days N] [--json]', summary: 'Read new data now (also every 15 minutes while the app is open)' },
       { name: 'disconnect', usage: 'health disconnect', summary: 'Sign out; stored data stays until forget' },
@@ -529,11 +529,12 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
   },
   {
     group: 'app',
-    summary: 'The app itself: version, board backups, time away, celebrations',
+    summary: 'The app itself: version, board backups, time away, celebrations, AI tools',
     subcommands: [
       { name: 'status', usage: 'app status [--json]', summary: 'Version, the version it updated from, backups, time away, settings (default)' },
       { name: 'backups', usage: 'app backups [--json]', summary: 'The board copies made before each update, and their folder' },
       { name: 'celebrations', usage: 'app celebrations [on|off]', summary: 'Milestone cards on or off (shows the setting without an argument)' },
+      { name: 'ai-tools', usage: 'app ai-tools [on|off]', summary: 'Let AI tools on this computer use KRNL0 through krnl from any folder (on by default; shows the setting without an argument)' },
     ],
   },
   {
