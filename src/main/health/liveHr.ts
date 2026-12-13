@@ -19,6 +19,8 @@ export interface Radio {
   /** Connect to this watch (picked in the list, or remembered); readings come through onSample. */
   connect(device: LiveDevice): void;
   disconnect(): void;
+  /** Nothing needs the watch now (off, no session, setup closed): the radio may free what it holds. */
+  idle?(): void;
 }
 
 export interface RadioEvents {
@@ -134,9 +136,16 @@ export class LiveHr implements RadioEvents {
     this.found = [];
     this.testing = true;
     this.last = null; // F83: an old reading never passes for a new watch's test
+    // 0.21.1: an earlier pick ("Look again") is forgotten, so a late failure of it never retries it
+    this.pendingPick = null;
+    this.chosenAt = null;
     // F83: a session's link stays while the setup lists watches; it changes only when another is chosen
     const keep = this.link === 'up' && this.session && this.settings().on;
-    if (this.link !== 'down' && !keep) { this.radio?.disconnect(); this.setLink('down'); }
+    if (!keep) {
+      this.clearConnectTimer();
+      this.clearWatchdog();
+      if (this.link !== 'down') { this.radio?.disconnect(); this.setLink('down'); }
+    }
     this.clearRetry();
     this.radio?.scan();
     this.emit();
@@ -148,7 +157,10 @@ export class LiveHr implements RadioEvents {
     this.pendingPick = device;
     this.last = null;
     this.chosenAt = this.deps.now();
-    if (this.link !== 'down') { this.radio?.disconnect(); this.setLink('down'); }
+    // 0.21.1: no disconnect first: it would cancel the list the pick answers. The radio's connect
+    // answers the open list, or lets go of the old link itself.
+    this.clearWatchdog();
+    this.setLink('down');
     this.startConnect(device);
   }
   private pendingPick: LiveDevice | null = null;
@@ -260,6 +272,7 @@ export class LiveHr implements RadioEvents {
       this.setLink('down');
       this.everUp = false;
       this.attempt = 0;
+      this.radio?.idle?.();
     }
     this.emit();
   }
@@ -272,6 +285,7 @@ export class LiveHr implements RadioEvents {
     this.connectTimer = this.deps.setTimer(() => {
       this.connectTimer = null;
       if (this.link !== 'connecting') return;
+      this.deps.log?.(`[health] live heart rate: no link after ${CONNECT_TIMEOUT_MS / 1000} s with ${d.name} (attempt ${this.attempt + 1}); letting go and trying again`);
       this.radio?.disconnect();
       this.onLink(false);
     }, CONNECT_TIMEOUT_MS);
@@ -286,7 +300,9 @@ export class LiveHr implements RadioEvents {
     this.retry = this.deps.setTimer(() => {
       this.retry = null;
       if (!this.wants() || this.link !== 'down') return;
-      const d = this.pendingPick ?? this.settings().device;
+      // 0.21.1: while the setup's list is open and nothing is picked, the list is in charge: a retry
+      // would answer it with the remembered watch. Closing the setup or a pick connects again.
+      const d = this.testing ? this.pendingPick : this.pendingPick ?? this.settings().device;
       if (d) this.startConnect(d);
     }, ms);
   }

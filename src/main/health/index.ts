@@ -36,6 +36,7 @@ import { HealthStore, healthDirOf } from './store';
 import { LiveHr } from './liveHr';
 import { FakeRadio } from './fakeRadio';
 import { BleRadio, reportOf } from './bleRadio';
+import { RadioWindow } from './radioWindow';
 import { liveStatusLine, type LiveDevice, type LiveView } from '../../shared/health/liveHr';
 import type { HealthResult, LiveOp } from '../../shared/health/port';
 import { healthServerLink } from '../sync/index';
@@ -69,7 +70,12 @@ export function healthDataArrived(): void {
   onDataArrived?.();
 }
 
-export function initHealth(deps: { boardPath: () => string; runSys?: (argv: string[]) => Promise<{ ok: boolean; message: string }> }): HealthService {
+export function initHealth(deps: {
+  boardPath: () => string;
+  runSys?: (argv: string[]) => Promise<{ ok: boolean; message: string }>;
+  /** Live heart rate's hidden Bluetooth window: its page and preload (0.21.1). */
+  radioWindow?: { url: () => string; preload: string };
+}): HealthService {
   if (service) return service;
   onDataArrived = () => {
     windowCache.clear();
@@ -187,7 +193,7 @@ export function initHealth(deps: { boardPath: () => string; runSys?: (argv: stri
   });
   app.on('browser-window-focus', () => { auto.trigger('focus'); });
   // F23: the server hears when a session starts and ends (it then syncs every 5 minutes)
-  initLiveHr(svc, deps.boardPath, (running) => { auto.setRunning(running); void svc.serverHint(running); });
+  initLiveHr(svc, deps.boardPath, (running) => { auto.setRunning(running); void svc.serverHint(running); }, deps.radioWindow);
   ipcMain.handle('health:server', (_e, op: unknown) => svc.server(op === 'on' || op === 'off' ? op : 'status'));
   // F23: a long session keeps its hint alive on the server
   setInterval(() => { void svc.renewServerHint(); }, 5 * 60_000);
@@ -213,7 +219,7 @@ function deviceOf(v: unknown): LiveDevice | null {
 /** The live controller, so a change to the health files refreshes its cached settings (F83). */
 let liveRef: LiveHr | null = null;
 
-function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (running: boolean) => void): void {
+function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (running: boolean) => void, radioPage?: { url: () => string; preload: string }): void {
   // Development only: KRNL0_FAKE_HR=1 (or =drop) reads a made-up heart rate instead of Bluetooth.
   const fakeFlag = !app.isPackaged ? process.env['KRNL0_FAKE_HR'] : undefined;
   const live = new LiveHr({
@@ -226,12 +232,19 @@ function initLiveHr(svc: HealthService, boardPath: () => string, onSession: (run
     log: (m) => console.log(m),
   });
   liveRef = live;
-  const ble = new BleRadio(live, () => getMainWindow()?.webContents ?? null, (m) => console.log(m));
+  // 0.21.1: Web Bluetooth runs in its own hidden window, so a stuck Chromium Bluetooth can be freed without a restart
+  const radioWin = radioPage ? new RadioWindow({ ...radioPage, log: (m) => console.log(m) }) : null;
+  const ble = new BleRadio(live, radioWin ?? (() => null), (m) => console.log(m));
   live.setRadio(fakeFlag ? new FakeRadio(live, { drop: fakeFlag === 'drop' }) : ble);
   live.onFound((list) => send('health:liveFound', list));
   live.onReading((smp) => send('health:liveSample', smp));
 
-  ipcMain.on('health:liveReport', (_e, msg: unknown) => { const r = reportOf(msg); if (r && !fakeFlag) ble.report(r); });
+  ipcMain.on('health:liveReport', (e, msg: unknown) => {
+    // only the radio window reports (an older one, already thrown away, cannot)
+    if (fakeFlag || !radioWin?.owns(e.sender)) return;
+    const r = reportOf(msg);
+    if (r) ble.report(r);
+  });
   // the window reports whether the timer runs: live heart rate and the 5-minute session sync (F71) follow it
   ipcMain.on('health:liveSession', (_e, running: unknown) => { live.setSession(running === true); onSession(running === true); });
   ipcMain.handle('health:live', (_e, op: unknown, arg: unknown) => {

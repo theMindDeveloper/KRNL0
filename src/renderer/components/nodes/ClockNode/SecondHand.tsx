@@ -51,7 +51,9 @@ export function TickingSecondHand({ cx, cy, testId, overlay = false }: { cx: num
   }, [cx, cy, sweep]);
   if (sweep) return null;
   return (
-    <g ref={ref} data-testid={testId ?? 'clock-second-hand'} pointerEvents="none">
+    // The angle is on the element from its very first paint (owner, 2026-12-13: the hand
+    // flashed at 12 while zooming): the timer above only moves it on from there.
+    <g ref={ref} data-testid={testId ?? 'clock-second-hand'} pointerEvents="none" transform={`rotate(${secondHandAngle(new Date(), false)} ${cx} ${cy})`}>
       {/* Drawn pointing at 12; the rotation does the rest. */}
       {/* Thin and round-ended, from a short tail to the minute ticks (owner pick B). */}
       <line x1={cx} y1={cy + 14} x2={cx} y2={cy - 78} stroke="var(--rust)" strokeWidth={0.9} strokeLinecap="round" />
@@ -95,7 +97,12 @@ export function SweepSecondHand({ viewBox, cx, cy }: { viewBox: string; cx: numb
       className="clock-sweep"
       viewBox={viewBox}
       aria-hidden
-      style={{ animationDelay: `-${epoch.toFixed(3)}s` }}
+      // --m-turn: the angle without the animation. A new hand (key={epoch}: after
+      // every zoom and when the window shows again) otherwise rested at the
+      // property's initial 0deg, 12 o'clock, until its animation applied (owner,
+      // 2026-12-13: the red hand flashed at 12 while zooming). The animation
+      // takes over from the same angle.
+      style={{ animationDelay: `-${epoch.toFixed(3)}s`, ['--m-turn' as string]: `${(epoch * 6).toFixed(2)}deg` }}
     >
       <line x1={cx} y1={cy + 14} x2={cx} y2={cy - 78} stroke="var(--rust)" strokeWidth={0.9} strokeLinecap="round" />
       <circle cx={cx} cy={cy} r={1.9} fill="var(--rust)" />

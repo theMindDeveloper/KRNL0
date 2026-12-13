@@ -448,6 +448,8 @@ export interface HabitRow {
   perWeek: number | null;
   due: number;
   done: number;
+  /** Check-ins on a due day (the rate's numerator for a scheduled habit); `done` also counts other days. */
+  doneOnDue: number;
   rate: number | null;
   current: number;
   best: number;
@@ -481,7 +483,7 @@ export function habitRows(L: Loaded): HabitRow[] {
     // A weekly target: due = target × weeks in range.
     if (perWeek) due = Math.round((perWeek * dates.length) / 7);
     const rate = due > 0 ? round2(Math.min(1, (perWeek ? done : doneOnDue) / due)) : null;
-    return { id: h.id, name: h.name, perWeek, due, done, rate, current: s.current, best: s.best, unit: s.unit, doneByDow, dueByDow, missed };
+    return { id: h.id, name: h.name, perWeek, due, done, doneOnDue: perWeek ? done : doneOnDue, rate, current: s.current, best: s.best, unit: s.unit, doneByDow, dueByDow, missed };
   });
 }
 

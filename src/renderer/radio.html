@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>KRNL0 Bluetooth</title>
+    <!-- Live heart rate's radio (health-biometrics F63-F69, 0.21.1): a hidden window
+         that only runs Web Bluetooth. The main process (src/main/health/radioWindow.ts)
+         opens it when a session or the setup needs the watch, and throws it away when
+         Chromium's Bluetooth gets stuck: closing the only page that uses Bluetooth frees
+         Chromium's adapter, as a restart of the app did. Nothing is ever shown. -->
+  </head>
+  <body>
+    <script type="module" src="./radio/page.ts"></script>
+  </body>
+</html>

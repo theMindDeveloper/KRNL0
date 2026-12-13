@@ -28,7 +28,9 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'src/main/preload.ts')
+          index: resolve(__dirname, 'src/main/preload.ts'),
+          // live heart rate's hidden Bluetooth window (src/main/health/radioWindow.ts)
+          radio: resolve(__dirname, 'src/main/radioPreload.ts'),
         }
       }
     }
@@ -44,12 +46,14 @@ export default defineConfig({
         '@voice': resolve(__dirname, 'src/voice'),
       }
     },
-    // Two pages: the app, and the startup splash's own small window (launch-experience F1).
+    // Three pages: the app, the startup splash's own small window (launch-experience F1), and
+    // live heart rate's hidden Bluetooth window (health-biometrics F63-F69, 0.21.1).
     build: {
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           splash: resolve(__dirname, 'src/renderer/splash.html'),
+          radio: resolve(__dirname, 'src/renderer/radio.html'),
         }
       }
     },

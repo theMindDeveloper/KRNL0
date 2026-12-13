@@ -203,7 +203,7 @@ describe('F63 the Bluetooth radio', () => {
     expect(reports.at(-1)).toMatchObject({ kind: 'sample', bpm: 77 });
     // the link drops by itself: reported
     dev.dispatchEvent(new Event('gattserverdisconnected'));
-    expect(reports.at(-1)).toEqual({ kind: 'link', up: false });
+    expect(reports.at(-1)).toMatchObject({ kind: 'link', up: false });
     // the held watch reconnects without the chooser
     await radio.connect('Google Fitbit Air');
     expect(bt.requestDevice).toHaveBeenCalledTimes(1);
@@ -215,9 +215,11 @@ describe('F63 the Bluetooth radio', () => {
   it('a watch that never answers is dropped: the next attempt looks for it again (its address may have changed)', async () => {
     const reports: unknown[] = [];
     let hang = false;
+    let late: ((s: unknown) => void) | null = null;
     const ch = Object.assign(new EventTarget(), { startNotifications: vi.fn(async () => ch), stopNotifications: vi.fn(async () => ch) });
     const server = { connected: true, disconnect: vi.fn(), getPrimaryService: vi.fn(async () => ({ getCharacteristic: vi.fn(async () => ch) })) };
-    const dev = Object.assign(new EventTarget(), { id: 'web-1', name: 'Google Fitbit Air', gatt: { connected: false, connect: vi.fn(() => (hang ? new Promise<typeof server>(() => undefined) : Promise.resolve(server))), disconnect: vi.fn() } });
+    // as in Chromium 124: gatt.disconnect() cannot end a pending connect; it finishes when the watch answers
+    const dev = Object.assign(new EventTarget(), { id: 'web-1', name: 'Google Fitbit Air', gatt: { connected: false, connect: vi.fn(() => (hang ? new Promise<typeof server>((r) => { late = r as (s: unknown) => void; }) : Promise.resolve(server))), disconnect: vi.fn() } });
     const bt = { requestDevice: vi.fn(async () => dev) };
     const radio = makeWebBluetoothRadio((m) => reports.push(m), bt);
     await radio.connect('Google Fitbit Air');
@@ -226,10 +228,14 @@ describe('F63 the Bluetooth radio', () => {
     void radio.connect('Google Fitbit Air'); // the held watch does not answer
     expect(bt.requestDevice).toHaveBeenCalledTimes(1);
     radio.disconnect(); // the controller gives up after 30 s
-    expect(dev.gatt.disconnect).toHaveBeenCalled(); // the waiting connect is ended too
+    expect(dev.gatt.disconnect).toHaveBeenCalled(); // asked to end it (Chromium may not)
     hang = false;
-    await radio.connect('Google Fitbit Air');
-    expect(bt.requestDevice).toHaveBeenCalledTimes(2);
+    const next = radio.connect('Google Fitbit Air');
+    await Promise.resolve(); await Promise.resolve();
+    expect(bt.requestDevice).toHaveBeenCalledTimes(2); // looked up again
+    expect(dev.gatt.connect).toHaveBeenCalledTimes(2); // and waits on the pending connect instead of stacking another
+    late!(server); // the watch answers
+    await next;
     expect(reports.at(-1)).toEqual({ kind: 'link', up: true, name: 'Google Fitbit Air' });
   });
 });

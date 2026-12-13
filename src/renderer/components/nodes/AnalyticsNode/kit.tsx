@@ -110,8 +110,10 @@ export function useInkOn(ref: React.RefObject<HTMLElement>, selector: string): v
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const mo = new MutationObserver(() => setThemeTick((t) => t + 1));
-    // only what can change a theme colour: other attributes on <html> (a drag, a sash) must not re-render the cards
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class', 'data-dock', 'data-ui-mode'] });
+    // only what can change a theme colour: other attributes on <html> (a drag, a sash) must not re-render the cards.
+    // Not `class`: no theme sets one, and the canvas sets one while a button is held over it (CanvasFlow,
+    // krnl-pointer-held), which re-rendered every card at the start and end of each pan and drag.
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'data-dock', 'data-ui-mode'] });
     return () => mo.disconnect();
   }, []);
   useLayoutEffect(() => {
