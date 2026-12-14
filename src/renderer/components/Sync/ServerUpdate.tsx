@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Z } from '../ui/layers';
 import { SCRIM, dialogSurface } from '../ui/surface';
-import mark from '../../assets/brand/shift.svg';
+import mark from '../../assets/brand/core-four.svg';
 import { SheetButton } from './SyncChip';
 import { refreshServerUpdate, setServerAuto, startServerUpdate, useServerUpdateStore, useSyncStore } from '../../store/syncStore';
 import { needsNewerApp, STEP_WORDS, type ServerUpdate, type ServerUpdateJob } from '../../../shared/sync/serverUpdate';

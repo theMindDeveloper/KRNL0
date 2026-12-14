@@ -35,7 +35,7 @@ import { CalendarMinHourContext, DOCK_MIN_HOUR } from '../nodes/CalendarNode/min
 import { isCalendarDragging } from '../nodes/CalendarNode/calendarDrag';
 import { PhoneAddContext } from '../ui/PhoneAdd';
 import { PhoneTopContext, PhoneTopEnd, type PhoneTop } from '../ui/PhoneTop';
-import logo from '../../assets/brand/shift.svg';
+import logo from '../../assets/brand/core-four.svg';
 import './mobile.css';
 
 type View = 'today' | 'todos' | 'calendar' | 'habits' | 'insights' | 'health' | 'canvas' | 'more';

@@ -1,4 +1,5 @@
-// Render build/icon.svg into the platform app icons electron-builder ships.
+// Render the KRNL0 mark (src/renderer/assets/brand/core-four.svg) into the
+// platform app icons electron-builder ships.
 //
 // Usage:
 //   npm run icons        # runs this file under Electron (it needs Chromium to rasterise SVG)
@@ -9,11 +10,11 @@
 //   build/icon.ico   Windows exe / taskbar icon (PNG-backed entries, 16…256px)
 //   build/appx/*.png Microsoft Store tiles
 //
-// build/icon.svg is the app icon the owner chose (2026-12-13, "Core four"):
-// a square acid tile with the cube's tiles in black. It is only scaled and
-// centred here, never redrawn. macOS keeps Apple's margin; elsewhere it fills
-// the canvas so it stays legible at 16px. (The logo inside the app is
-// src/renderer/assets/brand/shift.svg.)
+// The mark is "Core four" (chosen 2026-12-14): the four main windows in their
+// four colours on a black tile. One file is the master for the app icons and
+// the mark inside the app; it is only scaled and centred here, never redrawn.
+// macOS keeps Apple's margin; elsewhere it fills the canvas so it stays
+// legible at 16px.
 
 import { app, BrowserWindow } from 'electron';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BUILD = join(dirname(fileURLToPath(import.meta.url)), '..', 'build');
-const SVG = readFileSync(join(BUILD, 'icon.svg'), 'utf8');
+const SVG = readFileSync(join(BUILD, '..', 'src', 'renderer', 'assets', 'brand', 'core-four.svg'), 'utf8');
 const RATIO = 1; // the icon is square
 
 /** How much of the canvas's height the mark takes. */

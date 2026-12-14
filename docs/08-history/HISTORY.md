@@ -4846,3 +4846,11 @@ Typecheck clean; all tests pass.
 **Summary:**
 - README website links now point at krnl0.com instead of the old theminddev.com/krnl0 address. The website gets a sitemap, robots.txt, canonical tags, a Pomodoro-aware title, description and FAQ entry, and keeps the app demo out of search.
 - Also on the website: a new 2400x1260 share image of the current hero, a phone hero where the objects overlap the headline and float, and no page scrollbar.
+
+## [2026-12-14] — New logo: Core four in four colours
+
+**Type:** Feature (brand)
+**PRs/Commits:** branch `feat/core-four-logo`
+**Files changed:** `src/renderer/assets/brand/core-four.svg` (new, replaces `shift.svg` and `build/icon.svg`), `build/icon.png`, `build/icon.ico`, `build/icon.icns`, `build/appx/*`, `scripts/generate-icons.mjs`, `BrandMark.tsx`, `milestoneCard.ts`, `brandHtml.ts`, `splash.html`, `MobileShell.tsx`, `ConnectSheet.tsx`, `ServerUpdate.tsx`, `src/web/FirstRun.tsx`, `src/web/index.html`, two tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- The new KRNL0 logo, picked by the owner: the four main windows on a black tile, each in its own colour with a slight gradient (timer rust, to-do lime, habits purple, terminal cyan). One file is now the master for the app icons and the mark inside the app (top bar, splash, phone, sync sheets, first run, share cards, sign-in pages, web favicon). Every icon size and format was rebuilt from it; the 16 to 48px icons read as four coloured squares.

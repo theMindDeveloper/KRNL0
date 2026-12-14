@@ -7,7 +7,7 @@
 // and scaled up. Only a habit name and numbers — never tasks or times of day.
 
 import { formatFocused, type Milestone } from './milestones';
-import markUrl from '../assets/brand/shift.svg';
+import markUrl from '../assets/brand/core-four.svg';
 
 export type CardFormat = 'square' | 'story';
 
@@ -57,8 +57,8 @@ function fit(ctx: CanvasRenderingContext2D, text: string, font: (px: number) => 
   return size;
 }
 
-/** The mark's own proportions (96 x 110). */
-const MARK_RATIO = 96 / 110;
+/** The mark's own proportions (square). */
+const MARK_RATIO = 1;
 
 function brand(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, x: number, y: number, size: number, color: string, text: number): void {
   if (logo) ctx.drawImage(logo, x, y, size * MARK_RATIO, size);
