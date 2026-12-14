@@ -13,13 +13,13 @@
 #### One canvas. Every productivity app. Single source of truth.
 Pomodoro, Todos, Tasks, Habits, Calendar, Clock, and a real Terminal anchored as connectable nodes on one infinite whiteboard.
 
-**[Website](https://theminddev.com/krnl0/)** · **[Download the latest version](https://github.com/theMindDeveloper/KRNL0/releases/latest)**
+**[Website](https://krnl0.com/)** · **[Download the latest version](https://github.com/theMindDeveloper/KRNL0/releases/latest)**
 
 <br />
 
 [![License: PolyForm Shield](https://img.shields.io/badge/License-PolyForm%20Shield-c9f158?style=flat-square&labelColor=0e0d0b)](LICENSE.md)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-c9f158?style=flat-square&labelColor=0e0d0b)](#quickstart)
-[![Website](https://img.shields.io/badge/Website-theminddev.com%2Fkrnl0-c9f158?style=flat-square&labelColor=0e0d0b)](https://theminddev.com/krnl0/)
+[![Website](https://img.shields.io/badge/Website-krnl0.com-c9f158?style=flat-square&labelColor=0e0d0b)](https://krnl0.com/)
 [![Latest](https://img.shields.io/badge/v0.11.3-latest-c9f158?style=flat-square&labelColor=0e0d0b)](https://github.com/theMindDeveloper/KRNL0/releases/latest)
 [![Local-first](https://img.shields.io/badge/100%25-local%20first-c9f158?style=flat-square&labelColor=0e0d0b)](#architecture)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&labelColor=0e0d0b)](tsconfig.json)
