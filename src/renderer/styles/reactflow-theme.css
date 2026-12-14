@@ -576,3 +576,7 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 
 /* A phone or tablet has no keyboard: the tool dock's shortcut letters are noise there. */
 @media (hover: none) and (pointer: coarse) { .dock-key-hint { display: none; } }
+
+/* Frames stack by size, smaller in front (rfAdapters --frame-z). Pinned so a
+   selected frame is never lifted over the frames and windows inside it. */
+.react-flow__node.krnl-kind-frame { z-index: var(--frame-z, -2) !important; }

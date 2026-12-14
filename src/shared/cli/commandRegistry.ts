@@ -130,6 +130,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'add', usage: 'text add [--text "..."] [--at x,y] [--near <ref>] [--sticky] [--shape rect|ellipse|diamond] [--color <css>]', summary: 'Add a text node, a sticky note (--sticky) or a shape (--shape). --near positions at srcX + srcW + 24, srcY' },
       { name: 'set', usage: 'text set <id> --text "..."', summary: 'Update text node content' },
       { name: 'resize', usage: 'text resize <id> --w N --h N', summary: 'Resize a text node' },
+      { name: 'rotate', usage: 'text rotate <id> <degrees>', summary: 'Turn a note (0 straightens it)' },
       { name: 'look', usage: 'text look <id> --note | --sticky [--color <css>] | --shape rect|ellipse|diamond [--color <css>] | --color <css>', summary: 'Turn a note into a sticky or a shape (or back), or recolour it' },
     ],
   },

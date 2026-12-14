@@ -4880,3 +4880,16 @@ Typecheck clean; all tests pass.
 - Owner's phone report. Window tops no longer touch the screen edge (a home-screen web app on iOS has no top inset; phone windows are flat, with at least 12 px above the title row). The green + floats above the island, which keeps one place in every view. Insights' chapter names are centred.
 - Calendar Week on a phone shows 3.5 days and swipes sideways a day at a time, with the hour column fixed and the day names following their columns.
 - Canvas on touch screens: one finger pans even on a card, two fingers pinch and pan, a card moves only after a 450 ms hold (hold and lift opens its menu). Faster: no sharp redraw mid-pinch, and running animations inside the canvas pause while the view moves. Desktop with a mouse unchanged.
+
+## [2026-12-14] — Frame inside a frame drags the right one; sticky notes turn
+
+**Type:** Bug Fix / Feature
+**PRs/Commits:** `fix/nested-frame-drag`
+**Files changed:** `src/renderer/components/Canvas/rfAdapters.tsx`, `src/renderer/styles/reactflow-theme.css`, `src/renderer/components/nodes/TextNode/{index.tsx,commands.ts,types.ts}`, `src/renderer/components/Canvas/commandDispatch.ts`, `src/sys/{parser.ts,SysFacade.ts,commands/text.ts}`, `src/shared/cli/commandRegistry.ts`, tests
+
+**Summary:**
+- Dragging a small frame that sits inside a big frame moved the big frame. Every frame had the same layer (-2), and React Flow lifts a selected node by 1000, so once the big frame had been clicked it covered the small one. Frames now stack by size (smaller in front, all behind images and notes), pinned in CSS (`--frame-z`) so selection never lifts a frame.
+- Sticky notes turn: a round handle above a selected sticky (Shift: 15-degree steps, double-click: straight). `state.rotation` in degrees; `text.setRotation`; CLI `krnl text rotate <id> <degrees>`.
+
+Typecheck clean; related tests pass.
+

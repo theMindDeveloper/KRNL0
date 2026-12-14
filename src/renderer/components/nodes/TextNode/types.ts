@@ -15,6 +15,8 @@ export interface TextState {
   height?: number;
   /** Absent = plain note. */
   look?: TextLook;
+  /** Turn in degrees, -180..180 (absent = straight). Sticky notes only. */
+  rotation?: number;
 }
 
 export interface TextConfig {

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup screens fit every window size without scrolling.
 - New four-colour logo; iPhone and Android home-screen icons.
 - Phone: window tops, + above the island, 3.5-day week, touch canvas panning.
+- A frame inside a frame: dragging it moves that frame, not the one behind it.
+- Sticky notes turn with a handle above the note; `krnl text rotate <id> <degrees>`.
 
 ## [0.21.2] — 2026-12-13
 

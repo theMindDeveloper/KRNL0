@@ -19,7 +19,7 @@ import type {
 import type { Node } from '../../../shared/types/node';
 import type { Edge } from '../../../shared/types/edge';
 import type { NodeProps } from '../nodes/types';
-import type { ComponentType } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
 
 // ── RFNodeData — the shape stored in RF's node.data ───────────────────────────
 // Extends Record<string,unknown> as required by RF's Node<Data> constraint.
@@ -107,7 +107,14 @@ export function toRfNode(
   // order, selection state, or RF's elevateNodesOnSelect behavior.
   // Layers: frames at the very back, images / media behind everything else,
   // notes (text, stickies, shapes) on top. RF lifts selected nodes by +1000.
-  const zIndex = node.kind === 'frame' ? -2
+  // Frames stack by size: a smaller frame sits in front of a bigger one, so a
+  // frame inside a frame is the one under the pointer. Pinned in CSS
+  // (--frame-z, reactflow-theme.css) so selecting a big frame never lifts it
+  // over the frames and windows inside it.
+  const frameZ = node.kind === 'frame'
+    ? -2 - Math.min(9000, Math.round(Math.sqrt(Math.max(0, (w ?? 360) * (h ?? 240))) / 8))
+    : undefined;
+  const zIndex = frameZ !== undefined ? frameZ
     : node.kind === 'image' || node.kind === 'media' ? -1
     : node.kind === 'text' ? 500
     : undefined;
@@ -125,6 +132,7 @@ export function toRfNode(
     // behind it (controls dead, the canvas wheel opening on right-click).
     // Mothers take input themselves.
     ...(node.isMother ? { style: { pointerEvents: 'all' as const } } : {}),
+    ...(frameZ !== undefined ? { style: { ['--frame-z' as string]: String(frameZ) } as CSSProperties } : {}),
     className: kindClass,
     ...(zIndex !== undefined ? { zIndex } : {}),
     ...sizeFields,
