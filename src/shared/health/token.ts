@@ -22,7 +22,7 @@ export class TokenSource {
     });
     const j = await res.json() as { access_token?: string; expires_in?: number; error?: string };
     if (!res.ok || !j.access_token) {
-      if (j.error === 'invalid_grant') throw new SignInExpired('Google sign-in expired: run `krnl health connect` again. (A Google project left in "Testing" ends sign-ins after 7 days; set it to "In production".)');
+      if (j.error === 'invalid_grant') throw new SignInExpired('Google sign-in expired: run `krnl health connect` again. (An older Google project left in "Testing" ends sign-ins after 7 days; `krnl health setup` makes a Personal one that does not.)');
       throw new Error(`Google answered ${res.status}`);
     }
     this.access = { token: j.access_token, expiresAt: Date.now() + (j.expires_in ?? 3600) * 1000 };

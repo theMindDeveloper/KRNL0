@@ -9,7 +9,6 @@ import { dirname, join } from 'path';
 import { isConfirmCommand } from '../../shared/health/port';
 import { homedir } from 'os';
 import { findClientFile, healthWindowData, refreshSummaries } from './report';
-import { gcloudSetup, gcloudStatus } from './gcloud';
 import { localYMD } from '../../shared/ymd';
 import type { HealthWindowData, LiveSpanInput } from '../../shared/health/window';
 
@@ -125,6 +124,8 @@ export function initHealth(deps: {
       const w = getMainWindow();
       if (w && !w.isDestroyed()) w.webContents.send('health:syncState', st);
     },
+    // F86: an AI tool's setup steps, shown live in the Health window
+    onSetupLog: (entries) => send('health:setupLog', entries),
   });
   const svc = service;
   summariesSoon(deps.boardPath, 45_000); // once at start: the coach has effort without the window
@@ -158,9 +159,7 @@ export function initHealth(deps: {
     else if (!live) lastLiveEffort = null;
     return data;
   });
-  // Steps 1 and 2 by the gcloud tool (health-biometrics F48)
-  ipcMain.handle('health:gcloud', () => gcloudStatus());
-  ipcMain.handle('health:gcloudSetup', () => gcloudSetup());
+  ipcMain.handle('health:setupLog', () => svc.setupLogRead());
   ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
   ipcMain.handle('health:sync', () => svc.sync());
   ipcMain.handle('health:syncState', () => svc.lastSyncState());

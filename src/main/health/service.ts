@@ -11,6 +11,7 @@ import { buildDay, dayHasData, mergeDayFrom, resyncFrom, utcDateOf, utcDates, ut
 import type { DailyHealth, HealthMode, HealthScopeKey, MinuteDay } from '../../shared/health/types';
 import { DAY_MS } from '../../shared/health/types';
 import type { HealthPort, HealthResult, SyncSummary } from '../../shared/health/port';
+import { AiSetupLog, type AiLogEntry, type AiStep } from '../../shared/health/aiSetup';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
 import {
   DAILY_TYPES, GoogleHealthClient, HealthApiError, isTruncated, MINUTE_TYPES, NotLinkedError,
@@ -69,6 +70,8 @@ export interface HealthServiceDeps {
   onSyncState?: (s: SyncState) => void;
   /** Decision 77 phase C: the connected KRNL0 server's Google Health sync (null: none connected). */
   server?: () => HealthServerLink | null;
+  /** F86: an AI tool reported a setup step (the window shows the log). */
+  onSetupLog?: (entries: AiLogEntry[]) => void;
 }
 
 /** What the window's sync button shows (health-biometrics F53). */
@@ -81,9 +84,11 @@ export class HealthService implements HealthPort {
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy: Promise<HealthResult> | null = null;
   private tokens: TokenSource | null = null;
+  private readonly aiLog: AiSetupLog;
 
   constructor(private readonly deps: HealthServiceDeps) {
     this.file = join(deps.userDataDir, 'health-auth.json');
+    this.aiLog = new AiSetupLog(() => this.now());
   }
 
   private store(): HealthStore {
@@ -408,6 +413,17 @@ export class HealthService implements HealthPort {
     if (this.consentAskedAt !== null && now - this.consentAskedAt < CONSENT_AGAIN_MS) return;
     this.consentAskedAt = now;
     this.deps.askConsent?.();
+  }
+
+  /** F86-F87: an AI tool's setup step, kept in memory and shown in the window. */
+  setupLog(step: AiStep, opts: { agent?: string | undefined; note?: string | undefined } = {}): AiLogEntry {
+    const e = this.aiLog.add(step, opts);
+    this.deps.onSetupLog?.(this.aiLog.list());
+    return e;
+  }
+
+  setupLogRead(): AiLogEntry[] {
+    return this.aiLog.list();
   }
 
   /** F82: the assistant asked for a command that deletes or replaces data: the window asks the user. */

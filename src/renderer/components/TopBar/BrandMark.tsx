@@ -1,14 +1,14 @@
 /**
- * BrandMark: the KRNL0 "Shift" mark, an isometric 2x2x2 cube of rounded tiles
- * with black gaps between the tiles. The artwork is the official SVG file, used as it is
- * (never redrawn); the app icons are rendered from the same file
- * (scripts/generate-icons.mjs).
+ * BrandMark: the KRNL0 "Core four" mark, the four main windows (timer, to-do,
+ * habits, terminal) in their four colours on a black tile. The artwork is the
+ * official SVG file, used as it is (never redrawn); the app icons are rendered
+ * from the same file (scripts/generate-icons.mjs).
  */
 
-import mark from '../../assets/brand/shift.svg';
+import mark from '../../assets/brand/core-four.svg';
 
-/** The mark's own proportions: 96 x 110. */
-export const MARK_RATIO = 96 / 110;
+/** The mark's own proportions: square. */
+export const MARK_RATIO = 1;
 
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (

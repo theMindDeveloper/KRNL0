@@ -105,8 +105,6 @@ contextBridge.exposeInMainWorld('krnl', {
   healthDisconnect: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:disconnect'),
   healthClients: (): Promise<{ shared: boolean; own: string | null }> => ipcRenderer.invoke('health:clients'),
   healthFindClient: (sinceMs?: number): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:findClient', sinceMs ?? 0),
-  healthGcloud: (): Promise<{ installed: boolean; account: string | null }> => ipcRenderer.invoke('health:gcloud'),
-  healthGcloudSetup: (): Promise<{ ok: boolean; message: string; project?: string }> => ipcRenderer.invoke('health:gcloudSetup'),
   healthOpenConsole: (url: string): Promise<void> => ipcRenderer.invoke('health:openConsole', url),
   healthSyncState: (): Promise<unknown> => ipcRenderer.invoke('health:syncState'),
   /** health-biometrics F57: a session started or ended, or the Health window opened (the main process decides whether to sync). */
@@ -134,6 +132,12 @@ contextBridge.exposeInMainWorld('krnl', {
     const h = (_e: unknown, s: unknown) => cb(s);
     ipcRenderer.on('health:syncState', h);
     return () => { ipcRenderer.removeListener('health:syncState', h); };
+  },
+  healthSetupLog: (): Promise<Array<{ at: number; step: string; agent?: string; note?: string }>> => ipcRenderer.invoke('health:setupLog'),
+  onHealthSetupLog: (cb: (entries: Array<{ at: number; step: string; agent?: string; note?: string }>) => void): (() => void) => {
+    const h = (_e: unknown, entries: Array<{ at: number; step: string; agent?: string; note?: string }>): void => cb(entries);
+    ipcRenderer.on('health:setupLog', h);
+    return () => { ipcRenderer.removeListener('health:setupLog', h); };
   },
   onHealthChanged: (cb: () => void): (() => void) => {
     const h = () => cb();

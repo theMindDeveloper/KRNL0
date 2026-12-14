@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Z } from '../ui/layers';
 import { SCRIM, dialogSurface } from '../ui/surface';
-import mark from '../../assets/brand/shift.svg';
+import mark from '../../assets/brand/core-four.svg';
 import { beginConnect, finishConnect } from '../../store/syncStore';
 import { SheetButton } from './SyncChip';
 

@@ -556,3 +556,24 @@ html .m-shell--phone .an-tabs button { flex: 1 1 0; min-width: 0; height: 30px; 
 .m-shell--phone .m-fill [data-habit-popover] { top: calc(env(safe-area-inset-top) + 100px) !important; right: 16px !important; border-radius: 14px !important; }
 /* The narrowest phones: Today's date steps down to the other pages' title size so the whole date fits beside the board and the gear. */
 @media (max-width: 359px) { .m-shell--phone .m-headline__row h1 { font-size: 21px; } }
+
+/* ── Phone polish (owner, 2026-12-14) ──────────────────────────────────────
+   1. A window's top never touches the screen's top. Saved to the home screen,
+      iOS starts the page under its own status bar (the safe-area inset is 0
+      there), and the window's title row sat on the very edge, cut by Tonal's
+      curved card. A phone's window is the page: flat, no card, and at least
+      12 px above its title row. */
+.m-shell--phone .m-fill .mother-frame { padding-top: max(12px, env(safe-area-inset-top)) !important; }
+html .m-shell--phone .m-fill .mother-frame::before { display: none; }
+.m-shell--phone .m-fill [data-habit-popover] { top: calc(max(12px, env(safe-area-inset-top)) + 100px) !important; }
+/* 2. The + floats above the island, at its right end; the island keeps one
+      place and width in every view (it moved when a view had no +). */
+.m-shell--phone.m-shell--add .m-tabbar { right: max(16px, env(safe-area-inset-right)); }
+.m-add-fab { width: 56px; height: 56px; bottom: calc(var(--m-island-gap, 10px) + 62px + 12px); right: max(20px, env(safe-area-inset-right)); }
+@media (max-width: 359px) {
+  .m-shell--phone.m-shell--add .m-tabbar { right: max(12px, env(safe-area-inset-right)); }
+  .m-add-fab { width: 52px; height: 52px; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--m-island-gap, 10px) + 62px + 10px); }
+}
+/* 3. Insights' chapters: each name centred in its part of the row; a longer
+      name gets a little more of the row. */
+html .m-shell--phone .an-tabs button { flex: 1 1 auto; justify-content: center; text-align: center; padding: 0 6px; }

@@ -38,7 +38,13 @@ describe('krnl health', () => {
     const r = await sys.run(['health', 'setup']);
     expect(r.ok).toBe(true);
     expect(r.message).toContain('health.googleapis.com');
-    expect(r.message).toContain('In production');
+    expect(r.message).toContain('auth/overview/personal');
+    expect(r.message).not.toContain('In production');
+    const p = await sys.run(['health', 'setup', '--prompt', '--os', 'mac']);
+    expect(p.ok).toBe(true);
+    expect(p.message).toContain('~/.krnl0/bin/krnl health setup ai start');
+    expect((await sys.run(['health', 'setup', 'ai', 'nonsense'])).ok).toBe(false);
+    expect((await sys.run(['health', 'setup', 'ai', 'start', '--agent', 'Codex'])).message).toMatch(/KRNL0 app/);
   });
 
   it('F16 → F12: demo data, then a compact brief with at most six findings', async () => {

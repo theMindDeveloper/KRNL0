@@ -23,7 +23,13 @@ export interface ZoomRaster {
   dispose(): void;
 }
 
-export function createZoomRaster(getViewportEl: () => HTMLElement | null, now: () => number = () => performance.now()): ZoomRaster {
+/**
+ * `refreshMs`: how often a long zoom is drawn sharp (REFRESH_MS). A phone passes
+ * Infinity (CanvasFlow, owner 2026-12-14: the pinch lagged): each sharp drawing is
+ * the whole canvas again at three device pixels per CSS pixel, mid-gesture, so a
+ * pinch there is drawn sharp only once it stops.
+ */
+export function createZoomRaster(getViewportEl: () => HTMLElement | null, now: () => number = () => performance.now(), refreshMs: number = REFRESH_MS): ZoomRaster {
   let zooming = false;
   let sharpAt = 0;
   let settle: ReturnType<typeof setTimeout> | null = null;
@@ -41,7 +47,7 @@ export function createZoomRaster(getViewportEl: () => HTMLElement | null, now: (
     step() {
       const t = now();
       if (!zooming) { zooming = true; sharpAt = t; hint('transform'); }
-      else if (t - sharpAt >= REFRESH_MS && refresh === null) {
+      else if (t - sharpAt >= refreshMs && refresh === null) {
         // one frame with the opacity hint draws it sharp at this size, then it scales again
         sharpAt = t;
         hint('');

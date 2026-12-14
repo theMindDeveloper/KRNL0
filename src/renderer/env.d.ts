@@ -84,9 +84,9 @@ interface KrnlBridge {
   healthDisconnect?: () => Promise<{ ok: boolean; message: string }>
   healthClients?: () => Promise<{ shared: boolean; own: string | null }>
   healthFindClient?: (sinceMs?: number) => Promise<{ ok: boolean; message: string }>
-  healthGcloud?: () => Promise<{ installed: boolean; account: string | null }>
-  healthGcloudSetup?: () => Promise<{ ok: boolean; message: string; project?: string }>
   healthOpenConsole?: (url: string) => Promise<void>
+  healthSetupLog?: () => Promise<Array<{ at: number; step: string; agent?: string; note?: string }>>
+  onHealthSetupLog?: (cb: (entries: Array<{ at: number; step: string; agent?: string; note?: string }>) => void) => () => void
   onHealthChanged?: (cb: () => void) => () => void
   /** health-biometrics F53: whether a sync runs now, and how the last one ended. */
   healthSyncState?: () => Promise<unknown>

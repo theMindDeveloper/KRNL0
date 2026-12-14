@@ -68,7 +68,7 @@ Reads work without the window. `connect`, `sync` and `probe` need the app.
 4. **No diagnosis, no medical advice.** Never name a condition. If the user worries about their heart, sleep or mental health, or readiness has been strained for a week or more, suggest they talk to a doctor, kindly and once.
 5. **Turn it into a plan.** The point is better study: suggest when to put the heavy subject, how long to make sessions, when to break. Offer to make those changes on the board (`krnl task schedule …`, a pomo length), and ask first.
 6. **Demo data is not the user's.** If the brief says DEMO DATA, say so before anything else.
-7. **Not connected?** Shared (`krnl health connect`) works for the first 100 people on the KRNL0 project; anyone can use their own free Google project: `krnl health setup` shows the steps.
+7. **Not connected?** Shared (`krnl health connect`) works for the first 100 people on the KRNL0 project; anyone can use their own free Google project, made with Google's Personal mode (no domain, no publishing, no 100-user limit): `krnl health setup` shows the three steps.
 
 ---
 

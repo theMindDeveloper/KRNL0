@@ -609,7 +609,6 @@
 .hw-setup-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; min-height: 26px; }
 .hw-setup-note { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--ink-3); text-wrap: pretty; }
 .hw-setup-note .hw-i { flex: none; margin-top: 2px; }
-.hw-setup-gc { justify-self: start; }
 /* connect, and the first sync */
 .hw-setup-done { grid-template-rows: auto auto auto auto; align-content: center; justify-items: center; text-align: center; gap: 12px; }
 .hw-setup-done .hw-setup-prog { justify-self: stretch; }
@@ -656,6 +655,149 @@
   .hw-setup-do > .kw-action:not(.hw-copy) { padding-left: 12px; padding-right: 12px; }
   .hw-setup-do > .kw-action:not(.hw-copy) svg { display: none; }
 }
+
+/* ════ setup screens (F45-F47, F85-F87): solid cards and panels like the views ════ */
+.hw-sx-over { grid-template-rows: auto auto auto; align-content: safe center; gap: 14px; }
+.hw-sx-ai { grid-template-rows: auto minmax(0, 600px); align-content: safe center; gap: 14px; }
+.hw-sx-step { grid-template-rows: auto minmax(0, 470px); align-content: safe center; gap: 12px; }
+/* a big window keeps each screen at a readable size, centred */
+.hw-sx-over > *, .hw-sx-ai > *, .hw-sx-step > * { width: min(100%, 920px); justify-self: center; }
+.hw-sx-title { display: grid; gap: 4px; min-width: 0; }
+.hw-sx-title h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.hw-sx-title p { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); max-width: 70ch; text-wrap: pretty; }
+.hw-sx-note { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-3); }
+.hw-sx-note .hw-i { flex: none; }
+
+/* the two ways in: whole cards, colour first */
+.hw-sx-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 0; }
+.hw-sx-choice, .hw-sx-solid { border: 0; border-radius: 16px; background: var(--c); color: var(--hw-onbright); padding: 18px; display: flex; flex-direction: column; gap: 10px; text-align: left; font: inherit; min-height: 0; min-width: 0; overflow: hidden; }
+.hw-sx-choice { cursor: pointer; }
+.hw-sx-choice:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hw-sx-ctop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hw-sx-ctop b { font-size: 21px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.hw-sx-ctop .hw-i { flex: none; }
+.hw-sx-csub { font-size: 13.5px; line-height: 1.4; color: var(--hw-on2); text-wrap: pretty; }
+.hw-sx-csteps { list-style: none; margin: auto 0 0; padding: 0; display: grid; gap: 7px; }
+.hw-sx-csteps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: center; font-size: 13.5px; font-weight: 500; }
+.hw-sx-csteps i, .hw-sx-how ol i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--font-mono); }
+.hw-sx-csteps i { background: var(--hw-on3); }
+.hw-sx-cgo { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 10px; background: var(--hw-onbright); color: var(--c); font-size: 13.5px; font-weight: 600; flex: none; }
+
+/* a dark button on a bright card or in a panel */
+.hw-sx-dark { align-self: flex-start; border: 0; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; background: var(--hw-onbright); color: var(--c, var(--hw-lime)); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hw-block .hw-sx-dark { background: var(--paper-3); color: var(--ink); }
+
+/* a step: what to do in a panel, the page on a lime stage. Nothing scrolls: everything fits */
+.hw-sx-stepgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; min-height: 0; }
+.hw-sx-how { padding: 18px; align-content: start; gap: 10px; min-height: 0; overflow: hidden; }
+.hw-sx-how h2 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.hw-sx-how > p { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+.hw-sx-how ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
+.hw-sx-how ol li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; line-height: 1.42; color: var(--ink); text-wrap: pretty; }
+.hw-sx-how ol i { background: var(--hw-c-lime); color: var(--hw-onbright); margin-top: -1px; }
+.hw-sx-footopen { display: none !important; }
+.hw-sx-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+/* the picture scales to the room left, at its own shape (the SVG keeps its ratio) */
+.hw-sx-stage { border-radius: 14px; background: var(--hw-lime); display: grid; padding: 18px; min-height: 0; min-width: 0; overflow: hidden; }
+.hw-sx-stage .hw-setup-art { width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; min-height: 0; filter: drop-shadow(0 10px 24px rgba(18, 17, 13, 0.22)); }
+
+/* AI help: the prompt and what stays yours on the left, the AI's checklist on the right */
+.hw-sx-aigrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; min-height: 0; }
+.hw-sx-aileft { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; min-height: 0; }
+.hw-sx-you { padding: 16px; gap: 10px; align-content: start; min-height: 0; overflow: hidden; }
+.hw-sx-you > b { font-size: 13.5px; font-weight: 600; }
+.hw-sx-you ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.hw-sx-you li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); min-width: 0; }
+.hw-sx-you li .hw-i { color: var(--ink-3); flex: none; }
+.hw-sx-log { grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.hw-sx-state { font-size: 12.5px; }
+.hw-sx-nownote { display: none; }
+.hw-sx-state-on { color: var(--acid-ink, var(--acid)); }
+.hw-sx-state-wait { color: var(--hw-c-coral); }
+.hw-sx-state-done { color: var(--hw-c-lime); }
+/* six fixed rows share the panel's height */
+.hw-sx-checks { list-style: none; margin: 0; padding: 2px 10px 10px; display: grid; grid-template-rows: repeat(6, minmax(auto, 1fr)); gap: 4px; min-height: 0; align-items: center; }
+.hw-sx-checks li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; }
+.hw-sx-checks li > i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--font-mono); background: var(--paper-3); color: var(--ink-3); }
+.hw-ck-w { display: grid; gap: 1px; min-width: 0; }
+.hw-ck-w b { font-size: 13.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-ck-w span { font-size: 12.5px; line-height: 1.3; color: inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hw-log-t { font: 500 11.5px var(--font-mono); color: var(--ink-3); white-space: nowrap; }
+.hw-ck-done .hw-ck-w b { color: var(--ink); }
+.hw-ck-done > i { background: var(--hw-c-lime); color: var(--hw-onbright); }
+.hw-sx-checks li:is(.hw-ck-now, .hw-ck-wait) { background: var(--hw-c-peri); color: var(--hw-onbright); }
+.hw-sx-checks li.hw-ck-wait { background: var(--hw-c-coral); }
+.hw-sx-checks li:is(.hw-ck-now, .hw-ck-wait) :is(.hw-ck-w b, .hw-log-t) { color: var(--hw-onbright); font-weight: 600; }
+.hw-sx-checks li:is(.hw-ck-now, .hw-ck-wait) > i { background: var(--hw-onbright); color: var(--c, var(--hw-c-peri)); }
+
+/* narrow: one column, still nothing scrolls; the picture fits the room left beside nothing, at its own shape */
+@container hw (max-width: 640px) {
+  .hw-sx-stepgrid, .hw-sx-aigrid { grid-template-columns: minmax(0, 1fr); }
+  .hw-sx-stepgrid { grid-template-rows: auto minmax(64px, 1fr); }
+  .hw-sx-stage { justify-self: center; height: 100%; width: auto; aspect-ratio: 396 / 236; max-width: 100%; padding: 12px; }
+  .hw-sx-step, .hw-sx-ai { align-content: stretch; grid-template-rows: auto minmax(0, 1fr); padding-top: 10px; }
+  .hw-sx-aigrid { grid-template-rows: auto auto minmax(0, 1fr); }
+  .hw-sx-aileft { display: contents; }
+  .hw-sx-you { padding: 10px 12px; gap: 6px; }
+  .hw-sx-you li .hw-i { display: none; }
+  .hw-sx-you ul { display: flex; flex-wrap: wrap; gap: 4px; }
+  .hw-sx-you li { font-size: 12.5px; padding: 2px 9px; border-radius: 999px; background: var(--paper-3); }
+  .hw-sx-solid { padding: 14px 16px; gap: 8px; }
+  .hw-sx-checks { gap: 2px; padding-bottom: 8px; }
+  .hw-sx-checks li { padding: 4px 10px; }
+  .hw-sx-checks li > i { width: 20px; height: 20px; } .hw-sx-checks li { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .hw-sx-solid .hw-sx-ctop b { font-size: 18px; }
+}
+@container hw (max-width: 440px) { .hw-sx-choices { grid-template-columns: minmax(0, 1fr); } .hw-sx-choice { padding: 14px 16px; gap: 8px; } }
+@container hw (max-width: 440px) and (max-height: 760px) { .hw-sx-choices .hw-sx-csteps { display: none; } }
+/* shorter windows: the same parts, set tighter */
+@container hw (max-height: 640px) {
+  .hw-sx-title h2, .hw-sx-ctop b, .hw-sx-how h2 { font-size: 18px; }
+  .hw-sx-title p, .hw-sx-csub, .hw-sx-how > p { font-size: 12.5px; line-height: 1.35; }
+  .hw-sx-how { padding: 14px; gap: 7px; } .hw-sx-how ol { gap: 6px; margin-top: 2px; } .hw-sx-how ol li { font-size: 13px; line-height: 1.35; }
+  .hw-sx-acts { margin-top: 2px; } .hw-sx-dark { height: 34px; padding: 0 12px; font-size: 13px; }
+  .hw-sx-you { padding: 12px 14px; gap: 7px; } .hw-sx-you ul { gap: 6px 10px; }
+  .hw-sx-checks li > i { width: 20px; height: 20px; } .hw-sx-checks li { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .hw-ck-w b { font-size: 13px; } .hw-ck-w span { -webkit-line-clamp: 1; }
+}
+@container hw (max-height: 560px) {
+  .hw-sx-csteps { display: none; }
+  .hw-sx-title p { display: none; }
+  /* the cards turn into one row each: the name and its button */
+  .hw-sx-choice { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; }
+  .hw-sx-choice .hw-sx-csub, .hw-sx-choice .hw-sx-ctop .hw-i { display: none; }
+  .hw-sx-choice .hw-sx-cgo { align-self: center; }
+  .hw-sx-over { gap: 10px; }
+  .hw-sx-solid { flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 12px 10px 16px; }
+  .hw-sx-solid .hw-sx-csub, .hw-sx-solid .hw-sx-ctop .hw-i { display: none; }
+  /* what stays yours: one line of small chips */
+  .hw-sx-you { padding: 8px 10px; }
+  .hw-sx-you > b, .hw-sx-you li .hw-i { display: none; }
+  .hw-sx-you ul { display: flex; flex-wrap: wrap; gap: 4px; }
+  .hw-sx-you li { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--paper-3); }
+  /* the checklist: two columns of three, the current note in the panel's head */
+  .hw-sx-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(auto, 1fr)); grid-auto-flow: column; gap: 3px 6px; padding: 0 8px 8px; }
+  .hw-sx-checks li { padding: 4px 6px; gap: 6px; grid-template-columns: 18px minmax(0, 1fr); }
+  .hw-sx-checks li > i { width: 18px; height: 18px; font-size: 10px; }
+  .hw-ck-w b { font-size: 12.5px; } .hw-ck-w span, .hw-log-t { display: none; }
+  .hw-sx-log .hw-ph { height: 30px; }
+  .hw-sx-log .hw-ph.hw-has-note .hw-sx-state { display: none; }
+  .hw-sx-nownote { display: block; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hw-sx-how ol li { font-size: 12.5px; }
+}
+@container hw (max-width: 380px) { .hw-sx-choice, .hw-sx-solid, .hw-sx-how { padding-left: 14px; padding-right: 14px; } .hw-sx-ctop b, .hw-sx-how h2 { font-size: 17px; } }
+/* very short: the page's button moves into the footer, the step's own words carry it */
+@container hw (max-height: 480px) {
+  .hw-sx-footopen { display: inline-flex !important; }
+  .hw-sx-how .hw-sx-open, .hw-sx-how .hw-setup-k, .hw-sx-how > p { display: none; }
+  .hw-sx-how { padding: 10px 12px; gap: 6px; } .hw-sx-how h2 { font-size: 16px; }
+  .hw-sx-how ol { gap: 4px; } .hw-sx-how ol li { font-size: 12.5px; line-height: 1.3; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; }
+  .hw-sx-how ol i { width: 18px; height: 18px; font-size: 10px; }
+  .hw-sx-step { gap: 8px; padding-top: 6px; } .hw-sx-stepgrid { gap: 8px; }
+  .hw-sx-stage { padding: 8px; border-radius: 10px; }
+  .hw-sx-stepgrid { grid-template-rows: auto minmax(52px, 1fr); }
+}
+@container hw (max-height: 420px) { .hw-sx-how ol li { font-size: 12px; line-height: 1.28; } .hw-sx-how h2 { font-size: 15px; } }
 
 /* ════ live heart rate (F51): the newest bpm, its last hour, its age; beside the watch ════ */
 .hw-strip { grid-auto-flow: column; grid-auto-columns: auto; }

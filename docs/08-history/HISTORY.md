@@ -4846,3 +4846,37 @@ Typecheck clean; all tests pass.
 **Summary:**
 - README website links now point at krnl0.com instead of the old theminddev.com/krnl0 address. The website gets a sitemap, robots.txt, canonical tags, a Pomodoro-aware title, description and FAQ entry, and keeps the app demo out of search.
 - Also on the website: a new 2400x1260 share image of the current hero, a phone hero where the objects overlap the headline and float, and no page scrollbar.
+
+---
+
+## [2026-12-14] — Google Health own-project setup uses Google's Personal mode
+
+**Type:** Bug Fix  
+**Branch:** `TMD/google-health-api-domain-34ed59`  
+**Files changed:** `src/shared/health/setupSteps.ts`, `src/renderer/components/nodes/HealthNode/{HealthSetup,ConsoleArt}.tsx`, `health.css`, `src/sys/commands/health.ts`, `src/shared/cli/commandRegistry.ts`, `src/shared/health/token.ts`, `src/main/health/index.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/dev/previewBridge.ts`, removed `src/main/health/gcloud.ts`, tests, `docs/06-requirements/health-biometrics.md`, `claude/skills/health.md`  
+**Summary:** A user could not connect: Google's "Publish app" button is greyed out for many personal projects since late 2026, and a project left in Testing blocks everyone not on its test list (no "Advanced" link) and signs out after 7 days. The guided setup and `krnl health setup` now use Google's Personal mode (console.cloud.google.com/auth/overview/personal), which makes a project and a Desktop key that work only for their maker: no domain, no verification, no publishing, no "unverified app" page. Six steps became three (make the key and download it, turn on the Google Health API in `personal-mode-app`, KRNL0 finds the key), with a note that Google Cloud now requires 2-Step Verification. The owner walked the new route with a fresh Google account and connected. The gcloud shortcut (F48) is withdrawn, since it could only make a non-Personal project.
+
+**Same day, part two (Type: Feature):** the setup got a 2-Step Verification step and a click-by-click list beside each picture (F85), and **Let my AI help** (F86-F87): one Copy button gives a prompt for the person's own AI tool (also `krnl health setup --prompt`); the AI connects through `~/.krnl0/bin/krnl`, reports each step with `krnl health setup ai <step>`, and the Health window shows its log live. New `src/shared/health/aiSetup.ts`; IPC `health:setupLog`; the public skill's `setup-google-health.md` (krnl0-skill repo) rewritten for Personal mode and the log.
+
+---
+
+## [2026-12-14] — New logo: Core four in four colours
+
+**Type:** Feature (brand)
+**PRs/Commits:** branch `feat/core-four-logo`
+**Files changed:** `src/renderer/assets/brand/core-four.svg` (new, replaces `shift.svg` and `build/icon.svg`), `build/icon.png`, `build/icon.ico`, `build/icon.icns`, `build/appx/*`, `scripts/generate-icons.mjs`, `BrandMark.tsx`, `milestoneCard.ts`, `brandHtml.ts`, `splash.html`, `MobileShell.tsx`, `ConnectSheet.tsx`, `ServerUpdate.tsx`, `src/web/FirstRun.tsx`, `src/web/index.html`, two tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- The new KRNL0 logo, picked by the owner: the four main windows on a black tile, each in its own colour with a slight gradient (timer rust, to-do lime, habits purple, terminal cyan). One file is now the master for the app icons and the mark inside the app (top bar, splash, phone, sync sheets, first run, share cards, sign-in pages, web favicon). Every icon size and format was rebuilt from it; the 16 to 48px icons read as four coloured squares.
+- The web app now has home-screen icons: `apple-touch-icon.png` for iPhone (before, iOS drew a plain "K") and `manifest.webmanifest` with 192/512 and maskable icons for Android, all made from the same master by `npm run icons` into `src/web/public/` (now the web build's public folder). The manifest is fetched with the login cookie because the server shows the app only after login; opened from the home screen the web app runs full screen.
+
+---
+
+## [2026-12-14] — Phone web app polish
+
+**Type:** Bug Fix / UX
+**PRs/Commits:** branch `fix/phone-web-polish`
+**Files changed:** `mobile.css`, `CalendarNode/WeekView.tsx`, `CalendarNode/DropGhost.tsx`, `Canvas/CanvasFlow.tsx`, `Canvas/zoomRaster.ts`, `Canvas/touchCardHold.ts` (new), `MotherFrame/index.tsx`, `MotherFrame/motherDrag.ts`, `reactflow-theme.css`, two new tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- Owner's phone report. Window tops no longer touch the screen edge (a home-screen web app on iOS has no top inset; phone windows are flat, with at least 12 px above the title row). The green + floats above the island, which keeps one place in every view. Insights' chapter names are centred.
+- Calendar Week on a phone shows 3.5 days and swipes sideways a day at a time, with the hour column fixed and the day names following their columns.
+- Canvas on touch screens: one finger pans even on a card, two fingers pinch and pan, a card moves only after a 450 ms hold (hold and lift opens its menu). Faster: no sharp redraw mid-pinch, and running animations inside the canvas pause while the view moves. Desktop with a mouse unchanged.

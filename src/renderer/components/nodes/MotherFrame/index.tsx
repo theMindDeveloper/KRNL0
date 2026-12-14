@@ -26,6 +26,7 @@ import { rfToScreen, getZoom } from '../../../utils/viewportBus';
 // transition). The string is namespaced so it doesn't collide with stray
 // drag payloads from other apps or the canvas image-drop path.
 import { MOTHER_DRAG_MIME, beginHold } from './motherDrag';
+import { holdToDraw } from '../CalendarNode/holdToDraw';
 export { MOTHER_DRAG_MIME };
 
 // Station mode mounts mother nodes inside resizable panels (ADR 0008). Each
@@ -161,8 +162,20 @@ export function MotherFrame({
   // board has the new size (no snap back to the old one for a frame).
   const [live, setLive] = useState<{ width: number; height: number } | null>(null);
   useLayoutEffect(() => { setLive(null); }, [width, minHeight]);
+  // A finger on the Free canvas (owner, 2026-12-14): an edge resizes after a
+  // hold (Decision 68), so a finger that only meant to move the view does not
+  // grab the window's edge.
   const startResize = (axis: 'x' | 'y' | 'xy') => (e: React.PointerEvent<HTMLDivElement>) => {
     if (!resizable || e.button !== 0) return;
+    if (e.pointerType === 'touch' && frameRef.current?.closest('.react-flow__viewport')) {
+      e.stopPropagation();
+      holdToDraw({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }, () => resizeFrom(axis)(e));
+      return;
+    }
+    resizeFrom(axis)(e);
+  };
+  const resizeFrom = (axis: 'x' | 'y' | 'xy') => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizable) return;
     e.preventDefault();
     e.stopPropagation();
     const x0 = e.clientX;

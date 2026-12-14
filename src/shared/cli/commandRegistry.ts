@@ -185,7 +185,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     summary: 'Google Health (Fitbit) beside your study sessions: load per session, nights, patterns (Decision 76)',
     subcommands: [
       { name: 'status', usage: 'health status [--fresh|--no-sync] [--json]', summary: 'Connection, device and battery, last sync, days stored' },
-      { name: 'setup', usage: 'health setup [--gcloud | --client <file> | --find]', summary: 'Use your own Google project (no 100-user limit). Without a flag: the steps, with links; --gcloud does steps 1 and 2 with the gcloud tool' },
+      { name: 'setup', usage: 'health setup [--client <file> | --find | --prompt | ai <step>]', summary: 'Use your own Google project (Personal mode: no domain, no 100-user limit). Without a flag: the steps, with links; --prompt: a prompt for your own AI tool; ai <step>: an AI tool reports its progress to the Health window' },
       { name: 'connect', usage: 'health connect [shared|own] [--days N]', summary: 'Sign in with Google (the browser opens) and read the last N days (default 14, max 90)' },
       { name: 'sync', usage: 'health sync [--days N] [--json]', summary: 'Read new data now (also every 15 minutes while the app is open)' },
       { name: 'disconnect', usage: 'health disconnect', summary: 'Sign out; stored data stays until forget' },
