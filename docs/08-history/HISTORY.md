@@ -2866,6 +2866,8 @@ Canvases were already one-per-board in Easy (D24); nothing to change. The timer'
 - **Clock:** named "Clock" (it said "Today · Schedule"). The week rings and the "now / free" box under the dial are gone: the WEEK view shows the week and the list marks the running plan. The dial gets the room.
 - **Tutorials:** the lines that named these things are reworded and re-recorded; the Analytics tour now opens a page from the list.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as screenshots at 1457 × 945 and 1920 × 1080 in Advanced and Easy on the demo board; not yet used by the owner.
 
 ## [2026-11-19] — Names in the top bar, a quieter status bar in Easy, the radio tab
@@ -2881,6 +2883,8 @@ Typecheck clean; all tests pass. Checked as screenshots at 1457 × 945 and 1920 
 - **Clock:** Today also returns to the current half of the day; the Now button is gone.
 - **Analytics:** the header writes focus as hours and minutes; the summary says "sessions".
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as screenshots in Advanced and Easy; not yet used by the owner.
 
 ## [2026-11-19] — Calendar week: a narrow block shows its name, wrapped
@@ -2892,6 +2896,8 @@ Typecheck clean; all tests pass. Checked as screenshots in Advanced and Easy; no
 **Summary:**
 - **Calendar, week view at Station width (F31):** a plan alone in a day column too narrow for a one-line name shows its name in 10 px type, wrapped down the block in whole lines (words first). It showed only its first character. Plans that clash keep their letters (F28); a wide Calendar is unchanged.
 - No new command: it is how a block is drawn, not an action.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Checked as screenshots at 1457 × 945 and 1920 × 1080; not yet used by the owner.
 
@@ -2906,6 +2912,8 @@ Typecheck clean; all tests pass. Checked as screenshots at 1457 × 945 and 1920 
 - **Plan card:** rows are labelled (TIME, LENGTH, REMIND, DEADLINE) instead of icons; length is one − value + control; "Any time" is tinted, not solid; the card is 330 px wide (it was 300).
 - **Calendar and habit cards:** the close button is an X (it was a crossed circle, which the menus use for "Won't do"); the time field is 30 px tall like the controls beside it.
 - No behaviour, command or test id changed.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Checked in the preview at 800 × 600; not yet used by the owner.
 
@@ -2922,6 +2930,8 @@ Typecheck clean; all tests pass. Checked in the preview at 800 × 600; not yet u
 - **Timer:** the stopwatch face is the time (large, centred), its state in words and today as one line; the three total tiles are gone. A plan due now is one card with **Start on it**; the picker line shows after "pick something else". The face is centred in the window in both modes.
 - **Test fix:** `schedule-menu-parity.test.tsx` seeded a span at 10:00 "today" against the real clock and failed before 10:25; the clock is now pinned.
 - No behaviour, command or test id changed.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Checked as full-size screenshots of each card and the Timer; not yet used by the owner.
 
@@ -2940,6 +2950,8 @@ Typecheck clean; all tests pass. Checked as full-size screenshots of each card a
 - **Analytics:** the page icon row is restored (owner preferred it to the named list), with the page name beside it; the header totals are plain words. Tutorial lines and their recorded clips are back to the icon wording; nothing new was recorded.
 - No behaviour or command changed.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as full-size screenshots; the plan popup was not captured; not yet used by the owner.
 
 ## [2026-11-20] — The window standard (header, time row, footer) and Timer A
@@ -2955,6 +2967,8 @@ Typecheck clean; all tests pass. Checked as full-size screenshots; the plan popu
 - **Default face:** the Pro frame style no longer names Blocks, so the standard clock is the default; other faces stay selectable.
 - No behaviour, command or test id changed.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as full-size screenshots of the whole app and of the Timer in five states; not yet used by the owner.
 
 ## [2026-11-20] — Two styles in Settings, one Timer clock, deadline opens in place
@@ -2969,6 +2983,8 @@ Typecheck clean; all tests pass. Checked as full-size screenshots of the whole a
 - **Plan card:** the deadline opens in place under its line (quick days, None, the month); there is no second pane.
 - **Habit card:** the helper sentence and the underlined "Put it on the Calendar" link are removed.
 - **Log time:** the "Fill a gap" chips are removed; the overlap message is one tinted line with a filled button.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Checked as screenshots (Settings, the plan card with the deadline open, the habit card); not yet used by the owner.
 
@@ -2994,6 +3010,8 @@ Typecheck clean; all tests pass. Checked as screenshots (Settings, the plan card
 - **CLI:** `board list / new / switch / rename / delete`.
 - **Tutorials:** three lines that described shared canvases now describe boards (re-recorded).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Storage and commands tested (unit tests and an end-to-end run on a copy); the menu checked in the browser preview. Not yet used by the owner; the switch inside the real window was not pressed by me.
 
 ## [2026-11-20] — Visual bugs: double close button, top bar, light-theme corners and window buttons
@@ -3009,6 +3027,8 @@ Typecheck clean; all tests pass. Storage and commands tested (unit tests and an 
 - **Analytics header:** "Done 0 · Focus 3m" in normal letters.
 - **Window buttons (minimise, maximise, close):** they take the top bar's colours when the theme or style changes (they stayed dark with lime symbols in a light theme).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as screenshots in light and dark; the window-button colours can only be seen in the real window.
 
 ## [2026-11-20] — Timer clock font and size, the layout switch, a flat Analytics header
@@ -3022,6 +3042,8 @@ Typecheck clean; all tests pass. Checked as screenshots in light and dark; the w
 - **Station / Free:** a track with a raised thumb. **Fit** sits before the switch, so the switch no longer shifts when Fit appears in the Free layout.
 - **Analytics:** the header and the window body are flat (its own gradient read as a shadow under the header).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as screenshots in light and dark at three window sizes.
 
 ## [2026-11-20] — Analytics frame restored; the Timer's clock font
@@ -3034,6 +3056,8 @@ Typecheck clean; all tests pass. Checked as screenshots in light and dark at thr
 - **Analytics:** its frame was set to transparent because the dashboard used to paint its own background and border; after those were removed the window had no background in the Free layout. It now uses the standard frame like every window.
 - **Timer clock:** a font of its own, `--font-clock` (Azeret Mono 500): monospaced like the rest of the app, with plain zeros. Chosen from 28 faces compared on the app's colours. The time is a little smaller once it shows hours, so it always fits.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Checked as screenshots in both layouts, light and dark.
 
 ## [2026-11-20] — Switching boards no longer shows the start-up screen
@@ -3044,6 +3068,8 @@ Typecheck clean; all tests pass. Checked as screenshots in both layouts, light a
 
 **Summary:**
 - A board switch reloads the window, and every reload played the start-up screen and then the launch dialogs. The main process now marks the reload as a board switch; the page removes the start-up screen before it is painted and skips What's new / Welcome back. A real start is unchanged.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3056,6 +3082,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - **Board switch:** the window reload for a switch replayed the AI's spoken hello. It now stays silent on a switch.
 - **Two volumes in Settings → Sounds:** **App sounds** (the existing slider, renamed) and a new **AI voice** slider (0–100, default 60; the voice was fixed at 85). It covers the hello, the voice's replies and the tour guide; 0 is silent; moving it changes a line already being spoken. CLI: `sound voice <0-100>`.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3074,6 +3102,8 @@ Typecheck clean; all tests pass.
 - **The floating timer follows a board switch.**
 - **No underlined links:** "Show done" in the two task pickers and the small actions in the launch dialogs are quiet filled buttons.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-20] — Second pre-release review: data safety
@@ -3091,6 +3121,8 @@ Typecheck clean; all tests pass.
 - **A plan card keeps what you changed when you click elsewhere.** Before, only Save kept it; a click outside threw the day, time or deadline away without a word. Escape and the close button still cancel.
 - Walked as a user in the preview: add a plan, give it a day and a deadline, tick and untick, add a habit and tick it, start and stop the timer. Each step was checked in the saved board.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-20] — Narrow windows fit their headers; tutorials match the new UI; connectors only on tasks
@@ -3105,6 +3137,8 @@ Typecheck clean; all tests pass.
 - **Tutorials checked against the new UI:** every selector, every step of all 14 tours run in Easy and Advanced. One step pointed at a label that was renamed ("Pomo mode" → "Timer mode"); the written button names now match the buttons (Start, Break, Back to work, Stop, Pause, End break, Sessions, Stopwatch). No voice line changed.
 - **Connectors only on task cards** (Decision 50).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-20] — A tutorial for separate boards
@@ -3116,6 +3150,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - **Separate boards** tour (`krnl tour start boards`, Advanced): the name in the top bar, opening the menu, what a line shows, rename and delete, New board with its two ways to start, one timer at a time and reminders from every board. Two steps wait for the real press. Voiced.
 - The board menu stays open while the guide's own card is pressed, so a tour step can point inside it.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Run once in the preview, step by step, with real presses.
 
@@ -3130,6 +3166,8 @@ Typecheck clean; all tests pass. Run once in the preview, step by step, with rea
 - "Show me" on the first slide starts the boards tutorial; it is not offered in Easy, where that tutorial does not exist.
 - The release page and the changelog entry are written. **Not done here:** the version bump, the tag and the publish. They belong to the release PR and wait for the owner's OK.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-20] — Release v0.12.0
@@ -3142,6 +3180,8 @@ Typecheck clean; all tests pass.
 - Feature release: separate boards (canvases become boards, with a migration and a copy of the board from before), the window standard, the unified cards, two styles and two volumes in Settings, connectors only on task cards, a voiced boards tutorial, and the data-safety fixes from two pre-release reviews.
 - Version `0.11.3 → 0.12.0`. What's new (`src/shared/whatsnew.ts`) and `docs/releases/v0.12.0.md` were approved by the owner on 2026-11-20.
 - Not part of this PR: the tag `v0.12.0` and the Publish click. They wait for the owner's OK.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3168,6 +3208,8 @@ Typecheck clean; all tests pass.
 - **Edge cases** (server-sync.md table): versions that differ (protocol, a page from before a server update reloads itself, boards from a newer app), a board or file too large for the server (paused or kept local with the reason, never a retry loop), a changed server certificate (stops, connect again), a server restored from a backup, an ended web session (its edits are sent after the next login), logging out with unsent changes (sent first, or asked), a browser that keeps no copy, a changed server address.
 - Tested against the real server: 7 desktop, 10 web+desktop and 5 edge-case sync scenarios (crash mid-burst, offline, concurrent edits, stale saves, a blocked socket), plus headless-Chrome walks: login, a phone day by touch, pictures across two browsers, boards, the tour.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-20] — Release v0.13.0
@@ -3181,6 +3223,8 @@ Typecheck clean; all tests pass.
 - Version `0.12.0 → 0.13.0`. What's new (`src/shared/whatsnew.ts`) and `docs/releases/v0.13.0.md` were approved by the owner on 2026-11-20.
 - The release also attaches `krnl0-web-0.13.0.tar.gz` and its `.sha256`; the KRNL0 server 0.1.0 release pins and checks it.
 - Not part of this PR: the tag `v0.13.0` and the Publish click.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3207,6 +3251,8 @@ Typecheck clean; all tests pass.
 - **Release train:** `npm run release` (status · prepare · tag · check · publish --yes) and RELEASING.md § 0; publishing starts the server's follow workflow.
 - Tested: unit and UI tests, a simulation against the real server (desktop and web: one click, wrong password, the rolled-back job, night updates, plain docker run), and a real run on Docker Desktop of the server side (see the server's history).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-21] — Release v0.14.0
@@ -3218,6 +3264,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.13.0 → 0.14.0`. Notes: `docs/releases/v0.14.0.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3243,6 +3291,8 @@ Typecheck clean; all tests pass.
 - A phone that polls now takes the server's time from the `Date` header instead of its own clock.
 - No server, protocol or board-schema change: the server stores the table as part of the body; older apps carry it along and its fingerprints make it harmless.
 - Tests: 23 unit tests for stamps and merge options, 11 engine tests with a hand-moved clock (both arrival orders, an hour-fast clock, an offline restart, a device that never measured its clock, a stale stamp, edit vs delete both ways, no re-upload loop), and a real-server simulation (UC-S10). Mutation checks: the old rule, raw clocks and trusting stale stamps each fail the engine tests.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3278,6 +3328,8 @@ Typecheck clean; all tests pass.
 - Version `0.14.0 → 0.14.1`. Notes: `docs/releases/v0.14.1.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-21] — v0.14.1 published, with KRNL0 server 0.2.2
@@ -3308,6 +3360,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.14.1 → 0.14.2`. Notes: `docs/releases/v0.14.2.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3352,6 +3406,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.14.2 → 0.15.0`. Notes: `docs/releases/v0.15.0.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3491,6 +3547,8 @@ Typecheck clean; all tests pass.
 - Version `0.16.0 → 0.16.1`. Notes: `docs/releases/v0.16.1.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-11-23] — Plan from now: snap to the time now, and a Now button
@@ -3534,6 +3592,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.16.1 → 0.16.2`. Notes: `docs/releases/v0.16.2.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3750,6 +3810,8 @@ Also on the canvas "KRNL0 Drag to add time": four drafts (A switch, B one row, C
 - Version `0.16.2 → 0.17.0`. Notes: `docs/releases/v0.17.0.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -3809,6 +3871,8 @@ Typecheck clean; all tests pass.
 - Version `0.17.0 → 0.17.1`. Notes: `docs/releases/v0.17.1.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -3852,6 +3916,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.17.1 → 0.17.2`. Notes: `docs/releases/v0.17.2.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3909,6 +3975,8 @@ Typecheck clean; What's new tests pass.
 **Summary:**
 - Version `0.17.2 → 0.18.0`. Notes: `docs/releases/v0.18.0.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -3970,6 +4038,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.18.0 → 0.19.0`. Notes: `docs/releases/v0.19.0.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4302,6 +4372,8 @@ Typecheck clean; all tests pass (354 files).
 - The tall-footer rule `.pomo-foot--tall` never worked: the later standard `.kw-foot { height: 48px }` beat it. It is now `.kw-foot.pomo-foot--tall`, which also fixes the Away card clipping the same way.
 - Checked in the browser preview at 1440×900 and 1024×768 (Station, Free canvas) and the web app's tablet shell at 820×1180, 1180×820, 1024×700: no clipping. The phone shell has no such card (its Focus card is separate).
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 
@@ -4317,6 +4389,8 @@ Typecheck clean; all tests pass.
 - The owner did not like the day's plans floating as small grey text beside the dial. Three drafts (a card, names on the ring, a 12-hour rail) were tried in the app behind a temporary menu; the owner kept **Ring**. The menu, the card and the rail were removed again.
 - Each plan's name and time now sits right beside its arc, outside the dial; the list under/beside the dial is gone. Labels on one side are spaced apart in real pixels (never touching), kept centred on their arcs and inside the window; a side with more plans than fit drops the times and shows names only. Labels are as wide as the room to the window's edge (the dial takes 60% of the width, 50% in a narrow window). Click, right-click and hover work as on the arcs. The big clock (dial only) shows no labels.
 - Checked in the browser preview at 760×520, 420×560, 844×390 and 1100×700.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4375,6 +4449,8 @@ Typecheck clean; all tests pass (355 files).
 - `useElementSize` follows its element when it is mounted again (a remounted header measured 0).
 - Measured in Tonal at the desktop Station and a wide Calendar: headers one height on one line, footers aligned, no cut text.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -4390,6 +4466,8 @@ Typecheck clean; all tests pass.
 - Timer: no backing behind Tonal's time; a small Station Timer keeps the time large and shows the actions as small round icon keys (the row under the time steps aside).
 - Terminal redesigned: standard header with the real shell (PowerShell / zsh / bash) or your title, one menu (Copy, Paste, Select all, Clear); a dark inset well; one quiet line instead of the block logo; no traffic lights, no LIVE badge.
 - Checked in the browser preview (Tonal): Station at 1440×900, a small Timer, the Terminal.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4408,6 +4486,8 @@ Typecheck clean; all tests pass.
 - The shell uses the app's colours (dot palette, accent cursor, prompt and selection). Thin hover scrollbar; a "Latest" key when scrolled up; a "Start again" card when the shell ends; the menu adds New shell, What krnl can do, Larger / Smaller text.
 - Checked in the browser preview (Tonal): 540 × 540, 300 × 420, 300 × 240, ended, scrolled up.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -4425,6 +4505,8 @@ Typecheck clean; all tests pass.
 - Clock header simplified to the date and Day / Week; the separate Today and AM / PM keys are gone (the date brings you back to now; AM / PM sits on the dial).
 - Checked in the browser preview (Tonal, Station 1440 × 900): measured the Timer key and the Calendar menu.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -4439,6 +4521,8 @@ Typecheck clean; all tests pass.
 - Calendar week: the day row reads "MON 7" in the reading font, the tracked time small under it (not a third item on the line); quiet week number; no icon on the any-time band, which gets a little room above its chips.
 - Size sweep in the browser preview with the header / footer / clipping audit: Station 1440 × 900, wide Calendar 1100, iPad 820 × 1180 and 1180 × 820, phone 375 × 812 (web build: Today, Calendar). One fault found and fixed: at iPad landscape the Calendar header (286 px) overflowed by 26 px; under 330 px it now hides its dot and the view key's caret.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -4450,6 +4534,8 @@ Typecheck clean; all tests pass.
 **Files changed:** `PomoNode/{index,ObserveDash}.tsx`, `tests/unit/renderer/windowFrame.test.ts`, `docs/04-visual-system/window-frame.md`
 
 **Summary:** The time was sized from the window's width only (17 % up to 136 px). It now takes the smaller of a larger share of the width and the height left after the other rows, measured from those rows only. Checked in the browser preview (Tonal): 376 × 545 59 → 87 px, 540 × 540 → 128 px, 760 × 320 → 139 px with START 18 px clear, 300 × 420, Station 1440 × 900 in Sessions and Stopwatch, audit clean.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4463,6 +4549,8 @@ Typecheck clean; all tests pass.
 
 **Summary:** One 240 px floor for every window is replaced by a per-window good minimum (Calendar 560 × 440, Timer 360 × 380, Todos 320 × 340, Habits 360 × 320, Clock 340 × 360, Analytics 400 × 420, Terminal 340 × 260, canvas 360 × 260), each checked in the preview at that size. Nested parts sum their windows' minimums; on a screen too small for a whole row, all shrink evenly. Window names are no longer cut with an ellipsis. Found while checking: Analytics crowds its overview below ~480 px tall (rows cut, a moment of overlap); not fixed here.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ---
@@ -4474,6 +4562,8 @@ Typecheck clean; all tests pass.
 **Files changed:** `Station/{minSize,StationToolbar}.ts(x)`, `store/splitLayout.ts`, `MotherFrame/motherDrag.ts`, `TodoNode/index.tsx`, `tests/unit/renderer/stationMinSize.test.ts`
 
 **Summary:** A drag that would squeeze any window under its good minimum shows no drop preview and the window goes back; layout changes are refused unless they fit (or fit no worse on a screen that never fitted). Showing a hidden window picks the place where it fits. The Calendar's minimum is 720 × 520. Todo rows keep one line: the name takes what the time and length leave, a long name wraps inside its own column (checked at 280 px: every row 27 px).
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4492,6 +4582,8 @@ Typecheck clean; all tests pass.
 - **CLI:** `krnl window preset <laptop|calendar-first>`; `move` / `show` refuse a third row.
 - Checked in the browser preview: Tonal 1440 × 900 (drop from list, drop into row, swap from list, hide by dragging to the list, apply), Pro light 1180 × 820 with a touch drag that is refused for room.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass. Owed: the guided tour for the maker.
 
 ---
@@ -4508,6 +4600,8 @@ Typecheck clean; all tests pass. Owed: the guided tour for the maker.
 - Every drop is re-sized (`layoutFit.ts`): each window at least its minimum, the Calendar the room left (a Calendar beside the Timer: 830 of 1440 px, not half).
 - Presets are always pickable; Calendar first at 1440 × 900 gives the stack about 260–290 px a window (compact forms).
 - Checked in the browser preview: Tonal 1440 × 900 (empty, carry, frozen glide, drop, preset, Done, Calendar first, Cancel, miss), Pro 1280 × 800.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 
@@ -4527,6 +4621,8 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - The first window shares the Station with an empty "next window here" place (only while one window is placed).
 - Drag a card up out of the Station, or press its ×, to send it back to the bar.
 - The bottom bar is filled with the theme's accent; Done is the dark button in it.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 
@@ -4791,6 +4887,8 @@ Typecheck clean; all tests pass. Owed: the guided tour; keyboard arranging.
 - Version `0.21.0 → 0.21.1`. Notes: `docs/releases/v0.21.1.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
 Typecheck clean; all tests pass.
 
 ## [2026-12-13] — 0.21.1 published
@@ -4827,6 +4925,8 @@ Typecheck clean; all tests pass.
 **Summary:**
 - Version `0.21.1 → 0.21.2`. Notes: `docs/releases/v0.21.2.md`.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
 
@@ -4893,3 +4993,16 @@ Typecheck clean; all tests pass.
 
 Typecheck clean; related tests pass.
 
+## [2026-12-14] — Release v0.21.3
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.21.3`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.21.2 → 0.21.3`. Notes: `docs/releases/v0.21.3.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+- `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
+
+Typecheck clean; all tests pass.

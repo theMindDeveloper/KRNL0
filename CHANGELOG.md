@@ -5,7 +5,7 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.21.3] — unreleased
+## [0.21.3] — 2026-12-14
 
 ### Fixed
 - Google Health own-project setup uses Google Personal mode (no domain, publishing or verification); 2-Step Verification step; click-by-click steps.
