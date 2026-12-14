@@ -74,7 +74,7 @@ describe('the splash page', () => {
   const html = read('src/renderer/splash.html');
 
   it('is a transparent card with the official mark and the wordmark in Geist 760', () => {
-    expect(html).toContain('src="./assets/brand/shift.svg"');
+    expect(html).toContain('src="./assets/brand/core-four.svg"');
     expect(html).toMatch(/\.word \{[^}]*font-weight: 760;[^}]*letter-spacing: -\.06em;[^}]*color: #fff;/);
     expect(html).toMatch(/html, body \{[^}]*background: transparent;/);
     expect(html).toContain('id="sp-step"');

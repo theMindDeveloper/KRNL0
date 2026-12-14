@@ -4858,3 +4858,13 @@ Typecheck clean; all tests pass.
 
 **Same day, part two (Type: Feature):** the setup got a 2-Step Verification step and a click-by-click list beside each picture (F85), and **Let my AI help** (F86-F87): one Copy button gives a prompt for the person's own AI tool (also `krnl health setup --prompt`); the AI connects through `~/.krnl0/bin/krnl`, reports each step with `krnl health setup ai <step>`, and the Health window shows its log live. New `src/shared/health/aiSetup.ts`; IPC `health:setupLog`; the public skill's `setup-google-health.md` (krnl0-skill repo) rewritten for Personal mode and the log.
 
+---
+
+## [2026-12-14] — New logo: Core four in four colours
+
+**Type:** Feature (brand)
+**PRs/Commits:** branch `feat/core-four-logo`
+**Files changed:** `src/renderer/assets/brand/core-four.svg` (new, replaces `shift.svg` and `build/icon.svg`), `build/icon.png`, `build/icon.ico`, `build/icon.icns`, `build/appx/*`, `scripts/generate-icons.mjs`, `BrandMark.tsx`, `milestoneCard.ts`, `brandHtml.ts`, `splash.html`, `MobileShell.tsx`, `ConnectSheet.tsx`, `ServerUpdate.tsx`, `src/web/FirstRun.tsx`, `src/web/index.html`, two tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- The new KRNL0 logo, picked by the owner: the four main windows on a black tile, each in its own colour with a slight gradient (timer rust, to-do lime, habits purple, terminal cyan). One file is now the master for the app icons and the mark inside the app (top bar, splash, phone, sync sheets, first run, share cards, sign-in pages, web favicon). Every icon size and format was rebuilt from it; the 16 to 48px icons read as four coloured squares.
+- The web app now has home-screen icons: `apple-touch-icon.png` for iPhone (before, iOS drew a plain "K") and `manifest.webmanifest` with 192/512 and maskable icons for Android, all made from the same master by `npm run icons` into `src/web/public/` (now the web build's public folder). The manifest is fetched with the login cookie because the server shows the app only after login; opened from the home screen the web app runs full screen.

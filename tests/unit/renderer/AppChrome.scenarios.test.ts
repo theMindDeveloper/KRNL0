@@ -77,13 +77,13 @@ function renderWithWrapper(element: React.ReactElement) {
 
 describe('F1 — Topbar left content', () => {
   // The brand mark is the official "Shift" SVG file, shown as it is (never
-  // redrawn in the component), in its own 96 x 110 proportions.
+  // redrawn in the component), square, like the file.
   it('renders the brand-mark from the official SVG file', () => {
     renderWithWrapper(React.createElement(TopBar));
     const mark = screen.getByTestId('topbar-brand-mark') as HTMLImageElement;
     expect(mark.tagName.toLowerCase()).toBe('img');
-    expect(mark.getAttribute('src')).toContain('shift');
-    expect(Number(mark.getAttribute('width')) / Number(mark.getAttribute('height'))).toBeCloseTo(96 / 110, 3);
+    expect(mark.getAttribute('src')).toContain('core-four');
+    expect(Number(mark.getAttribute('width')) / Number(mark.getAttribute('height'))).toBeCloseTo(1, 3);
   });
 
   it('renders the wordmark "KRNL0"', () => {
