@@ -105,6 +105,10 @@ describe('krnl routine / habit kind / any-time habits', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it('adds, lists, skips, moves, ends and restarts a routine', async () => {
+    // The dates below must stay in the future: a past day cannot be skipped.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T09:00:00'));
+    try {
     expect((await f.run(['routine', 'add', 'Class', '--days', 'mon,wed', '--at', '10:00', '--for', '120'])).ok).toBe(true);
     const h = habits()[0]!;
     expect(h.kind).toBe('routine');
@@ -120,6 +124,7 @@ describe('krnl routine / habit kind / any-time habits', () => {
     expect(habits()[0]!.endsOn).toBeUndefined();
     expect((await f.run(['habit', 'done', 'Class'])).ok).toBe(false); // a repeating event is never ticked
     expect(habits()[0]!.log).toEqual([]); // never ticked
+    } finally { vi.useRealTimers(); }
   });
 
   it('a habit can be scheduled with no time (any time); a routine cannot', async () => {
