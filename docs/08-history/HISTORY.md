@@ -4868,3 +4868,15 @@ Typecheck clean; all tests pass.
 **Summary:**
 - The new KRNL0 logo, picked by the owner: the four main windows on a black tile, each in its own colour with a slight gradient (timer rust, to-do lime, habits purple, terminal cyan). One file is now the master for the app icons and the mark inside the app (top bar, splash, phone, sync sheets, first run, share cards, sign-in pages, web favicon). Every icon size and format was rebuilt from it; the 16 to 48px icons read as four coloured squares.
 - The web app now has home-screen icons: `apple-touch-icon.png` for iPhone (before, iOS drew a plain "K") and `manifest.webmanifest` with 192/512 and maskable icons for Android, all made from the same master by `npm run icons` into `src/web/public/` (now the web build's public folder). The manifest is fetched with the login cookie because the server shows the app only after login; opened from the home screen the web app runs full screen.
+
+---
+
+## [2026-12-14] — Phone web app polish
+
+**Type:** Bug Fix / UX
+**PRs/Commits:** branch `fix/phone-web-polish`
+**Files changed:** `mobile.css`, `CalendarNode/WeekView.tsx`, `CalendarNode/DropGhost.tsx`, `Canvas/CanvasFlow.tsx`, `Canvas/zoomRaster.ts`, `Canvas/touchCardHold.ts` (new), `MotherFrame/index.tsx`, `MotherFrame/motherDrag.ts`, `reactflow-theme.css`, two new tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- Owner's phone report. Window tops no longer touch the screen edge (a home-screen web app on iOS has no top inset; phone windows are flat, with at least 12 px above the title row). The green + floats above the island, which keeps one place in every view. Insights' chapter names are centred.
+- Calendar Week on a phone shows 3.5 days and swipes sideways a day at a time, with the hour column fixed and the day names following their columns.
+- Canvas on touch screens: one finger pans even on a card, two fingers pinch and pan, a card moves only after a 450 ms hold (hold and lift opens its menu). Faster: no sharp redraw mid-pinch, and running animations inside the canvas pause while the view moves. Desktop with a mouse unchanged.

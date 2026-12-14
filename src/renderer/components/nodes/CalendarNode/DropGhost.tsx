@@ -181,6 +181,11 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
       if (!el) return;
       if (ro && el.parentElement && !observed) { ro.observe(el.parentElement); observed = true; }
       const g = ghost;
+      // The phone's week scrolls its days sideways under a fixed hour column:
+      // the line and its time start at that column, wherever the days are
+      // (read before anything is written, so it costs no layout).
+      const pweek = g ? el.closest<HTMLElement>('[data-phone-week="true"]') : null;
+      const sx = pweek ? pweek.scrollLeft : 0;
       const col = g ? colOf(el, g.day) : null;
       if (!g || !col) {
         cols.clear();
@@ -251,9 +256,9 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
         // week, under the habit boxes (they ride on it).
         const parent = el.parentElement;
         if (g.ruleOnly && parent && parentW < 0) parentW = parent.clientWidth;
-        rule.style.width = g.ruleOnly && parent ? `${parentW + RULE_LEFT}px` : `${x + w + RULE_LEFT}px`;
+        rule.style.width = g.ruleOnly && parent ? `${parentW - sx + RULE_LEFT}px` : `${x + w - sx + RULE_LEFT}px`;
         rule.style.zIndex = g.ruleOnly ? '2' : '9';
-        rule.style.transform = `translate3d(${-RULE_LEFT}px, ${ly}px, 0)`;
+        rule.style.transform = `translate3d(${sx - RULE_LEFT}px, ${ly}px, 0)`;
         rule.style.setProperty('--ghost-tone', g.tone);
         writeText(chipRef.current, hm(atEnd ? g.endMin : g.startMin));
       }

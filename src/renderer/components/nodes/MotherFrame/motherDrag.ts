@@ -44,6 +44,7 @@ import { changeSplit, changeFits } from '../../../store/splitLayout';
 import { dropAt, zoneOf, type Drop, type Rect } from '../../Station/dropZones';
 import { previewEl, showPreview } from '../../Station/dropPreview';
 import { startWindowCarry } from '../../Station/arrange/ArrangeLayer';
+import { holdToDraw } from '../CalendarNode/holdToDraw';
 import { isWindow, moveBeside, moveToEdge, swapWindows, type LayoutWindow, type Side } from '../../../../shared/splitLayout';
 
 /** Kept for code that still recognises the old native drag payload. */
@@ -340,10 +341,20 @@ function holdWindow(e: React.PointerEvent, nodeId: string): void {
     startWindowCarry(e as React.PointerEvent<HTMLElement>, inSplit);
     return;
   }
+  // A finger on the Free canvas (owner, 2026-12-14): the grip is picked up
+  // after a hold (Decision 68); a finger that moves at once pans the canvas.
+  if (e.pointerType === 'touch' && typeof pressed?.closest === 'function' && pressed.closest('.react-flow__viewport')) {
+    holdToDraw({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }, (at) => carryWindow(nodeId, at.clientX, at.clientY));
+    return;
+  }
   e.preventDefault();
   e.stopPropagation(); // the canvas must not start a pan
-  const startX = e.clientX;
-  const startY = e.clientY;
+  carryWindow(nodeId, e.clientX, e.clientY);
+}
+
+/** Pressed (or held, by a finger) on a window's grip at (startX, startY): it is carried once the pointer moves. */
+function carryWindow(nodeId: string, startX: number, startY: number): void {
+  if (holding) return;
   let picked = false;
   let px = startX;
   let py = startY;

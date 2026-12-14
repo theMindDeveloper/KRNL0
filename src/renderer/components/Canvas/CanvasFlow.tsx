@@ -64,6 +64,7 @@ import { ChassisLayer } from '../ChassisLayer';
 import { CanvasGrid } from './CanvasGrid';
 import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
 import { createZoomRaster } from './zoomRaster';
+import { forTouch, installTouchCardHold } from './touchCardHold';
 import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
 import { finishedCardIds, finishedClockKey, useFinishedCards } from '../../store/finishedCards';
@@ -478,6 +479,7 @@ function strokeRfNode(s: DrawStroke): KrnlRFNode {
 }
 const isStrokeId = (id: string): boolean => id.startsWith(STROKE_NODE_PREFIX);
 
+
 // Stable empty fallback for the nodes-selector when board is null. Sharing
 // one reference prevents the selector from returning a fresh `[]` per call.
 const EMPTY_NODES: KrnlNode[] = [];
@@ -615,7 +617,10 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // (a window's own GPU layer between pixels was drawn blurred).
   // Fast and sharp zoom (#353): the canvas is scaled as one picture while the zoom moves
   // and drawn sharp at intervals and when it stops (zoomRaster.ts).
-  const zoomRaster = useMemo(() => createZoomRaster(() => canvasContainerRef.current?.querySelector<HTMLElement>('.react-flow__viewport') ?? null), []);
+  // A touch-first screen (phone, iPad): one finger pans, two pinch, a card moves after a hold.
+  const coarsePointer = useCoarsePointer();
+  // On a touch screen a pinch is drawn sharp only when it stops (zoomRaster.ts).
+  const zoomRaster = useMemo(() => createZoomRaster(() => canvasContainerRef.current?.querySelector<HTMLElement>('.react-flow__viewport') ?? null, undefined, coarsePointer ? Infinity : undefined), [coarsePointer]);
   useEffect(() => () => zoomRaster.dispose(), [zoomRaster]);
   useEffect(() => rfStore.subscribe((s, prev) => { if (s.transform[2] !== prev.transform[2]) zoomRaster.step(); }), [rfStore, zoomRaster]);
   useEffect(() => installNodeSnap(rfStore as never, () => canvasContainerRef.current, undefined, zoomRaster), [rfStore, zoomRaster]);
@@ -1654,7 +1659,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // The effective mode: below the station minimum size the window falls
   // back to the canvas, and the mothers must be drawn here (ADR 0008 § 9.5).
   const isStation = useStationViewportGate().effectiveMode === 'station';
-  const coarsePointer = useCoarsePointer();
 
   // ── Derive RF nodes from boardStore — memoized per-id ───────────────────
   // Stable RFNode identity unless the underlying KrnlNode reference changes.
@@ -1758,8 +1762,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     // canvas, not handed to React Flow as `hidden`: RF keeps a hidden node's
     // old wire dots, so a new wire snapped onto an invisible card, and wires
     // between two hidden cards were still drawn.
-    return [...filteredBase.filter((n) => !n.hidden), ...swapNodes, ...strokeNodes];
-  }, [board, selectNode, layerTasks, layerTexts, layerImages, isStation, finishedPolicy, showFinished, finishedClock]);
+    const shown = [...filteredBase.filter((n) => !n.hidden), ...swapNodes, ...strokeNodes];
+    return coarsePointer ? shown.map(forTouch) : shown;
+  }, [board, selectNode, layerTasks, layerTexts, layerImages, isStation, finishedPolicy, showFinished, finishedClock, coarsePointer]);
 
   // ── Local RF nodes state — fixes RF warning #015 + drag stutter ──────────
   // RF emits 'dimensions' / 'position' (during drag) / 'select' changes that
@@ -2237,7 +2242,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const items = all.filter((n) => !isStrokeId(n.id) && !n.hidden).map((n) => ({
       id: n.id,
       box: { x: n.position.x, y: n.position.y, w: (n.measured?.width ?? n.width ?? 0) as number, h: (n.measured?.height ?? n.height ?? 0) as number },
-      movable: onGrid(gridScope, n.data?.node?.kind, n.data?.node?.isMother === true) && n.data?.node?.kind !== 'frame' && !inFrame.has(n.id) && n.draggable !== false,
+      movable: onGrid(gridScope, n.data?.node?.kind, n.data?.node?.isMother === true) && n.data?.node?.kind !== 'frame' && !inFrame.has(n.id) && n.data?.node?.isMother !== true,
     }));
     const moves = alignAll(items);
     if (moves.size === 0) return;
@@ -2253,12 +2258,19 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // ── onMoveEnd — sync viewport to store only when pan/zoom gesture ends ──
   // onMove fires at 60fps and was causing Zustand updates + StatusBar re-renders
   // on every frame. onMoveEnd fires once per gesture (mouse-up / touch-end).
+  // A touch screen: the canvas's running animations pause while it really moves
+  // (set at the first move, not on a tap; cleared by onMoveEnd). reactflow-theme.css.
+  const moving = useRef(false);
+  const coarseRef = useRef(coarsePointer);
+  coarseRef.current = coarsePointer;
   const onMoveEnd = useCallback(
     (_event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
+      if (moving.current) { moving.current = false; canvasContainerRef.current?.removeAttribute('data-moving'); }
       setViewport({ x: viewport.x, y: viewport.y, zoom: viewport.zoom });
     },
     [setViewport]
   );
+
 
   // ── onMove — refresh viewportBus scalars every pan/zoom frame ─────────────
   // Pure module-level write — no React state, no Zustand, no re-renders.
@@ -2282,6 +2294,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   if (!layer.current) layer.current = createCanvasLayer(() => canvasContainerRef.current);
   const onMove = useCallback(
     (_event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
+      if (coarseRef.current && !moving.current) { moving.current = true; canvasContainerRef.current?.setAttribute('data-moving', ''); }
       updateViewport(viewport.x, viewport.y, viewport.zoom);
       layer.current?.moved(viewport.x, viewport.y, viewport.zoom);
       // A card carried toward a Calendar: the Calendars on the canvas moved.
@@ -2300,6 +2313,78 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     if (isStrokeId(n.id) || n.data?.node?.isMother) return;
     enterEditMode(n.id);
   }, []);
+
+  // A card's drag, by React Flow (mouse, pen) or by a held finger (touchCardHold.ts):
+  // the same start and moves, so a card carried to the Calendar lands there either way.
+  const dragMovedAt = useLatest((clientX: number, clientY: number, n: KrnlRFNode): void => {
+    lastDragPointer.current = { x: clientX, y: clientY };
+    const item = carriedCard.current === n.id ? canvasDragItem(n.data?.node) : null;
+    if (!item) return;
+    if (calendarCarryMove(n.id, item, clientX, clientY)) {
+      if (carriedOver.current !== n.id) { carriedOver.current = n.id; setCarryHiddenCard(n.id); }
+      return;
+    }
+    if (carriedOver.current === n.id) {
+      // Off the Calendar again: the card is placed where the pointer is
+      // now (drawn at once), and only then unfolds out of the package
+      // there (shown first, it grew for a frame where it went in, then jumped).
+      carriedOver.current = null;
+      const pos = { ...n.position };
+      flushSync(() => {
+        setCarryHiddenCard(null);
+        setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
+      });
+      calendarCarryOut(n.id);
+    }
+  });
+  const dragStartedAt = useLatest((clientX: number, clientY: number, n: KrnlRFNode): void => {
+    // A drag is a move, never an edit: the toolbar goes.
+    exitEditMode();
+    lastDragPointer.current = { x: clientX, y: clientY };
+    carriedOver.current = null;
+    // A carry left by a drag that never ended (let go outside the window)
+    // gives the canvas its auto-pan back first.
+    holdCanvasForCarry(false);
+    setCarryHiddenCard(null);
+    if (canvasDragItem(n.data?.node)) { carriedCard.current = n.id; calendarCarryStart(n.id, clientX, clientY); holdCanvasForCarry(true); }
+  });
+
+  // Touch screens: a card moves after a hold (touchCardHold.ts). Its moves go
+  // through onNodesChange like React Flow's own, so dropping it (frames, the
+  // grid, the Calendar, the save) works the same.
+  const rfNodeById = (id: string): KrnlRFNode | undefined => (getNodes() as KrnlRFNode[]).find((x) => x.id === id);
+  useEffect(() => {
+    const root = canvasContainerRef.current;
+    if (!coarsePointer || !root) return;
+    return installTouchCardHold(root, {
+      cardAt: (target) => {
+        const el = target.closest<HTMLElement>('.react-flow__node');
+        const id = el && root.contains(el) ? el.dataset.id : undefined;
+        const n = id ? rfNodeById(id) : undefined;
+        return n && !n.hidden && n.data?.node?.isMother !== true ? n.id : null;
+      },
+      // Picked up: the card is selected at once (its ring shows; iOS has no buzz).
+      held: (id) => rfStore.getState().addSelectedNodes([id]),
+      begin: (id, x0, y0) => {
+        const st = rfStore.getState();
+        const n = rfNodeById(id);
+        if (!n) return null;
+        const zoom = st.transform[2] || 1;
+        const from = { ...n.position };
+        let at = from;
+        dragStartedAt(x0, y0, n);
+        return {
+          move: (x, y) => {
+            at = { x: from.x + (x - x0) / zoom, y: from.y + (y - y0) / zoom };
+            rfStore.getState().triggerNodeChanges([{ id, type: 'position', position: at, dragging: true }]);
+            dragMovedAt(x, y, { ...n, position: at });
+          },
+          end: () => { rfStore.getState().triggerNodeChanges([{ id, type: 'position', position: at, dragging: false }]); },
+        };
+      },
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coarsePointer, rfStore, dragStartedAt, dragMovedAt]);
 
   // ── onSelectionChange — mirror to store only when a single node is picked.
   // For marquee multi-select we leave the store's selectedNodeId as null so
@@ -2326,38 +2411,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       edgeTypes={EDGE_TYPES}
       defaultViewport={initialViewport}
       onNodesChange={onNodesChange}
-      onNodeDrag={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
-        lastDragPointer.current = { x: e.clientX, y: e.clientY };
-        const item = carriedCard.current === n.id ? canvasDragItem((n as KrnlRFNode).data?.node) : null;
-        if (!item) return;
-        if (calendarCarryMove(n.id, item, e.clientX, e.clientY)) {
-          if (carriedOver.current !== n.id) { carriedOver.current = n.id; setCarryHiddenCard(n.id); }
-          return;
-        }
-        if (carriedOver.current === n.id) {
-          // Off the Calendar again: the card is placed where the pointer is
-          // now (drawn at once), and only then unfolds out of the package
-          // there (shown first, it grew for a frame where it went in, then jumped).
-          carriedOver.current = null;
-          const pos = { ...n.position };
-          flushSync(() => {
-            setCarryHiddenCard(null);
-            setNodes((prev) => prev.map((x) => (x.id === n.id ? { ...x, position: pos } : x)));
-          });
-          calendarCarryOut(n.id);
-        }
-      })}
-      onNodeDragStart={useLatest((e: React.MouseEvent, n: KrnlRFNode) => {
-        // A drag is a move, never an edit: the toolbar goes.
-        exitEditMode();
-        lastDragPointer.current = { x: e.clientX, y: e.clientY };
-        carriedOver.current = null;
-        // A carry left by a drag that never ended (let go outside the window)
-        // gives the canvas its auto-pan back first.
-        holdCanvasForCarry(false);
-        setCarryHiddenCard(null);
-        if (canvasDragItem((n as KrnlRFNode).data?.node)) { carriedCard.current = n.id; calendarCarryStart(n.id, e.clientX, e.clientY); holdCanvasForCarry(true); }
-      })}
+      onNodeDrag={useLatest((e: React.MouseEvent, n: KrnlRFNode) => dragMovedAt(e.clientX, e.clientY, n))}
+      onNodeDragStart={useLatest((e: React.MouseEvent, n: KrnlRFNode) => dragStartedAt(e.clientX, e.clientY, n))}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       // Easier wiring: snap to a handle from further away, and dropping
@@ -2395,7 +2450,9 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       // Right-click on a node/edge still fires onNodeContextMenu / onEdgeContextMenu
       // because that's a press-release event, not a drag.
       // A touch screen (phone, iPad) has no middle button: one finger pans and
-      // two pinch, as in every map (Decision 51, web on phones).
+      // two pinch, as in every map (Decision 51, web on phones), also when
+      // they land on a card: there no card is draggable for React Flow, a
+      // card moves after a hold (touchCardHold.ts).
       selectionOnDrag={!coarsePointer}
       selectionMode={SelectionMode.Partial}
       panOnDrag={coarsePointer ? true : [1, 2]}
