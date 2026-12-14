@@ -462,6 +462,11 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-block[data-plan-state='done'] { filter: saturate(0.6); }
 /* The hours: a thin scrollbar that appears on use, never a heavy track. */
 .krnl-week-grid { }
+/* The phone's week (phone shell only): the days scroll sideways under the fixed
+   hours, one day per snap, with no scrollbar; the day names and the any-time
+   strip follow them (WeekView writes their scroll). */
+.m-shell--phone .krnl-week-grid.cal-pweek, .m-shell--phone .cal-pweek-strip { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.m-shell--phone .krnl-week-grid.cal-pweek::-webkit-scrollbar, .m-shell--phone .cal-pweek-strip::-webkit-scrollbar { display: none; }
 /* Habits: the box answers the hand. */
 .cal-habit { scale: var(--m-press); transition: --m-press 120ms ease-out; }
 .cal-habit:not(:disabled):active { --m-press: 0.94; }
@@ -553,6 +558,15 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
    2026-12-08, twice). canvas-smoothness F14.
    Measured on the owner's board: pan p95 4.3 ms, sharpness mid-zoom as at rest. */
 .krnl-canvas .react-flow__viewport { will-change: opacity; }
+/* Phone (owner, 2026-12-14: the canvas lagged under a finger). While a finger
+   pans or pinches (CanvasFlow sets data-moving on a touch screen), the canvas's
+   running animations hold still: a wire's moving light and a window's own
+   motion are drawn on the main thread, into the canvas layer, on every frame,
+   and on a phone those frames are the pan's. Pausing changes nothing that is
+   drawn, so nothing is drawn again when the finger lifts. */
+/* Named, not every element: restyling the whole canvas at each pan's start and
+   end is the page-wide style check Decision 65 removed. */
+.m-shell--phone .m-canvas .krnl-canvas[data-moving] :is(.krnl-wire__march, .task-flow-edge, .clock-sweep, [style*="pomo-blink"], [style*="krnl-today-pulse"], .hw-lit, .hw-i) { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .cal-drop-ghost, .cal-drop-ghost.is-shown, .cal-drop-rule, .cal-drop-rule.is-shown, .krnl-carry-box, .krnl-carry-box * { animation: none !important; transition: none; }
   .krnl-carry-box.is-unpacking { opacity: 0; }

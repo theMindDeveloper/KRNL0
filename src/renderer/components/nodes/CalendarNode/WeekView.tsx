@@ -280,6 +280,28 @@ let eventsListAt: { x: number; y: number } | null = null;
 export function requestEventsList(x: number, y: number): void { eventsListAt = { x, y }; }
 function takeEventsListRequest(): { x: number; y: number } | null { const a = eventsListAt; eventsListAt = null; return a; }
 const GUTTER_WIDTH = 48; // px — time gutter: the hours on their lines, and the time now (owner, 2026-11-21: "06:13" touched the edge at 40)
+// The week on a phone (phone shell only, owner 2026-12-14): seven days squeezed
+// into a phone's width were unreadable, so it shows three and a half at a time
+// (the cut half says "there is more") and the days scroll sideways under a fixed
+// hour column, one day per snap. The iPad, the phone on its side and the desktop
+// keep all seven.
+const PHONE_WEEK_COLS = 3.5;
+/** The days' width as a share of the room beside the hours (7 / 3.5 = 200%). */
+const PHONE_WEEK_SPAN = `${(7 / PHONE_WEEK_COLS) * 100}%`;
+/** On a phone, a row's day cells sit in a strip that follows the hours' sideways scroll; elsewhere they are the row's own children, as before. */
+function PhoneDayStrip({ on, stripRef, anyTime = false, children }: { on: boolean; stripRef: React.RefObject<HTMLDivElement>; anyTime?: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <div ref={stripRef} className="cal-pweek-strip" {...(anyTime ? { 'data-cal-anystrip': '' } : {})} style={{ flex: 1, minWidth: 0, overflow: 'hidden', display: 'flex' }}>
+      <div style={{ flex: 'none', width: PHONE_WEEK_SPAN, display: 'flex', alignItems: 'stretch' }}>{children}</div>
+    </div>
+  );
+}
+/** On a phone, the hour column and the days share one wide row, so the hour column can stay put (sticky) over the whole sideways scroll. */
+function PhoneWeekRow({ on, children }: { on: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return <div data-testid="calendar-phone-week-row" style={{ flex: 'none', display: 'flex', alignItems: 'flex-start', width: `calc(${GUTTER_WIDTH}px + (100% - ${GUTTER_WIDTH}px) * ${7 / PHONE_WEEK_COLS})` }}>{children}</div>;
+}
 // Room above 00:00 and below 24:00, so the first and last hour labels sit on
 // their lines without touching the ANY TIME row or the footer.
 const GRID_PAD = 10;
@@ -421,7 +443,31 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // #10 — day view anchors on anchorDate and shows one column; week view anchors
   // on the Monday and shows seven. dayCount drives the column grid throughout.
   const dayCount = singleDay ? 1 : 7;
-  const tinyDays = !singleDay && gridW > 0 && (gridW - GUTTER_WIDTH) / dayCount < 70;
+  // The phone's week scrolls sideways (PHONE_WEEK_COLS shown); the signal is the
+  // phone shell's own (PhoneAddContext: true only when MobileShell is a phone).
+  const phoneWeek = usePhoneAdd() && !singleDay;
+  /** How many day columns share the width beside the hours. */
+  const shownCols = phoneWeek ? PHONE_WEEK_COLS : dayCount;
+  /** One day column's width in px (from the measured width; a stand-in before it is measured). */
+  const colPxNow = gridW > 0 ? (gridW - GUTTER_WIDTH) / shownCols : 220;
+  const dayStripRef = useRef<HTMLDivElement>(null);
+  const anyStripRef = useRef<HTMLDivElement>(null);
+  /** Phone week: the day names and the any-time strip take the hours' sideways scroll. */
+  const syncPhoneStrips = (left: number): void => {
+    for (const s of [dayStripRef.current, anyStripRef.current]) if (s && s.scrollLeft !== left) s.scrollLeft = left;
+  };
+  /** Phone week: brings a day's column to the left edge, just right of the hours. */
+  const showPhoneDay = (day: string, smooth = false): boolean => {
+    const el = gridBodyRef.current;
+    const col = el?.querySelector<HTMLElement>(`[data-cal-day="${day}"]`);
+    if (!el || !col || el.clientWidth <= 0) return false;
+    // The column's place in the row of days (its parent is as wide as all seven).
+    const left = col.offsetLeft;
+    if (smooth && typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: 'smooth' });
+    else { el.scrollLeft = left; syncPhoneStrips(el.scrollLeft); }
+    return true;
+  };
+  const tinyDays = !singleDay && gridW > 0 && (gridW - GUTTER_WIDTH) / shownCols < 70;
   const mondayYMD = getMondayYMD(state.anchorDate);
   const baseYMD = singleDay ? state.anchorDate : mondayYMD;
 
@@ -693,12 +739,25 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (!root) return { agenda: [], any: [], cols: [], clip: null, hourPx: 0, hourCss: 0 };
     const cols = Array.from(root.querySelectorAll<HTMLElement>('[data-cal-day]')).map((el) => ({ box: boxOf(el), day: el.dataset['calDay']! }));
     const first = cols[0];
+    // Phone week: the days scroll sideways, so a day's any-time cell or hours
+    // can lie under the fixed hour column or off the screen. Only the part in
+    // view takes a drop (the strip's box; the hours' box less the hour column).
+    const anyStrip = root.querySelector<HTMLElement>('[data-cal-anystrip]');
+    const anyClip = anyStrip ? boxOf(anyStrip) : null;
+    const any = Array.from(root.querySelectorAll<HTMLElement>('[data-cal-anytime]')).flatMap((el) => {
+      const box = boxOf(el);
+      if (anyClip) { box.l = Math.max(box.l, anyClip.l); box.r = Math.min(box.r, anyClip.r); }
+      return box.r > box.l ? [{ box, day: el.dataset['calAnytime']! }] : [];
+    });
+    const clip = gridBodyRef.current ? boxOf(gridBodyRef.current) : null;
+    // (Read from the page: `measure` keeps the first render's readGeom.)
+    if (clip && gridBodyRef.current?.dataset['phoneWeek'] === 'true') clip.l += GUTTER_WIDTH * screenScale(root);
     return {
       agenda: Array.from(root.querySelectorAll<HTMLElement>('[data-agenda-min]')).map((el) => ({ box: boxOf(el), day: el.dataset['agendaDay']!, min: Number(el.dataset['agendaMin']) })),
-      any: Array.from(root.querySelectorAll<HTMLElement>('[data-cal-anytime]')).map((el) => ({ box: boxOf(el), day: el.dataset['calAnytime']! })),
+      any,
       cols,
       // The hours scroll: only their visible part takes a drop.
-      clip: gridBodyRef.current ? boxOf(gridBodyRef.current) : null,
+      clip,
       // One hour as the browser drew it (CSS-sized hours, any canvas zoom).
       hourPx: first ? (first.box.b - first.box.t) / rowCount : 0,
       hourCss: first ? (first.box.b - first.box.t) / rowCount / screenScale(root) : 0,
@@ -1651,6 +1710,18 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     setGridTop(el.scrollTop);
   }, [baseYMD, dayCount, weekDays, slicesByDay, rowHeight, cssRows]);
 
+  // Phone week: open with today at the left edge (beside the hours), or the
+  // week's first day when today is not in it. Once per week shown, and only
+  // once the days have a width (it runs again when they are measured).
+  const phoneScrolledFor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!phoneWeek) { phoneScrolledFor.current = null; return; }
+    if (phoneScrolledFor.current === baseYMD) return;
+    const day = weekDays.includes(today) ? today : weekDays[0];
+    if (day && showPhoneDay(day)) phoneScrolledFor.current = baseYMD;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phoneWeek, baseYMD, weekDays, today, gridW]);
+
   // ── No scrolling: the hour grid shows whole-hour windows ───────────────────
   // The grid never shows a scrollbar. The wheel (and the ‹ › pager, and a
   // drag held at the top/bottom edge) flips to the previous / next window of
@@ -1822,6 +1893,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       if (start && !Number.isNaN(start.getTime())) {
         el.scrollTop = Math.max(0, (start.getHours() - 1) * rowHeight);
         setGridTop(el.scrollTop);
+        // Phone week: bring its day to the left edge too (after the week it is in has drawn).
+        if (el.dataset['phoneWeek'] === 'true') {
+          const day = toYMD(start);
+          window.setTimeout(() => {
+            const col = el.querySelector<HTMLElement>(`[data-cal-day="${day}"]`);
+            if (col) { el.scrollLeft = col.offsetLeft; syncPhoneStrips(el.scrollLeft); }
+          }, 60);
+        }
       }
       // No task: just bring that hour into view (the tour opens today at now).
       if (!det?.taskId) return;
@@ -2046,7 +2125,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     // Readable parallel tasks: names only where lanes are READABLE_LANE_PX wide.
     // A clash narrower than that is slim letter bars (F28) — every plan still
     // its own block at its own time, nothing hidden behind a count.
-    const colPxAll = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+    const colPxAll = colPxNow;
     const railNumAll = dayRailPx;
     const dayLayout = layoutDayBlocks(
       slices.map((sl) => ({ id: sl.task.id, startMin: sl.sliceStartMin, endMin: sl.sliceEndMin, slice: sl })),
@@ -2203,7 +2282,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const taskTone = toneVarForTask(task.id);
       // How much text fits: measured column width × this block's lanes.
       // Unmeasured (tests / first paint) counts as roomy.
-      const colPx = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+      const colPx = colPxNow;
       const railNum = dayRailPx;
       const widthPx = ((colPx - railNum) * span) / colCount - 3;
       // Text is never rotated: a lane too narrow for a title is a plain bar
@@ -2742,7 +2821,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   function renderLinkedBlocks(dayYMD: string) {
     const hits = linkedOnDay(dayYMD);
     if (!hits.length) return null;
-    const colPxB = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+    const colPxB = colPxNow;
     const railPx = railPxFor(dayYMD);
     return hits.map(({ link, ev, startMin, endMin, lane, lanes }) => {
       const look = linkedLook(link.color);
@@ -2798,7 +2877,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   function renderRoutineBands(dayYMD: string) {
     if (!layers.routines) return null;
     const out: ReactNode[] = [];
-    const colPxB = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+    const colPxB = colPxNow;
     const railPx = railPxFor(dayYMD);
     for (const { h, occ, lane, lanes } of routinesOnDay(dayYMD)) {
       const top = (occ.startMin / 60) * rowHeight;
@@ -3004,7 +3083,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const blocks: ReactNode[] = [];
     const isFuture = dayYMD > toYMD(new Date());
     // A narrow day column shows each habit as a round icon (name in the tooltip).
-    const colPxH = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+    const colPxH = colPxNow;
     const iconOnly = colPxH < 96;
 
     for (const habit of scheduledHabits) {
@@ -3288,6 +3367,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <div style={{ width: GUTTER_WIDTH, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, boxSizing: 'border-box', fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 11, fontWeight: 500, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }} title={`Week ${isoWeekOf(weekDays[0]!)}`}>
           W{isoWeekOf(weekDays[0]!)}
         </div>
+        <PhoneDayStrip on={phoneWeek} stripRef={dayStripRef}>
         {weekDays.map((dayYMD, dayIdx) => {
           const isToday = dayYMD === today;
           const dayNum = parseInt(dayYMD.slice(8, 10), 10);
@@ -3351,7 +3431,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               {(() => {
                 // The day's tracked total, beside its name (F29) — when it fits.
                 if (!layers.recorded) return null;
-                const colPxH = gridW > 0 ? (gridW - GUTTER_WIDTH) / dayCount : 220;
+                const colPxH = colPxNow;
                 if (colPxH < 110) return null;
                 const min = Math.round((realityByDay.get(dayYMD) ?? []).filter((s) => s.kind === 'work').reduce((a, s) => a + (s.endMin - s.startMin), 0));
                 // ^ this day's piece only: a span over midnight counts on each day for its own part
@@ -3361,6 +3441,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             </div>
           );
         })}
+        </PhoneDayStrip>
       </div>}
 
       {/* Decision 40 — the ANY TIME strip, always under the day names. A plan
@@ -3385,6 +3466,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // Owner, 2026-12-11: no icon here; the band explains itself by its chips (title on hover).
             null
           )}</div>
+          <PhoneDayStrip on={phoneWeek} stripRef={anyStripRef} anyTime>
           {weekDays.map((dayYMD) => (
             <div
               key={dayYMD}
@@ -3457,6 +3539,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               })}
             </div>
           ))}
+          </PhoneDayStrip>
           {/* The note about the other calendars lives in this strip when it is empty: no row of its own. */}
           {layers.linked && layers.linkedNote && weekDays.length > 0 && weekDays.every((d) => !(dueByDay.get(d) ?? []).length && !(linkedByDay.allDay.get(d) ?? []).length) && (
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: GUTTER_WIDTH, right: sbW, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 8px', pointerEvents: 'none', minWidth: 0 }}>
@@ -3488,12 +3571,18 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           scrolls smoothly (Decision 58). */}
       <div
         ref={gridBodyRef}
-        className={`krnl-week-grid${wheelToCanvas ? '' : ' nowheel'}`}
+        className={`krnl-week-grid${wheelToCanvas ? '' : ' nowheel'}${phoneWeek ? ' cal-pweek' : ''}`}
         data-css-rows={cssRows ? 'true' : undefined}
         data-testid="calendar-grid-body"
+        data-phone-week={phoneWeek ? 'true' : undefined}
         data-wheel={wheelToCanvas ? 'canvas' : 'calendar'}
         onWheel={(e) => { if (!wheelToCanvas && !e.ctrlKey && !e.metaKey) e.stopPropagation(); }}
-        onScroll={(e) => { const t = e.currentTarget.scrollTop; window.requestAnimationFrame(() => setGridTop(t)); }}
+        onScroll={(e) => {
+          const t = e.currentTarget.scrollTop;
+          // Phone week: the day names and the any-time strip follow the days sideways (written straight to the DOM, in the same frame).
+          if (phoneWeek) syncPhoneStrips(e.currentTarget.scrollLeft);
+          window.requestAnimationFrame(() => setGridTop(t));
+        }}
         onDragOver={(e) => {
           // Held near the top or bottom edge while dragging: the hours glide on.
           const rect = e.currentTarget.getBoundingClientRect();
@@ -3505,14 +3594,17 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           display: useAgenda ? 'none' : 'flex',
           flex: 1,
           minHeight: 0,
-          overflowX: 'hidden',
+          overflowX: phoneWeek ? 'auto' : 'hidden',
           overflowY: 'auto',
           overscrollBehavior: 'contain',
           position: 'relative',
           padding: `${GRID_PAD}px 0`,
+          // Phone week: one day per snap, its left edge just right of the fixed hours.
+          ...(phoneWeek ? { scrollSnapType: 'x mandatory', scrollPaddingLeft: GUTTER_WIDTH, overscrollBehaviorX: 'contain' } : {}),
           ...(cssRows ? { containerType: 'size', ['--rh' as string]: `calc(max(${minHour}px, 100cqh / ${rowCount}) * ${zoomK})` } : {}),
         }}
       >
+        <PhoneWeekRow on={phoneWeek}>
         {/* Time gutter — drag it up or down to zoom the hours (Decision 58). */}
         <div
           data-testid="calendar-gutter"
@@ -3527,6 +3619,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             touchAction: 'none',
             alignSelf: 'flex-start',
             height: rh(rowCount),
+            // Phone week: the hours stay put while the days pass under them
+            // (above the blocks, below the drop line and its time).
+            ...(phoneWeek ? { position: 'sticky', left: 0, zIndex: 7, background: 'var(--paper)' } : {}),
           }}
         >
           {Array.from({ length: rowCount }, (_, i) => {
@@ -3659,6 +3754,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                   background: isToday && !singleDay ? 'var(--k-cal-today, color-mix(in srgb, var(--ink) 3.5%, transparent))' : 'transparent',
                   // borderLeft moved to the absolute overlay above so lines
                   // span the full scroll content, not just clientHeight.
+                  // Phone week: each day is a snap point, all the same width as its name above.
+                  ...(phoneWeek ? { minWidth: 0, scrollSnapAlign: 'start' } : {}),
                 }}
               >
                 {/* Hour rows — drop targets (15-min snap computed from mouse Y at drop time) */}
@@ -3741,6 +3838,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             />
           )}
         </div>
+        </PhoneWeekRow>
       </div>
 
 

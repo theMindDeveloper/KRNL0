@@ -4846,3 +4846,13 @@ Typecheck clean; all tests pass.
 **Summary:**
 - README website links now point at krnl0.com instead of the old theminddev.com/krnl0 address. The website gets a sitemap, robots.txt, canonical tags, a Pomodoro-aware title, description and FAQ entry, and keeps the app demo out of search.
 - Also on the website: a new 2400x1260 share image of the current hero, a phone hero where the objects overlap the headline and float, and no page scrollbar.
+
+## [2026-12-14] — Phone web app polish
+
+**Type:** Bug Fix / UX
+**PRs/Commits:** branch `fix/phone-web-polish`
+**Files changed:** `mobile.css`, `CalendarNode/WeekView.tsx`, `CalendarNode/DropGhost.tsx`, `Canvas/CanvasFlow.tsx`, `Canvas/zoomRaster.ts`, `Canvas/touchCardHold.ts` (new), `MotherFrame/index.tsx`, `MotherFrame/motherDrag.ts`, `reactflow-theme.css`, two new tests, `docs/08-history/HISTORY.md`
+**Summary:**
+- Owner's phone report. Window tops no longer touch the screen edge (a home-screen web app on iOS has no top inset; phone windows are flat, with at least 12 px above the title row). The green + floats above the island, which keeps one place in every view. Insights' chapter names are centred.
+- Calendar Week on a phone shows 3.5 days and swipes sideways a day at a time, with the hour column fixed and the day names following their columns.
+- Canvas on touch screens: one finger pans even on a card, two fingers pinch and pan, a card moves only after a 450 ms hold (hold and lift opens its menu). Faster: no sharp redraw mid-pinch, and running animations inside the canvas pause while the view moves. Desktop with a mouse unchanged.
