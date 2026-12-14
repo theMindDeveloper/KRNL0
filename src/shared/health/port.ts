@@ -2,6 +2,7 @@
 // data do not go through here: the CLI reads the files itself (F13).
 
 import type { HealthMode } from './types';
+import type { AiLogEntry, AiStep } from './aiSetup';
 
 export type HealthResult = { ok: true; message: string; data?: unknown } | { ok: false; message: string; reason?: 'notSetUp' | 'notLinked' | 'signIn' | 'scope' | 'busy' | 'failed' };
 
@@ -38,6 +39,10 @@ export interface HealthPort {
   probe(date?: string): Promise<HealthResult>;
   /** F68 — live heart rate over Bluetooth: status (with the newest bpm), on, off, or pick a watch whose name holds `arg`. */
   live?: ((op: LiveOp, arg?: string) => Promise<HealthResult>) | undefined;
+  /** F86-F87: an AI tool reports a setup step; the Health window shows the log live. */
+  setupLog?: ((step: AiStep, opts?: { agent?: string | undefined; note?: string | undefined }) => AiLogEntry) | undefined;
+  /** F86: the setup log so far. */
+  setupLogRead?: (() => AiLogEntry[]) | undefined;
   /** health-server-sync F21, F27: the KRNL0 server's Google Health sync: status, hand the sign-in over (on), take it back (off). */
   server?: ((op: 'status' | 'on' | 'off') => Promise<HealthResult>) | undefined;
 }

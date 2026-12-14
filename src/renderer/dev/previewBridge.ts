@@ -321,6 +321,21 @@ const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBo
 /** The guided setup's preview state (when the key appears, when Connect finished). */
 const syncMock: { state: { running: boolean; since: number; ok?: boolean; message?: string } | null; subs: Set<(s: unknown) => void> } = { state: null, subs: new Set() };
 const setupMock = { keyAt: 0, connectedAt: 0 };
+// F86 in the preview: `?ai=1` plays an AI tool reporting its steps, one every 3 s, once the AI view asks.
+const aiMock = { started: 0, subs: new Set<(l: Array<{ at: number; step: string; agent?: string; note?: string }>) => void>() };
+const AI_SCRIPT: Array<{ step: string; agent?: string; note?: string }> = [
+  { step: 'start', agent: 'Claude Code' },
+  { step: 'twostep', note: '2-Step Verification is already on for this account' },
+  { step: 'personal', note: 'Opened Personal mode in your browser' },
+  { step: 'user', note: 'Tick the agreement box and press Create' },
+  { step: 'personal', note: 'Key made. Pressed Download JSON' },
+  { step: 'api', note: 'Picked personal-mode-app. Pressing Enable' },
+];
+const aiNow = (): Array<{ at: number; step: string; agent?: string; note?: string }> => {
+  if (!aiMock.started) return [];
+  const n = Math.min(AI_SCRIPT.length, Math.floor((Date.now() - aiMock.started) / 3000) + 1);
+  return AI_SCRIPT.slice(0, n).map((e, i) => ({ ...e, agent: 'Claude Code', at: aiMock.started + i * 3000 }));
+};
 
 // health-biometrics F63-F69: live heart rate from the fake source, through the real controller.
 // `?live=on` has the watch picked and on (a session then reads it); `?live=drop` also drops the link 45 s in.
@@ -497,7 +512,7 @@ export function installPreviewBridge(): void {
     healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),
     // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
     coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),
-    // the guided setup (health-biometrics F45-F50): `?shared=1` has a shared key, `?gcloud=1` has gcloud;
+    // the guided setup (health-biometrics F45-F50): `?shared=1` has a shared key;
     // the key "appears" in Downloads 5 s into the key step, and Connect flips to connected 4 s later.
     healthConnect: async (which?: string) => {
       const q = new URLSearchParams(location.search);
@@ -525,9 +540,15 @@ export function installPreviewBridge(): void {
       setupMock.keyAt ||= Date.now() + 5000;
       return Date.now() > setupMock.keyAt ? { ok: true, message: 'Found client_secret_preview.json' } : { ok: false, message: 'No key file in Downloads yet.' };
     },
-    healthGcloud: async () => (new URLSearchParams(location.search).get('gcloud') === '1' ? { installed: true, account: 'you@example.com' } : { installed: false, account: null }),
-    healthGcloudSetup: async () => { await new Promise((r) => setTimeout(r, 1200)); return { ok: true, message: 'Made the project krnl0-health-3f9a and turned on the Google Health API.', project: 'krnl0-health-3f9a' }; },
     healthOpenConsole: noop,
+    healthSetupLog: async () => {
+      if (new URLSearchParams(location.search).get('ai') === '1' && !aiMock.started) {
+        aiMock.started = Date.now() + 2500;
+        const t = setInterval(() => { const l = aiNow(); aiMock.subs.forEach((f) => f(l)); if (l.length >= AI_SCRIPT.length) clearInterval(t); }, 1000);
+      }
+      return aiNow();
+    },
+    onHealthSetupLog: (cb: (l: Array<{ at: number; step: string; agent?: string; note?: string }>) => void) => { aiMock.subs.add(cb); return () => { aiMock.subs.delete(cb); }; },
     healthAssistantConsent: async () => true,
     // health-server-sync F21: the server's Google Health sync (?server=off|on|needs|none in the address)
     healthServer: async (op: 'status' | 'on' | 'off') => {

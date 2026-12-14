@@ -27,9 +27,9 @@ import { utcDateOf } from '../../shared/health/minutes';
 import { makeDemo } from '../../shared/health/synthetic';
 import { DAY_MS, MINUTE_MS, type HealthState, type WorkSpan } from '../../shared/health/types';
 import { setupGuideText } from '../../shared/health/setupSteps';
+import { AI_STEPS, aiSetupPrompt, isAiStep, type AiOs } from '../../shared/health/aiSetup';
 import { pulseOf } from '../../shared/health/pulse';
 import { liveStatusLine, OFF_VIEW, type LiveView } from '../../shared/health/liveHr';
-import { gcloudSetup } from '../../main/health/gcloud';
 import type { SessionScore } from '../../shared/health/session';
 
 export interface HealthCtx {
@@ -80,7 +80,7 @@ const positional = (args: readonly string[]): string[] => {
   const out: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find', 'wait', 'fresh', 'no-sync'].includes(a.slice(2))) i++; continue; }
+    if (a.startsWith('--')) { if (!a.includes('=') && i + 1 < args.length && !args[i + 1]!.startsWith('--') && !['json', 'yes', 'find', 'wait', 'fresh', 'no-sync', 'prompt'].includes(a.slice(2))) i++; continue; }
     out.push(a);
   }
   return out;
@@ -325,17 +325,30 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
     }
 
     case 'setup': {
-      // steps 1 and 2 by the gcloud tool, when it is installed and signed in
-      if (has(args, 'gcloud')) { const g = await gcloudSetup(); return g.ok ? { ok: true, message: `${g.message}\nNext: step 3 of \`krnl health setup\`.`, data: { project: g.project } } : { ok: false, message: g.message }; }
+      // F85: the prompt for the person's own AI tool
+      if (has(args, 'prompt')) {
+        const want = flag(args, 'os');
+        const os: AiOs = want === 'win' || want === 'mac' || want === 'linux' ? want : process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
+        return { ok: true, message: aiSetupPrompt(os) };
+      }
+      // F86: an AI tool reports a step; the Health window shows it live
+      if (positional(args)[0] === 'ai') {
+        const step = positional(args)[1];
+        if (!isAiStep(step)) return { ok: false, message: `health setup ai <${AI_STEPS.join('|')}> [--agent NAME] [--note TEXT]` };
+        if (!ctx.health?.setupLog) return needsApp;
+        const e = ctx.health.setupLog(step, { agent: flag(args, 'agent'), note: flag(args, 'note') });
+        return { ok: true, message: step === 'start' ? 'KRNL0 shows that you are connected. Report each step the same way.' : 'Logged: the person sees it in the Health window.', data: e };
+      }
       let file = flag(args, 'client');
       if (has(args, 'find')) {
         file = findClientFile(join(homedir(), 'Downloads')) ?? undefined;
-        if (!file) return { ok: false, message: 'No client_secret_….json in your Downloads folder. Download it from step 5, or give the path: krnl health setup --client "<file>"' };
+        if (!file) return { ok: false, message: 'No client_secret_….json in your Downloads folder. Download it in step 1, or give the path: krnl health setup --client "<file>"' };
       }
       if (!file) return { ok: true, message: SETUP_GUIDE };
       if (!ctx.health) return needsApp;
       const abs = isAbsolute(file) ? file : resolve(file);
       const res = await ctx.health.useOwnClient(abs);
+      if (res.ok && ctx.byAssistant) ctx.health.setupLog?.('key');
       return res.ok ? { ok: true, message: res.message, data: res.data } : { ok: false, message: res.message };
     }
 
@@ -347,7 +360,9 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
       const mode = want ?? (clients.own ? 'own' : 'shared');
       const days = flag(args, 'days');
       if (days !== undefined && !(Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 90)) return { ok: false, message: '--days must be a whole number, 1–90' };
+      if (ctx.byAssistant && mode === 'own') ctx.health.setupLog?.('connect');
       const res = await ctx.health.connect(mode, { ...(days ? { days: Number(days) } : {}), ...(has(args, 'wait') ? { wait: true } : {}) });
+      if (ctx.byAssistant && mode === 'own') ctx.health.setupLog?.(res.ok ? 'done' : 'stuck', res.ok ? {} : { note: res.message });
       return res.ok ? { ok: true, message: res.message, data: res.data } : { ok: false, message: res.message };
     }
 
@@ -668,6 +683,8 @@ export const HELP = [
   'krnl health: your watch (Google Health / Fitbit) beside your study sessions',
   '  status [--json]                      connection, device, last sync, data stored',
   '  setup [--client <file> | --find]     use your own Google project (no user limit); without a file: the steps',
+  '  setup --prompt [--os win|mac|linux]  a prompt for your own AI tool to do the setup with you',
+  '  setup ai <step> [--agent N] [--note T]  (for AI tools) report a setup step; the Health window shows it live',
   '  connect [shared|own] [--days N]      sign in (browser); the last N days (default 14, up to 90) are read in the background',
   '  sync [--days N]                      read new data now (it also runs every 15 minutes, every 5 in a session)',
   '  disconnect                           sign out (stored data stays; your KRNL0 server stops syncing it too)',

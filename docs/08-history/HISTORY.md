@@ -4846,3 +4846,15 @@ Typecheck clean; all tests pass.
 **Summary:**
 - README website links now point at krnl0.com instead of the old theminddev.com/krnl0 address. The website gets a sitemap, robots.txt, canonical tags, a Pomodoro-aware title, description and FAQ entry, and keeps the app demo out of search.
 - Also on the website: a new 2400x1260 share image of the current hero, a phone hero where the objects overlap the headline and float, and no page scrollbar.
+
+---
+
+## [2026-12-14] — Google Health own-project setup uses Google's Personal mode
+
+**Type:** Bug Fix  
+**Branch:** `TMD/google-health-api-domain-34ed59`  
+**Files changed:** `src/shared/health/setupSteps.ts`, `src/renderer/components/nodes/HealthNode/{HealthSetup,ConsoleArt}.tsx`, `health.css`, `src/sys/commands/health.ts`, `src/shared/cli/commandRegistry.ts`, `src/shared/health/token.ts`, `src/main/health/index.ts`, `src/main/preload.ts`, `src/renderer/env.d.ts`, `src/renderer/dev/previewBridge.ts`, removed `src/main/health/gcloud.ts`, tests, `docs/06-requirements/health-biometrics.md`, `claude/skills/health.md`  
+**Summary:** A user could not connect: Google's "Publish app" button is greyed out for many personal projects since late 2026, and a project left in Testing blocks everyone not on its test list (no "Advanced" link) and signs out after 7 days. The guided setup and `krnl health setup` now use Google's Personal mode (console.cloud.google.com/auth/overview/personal), which makes a project and a Desktop key that work only for their maker: no domain, no verification, no publishing, no "unverified app" page. Six steps became three (make the key and download it, turn on the Google Health API in `personal-mode-app`, KRNL0 finds the key), with a note that Google Cloud now requires 2-Step Verification. The owner walked the new route with a fresh Google account and connected. The gcloud shortcut (F48) is withdrawn, since it could only make a non-Personal project.
+
+**Same day, part two (Type: Feature):** the setup got a 2-Step Verification step and a click-by-click list beside each picture (F85), and **Let my AI help** (F86-F87): one Copy button gives a prompt for the person's own AI tool (also `krnl health setup --prompt`); the AI connects through `~/.krnl0/bin/krnl`, reports each step with `krnl health setup ai <step>`, and the Health window shows its log live. New `src/shared/health/aiSetup.ts`; IPC `health:setupLog`; the public skill's `setup-google-health.md` (krnl0-skill repo) rewritten for Personal mode and the log.
+
