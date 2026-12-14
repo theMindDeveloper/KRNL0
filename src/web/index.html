@@ -8,6 +8,12 @@
     <meta name="theme-color" content="#0e0d0b" />
     <title>KRNL0</title>
     <link rel="icon" type="image/svg+xml" href="../renderer/assets/brand/core-four.svg" />
+    <!-- Home-screen icon on iPhone/iPad (iOS ignores SVG icons and draws a letter without this). -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="KRNL0" />
+    <!-- Android home-screen name and icons. The server shows the app only after login,
+         so the manifest is fetched with the login cookie. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <!-- No inline script (the server's CSP is script-src 'self'); fonts are bundled. -->
     <style>
       html, body { margin: 0; height: 100%; background: #0e0d0b; }

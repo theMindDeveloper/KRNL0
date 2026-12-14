@@ -15,7 +15,8 @@ const APP_VERSION = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 
 export default defineConfig({
   root: resolve(__dirname, 'src/web'),
   base: '/',
-  publicDir: false,
+  // Home-screen icons and the web app manifest, copied as they are (scripts/generate-icons.mjs).
+  publicDir: resolve(__dirname, 'src/web/public'),
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __KRNL_WEB__: 'true',

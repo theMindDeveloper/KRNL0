@@ -9,6 +9,10 @@
 //   build/icon.icns  macOS app bundle icon (PNG-backed entries, 32…1024px)
 //   build/icon.ico   Windows exe / taskbar icon (PNG-backed entries, 16…256px)
 //   build/appx/*.png Microsoft Store tiles
+//   src/web/public/  home-screen icons for the web app: apple-touch-icon.png
+//                    (iPhone, 180px, full bleed: iOS rounds the corners itself),
+//                    icon-192.png / icon-512.png and icon-maskable-512.png
+//                    (Android, read from manifest.webmanifest)
 //
 // The mark is "Core four" (chosen 2026-12-14): the four main windows in their
 // four colours on a black tile. One file is the master for the app icons and
@@ -22,7 +26,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BUILD = join(dirname(fileURLToPath(import.meta.url)), '..', 'build');
+const WEB_PUBLIC = join(BUILD, '..', 'src', 'web', 'public');
 const SVG = readFileSync(join(BUILD, '..', 'src', 'renderer', 'assets', 'brand', 'core-four.svg'), 'utf8');
+
+// The mark's black tile and its rim, as written in core-four.svg.
+const TILE = '<rect x="2" y="2" width="124" height="124" rx="29" fill="url(#k0-tile)"/>';
+const RIM = /\s*<rect x="2\.6"[^>]*\/>/;
+if (!SVG.includes(TILE) || !RIM.test(SVG)) throw new Error('core-four.svg: tile or rim rect not found');
+/** Full bleed: the tile fills the square, no rounded corners or rim (the phone masks it). */
+const BLEED = SVG.replace(TILE, '<rect width="128" height="128" fill="url(#k0-tile)"/>').replace(RIM, '');
+/** Android maskable: full bleed, the four windows shrunk into the 80% safe circle. */
+const MASKABLE = BLEED
+  .replace('<rect width="128" height="128" fill="url(#k0-tile)"/>', '<rect width="128" height="128" fill="url(#k0-tile)"/><g transform="translate(64 64) scale(.76) translate(-64 -64)">')
+  .replace('</svg>', '</g></svg>');
 const RATIO = 1; // the icon is square
 
 /** How much of the canvas's height the mark takes. */
@@ -34,9 +50,9 @@ app.disableHardwareAcceleration();
 // Each size renders in its own window; closing one must not quit the app.
 app.on('window-all-closed', () => {});
 
-function pageFor(width, height, { tile }) {
+function pageFor(width, height, { tile, svg: source = SVG }) {
   const h = height * tile;
-  const svg = SVG.replace('<svg ', `<svg style="width:${h * RATIO}px;height:${h}px;display:block" `);
+  const svg = source.replace('<svg ', `<svg style="width:${h * RATIO}px;height:${h}px;display:block" `);
   return `<!doctype html><html><body style="margin:0;background:transparent;width:${width}px;height:${height}px;display:grid;place-items:center;overflow:hidden">${svg}</body></html>`;
 }
 
@@ -145,7 +161,14 @@ app.whenReady().then(async () => {
     writeFileSync(join(BUILD, 'appx', `${name}.png`), (await render(w, { tile }, h)).toPNG());
   }
 
-  console.log('[icons] wrote build/icon.png, build/icon.icns, build/icon.ico, build/appx');
+  mkdirSync(WEB_PUBLIC, { recursive: true });
+  for (const [name, size, svg] of [
+    ['apple-touch-icon', 180, BLEED], ['icon-192', 192, SVG], ['icon-512', 512, SVG], ['icon-maskable-512', 512, MASKABLE],
+  ]) {
+    writeFileSync(join(WEB_PUBLIC, `${name}.png`), (await render(size, { tile: 1, svg })).toPNG());
+  }
+
+  console.log('[icons] wrote build/icon.png, build/icon.icns, build/icon.ico, build/appx, src/web/public');
   app.quit();
 }).catch((err) => {
   console.error('[icons] failed:', err);
