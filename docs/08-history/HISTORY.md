@@ -4837,3 +4837,12 @@ Typecheck clean; all tests pass.
 **Files changed:** `docs/08-history/HISTORY.md`
 **Summary:**
 - v0.21.2 published with the Windows installer, `latest.yml`, the web app and the owner's Mac `.dmg` (arm64). First release on Electron 45; CI packaging passed. Full suite 446 files passed at prepare. The server follow workflow was started for the web version.
+
+## [2026-12-14] — krnl0.com search indexing
+
+**Type:** Chore
+**PRs/Commits:** `krnl0-website` #30; README PR `docs/website-links`
+**Files changed:** `README.md`, `docs/08-history/HISTORY.md`; in `krnl0-website`: `sitemap.xml`, `robots.txt`, `index.html`, `download.html`, `server.html`, `app/index.html`
+**Summary:**
+- README website links now point at krnl0.com instead of the old theminddev.com/krnl0 address. The website gets a sitemap, robots.txt, canonical tags, a Pomodoro-aware title, description and FAQ entry, and keeps the app demo out of search.
+- Also on the website: a new 2400x1260 share image of the current hero, a phone hero where the objects overlap the headline and float, and no page scrollbar.
