@@ -5,6 +5,15 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.3] — unreleased
+
+### Fixed
+- Google Health own-project setup uses Google Personal mode (no domain, publishing or verification); 2-Step Verification step; click-by-click steps.
+- "Let my AI help": a prompt for the person's own AI tool, `krnl health setup --prompt` and `krnl health setup ai <step>`, with a live progress checklist in the setup window.
+- Setup screens fit every window size without scrolling.
+- New four-colour logo; iPhone and Android home-screen icons.
+- Phone: window tops, + above the island, 3.5-day week, touch canvas panning.
+
 ## [0.21.2] — 2026-12-13
 
 ### Fixed
