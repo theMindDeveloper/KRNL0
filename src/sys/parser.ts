@@ -152,6 +152,7 @@ export type SysCommand =
   | { kind: 'text'; sub: 'set'; id: string | undefined; text: string | undefined }
   | { kind: 'text'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
   | { kind: 'text'; sub: 'look'; id: string | undefined; look: { kind: string; color?: string } | undefined }
+  | { kind: 'text'; sub: 'rotate'; id: string | undefined; deg: number | undefined }
   | { kind: 'image'; sub: 'add'; path: string | undefined; at: { x: number; y: number } | undefined; near: string | undefined }
   | { kind: 'image'; sub: 'replace'; id: string | undefined; path: string | undefined }
   | { kind: 'image'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
@@ -1019,6 +1020,10 @@ export class SysParser {
           w: numFlag(rest, 'w'),
           h: numFlag(rest, 'h'),
         };
+      }
+      if (sub === 'rotate') {
+        const raw = rest[1] ?? flag(rest, 'deg');
+        return { kind: 'text', sub: 'rotate', id: rest[0], deg: raw === undefined || raw === '' ? undefined : Number(raw) };
       }
     }
 

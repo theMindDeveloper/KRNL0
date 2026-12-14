@@ -10,7 +10,7 @@
  * at rest, solid on hover, body uses Instrument Serif at 18 px.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import type { TextState, TextConfig } from './types';
@@ -18,6 +18,7 @@ import { useCornerProximity } from '../../../hooks/useCornerProximity';
 import { useShiftHeld } from '../../../hooks/useShiftHeld';
 import { LookBar } from './LookBar';
 import { STICKY_COLORS, type TextLook } from './types';
+import { normalizeRotation } from './commands';
 import { TEXT_EDIT_EVENT } from './editEvent';
 import { enterEditMode, showsToolbar, useIsEditing } from '../../../store/editMode';
 
@@ -52,6 +53,37 @@ export function TextNode({
   // the middle 50%, an ellipse's roughly the middle 70%).
   const shapePad = look.kind === 'diamond' ? '25%' : look.kind === 'ellipse' ? '15%' : '12px 14px';
   const shapeFill = `color-mix(in srgb, ${lookColor} 42%, var(--paper))`;
+
+  // Sticky notes turn: drag the round handle above the note (Shift: 15-degree steps).
+  const [liveRot, setLiveRot] = useState<number | null>(null);
+  const rot = liveRot ?? state.rotation ?? 0;
+  const turnFrom = useRef<{ cx: number; cy: number; offset: number } | null>(null);
+  const pointerDeg = (e: { clientX: number; clientY: number }, cx: number, cy: number): number =>
+    (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
+  const onTurnDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    e.stopPropagation();
+    e.preventDefault();
+    const box = corner.rootRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    turnFrom.current = { cx, cy, offset: pointerDeg(e, cx, cy) - rot };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onTurnMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const t = turnFrom.current;
+    if (!t) return;
+    let deg = normalizeRotation(pointerDeg(e, t.cx, t.cy) - t.offset);
+    if (e.shiftKey) deg = normalizeRotation(Math.round(deg / 15) * 15);
+    setLiveRot(deg);
+  };
+  const onTurnUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!turnFrom.current) return;
+    turnFrom.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    if (liveRot !== null && liveRot !== (state.rotation ?? 0)) onCommand('text.setRotation', { deg: liveRot });
+    setLiveRot(null);
+  };
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text);
@@ -177,6 +209,7 @@ export function TextNode({
         transition: 'box-shadow 120ms ease, border-style 120ms ease, background 160ms ease',
         position: 'relative',
         boxSizing: 'border-box',
+        ...(isSticky && rot ? { rotate: `${rot}deg` } : {}),
         ...(isSticky ? {
           // Paper note. ONE `background` shorthand (colour last): mixing the
           // shorthand with backgroundColor let a re-render drop the paper
@@ -214,6 +247,34 @@ export function TextNode({
           background: 'linear-gradient(135deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.05) 45%, rgba(255,255,255,0.55) 50%, rgba(255,255,255,0.15) 100%)',
           borderTopLeftRadius: 6, borderBottomRightRadius: 14,
         }} />
+      )}
+      {isSticky && selected === true && !editing && (
+        <div
+          className="nodrag nopan krnl-turn-handle"
+          data-testid="text-turn-handle"
+          role="slider"
+          aria-label="Turn note"
+          aria-valuemin={-180}
+          aria-valuemax={180}
+          aria-valuenow={rot}
+          title="Drag to turn (Shift: 15 degree steps, double-click: straight)"
+          onPointerDown={onTurnDown}
+          onPointerMove={onTurnMove}
+          onPointerUp={onTurnUp}
+          onPointerCancel={onTurnUp}
+          onDoubleClick={(e) => { e.stopPropagation(); if (state.rotation) onCommand('text.setRotation', { deg: 0 }); }}
+          style={{
+            position: 'absolute', left: '50%', top: -34, width: 24, height: 24, marginLeft: -12,
+            borderRadius: '50%', background: 'var(--paper)', border: '1.5px solid var(--acid)',
+            display: 'grid', placeItems: 'center', cursor: turnFrom.current ? 'grabbing' : 'grab',
+            color: 'var(--ink)', touchAction: 'none', zIndex: 2,
+          }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+            <path d="M20 4v5h-5" />
+          </svg>
+        </div>
       )}
       {showsToolbar(selected, inEditMode) && <LookBar look={look} onChange={(next) => onCommand('text.setLook', next)} />}
       {/* Resize handle — single bottom-right control with a diagonal-stripe

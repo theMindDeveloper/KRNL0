@@ -180,7 +180,7 @@ import {
 } from '../nodes/FrameNode/commands';
 
 // ── Text + Image ──────────────────────────────────────────────────────
-import { textSetText, textSetSize, textSetLook } from '../nodes/TextNode/commands';
+import { textSetText, textSetSize, textSetLook, textSetRotation } from '../nodes/TextNode/commands';
 import { mediaSetPage, mediaSetSize, mediaSetTitle, mediaSetAspect } from '../nodes/MediaNode/commands';
 import {
   imageSetAsset,
@@ -529,6 +529,7 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         case 'text.setText': return { state: textSetText(s as never, args as never) };
         case 'text.setSize': return { state: textSetSize(s as never, args as never) };
         case 'text.setLook': return { state: textSetLook(s as never, args as never) };
+        case 'text.setRotation': return { state: textSetRotation(s as never, args as never) };
       }
       break;
     }

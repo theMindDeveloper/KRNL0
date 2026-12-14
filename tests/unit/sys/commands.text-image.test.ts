@@ -98,6 +98,20 @@ describe('sys text', () => {
     });
   });
 
+  it('text rotate turns a sticky note and 0 straightens it', async () => {
+    const { SysFacade } = await import('../../../src/sys/SysFacade');
+    const facade = new SysFacade();
+    const add = await facade.run(['text', 'add', '--sticky', '--text', 'turn me']);
+    const id = (add.data as { id: string }).id;
+    expect((await facade.run(['text', 'rotate', id, '-8'])).ok).toBe(true);
+    expect(((readBoard().nodes[0] as Record<string, unknown>)['state'] as { rotation?: number }).rotation).toBe(-8);
+    expect((await facade.run(['text', 'rotate', id, '370'])).ok).toBe(true);
+    expect(((readBoard().nodes[0] as Record<string, unknown>)['state'] as { rotation?: number }).rotation).toBe(10);
+    expect((await facade.run(['text', 'rotate', id, '0'])).ok).toBe(true);
+    expect(((readBoard().nodes[0] as Record<string, unknown>)['state'] as { rotation?: number }).rotation).toBeUndefined();
+    expect((await facade.run(['text', 'rotate', id])).ok).toBe(false);
+  });
+
   it('text resize writes width/height', async () => {
     const { SysFacade } = await import('../../../src/sys/SysFacade');
     const facade = new SysFacade();

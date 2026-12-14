@@ -4,12 +4,13 @@
  *   sys text add  [--text "..."] [--at x,y]
  *   sys text set  <id> --text "..."
  *   sys text resize <id> --w N --h N
+ *   sys text rotate <id> <degrees>
  */
 
 import { mutateBoard, readBoardFile } from '../../main/boardIo';
 import type { SysResult } from '../SysFacade';
 import { placeClearLoose } from '../../shared/spawnPlace';
-import { textSetLook } from '../../renderer/components/nodes/TextNode/commands';
+import { textSetLook, textSetRotation } from '../../renderer/components/nodes/TextNode/commands';
 import { LOOK_KINDS, type TextLook, type TextState } from '../../renderer/components/nodes/TextNode/types';
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import type { BoardShape } from '../../shared/dispatch/types';
@@ -164,5 +165,25 @@ export function textResize(
   });
   return found
     ? { ok: true, message: `text node ${id} resized to ${w}×${h}` }
+    : { ok: false, message: `text node ${id} not found` };
+}
+
+/** `text rotate <id> <degrees>` — turn a note (0 straightens it). */
+export function textRotate(id: string | undefined, deg: number | undefined): SysResult {
+  if (!id) return { ok: false, message: 'text rotate requires <id>' };
+  if (deg === undefined || !Number.isFinite(deg)) return { ok: false, message: 'text rotate requires <degrees>, e.g. text rotate <id> -6' };
+  let found: string | null = null;
+  let now = 0;
+  mutateBoard((board) => {
+    const target = refIn(board, id, 'text');
+    const n = target !== null ? board.nodes.find((x) => x['id'] === target && x['kind'] === 'text') : undefined;
+    if (!n) return;
+    const next = textSetRotation(((n['state'] as TextState | undefined) ?? { text: '' }), { deg });
+    n['state'] = next;
+    now = next.rotation ?? 0;
+    found = target;
+  });
+  return found
+    ? { ok: true, message: `text node ${id}: turned ${now} degrees`, data: { id: found, rotation: now } }
     : { ok: false, message: `text node ${id} not found` };
 }
