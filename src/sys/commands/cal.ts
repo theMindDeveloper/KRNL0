@@ -15,7 +15,7 @@ import { searchCalendar, hitWhen } from '../../renderer/components/nodes/Calenda
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import { lineUp } from '../../renderer/components/nodes/CalendarNode/lineUp';
 import { taskSchedule } from './task';
-import { calendarSetLayers, calendarSetZoom } from '../../renderer/components/nodes/CalendarNode/commands';
+import { calendarSetDirection, calendarSetLayers, calendarSetZoom } from '../../renderer/components/nodes/CalendarNode/commands';
 import { calendarLayersOf } from '../../renderer/components/nodes/CalendarNode/types';
 import { CAL_ZOOM_MAX, CAL_ZOOM_MIN, granularityFor, type CalendarState } from '../../renderer/components/nodes/CalendarNode/types';
 
@@ -164,6 +164,26 @@ export function calZoom(ctx: CalCtx & { onBoardChanged?: () => void }, zoom: num
   saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
   ctx.onBoardChanged?.();
   return { ok: true, message: `calendar zoom ${zoom} (${granularityFor(zoom)}-minute grid)`, data: { zoom } };
+}
+
+/** `krnl cal direction [columns|rows]` — days side by side, or under each other (day and week views); alone, says which. */
+export function calDirection(ctx: CalCtx & { onBoardChanged?: () => void }, direction: string | undefined, json = false): SysResult {
+  if (direction !== undefined && direction !== 'columns' && direction !== 'rows') {
+    return { ok: false, message: 'cal direction <columns|rows> (columns: days side by side · rows: days under each other)' };
+  }
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
+  if (!cal) return { ok: false, message: 'No calendar on the board' };
+  const say = (d: 'columns' | 'rows'): SysResult => {
+    const data = { direction: d };
+    return { ok: true, message: json ? JSON.stringify(data) : `calendar direction ${d} (${d === 'rows' ? 'days under each other' : 'days side by side'})`, data };
+  };
+  if (direction === undefined) return say((cal.state as CalendarState).direction === 'rows' ? 'rows' : 'columns');
+  cal.state = calendarSetDirection(cal.state as CalendarState, { direction });
+  saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
+  ctx.onBoardChanged?.();
+  return say(direction);
 }
 
 /**
