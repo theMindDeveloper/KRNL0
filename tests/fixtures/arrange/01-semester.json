@@ -1,0 +1,68 @@
+{
+  "id": "01-semester",
+  "says": "Set up my semester: software engineering, programming, project management and statistics. In software engineering I have to pick a topic, then write the proposal. In programming there are exercise sheets 1 to 3. Statistics I don't know yet, and project management is a group project, we do the kick-off and then the plan.",
+  "thinking": "Four topics the user named: four bars. 'Then' is an order, the sheets have none. Statistics is an empty bar with room.",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl arrange plan -", "krnl arrange check"],
+  "start": {},
+  "plan": {
+    "topics": [
+      {
+        "title": "Software engineering",
+        "color": "lilac",
+        "tasks": [
+          { "text": "Pick a topic" },
+          {
+            "text": "Write the proposal",
+            "after": ["Pick a topic"]
+          }
+        ]
+      },
+      {
+        "title": "Programming",
+        "color": "teal",
+        "tasks": [
+          { "text": "Exercise sheet 1" },
+          { "text": "Exercise sheet 2" },
+          { "text": "Exercise sheet 3" }
+        ]
+      },
+      {
+        "title": "Project management",
+        "color": "amber",
+        "note": "Group project",
+        "tasks": [
+          { "text": "Kick-off" },
+          {
+            "text": "Write the project plan",
+            "after": ["Kick-off"]
+          }
+        ]
+      },
+      { "title": "Statistics", "color": "cyan" }
+    ]
+  },
+  "expect": {
+    "frames": ["Software engineering", "Programming", "Project management", "Statistics"],
+    "inFrame": {
+      "Software engineering": ["Pick a topic", "Write the proposal"],
+      "Programming": ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3"],
+      "Project management": ["Kick-off", "Write the project plan"],
+      "Statistics": []
+    },
+    "leftToRight": [
+      ["Pick a topic", "Write the proposal"],
+      ["Kick-off", "Write the project plan"]
+    ],
+    "row": ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3"],
+    "notWired": [
+      ["Exercise sheet 1", "Exercise sheet 2"],
+      ["Exercise sheet 2", "Exercise sheet 3"],
+      ["Exercise sheet 1", "Exercise sheet 3"]
+    ],
+    "notes": { "Project management": "Group project" },
+    "bars": ["Software engineering", "Programming", "Project management", "Statistics"],
+    "newTasks": 7
+  },
+  "reply": "Your four modules are on the board, each with its own bar. Statistics is empty for now, tell me when you know more."
+}

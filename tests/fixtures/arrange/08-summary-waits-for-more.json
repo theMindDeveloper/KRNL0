@@ -1,0 +1,64 @@
+{
+  "id": "08-summary-waits-for-more",
+  "says": "Add chapter 3 to software engineering, the summary needs it too.",
+  "thinking": "The frame and the summary are there: the same title and a ref, so nothing is made twice. The summary now waits for three chapters.",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl arrange plan -", "krnl arrange check"],
+  "start": {
+    "frames": [
+      {
+        "title": "Software engineering",
+        "at": [0, 0],
+        "size": [1800, 460],
+        "tasks": [
+          {
+            "text": "Read SE chapter 1",
+            "at": [40, 60]
+          },
+          {
+            "text": "Read SE chapter 2",
+            "at": [40, 240]
+          },
+          {
+            "text": "Write the SE summary",
+            "at": [340, 150],
+            "after": ["Read SE chapter 1", "Read SE chapter 2"]
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Software engineering",
+        "tasks": [
+          { "text": "Read SE chapter 3" },
+          {
+            "ref": "Write the SE summary",
+            "after": ["Read SE chapter 3"]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Software engineering"],
+    "inFrame": {
+      "Software engineering": ["Read SE chapter 1", "Read SE chapter 2", "Read SE chapter 3", "Write the SE summary"]
+    },
+    "leftToRight": [
+      ["Read SE chapter 1", "Write the SE summary"],
+      ["Read SE chapter 2", "Write the SE summary"],
+      ["Read SE chapter 3", "Write the SE summary"]
+    ],
+    "wired": [
+      ["Read SE chapter 1", "Write the SE summary"],
+      ["Read SE chapter 2", "Write the SE summary"],
+      ["Read SE chapter 3", "Write the SE summary"]
+    ],
+    "unmoved": ["Read SE chapter 1", "Read SE chapter 2", "Write the SE summary"],
+    "newTasks": 1
+  },
+  "reply": "Chapter 3 is in software engineering, and the summary waits for it."
+}

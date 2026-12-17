@@ -168,6 +168,17 @@ Per the user's mandate ("Claude should be able to add, delete, edit nodes and co
 
 The "30-day ML plan" scenario in issue #117 becomes a single `krnl batch` call.
 
+### 6.4 A whole picture at once
+
+The assistant says what belongs together and what waits for what; KRNL0 places it. Commands, plan format and rules: [canvas-arrange.md](canvas-arrange.md). What the assistant must know and do:
+
+- **AV1** It looks first (`krnl arrange show`), hands over a whole structure in one `krnl arrange plan`, and checks itself (`krnl arrange check`). It never gives a position, a size or a gap.
+- **AV2** Its instructions teach when a frame helps and when it is noise, when `after` is right and when things have no order, and what becomes an event, a habit or a single to-do. `claude/CLAUDE.md` ("The canvas is a picture") says all of it on its own, because the orb's assistant can run `krnl` but cannot open the skill files; `claude/skills/canvas-layout.md` has the worked examples.
+- **AV3** It uses what is there (a frame by its title, a card by reference) and makes nothing twice. What the user placed stays; a tidy only when asked.
+- **AV4** What it says aloud has no ids, positions or sizes.
+- **AV5** Every command, flag and plan in the instructions exists and is valid (`tests/unit/assistant/assistantDocs.test.ts`).
+- **AV6** A set of real requests with their plans and the pictures they must give (`tests/fixtures/arrange/`) runs against the engine (`tests/unit/assistant/arrangeEval.test.ts`).
+
 ---
 
 ## 7. Safety rails

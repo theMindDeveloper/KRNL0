@@ -44,7 +44,7 @@ Health columns need the user's OK, asked once. If a read says `sources.health: "
 
 ## 5. Turn it into a plan
 
-Suggest one change at a time on the board (a plan moved, a habit's time, a timer length), say what it is, and make it only after the user says yes.
+Suggest one change at a time on the board (a plan moved, a habit's time, a timer length), say what it is, and make it only after the user says yes. If it adds or groups cards on the canvas, do it as in [`canvas-layout.md`](canvas-layout.md): say what belongs together, never where it goes.
 
 ---
 

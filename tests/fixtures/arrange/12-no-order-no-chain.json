@@ -1,0 +1,49 @@
+{
+  "id": "12-no-order-no-chain",
+  "says": "I have five statistics sheets to do, and the essay by Friday.",
+  "thinking": "The sheets can be done in any order: no chain. The essay is a single thing with a deadline: no frame, and it does not come before or after the sheets.",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl todo add \"Write the essay by friday\"", "krnl arrange plan -", "krnl arrange check"],
+  "start": {
+    "tasks": [
+      {
+        "text": "Write the essay",
+        "at": [0, 0]
+      }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Statistics",
+        "color": "teal",
+        "tasks": [
+          { "text": "Statistics sheet 1" },
+          { "text": "Statistics sheet 2" },
+          { "text": "Statistics sheet 3" },
+          { "text": "Statistics sheet 4" },
+          { "text": "Statistics sheet 5" }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Statistics"],
+    "notFrames": ["Essay", "Writing"],
+    "inFrame": {
+      "Statistics": ["Statistics sheet 1", "Statistics sheet 2", "Statistics sheet 3", "Statistics sheet 4", "Statistics sheet 5"]
+    },
+    "loose": ["Write the essay"],
+    "unmoved": ["Write the essay"],
+    "notWired": [
+      ["Statistics sheet 1", "Statistics sheet 2"],
+      ["Statistics sheet 2", "Statistics sheet 3"],
+      ["Statistics sheet 3", "Statistics sheet 4"],
+      ["Statistics sheet 4", "Statistics sheet 5"],
+      ["Write the essay", "Statistics sheet 1"],
+      ["Statistics sheet 5", "Write the essay"]
+    ],
+    "newTasks": 5
+  },
+  "reply": "The five sheets are together under Statistics, and the essay is on your list for Friday."
+}
