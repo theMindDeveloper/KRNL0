@@ -205,13 +205,13 @@ describe('only in rows', () => {
     expect(new Set(lanes.map((b) => b.style.top)).size).toBe(3);
   });
 
-  it('places a block by left and width, across the day by its lane (never thicker than 76 px)', async () => {
+  it('places a block by left and width, across the day by its lane (a plan uses the height its day has)', async () => {
     await show('rows');
     const b = screen.getByTestId('task-block-t2').style;
     expect(b.left).toBe(`${15 * VIEW_HOUR}px`);
     expect(b.width).toBe(`${1.5 * VIEW_HOUR - 3}px`);
     expect(b.top).toContain('calc(');
-    expect(b.height).toContain('76px');
+    expect(b.height).toContain('240px');
     expect(b.bottom).toBe('');
   });
 

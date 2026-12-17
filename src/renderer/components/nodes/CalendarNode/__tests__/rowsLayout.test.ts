@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besideNamePx, laneThick, placeHabits, rowReach, rowRoom, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
+import { besideNamePx, insideLines, laneThick, placeHabits, rowReach, rowRoom, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
 import { dragStepFor } from '../calendarDrag';
 import { sleepFitRows } from '../sleepFit';
 
@@ -43,6 +43,16 @@ describe('rows: the height of a day', () => {
     expect(laneThick(52, 2, 76)).toBe(26);
     // Beside a crowd elsewhere that day, a lone plan is still one lane.
     expect(laneThick(380, 1, 76)).toBe(76);
+  });
+});
+
+describe('rows: a tall day', () => {
+  it('lets a name take more lines inside its block, so it does not stand beside an empty one', () => {
+    expect(insideLines(60)).toBe(2);
+    expect(insideLines(150)).toBe(3);
+    const name = 'Outline thesis chapter 3';
+    expect(rowReach(570, 660, 52, name).name).toBe('after');
+    expect(rowReach(570, 660, 52, name, 3).name).toBe('inside');
   });
 });
 

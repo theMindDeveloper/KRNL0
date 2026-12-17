@@ -83,7 +83,7 @@ import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
-import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MAX_LANE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, laneThick, placeHabits, rowReach, rowRoom, smallTimeFits, type PlacedHabit, type Reach, type RowRoom } from './rowsLayout';
+import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MAX_LANE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, laneThick, insideLines, placeHabits, rowReach, rowRoom, smallTimeFits, type PlacedHabit, type Reach, type RowRoom } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
 import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
@@ -1118,6 +1118,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
 
   const linkedKey = (x: { link: CalendarLink; ev: LinkedEvent }) => `ln:${x.link.id}:${x.ev.id}`;
   const [linkedInfo, setLinkedInfo] = useState<{ link: CalendarLink; ev: LinkedEvent; x: number; y: number } | null>(null);
+  // Rows: how thick each day is drawn (they share the window, and a day with
+  // many plans beside each other is thicker). Only text fitting reads it.
+  const [rowPx, setRowPx] = useState<ReadonlyMap<string, number>>(new Map());
+  const nameLines = insideLines(Math.min(...(rowPx.size ? rowPx.values() : [0])) - HABIT_STRIP);
   /**
    * Decision 60 — ONE lane plan per day for plans and repeating events
    * (routineLanes.sharedLanes): a plan and an event at the same time sit side
@@ -1135,7 +1139,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
    * text down the hours; in rows, a short one with the name beside it.
    */
   const reachOf = (startMin: number, endMin: number, name: string): Reach => (axis.rows
-    ? rowReach(startMin, endMin, rowHeight, name)
+    ? rowReach(startMin, endMin, rowHeight, name, nameLines)
     : { from: startMin, to: Math.max(endMin, startMin + (MIN_BLOCK_PX / rowHeight) * 60), name: 'inside', thick: 0 });
   const sliceReach = (sl: TaskSlice): Reach => reachOf(sl.sliceStartMin, sl.sliceEndMin, sl.task.text);
   const routineReach = (r: { h: Habit; occ: RoutineSpan }): Reach => reachOf(r.occ.startMin, r.occ.endMin, eventTitleAndPlaceOf(r.h).title);
@@ -1163,11 +1167,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const at = frac * dayLanePx(dayYMD) - room.rail;
     return at >= r.lane * thick && at < (r.lane + 1) * thick;
   };
-  /** Rows: on the calm ground under a day's lanes and habits nothing is drawn, so nothing is hit there. */
+  /** Rows: on the calm ground under a day's lanes nothing is drawn, so nothing is hit there. */
   const onGround = (dayYMD: string, lanePx: number): boolean => {
     if (!axis.rows) return false;
     const room = roomOf(dayYMD);
-    return room.free > 0 && lanePx > room.rail + room.lanes + room.strip;
+    const from = room.rail + room.lanes + (singleDay ? room.strip : 0);
+    return room.free > 0 && lanePx > from && lanePx < from + room.free;
   };
   const linkedOnDay = (dayYMD: string) => {
     const hits = linkedByDay.timed.get(dayYMD) ?? [];
@@ -2282,9 +2287,6 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return hasTrack ? RAIL_PX(singleDay, tinyDays) : 3;
   }
 
-  // Rows: how thick each day is drawn (they share the window, and a day with
-  // many plans beside each other is thicker). Only text fitting reads it.
-  const [rowPx, setRowPx] = useState<ReadonlyMap<string, number>>(new Map());
   useLayoutEffect(() => {
     const root = gridBodyRef.current;
     if (!axis.rows || !root) return undefined;
@@ -2319,7 +2321,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return axis.rows ? rowPx.get(dayYMD) || 80 : colPxNow;
   }
   /** Rows: the thickest a lane gets here. */
-  const maxLane = ROW_MAX_LANE[onPhone ? 'phone' : 'wide'];
+  const maxLane = ROW_MAX_LANE[!singleDay ? 'week' : onPhone ? 'phoneDay' : 'day'];
   const laneCount = (dayYMD: string): number => Math.max(1, ...[...dayLanes(dayYMD).values()].map((l) => l.lanes));
   /** Rows: how a day's height is used (rowsLayout.ts). */
   function roomOf(dayYMD: string): RowRoom {
@@ -3159,7 +3161,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const graph = always ? stages : null;
       const words = `${name} ${clock(p.from)}–${clock(p.to)}, ${len(p.minutesAsleep)} asleep${stages ? ` (${stageWords(stages)})` : ''}`;
       const fit = axis.rows
-        ? sleepFitRows({ long, thick: roomOf(dayYMD).lanes + habitStripOf(dayYMD), graph: !!graph, main: p.main, nap: p.nap, name })
+        ? sleepFitRows({ long, thick: dayLanePx(dayYMD), graph: !!graph, main: p.main, nap: p.nap, name })
         : sleepFitColumns({ long, thick: colPxNow - left, rowHeight, graph: !!graph, main: p.main, nap: p.nap, ends: p.endMin < 1440, rail: Math.max(0, RAIL_PX(singleDay, tinyDays) - left) });
       const { band, room, withKey, named, roomy, lenBeside, lenUnder, withTimes, upBelow } = fit;
       const peek = !always && stages ? stages : null;
@@ -3175,7 +3177,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           role="note"
           aria-label={words}
           title={words}
-          style={{ ...axis.time(rh(p.startMin / 60), rhMax(6, (p.endMin - p.startMin) / 60, -1)), ...(axis.rows ? axis.laneSized(1, `calc(${lanesEndCss(dayYMD)} + ${habitStripOf(dayYMD) - 3}px)`) : {}), ['--sleep-left' as string]: `${left}px` }}
+          style={{ ...axis.time(rh(p.startMin / 60), rhMax(6, (p.endMin - p.startMin) / 60, -1)), ...(axis.rows ? axis.laneSized(1, 'calc(100% - 2px)') : {}), ['--sleep-left' as string]: `${left}px` }}
         >
           {graph && <StageBand seq={graph} from={p.offFrom} to={p.offTo} width={band} pxPerMin={rowHeight / 60} lying={axis.rows} />}
           {peek && <span className="cal-sleep__peek"><StageBand seq={peek} from={p.offFrom} to={p.offTo} width={fit.peekBand} pxPerMin={rowHeight / 60} lying={axis.rows} /></span>}
@@ -3460,7 +3462,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // middle whatever the font). Quieter once ticked.
             position: 'absolute',
             ...(spot
-              ? { left: rh(hoursFromStart, -HABIT_PX / 2), top: `calc(${lanesEndCss(dayYMD)} + ${1 + spot.lane * HABIT_STRIP}px)` }
+              ? { left: rh(hoursFromStart, -HABIT_PX / 2), ...(singleDay ? { top: `calc(${lanesEndCss(dayYMD)} + ${1 + spot.lane * HABIT_STRIP}px)` } : { bottom: 1 + spot.lane * HABIT_STRIP }) }
               : { top: rh(hoursFromStart, -11), right: 4, left: 'auto', maxWidth: singleDay ? 180 : 'calc(100% - 10px)' }),
             height: HABIT_PX,
             padding: iconOnly ? 2 : '0 10px 0 4px',

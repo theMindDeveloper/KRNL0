@@ -78,11 +78,14 @@ export interface Reach {
 const BLOCK_INSET = 4;
 const thickFor = (lines: number): number => Math.max(MIN_LANE, Math.min(NAME_LINES, lines) * NAME_LINE + NAME_ENDS);
 
-/** A block from startMin to endMin. A name beside it goes after it; at the very end of the day, before it. */
-export function rowReach(startMin: number, endMin: number, hourPx: number, name: string): Reach {
+/** Lines a name may take inside its block in days this high: more in a tall day, so that three lanes of them still fit. */
+export const insideLines = (roomPx: number): number => Math.max(NAME_LINES, Math.min(4, Math.floor((roomPx / 3 - NAME_ENDS - BLOCK_INSET) / NAME_LINE)));
+
+/** A block from startMin to endMin. A name beside it goes after it; at the very end of the day, before it. `most`: lines it may take inside (insideLines). */
+export function rowReach(startMin: number, endMin: number, hourPx: number, name: string, most = NAME_LINES): Reach {
   const px = ((endMin - startMin) / 60) * hourPx;
   const lines = wrappedLines(name, px - 3 - NAME_SIDE);
-  if (px >= LONG_PX || lines <= NAME_LINES) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines) + BLOCK_INSET };
+  if (px >= LONG_PX || lines <= most) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines) + BLOCK_INSET };
   const width = besideNamePx(name);
   const extra = ((width + NAME_GAP) / hourPx) * 60;
   const thick = thickFor(wrappedLines(name, width));
@@ -92,15 +95,24 @@ export function rowReach(startMin: number, endMin: number, hourPx: number, name:
 
 // ── Lanes ────────────────────────────────────────────────────────────────────
 
-/** px: the thickest a lane gets, however tall the window: room for a name, its time and its mark. A lone plan is a block, never a slab. */
-export const ROW_MAX_LANE = { wide: 76, phone: 64 } as const;
+/**
+ * px: the thickest a lane gets. In a week a plan uses the height its day has
+ * (the cap is for a very tall window only); a single day fills the whole
+ * window, where a lone plan would be a slab: there it is a block.
+ */
+export const ROW_MAX_LANE = { week: 240, day: 76, phoneDay: 64 } as const;
 
-/** How a day's height is used, from the top: the recorded line (`rail`), the lanes, the habits' strip, then calm ground. All px. */
+/**
+ * How a day's height is used, from the top: the recorded line (`rail`), the
+ * lanes, and the habits' strip: in a week on the day's bottom edge, so it
+ * lies at one height in every day; in a single day right under the lanes.
+ * What is left over is calm ground. All px.
+ */
 export interface RowRoom {
   rail: number;
   /** What all lanes take together. */
   lanes: number;
-  /** The habits' strip, right under them. */
+  /** The habits' strip. */
   strip: number;
   /** Nothing is drawn here. */
   free: number;
