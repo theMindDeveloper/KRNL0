@@ -114,7 +114,7 @@ function storedSpot(id: string): { x: number; y: number } | undefined {
   const n = b?.nodes.find((x) => x.id === id);
   return b && n ? positionOn(n, activeCanvasOf(b)) : undefined;
 }
-import { alignAll, gridScopeOf, landing, onGrid, snap as snapGrid, type Box } from './alignGrid';
+import { alignAll, gridScopeOf, landing, onGrid, snapX, snapY, type Box } from './alignGrid';
 
 /** Align to grid: let moved nodes glide the last few pixels instead of jumping. */
 function settleNodes(ids: readonly string[]): void {
@@ -2166,7 +2166,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     if (alignOn) {
       const boxOf = (n: KrnlRFNode): Box => ({ x: n.position.x, y: n.position.y, w: (n.measured?.width ?? n.width ?? 0) as number, h: (n.measured?.height ?? n.height ?? 0) as number });
       if (draggedKind === 'frame') {
-        pos.x = snapGrid(pos.x); pos.y = snapGrid(pos.y);
+        pos.x = snapX(pos.x); pos.y = snapY(pos.y);
       } else {
         const obstacles = all
           .filter((n) => n.id !== draggedId && !n.selected && !n.dragging && n.data?.node?.kind !== 'frame' && !isStrokeId(n.id) && !n.hidden)
