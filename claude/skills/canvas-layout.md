@@ -22,7 +22,8 @@ krnl arrange check           # exit 0 = nothing wrong; else each problem with th
 
 - **Always look first.** A topic that is there is used again by its exact title. Cards that exist are used by `ref`, not made twice.
 - **Read the dry run like the user would see it.** Is each thing under the right topic? Does the first step stand first? Are things that have no order free of lines between them? If not, fix the plan and run the dry run again.
-- **Fix only your own.** If `check` names cards you just added, run the command it gives. If it names cards the user placed, leave them and say: "Two of your cards overlap, shall I tidy that?"
+- **Ask before a tidy.** `check` names the command that fixes each problem; with exit 1 it found something, it did not fail. A tidy also moves cards the user placed, so ask: "The new task has no room in programming, shall I tidy that frame?"
+- **Nothing in a frame moves when you add to it.** A frame that needs more room grows, and what stands below it moves down as a whole. The answer says so; tell the user in a few words.
 - **One step back.** A whole plan or tidy is undone with one `krnl undo`.
 
 ## 2. Think in this order

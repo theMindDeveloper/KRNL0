@@ -242,15 +242,15 @@ krnl arrange plan '{
 ```
 krnl arrange show                                    # the board in words: frames and what is in them, loose cards, room, problems. Look here first
 krnl arrange plan '…' --dry                          # says what would be made and where; changes nothing. For any plan of more than about six things
-krnl arrange check                                   # problems only, each with the command that fixes it (exit 0 = none)
+krnl arrange check                                   # problems only, each with the command that fixes it (exit 0 = none, 1 = it found some)
 krnl arrange put <ref> <ref> --frame "<frame>"       # cards that exist, into a frame that exists
 krnl arrange tidy "<frame>"                          # lay out again what is in it; moves cards, so only when asked
 krnl arrange tidy --all [--topics]                   # the whole board; --topics also frames loose tasks of one kind
 krnl frame list|contents|label|tint                  # read, rename and recolour frames
 ```
-**Check yourself.** After every plan, put or tidy run `krnl arrange check`. Fix what is about cards you just added with the command it names. If it is about cards the user placed, leave them and offer to tidy. A plan or a tidy is one step: `krnl undo` takes it back.
+**Check yourself.** After every plan, put or tidy run `krnl arrange check`. Each problem names the command that fixes it. A tidy also moves cards the user placed: offer it, run it after a yes. A plan or a tidy is one step: `krnl undo` takes it back.
 
-**Tell the user** in one or two spoken sentences what is on the board and what comes first: "Software engineering and project management each have a bar now. Start with the two chapters, the summary comes after them on Saturday." Never ids, positions, sizes, colours or the word JSON.
+**Tell the user** in one or two spoken sentences what is on the board and what comes first: "Software engineering and project management each have a bar now. Start with the two chapters, the summary comes after them on Saturday." If the answer says frames moved down to make room, say that too. Never ids, positions, sizes, colours or the word JSON.
 
 ---
 

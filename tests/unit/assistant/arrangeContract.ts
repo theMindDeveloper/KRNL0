@@ -8,7 +8,7 @@ export const ARRANGE_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   plan: ['file', 'dry', 'json'],
   tidy: ['all', 'topics', 'dry', 'json'],
   check: ['json'],
-  put: ['frame'],
+  put: ['frame', 'json'],
 };
 /** Flags the contract adds to commands that are there already. */
 export const ADDED_FLAGS: Readonly<Record<string, readonly string[]>> = { 'task add': ['frame'] };

@@ -57,7 +57,7 @@
       ["Read SE chapter 2", "Write the SE summary"],
       ["Read SE chapter 3", "Write the SE summary"]
     ],
-    "unmoved": ["Read SE chapter 1", "Read SE chapter 2"],
+    "unmoved": ["Read SE chapter 1", "Read SE chapter 2", "Write the SE summary"],
     "newTasks": 1
   },
   "reply": "Chapter 3 is in software engineering, and the summary waits for it."
