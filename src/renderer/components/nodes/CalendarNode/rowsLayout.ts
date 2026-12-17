@@ -58,17 +58,14 @@ export function besideNamePx(name: string): number {
 
 /** The small time under a name (.cal-smalltime): px a letter, px a line, and "14:00–14:40" on one line. */
 const TIME_LETTER = 6;
-export const TIME_LINE = 13;
+const TIME_LINE = 13;
 const RANGE_PX = 11 * TIME_LETTER;
 
-/** Whether the time fits under a small name in a block: on one line, or broken at its dash. */
+/** Whether a block is big enough to say its time under a small name: whole, on one line, inside it. */
 export function smallTimeFits(name: string, widthPx: number, heightPx: number): boolean {
   const inner = widthPx - NAME_SIDE;
-  return inner >= 34 && heightPx >= wrappedLines(name, inner) * NAME_LINE + (inner >= RANGE_PX ? 1 : 2) * TIME_LINE + NAME_ENDS;
+  return inner >= RANGE_PX && heightPx >= wrappedLines(name, inner) * NAME_LINE + TIME_LINE + NAME_ENDS;
 }
-
-/** px: how wide what stands beside a short block is: its name, and its time on one line under it. */
-export const besidePx = (name: string): number => Math.max(besideNamePx(name), RANGE_PX + 2);
 
 export type NamePlace = 'inside' | 'after' | 'before';
 /** What a block takes up with its name. The lane plan keeps it free, so nothing is drawn over a name. */
@@ -88,23 +85,17 @@ const thickFor = (lines: number, most = NAME_LINES): number => Math.max(MIN_LANE
 /** Lines a name may take inside its block in days this high: more in a tall day, with room for two lanes of them. */
 export const insideLines = (roomPx: number): number => Math.max(NAME_LINES, Math.min(4, Math.floor((roomPx / 2 - NAME_ENDS - BLOCK_INSET) / NAME_LINE)));
 
-/** A block from startMin to endMin. A name beside it goes after it; at the very end of the day, before it. `most`: lines it may take inside (insideLines); 0: beside it, also where it would fit. */
+/** A block from startMin to endMin. A name beside it goes after it; at the very end of the day, before it. `most`: lines it may take inside (insideLines). */
 export function rowReach(startMin: number, endMin: number, hourPx: number, name: string, most = NAME_LINES): Reach {
   const px = ((endMin - startMin) / 60) * hourPx;
   const lines = wrappedLines(name, px - 3 - NAME_SIDE);
   if (px >= LONG_PX || lines <= most) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines, most) + BLOCK_INSET };
-  const width = besidePx(name);
+  const width = besideNamePx(name);
   const extra = ((width + 2 * NAME_GAP) / hourPx) * 60;
   const thick = thickFor(wrappedLines(name, width)) + BLOCK_INSET;
   if (endMin + extra <= 1440) return { from: startMin, to: endMin + extra, name: 'after', thick };
   return { from: Math.max(0, startMin - extra), to: endMin, name: 'before', thick };
 }
-
-/** A block whose name fits in it while its time does not: in a lane this thick it reads better beside it, like its shorter neighbours. Never a long one. */
-export const betterBeside = (startMin: number, endMin: number, hourPx: number, name: string, lanePx: number): boolean => {
-  const px = ((endMin - startMin) / 60) * hourPx;
-  return px < LONG_PX && !smallTimeFits(name, px - 3, lanePx - BLOCK_INSET);
-};
 
 // ── Stacks ───────────────────────────────────────────────────────────────────
 // As in a column, plans fill their day from side to side and habits lie over

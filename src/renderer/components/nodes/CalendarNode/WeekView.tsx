@@ -83,7 +83,7 @@ import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
-import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, TIME_LINE, besidePx, betterBeside, insideLines, placeHabits, rowReach, smallTimeFits, stacksOf, type Reach, type Stack } from './rowsLayout';
+import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, insideLines, placeHabits, rowReach, smallTimeFits, stacksOf, type Reach, type Stack } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
 import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
@@ -329,8 +329,6 @@ const EDGE_REST_MS = 260;
 const DAYS_SLIVER = 40;
 /** Rows: the least room a day keeps for plans, empty or not. */
 const MIN_ROW_PLANS = 22;
-/** Rows: px a day has in its window from which on a stack of plans makes its day thicker for their times. */
-const ROOMY_DAY = 88;
 /** Rows: the shortest a plan is drawn: its real time, only never too thin to see (its name stands beside it). */
 const ROW_MIN_BLOCK = 4;
 const MIN_BLOCK_PX = 14; // px — a planned block is never thinner than one text line
@@ -378,11 +376,10 @@ function SmallTime({ from, to, color }: { from: string; to: string; color?: stri
   return <span className="cal-smalltime" style={{ color }}>{from}–<wbr />{to}</span>;
 }
 
-/** Rows: the name of a block too short to hold it, whole and upright beside it (the block keeps its real length; it is pressed and dragged by its name too). */
-function BesideName({ place, name, thickPx, testId, done = false, color, time }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string; time?: ReactNode }) {
-  const width = besidePx(name);
+/** Rows: the name of a block too short to hold it, whole and upright beside it, and nothing more: a time is for a block big enough to hold it (owner, 2026-12-17). (The block keeps its real length; it is pressed and dragged by its name too). */
+function BesideName({ place, name, thickPx, testId, done = false, color }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string }) {
   return (
-    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} style={{ [place === 'before' ? 'right' : 'left']: `calc(100% + ${NAME_GAP}px)`, width, ...nameClamp(thickPx, 0), textAlign: place === 'before' ? 'right' : undefined, color }}>{name}{smallTimeFits(name, width + 8, thickPx) && time}</span>
+    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} style={{ [place === 'before' ? 'right' : 'left']: `calc(100% + ${NAME_GAP}px)`, width: besideNamePx(name), ...nameClamp(thickPx, 0), textAlign: place === 'before' ? 'right' : undefined, color }}>{name}</span>
   );
 }
 
@@ -1155,24 +1152,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       // Decision 64: events from other calendars share the day's lanes too.
       ...(linkedByDay.timed.get(dayYMD) ?? []).map((x) => ({ id: linkedKey(x), kind: 'event' as const, a: x.startMin, b: x.endMin, name: x.ev.title })),
     ];
-    let out: DayReach[] = things.map((t) => ({ id: t.id, kind: t.kind, at: reachOf(t.a, t.b, t.name) }));
-    // Rows: short plans side by side all say their time, or the odd one looks
-    // broken. One whose name fits in it but not its time gets both beside it,
-    // where that takes no lane from anything.
-    if (axis.rows && dayShare > 0) {
-      const lanesOf = (list: DayReach[]) => sharedLanes(list.map(({ id, kind, at }): KindSpan => ({ id, kind, startMin: at.from, endMin: at.to })));
-      let lanes = lanesOf(out);
-      const room = dayShare - railPxFor(dayYMD);
-      things.forEach((t, i) => {
-        const n = lanes.get(t.id)?.lanes ?? 1;
-        if (out[i]!.at.name !== 'inside' || !betterBeside(t.a, t.b, rowHeight, t.name, (room - (n > 1 ? HABIT_STRIP : 0)) / n)) return;
-        const next = out.map((x, k) => (k === i ? { ...x, at: rowReach(t.a, t.b, rowHeight, t.name, 0) } : x));
-        const then = lanesOf(next);
-        if ([...then].some(([id, l]) => l.lanes > (lanes.get(id)?.lanes ?? 1))) return;
-        out = next;
-        lanes = then;
-      });
-    }
+    const out: DayReach[] = things.map((t) => ({ id: t.id, kind: t.kind, at: reachOf(t.a, t.b, t.name) }));
     reachesSeen.set(dayYMD, out);
     return out;
   };
@@ -2363,10 +2343,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   /** Rows: the least height that keeps every lane readable. */
   function dayMinPx(dayYMD: string): number {
     const lanes = dayLanes(dayYMD);
-    // A window with room for it gives every lane its time under the name: a stack
-    // without times beside a lone plan that has one looked broken (owner, 2026-12-17).
-    const time = dayShare >= ROOMY_DAY ? TIME_LINE : 0;
-    const plans = Math.max(MIN_ROW_PLANS, ...dayReaches(dayYMD).map((x) => (lanes.get(x.id)?.lanes ?? 1) * (x.at.thick + time)));
+    const plans = Math.max(MIN_ROW_PLANS, ...dayReaches(dayYMD).map((x) => (lanes.get(x.id)?.lanes ?? 1) * x.at.thick));
     return railPxFor(dayYMD) + habitStripOf(dayYMD) + plans;
   }
   /**
@@ -2770,7 +2747,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           )}
           {/* Label — only what fits (see `detail`). Everything else is in the
               hover title and the click popup. */}
-          {detail === 'beside' && <BesideName place={namePlace} name={task.text} thickPx={lanePx} testId={`task-beside-${task.id}`} done={isDone} time={task.timeOpen ? undefined : <SmallTime from={fmtMinOfDay(blockStartMin)} to={fmtMinOfDay(blockEndMin)} />} />}
+          {detail === 'beside' && <BesideName place={namePlace} name={task.text} thickPx={lanePx} testId={`task-beside-${task.id}`} done={isDone} />}
           {detail === 'wrap' && (
             <span data-testid={`task-wrap-${task.id}`} className="cal-wrap" style={axis.rows ? nameClamp(blockH) : { maxHeight: wrapLines * WRAP_LINE_PX }}>{task.text}</span>
           )}
@@ -3142,7 +3119,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             border: `1px solid ${look.border}`, background: look.bg,
           }}
         >
-          {place !== 'inside' ? <BesideName place={place} name={ev.title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-linked-beside-${ev.id}`} color={look.text} time={<SmallTime from={ev.start.slice(11, 16)} to={ev.end.slice(11, 16)} color={look.meta} />} />
+          {place !== 'inside' ? <BesideName place={place} name={ev.title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-linked-beside-${ev.id}`} color={look.text} />
           : slim ? <span className="cal-wrap cal-wrap--in" style={{ color: look.text, ...nameClamp(blockH) }}>{ev.title}{smallTimeFits(ev.title, laneW - BLOCK_GAP, blockH) && <SmallTime from={ev.start.slice(11, 16)} to={ev.end.slice(11, 16)} color={look.meta} />}</span>
           : lines.titleLines === 0 ? (blockH >= 9 && textW >= 10 && (
             <span style={{ position: 'absolute', left: 4, right: 3, top: 0, bottom: 0, display: 'flex', alignItems: 'center', minWidth: 0, fontFamily: 'var(--font-read, var(--font-sans))', fontSize: blockH >= 13 ? 10.5 : 9, fontWeight: 600, lineHeight: 1, color: look.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -3281,7 +3258,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           )}
           {/* Decision 61 — a short event in a small Calendar still says what it is:
               one small line of its name (it read nothing before). */}
-          {nameAt !== 'inside' && <BesideName place={nameAt} name={title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-routine-title-${h.id}`} color={`color-mix(in srgb, ${col} 22%, var(--ink))`} time={occ.spill ? undefined : <SmallTime from={fmtMinOfDay(occ.fullStart)} to={fmtMinOfDay(occ.fullEnd)} />} />}
+          {nameAt !== 'inside' && <BesideName place={nameAt} name={title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-routine-title-${h.id}`} color={`color-mix(in srgb, ${col} 22%, var(--ink))`} />}
           {slim && <span data-testid={`calendar-routine-title-${h.id}`} className="cal-wrap cal-wrap--in" style={{ color: `color-mix(in srgb, ${col} 22%, var(--ink))`, opacity: occ.skipped ? 0.75 : 1, ...nameClamp(blockH) }}>{title}{!occ.spill && smallTimeFits(title, laneW - BLOCK_GAP, blockH) && <SmallTime from={fmtMinOfDay(occ.fullStart)} to={fmtMinOfDay(occ.fullEnd)} />}</span>}
           {!sideways && !slim && nameAt === 'inside' && lines.titleLines === 0 && blockH >= 9 && textW >= 10 && (
             <span
