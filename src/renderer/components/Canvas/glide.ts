@@ -14,7 +14,8 @@ const GLIDE_MAX = 160;
 interface Spot { x: number; y: number; w: number | undefined; h: number | undefined }
 const spotOf = (n: KrnlRFNode): Spot => ({ x: n.position.x, y: n.position.y, w: n.width ?? undefined, h: n.height ?? undefined });
 
-const still = (): boolean => document.documentElement.dataset['motion'] === 'reduced'
+/** No motion wanted, or nobody looking (a hidden window draws no frames, so nothing would ever arrive). */
+const still = (): boolean => document.hidden || document.documentElement.dataset['motion'] === 'reduced'
   || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** `target` as it looks `k` of the way (0 to 1) from where each node was. */
@@ -43,10 +44,12 @@ export function useGlide(setNodes: Dispatch<SetStateAction<KrnlRFNode[]>>, targe
   const from = useRef<Map<string, Spot> | null>(null);
   const started = useRef(0);
   const raf = useRef(0);
+  const latest = useRef(0);
 
   const finish = useCallback((): void => {
     if (!from.current) return;
     cancelAnimationFrame(raf.current);
+    window.clearTimeout(latest.current);
     from.current = null;
     started.current = 0;
     setNodes(target.current);
@@ -75,9 +78,12 @@ export function useGlide(setNodes: Dispatch<SetStateAction<KrnlRFNode[]>>, targe
     if (!moving || moving > GLIDE_MAX) { from.current = null; return false; }
     setNodes(between(target.current, f, 0));
     raf.current = requestAnimationFrame(step);
+    // Hidden on the way: they arrive all the same.
+    window.clearTimeout(latest.current);
+    latest.current = window.setTimeout(finish, GLIDE_MS * 3);
     return true;
-  }, [setNodes, step, target]);
+  }, [finish, setNodes, step, target]);
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); window.clearTimeout(latest.current); }, []);
   return useRef<Glide>({ begin, take, finish }).current;
 }

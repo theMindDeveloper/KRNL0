@@ -141,7 +141,7 @@ export function arrangeTidy(ctx: ArrangeCtx, refs: readonly string[], opts: { al
   const isFrame = (id: string): boolean => nodes.get(id)?.kind === 'frame';
   const data = { dry: opts.dry, changed: r.board !== o.board, moved: r.moved, made: r.made, fixed: before.length - read.problems.length, problems: read.problems };
   const what = and([
-    ...(r.moved.some((id) => !isFrame(id)) ? [count(r.moved.filter((id) => !isFrame(id)).length, 'card')] : []),
+    ...(r.moved.some((id) => !isFrame(id)) ? [count(r.moved.filter((id) => !isFrame(id)).length, r.moved.every((id) => isFrame(id) || ['todo.task', 'habit.lane'].includes(nodes.get(id)?.kind ?? '')) ? 'card' : 'item')] : []),
     ...(r.moved.some(isFrame) ? [count(r.moved.filter(isFrame).length, 'frame')] : []),
   ]);
   const L = r.board === o.board ? ['Everything is in its place already. Nothing changed.']
