@@ -105,7 +105,7 @@ describe('canvas wheel', () => {
     const noop = () => {};
     const pen = vi.fn();
     const items = canvasWheelItems({ task: noop, habit: noop, note: noop, look: noop, image: noop, mediaFile: noop, frame: noop, pen });
-    expect(items.map((i) => i.key)).toEqual(['task', 'habit', 'note', 'sticky', 'shapes', 'media', 'frame', 'pen']);
+    expect(items.map((i) => i.key)).toEqual(['task', 'habit', 'note', 'sticky', 'shapes', 'media', 'frame', 'pen', 'tidy']);
     expect(items.find((i) => i.key === 'shapes')!.children!.map((c) => c.key)).toEqual(['rect', 'ellipse', 'diamond']);
     // Pen opens the one pen wheel (no separate sub-panel design).
     items.find((i) => i.key === 'pen')!.onSelect!();
