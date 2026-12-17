@@ -194,6 +194,8 @@ describe('adding never disturbs (rule 8)', () => {
       const res = applyPlan(b, p.plan, opts);
       if (!res.ok) throw new Error(res.errors.join());
       const at = new Map(res.board.nodes.map((x) => [x.id, x]));
+      // Everything new got a place.
+      for (const x of res.board.nodes) expect(Math.max(Math.abs(x.position.x), Math.abs(x.position.y))).toBeLessThan(100_000);
       const home = new Map(frames.flatMap((f) => ((f.state as { childIds: string[] }).childIds).map((c) => [c, f] as const)));
       const lowest = Math.min(...frames.filter((f) => boxOf(at.get(f.id)!).h > boxOf(f).h || boxOf(at.get(f.id)!).w > boxOf(f).w).map((f) => boxOf(f).y + boxOf(f).h));
       for (const x of b.nodes) {
@@ -230,6 +232,19 @@ describe('tidy, on boards thrown together', () => {
       const hit = (p: typeof cards[number], q: { x: number; y: number; w: number; h: number }) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
       const wins = drawnMotherBoxes(b.nodes);
       cards.forEach((p, i) => { for (const w of wins) expect(hit(p, w)).toBe(false); for (const q of cards.slice(i + 1)) expect(hit(p, q)).toBe(false); });
+    }
+  });
+  it('cards that slipped, also over the edge of the next bar, go back into their own frame', () => {
+    const plan = { topics: ['A', 'B', 'C', 'D'].map((t) => ({ title: t, tasks: [{ text: `${t}1` }, { text: `${t}2`, after: [`${t}1`] }, { text: `${t}3`, after: [`${t}1`] }, { text: `${t}4`, after: [`${t}2`, `${t}3`] }] })) };
+    const good = run(emptyBoard(), plan);
+    const members = (b: ABoard) => b.nodes.filter((x) => x.kind === 'frame').map((x) => [textOf(x), [...(x.state as { childIds: string[] }).childIds].sort()]);
+    for (let s = 1; s <= 60; s++) {
+      const r = rng(s);
+      const slip = (): number => Math.round((r() - 0.5) * 2 * 60);
+      const b = { ...good, nodes: good.nodes.map((x) => (x.kind === 'todo.task' ? { ...x, position: { x: x.position.x + slip(), y: x.position.y + slip() } } : x)) };
+      const t = tidyBoard(b, opts).board;
+      expect(members(t)).toEqual(members(good));
+      expect(checkBoard(t, opts)).toEqual([]);
     }
   });
   it('the same board gives the same result, and windows never move', () => {
@@ -312,6 +327,20 @@ describe('several boards', () => {
     expect(checkBoard(t, { ...opts, canvasId: 'c2' })).toEqual([]);
     expect(checkBoard(t, opts)[0]!.kind).toBe('overlap');
   });
+});
+
+it('a plan that names a finished card of another board leaves it where it is', () => {
+  const b = emptyBoard();
+  b.canvases!.push({ id: 'c2', name: 'Second' });
+  b.nodes.push({ ...task('task-old', 10, 2000, 'Old'), canvasId: 'c2' });
+  const p = parsePlan({ topics: [{ title: 'A', tasks: [{ ref: 'task-old' }, { text: 'New', after: ['task-old'] }] }] });
+  if (!p.ok) throw new Error('parses');
+  const r = applyPlan(b, p.plan, { ...opts, hidden: new Set(['task-old']) });
+  if (!r.ok) throw new Error(r.errors.join());
+  const old = r.board.nodes.find((x) => x.id === 'task-old')!;
+  expect(old.position).toEqual({ x: 10, y: 2000 });
+  expect(old.shownOn).toBeUndefined();
+  expect(by(r.board, 'New').x).toBeLessThan(100_000);
 });
 
 describe('speed (NF1)', () => {

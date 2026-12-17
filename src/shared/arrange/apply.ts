@@ -179,7 +179,8 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   const here = (id: string): void => {
     // A card of another board: shown on this one too (the plan is one, Decision 80).
     const n = nodeOf(id)!;
-    if (isOnCanvas(n, canvasId)) return;
+    // A finished one that has left is drawn nowhere, so it gets no place either.
+    if (isOnCanvas(n, canvasId) || opts.hidden?.has(id)) return;
     board = showCardOn(board as never, id, canvasId, { x: FAR, y: FAR }) as ABoard;
     changed = true;
   };
@@ -257,6 +258,8 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   // ── Places ───────────────────────────────────────────────────────────────
   const d = new Draft(board, { ...opts, canvasId });
   const facts = new Facts(board, now);
+  // Finished cards that have left are not drawn, so there is nothing to place.
+  for (const j of jobs) j.ids = j.ids.filter((id) => d.boxes.has(id));
   const pending = new Set<string>([...made].filter((id) => d.boxes.has(id)));
   for (const id of d.items.keys()) if (d.box(id).x >= FAR) pending.add(id);
   for (const id of pending) d.setParent(id, null);
