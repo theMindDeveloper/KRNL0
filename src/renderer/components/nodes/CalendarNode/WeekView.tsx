@@ -36,9 +36,12 @@ import { AppSelect } from '../../ui/AppSelect';
 import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../../ui/SpanEditor';
 import { popupColumn } from '../../ui/spacing';
 import { useAppMarkers } from '../../../store/appSessions';
+import { sleepAt, sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
+import { SleepCardHost, sleepMenuItems, type SleepCardHandle } from '../../ui/SleepCard';
+import { useSleep } from '../../../hooks/useSleep';
+import { StageBand, StageKey, stageWords } from '../../ui/SleepGraph';
 import { trackedSecondsByTask, selectPomoNode, pomoOnlyBoard } from '../../../store/trackedTime';
 import { selectPomoReality, pomoIsLive } from '../../../store/pomoReality';
-import { colorForTask, TASK_TONE_VAR } from '../../../utils/taskColor';
 import type { PomoBreakdown } from '../../../store/pomoSchedule';
 import type { TaskKind, TaskState } from '../TaskNode/types';
 import type { CalendarConfig, CalendarLayers, CalendarState } from './types';
@@ -55,7 +58,8 @@ import { NowLine } from './NowLine';
 import { HabitSwapModal } from '../../ui/HabitSwapModal';
 import type { HabitDragPayload } from '../../../dnd/habitDrag';
 import { habitStreak } from '../HabitNode/commands';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { neighbourShades, toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { boardTagLibrary, spanTone } from '../../../store/spanTags';
 import { useEasyMode } from '../../../store/uiMode';
 import { ContextMenu, type ContextMenuItem } from '../../ContextMenu';
@@ -399,6 +403,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // only draw the text that fits (station panels give ~25px per day).
   const rootRef = useRef<HTMLDivElement>(null);
   const [gridW, setGridW] = useState(0);
+  // Once before the first paint: with a guessed width the day names and their
+  // totals were drawn over each other for a moment (owner, 2026-12-17, iPad).
+  useLayoutEffect(() => {
+    const w = rootRef.current?.clientWidth ?? 0;
+    if (w > 0) setGridW(w);
+  }, []);
   useEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -477,6 +487,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   }, [baseYMD, dayCount]);
   // #207 follow-up — app open / close markers for the shown days.
   const appMarkers = useAppMarkers(weekDays[0] ?? '', weekDays[weekDays.length - 1] ?? '');
+  // health-biometrics F88 — the nights and naps of the shown days, from the watch.
+  const sleep = useSleep(weekDays[0] ?? '', weekDays[weekDays.length - 1] ?? '');
+  // F90 — the card of a clicked night or nap. It waits out a double-click, which adds an event there.
+  const sleepCard = useRef<SleepCardHandle>(null);
+  useTaskColors();
 
   // useLocalDay re-renders at midnight, so today's column and every
   // todayYMD() below move with the clock.
@@ -1131,6 +1146,20 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return { r, mode, rect, scale };
   };
   // Decision 60 — the event under the pointer lights up like a plan does.
+  // The night under the pointer shows its stages: marked on the elements
+  // themselves, so pointing never draws the week again.
+  const peeked = useRef<string | null>(null);
+  const peekAt = (dayYMD: string | null, e?: ReactPointerEvent<HTMLElement>): void => {
+    let key: string | null = null;
+    if (dayYMD && e && e.pointerType === 'mouse' && layers.sleep && layers.sleepStages && !singleDay && !layers.sleepStagesWeek) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const slept = sleepAt(sleep.spans, dayYMD, ((e.clientY - rect.top) / screenScale(e.currentTarget) / rowHeight) * 60);
+      key = slept?.stages ? `${slept.start}|${slept.nap ? 'nap' : 'night'}` : null;
+    }
+    if (key === peeked.current) return;
+    peeked.current = key;
+    rootRef.current?.querySelectorAll<HTMLElement>('[data-night]').forEach((n) => n.toggleAttribute('data-peek', n.dataset['night'] === key));
+  };
   const [rtHover, setRtHover] = useState<string | null>(null);
   const onColumnPointerMove = (dayYMD: string, e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.buttons !== 0 || isCalendarDragging()) return;
@@ -2022,15 +2051,18 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const snapMin = Math.max(0, Math.min(1440 - step, Math.floor(minute / step) * step));
       const at = `${String(Math.floor(snapMin / 60)).padStart(2, '0')}:${String(snapMin % 60).padStart(2, '0')}`;
       const isoDow = ((new Date(yy, mm - 1, dd).getDay() + 6) % 7) + 1;
+      const slept = !r && layers.sleep ? sleepAt(sleep.spans, dayYMD, minute) : null;
       setCtxMenu({
         x, y,
         items: [
           ...(r ? routineMenuItems(r.h, r.occ, x, y) : []),
+          ...(slept ? sleepMenuItems(slept, layers.sleepStages, () => sleepCard.current?.open(slept, x, y)) : []),
+          // Empty time: the menu says which time it is about.
+          ...(!r && !slept ? [{ label: at, sub: new Date(yy, mm - 1, dd).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), header: true, onSelect: () => {} }] : []),
           {
             label: 'New here…',
             icon: <MenuIcon name="plus" />,
-            hint: at,
-            divider: !!r,
+            ...(r || slept ? { hint: at, divider: true } : {}),
             onSelect: () => setEventCard({ x, y, day: dayYMD, allowOnce: true, initial: { name: '', mode: 'once', days: [isoDow], time: at, lengthMin: 60 } }),
           },
           {
@@ -2079,6 +2111,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         });
         return;
       }
+      const slept = layers.sleep ? sleepAt(sleep.spans, dayYMD, minute) : null;
+      if (slept) {
+        // At once (owner: "a huge latency"): a double-click adds there, and closes it again.
+        if (e.detail < 2) sleepCard.current?.open(slept, e.clientX, e.clientY);
+        return;
+      }
       // A single click on empty hours does nothing: it got in the way of
       // moving and selecting. Adding is a double-click (or + / right-click).
       return;
@@ -2093,6 +2131,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   /** Double-click on empty hours: add a plan or a repeating event there. */
   function handleColumnDoubleClick(dayYMD: string, e: ReactMouseEvent<HTMLDivElement>) {
     // A double-click on anything drawn there (a habit, a plan, an event) is not "add here".
+    sleepCard.current?.close();
     if ((e.target as HTMLElement).closest?.('.cal-habit, .cal-block, button')) return;
     if (layersAt(dayYMD, e).length > 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -2121,6 +2160,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (!slices || slices.length === 0) return null;
 
     const rawLayout = computeColumnLayout(slices, (MIN_BLOCK_PX / rowHeight) * 60);
+    const shades = neighbourShades(slices.map((sl) => ({ id: sl.task.id, start: sl.sliceStartMin, end: sl.sliceEndMin, tone: toneVarForTask(sl.task.id) })), 10);
 
     // Readable parallel tasks: names only where lanes are READABLE_LANE_PX wide.
     // A clash narrower than that is slim letter bars (F28) — every plan still
@@ -2280,6 +2320,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       // Per-task tone — shared palette with Clock + Todo so users can link
       // the same task visually across surfaces.
       const taskTone = toneVarForTask(task.id);
+      // Beside a plan of the same colour it takes a stronger or a softer tint of it.
+      const wash = [24, 38, 13][shades.get(task.id) ?? 0]!;
       // How much text fits: measured column width × this block's lanes.
       // Unmeasured (tests / first paint) counts as roomy.
       const colPx = colPxNow;
@@ -2377,9 +2419,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // No set time: the block fades out at the bottom (open-ended).
             background: task.timeOpen
               ? `linear-gradient(to bottom, color-mix(in srgb, ${taskTone} 28%, var(--paper)) 0%, color-mix(in srgb, ${taskTone} 14%, transparent) 55%, transparent 100%)`
-              : `color-mix(in srgb, ${taskTone} ${isMissed || isDone ? 11 : 24}%, var(--paper))`,
+              : `color-mix(in srgb, ${taskTone} ${isDone ? Math.round(wash * 0.46) : isMissed ? Math.round(wash * 0.7) : wash}%, var(--paper))`,
             // Soft full outline in the task colour (no left accent strip).
-            border: `1px solid color-mix(in srgb, ${taskTone} ${task.timeOpen || isMissed || isDone ? 35 : 55}%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${taskTone} ${task.timeOpen || isDone ? 35 : isMissed ? 48 : 55}%, transparent)`,
             ...(task.timeOpen ? { borderBottomColor: 'transparent' } : {}),
             borderTopLeftRadius,
             borderTopRightRadius,
@@ -2869,6 +2911,73 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               )}
             </div>
           )}
+        </div>
+      );
+    });
+  }
+
+  // health-biometrics F88 — a night or a nap: a quiet block of its own colour
+  // behind everything else, over the day's whole width, so it never takes
+  // room from a plan. Its stages are one band at its right edge, wider the
+  // deeper the sleep (the Clock's ring, unrolled); the words stand beside it.
+  // A night cut by midnight says its words once.
+  // Most days a week's nights need not shout (owner, 2026-12-17: "cluttering for
+  // 90 % of the usage"): they are quiet blocks with their length, and the stages
+  // come on the night you point at. A single day shows them, and so does the
+  // week when asked to (layers.sleepStagesWeek).
+  function renderSleep(dayYMD: string) {
+    if (!layers.sleep) return null;
+    const clock = (ms: number): string => fmtHM(ms);
+    const len = (min: number): string => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ''}` : `${min}m`);
+    const left = railPxFor(dayYMD);
+    return sleepPiecesOn(sleep.spans, dayYMD).map((p) => {
+      const h = ((p.endMin - p.startMin) / 60) * rowHeight;
+      const name = p.nap ? 'Nap' : 'Sleep';
+      const stages = layers.sleepStages && p.stages ? p.stages : null;
+      const always = singleDay || layers.sleepStagesWeek;
+      const graph = always ? stages : null;
+      const words = `${name} ${clock(p.from)}–${clock(p.to)}, ${len(p.minutesAsleep)} asleep${stages ? ` (${stageWords(stages)})` : ''}`;
+      // The graph takes about half the day's width; the words get what they need
+      // beside it (never under it), and where they do not fit they step down. In
+      // short hours it is slimmer: wide and low, its stages would be stripes.
+      const col = colPxNow - left;
+      const withKey = !!graph && p.main && h >= 128 && col >= 190;
+      const band = !graph ? 0 : Math.round(Math.min(Math.max(26, 2.6 * rowHeight), withKey ? Math.min(260, Math.max(col * 0.36, Math.min(col * 0.48, col - 122))) : Math.max(12, col * 0.44)));
+      const room = col - band;
+      const peek = !always && stages ? stages : null;
+      // The same on every day of the week, with a track of recorded time or without.
+      const roomy = room - Math.max(0, RAIL_PX(singleDay, tinyDays) - left) >= 50;
+      const lenBeside = room >= 96;
+      const lenUnder = !lenBeside && !p.nap && p.main && h >= 40 && room >= 30;
+      const withTimes = lenBeside && p.main && !p.nap && h >= 40;
+      // A tall night says when you got up where you got up.
+      const upBelow = withKey && h >= 200 && p.endMin < 1440;
+      // Cut by midnight: that edge runs on into the next day.
+      const cut = p.startMin === 0 && p.offFrom > 0 ? 'top' : p.endMin === 1440 ? 'bottom' : undefined;
+      return (
+        <div
+          key={`sleep-${p.key}`}
+          data-testid={p.nap ? 'calendar-nap' : 'calendar-sleep'}
+          className={`cal-sleep${graph ? ' cal-sleep--stages' : ''}${withKey ? ' cal-sleep--key' : ''}`}
+          data-cut={cut}
+          data-night={peek ? p.key : undefined}
+          role="note"
+          aria-label={words}
+          title={words}
+          style={{ top: rh(p.startMin / 60), height: rhMax(6, (p.endMin - p.startMin) / 60, -1), ['--sleep-left' as string]: `${left}px` }}
+        >
+          {graph && <StageBand seq={graph} from={p.offFrom} to={p.offTo} width={band} pxPerMin={rowHeight / 60} />}
+          {peek && <span className="cal-sleep__peek"><StageBand seq={peek} from={p.offFrom} to={p.offTo} width={Math.round(Math.max(12, Math.min(col * 0.46, Math.max(26, 2.6 * rowHeight))))} pxPerMin={rowHeight / 60} /></span>}
+          {p.main && h >= 13 && (
+            <span className="cal-sleep__words">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" /></svg>
+              {roomy && <span>{name}</span>}
+              {lenBeside && <span className="cal-sleep__len">{len(p.minutesAsleep)}</span>}
+            </span>
+          )}
+          {lenUnder && <span className="cal-sleep__len cal-sleep__len--under">{Math.floor(p.minutesAsleep / 60)}h{String(p.minutesAsleep % 60).padStart(2, '0')}</span>}
+          {withTimes && <span className="cal-sleep__side" style={{ width: room }}><small>{upBelow ? `asleep at ${clock(p.from)}` : `${clock(p.from)} to ${clock(p.to)}`}</small>{withKey && <StageKey seq={graph} bars={room >= 220} />}</span>}
+          {upBelow && <small className="cal-sleep__up">up at {clock(p.to)}</small>}
         </div>
       );
     });
@@ -3743,8 +3852,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 className="nodrag"
                 onContextMenu={(e) => handleColumnContextMenu(dayYMD, e)}
                 onPointerDown={(e) => onColumnPointerDown(dayYMD, e)}
-                onPointerMove={(e) => onColumnPointerMove(dayYMD, e)}
-                onPointerLeave={() => { if (rtHover) setRtHover(null); }}
+                onPointerMove={(e) => { peekAt(dayYMD, e); onColumnPointerMove(dayYMD, e); }}
+                onPointerLeave={() => { peekAt(null); if (rtHover) setRtHover(null); }}
                 onClick={(e) => handleColumnClick(dayYMD, e)}
                 onDoubleClick={(e) => handleColumnDoubleClick(dayYMD, e)}
                 style={{
@@ -3805,6 +3914,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                     </div>
                   );
                 })()}
+                {renderSleep(dayYMD)}
                 {renderRoutineBands(dayYMD)}
                 {renderLinkedBlocks(dayYMD)}
                 {renderRealityBlocks(dayYMD)}
@@ -3842,6 +3952,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       </div>
 
 
+      <SleepCardHost ref={sleepCard} usualMin={sleep.usualMin} />
       {calMenu && (
         <ContextMenu
           x={calMenu.x}
@@ -3863,10 +3974,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               ['recorded', 'Recorded time'],
               ['habits', 'Habits'],
               ['routines', 'Repeating events'],
+              ['sleep', 'Sleep and naps'],
+              ...(sleep.any && layers.sleep ? [['sleepStages', 'Sleep stages'] as const] : []),
+              ...(sleep.any && layers.sleep && layers.sleepStages ? [['sleepStagesWeek', 'Stages on every night'] as const] : []),
             ] as const).map(([k, label]): ContextMenuItem => ({
               label,
               icon: layers[k] ? <MenuIcon name="check" /> : <span />,
-              hint: layers[k] ? 'shown' : 'hidden',
+              hint: k === 'sleep' && !sleep.any ? 'needs your Fitbit' : k === 'sleepStages' && layers.sleepStages && !layers.sleepStagesWeek ? 'day, or point at a night' : layers[k] ? 'shown' : 'hidden',
+              testId: `calendar-menu-layer-${k}`,
               onSelect: () => toggleLayer(k),
             }))),
             { label: 'Repeating events…', icon: <MenuIcon name="repeat" />, ...(easy ? {} : { divider: true }), onSelect: () => setEventsOpen({ x: calMenu.x, y: calMenu.y }) },

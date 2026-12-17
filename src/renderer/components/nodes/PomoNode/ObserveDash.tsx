@@ -7,6 +7,7 @@
 import type { PomoState } from './types';
 import type { TagDef } from '../../../../shared/tags/classify';
 import { fmtMin, todaySpans } from './daySpans';
+import { useTaskColors } from '../../../store/taskColors';
 import { SegmentTime } from './SegmentTime';
 import { PillTime } from './PillTime';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
@@ -98,6 +99,7 @@ export function TimerClock({ text, blink = false, testId = 'pomo-clock' }: { tex
 }
 
 export function ObserveDash({ state, liveMs, library, nowMs, plain = false, part = 'both' }: ObserveDashProps) {
+  useTaskColors();
   const { d0, spans, workMs, breakMs, workSpans } = todaySpans(state, library, nowMs, plain);
 
   // Show the waking part of the day: 06–22 by default, widened to fit spans.

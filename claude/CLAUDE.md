@@ -173,7 +173,7 @@ See `skills/habit-lifecycle.md`.
 
 ### Frames — spatial grouping containers
 
-A `FrameNode` is a non-mother child node that visually groups other nodes. Frame state: `label`, `width`, `height`, `childIds[]`. Config: `tint` (cyan / spine / rust / plum / neutral). Children are derived from spatial containment (any node whose center sits inside the frame's bounds) and persisted to `childIds`.
+A `FrameNode` is a non-mother child node that visually groups other nodes. Frame state: `label`, `width`, `height`, `childIds[]`. Config: `tint` (acid / moss / teal / cyan / lilac / plum / rose / rust / amber / spine, or neutral for none). Children are derived from spatial containment (any node whose center sits inside the frame's bounds) and persisted to `childIds`.
 
 ```
 krnl frame add [--label "..."] [--at x,y] [--w 360] [--h 240] [--tint neutral] [--near <ref>]
@@ -255,7 +255,7 @@ krnl todo drop <ref> / todo undrop <ref>   # "not doing it": to the Archive, not
 krnl todo check <ref>                      # done -> "Done" today, "Archive" from tomorrow
 krnl todo list [--done|--archived|--all] [--json]   # default: open + done today
 krnl todo tag <ref> <tag|auto>             # hand-tag (unknown label = new custom tag); auto = classifier
-krnl todo tags [list|add "<label>" [--keywords a,b]|remove <id>] [--json]
+krnl todo tags [list|add "<label>" [--keywords a,b]|color <tag> <colour|auto>|remove <id>] [--json]
 krnl todo archive                          # archive done items now
 krnl todo clear-archive                    # delete archived rows + task nodes (analytics kept)
 krnl analytics show --view tags [--range N] [--json]   # time by tag

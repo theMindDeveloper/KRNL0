@@ -6,6 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CoachOutput } from '../../../../shared/coach';
 import type { LiveSpanInput } from '../../../../shared/health/window';
 
+/** The last answer, kept outside React: a window shown again has it at once and asks again after it is drawn. */
+let last: CoachOutput | null = null;
+const AFTER_DRAWN_MS = 500;
+
 export interface CoachState {
   out: CoachOutput | null;
   reload: () => void;
@@ -15,17 +19,20 @@ export interface CoachState {
 
 /** `inView`: the Coach view is open (a natural moment for the day's idea, even while a block runs). */
 export function useCoach(live: LiveSpanInput | null, inView = false): CoachState {
-  const [out, setOut] = useState<CoachOutput | null>(null);
+  const [out, setOut] = useState<CoachOutput | null>(() => last);
   const api = typeof window !== 'undefined' ? window.krnl : undefined;
   const seq = useRef(0);
   const reload = useCallback(() => {
     if (!api?.coachGet) return;
     const mine = ++seq.current;
     void api.coachGet(live && !inView ? 'in-block' : 'open', live ? { start: live.start, label: live.label, tag: live.tag } : null)
-      .then((d) => { if (mine === seq.current) setOut(d as CoachOutput); })
+      .then((d) => { last = d as CoachOutput; if (mine === seq.current) setOut(last); })
       .catch(() => { /* keep what is shown */ });
   }, [api, inView, live?.start, live?.label, live?.tag]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    const t = setTimeout(reload, last ? AFTER_DRAWN_MS : 60);
+    return () => clearTimeout(t);
+  }, [reload]);
   useEffect(() => {
     const off = api?.onHealthChanged?.(reload);
     const t = setInterval(reload, 60_000);

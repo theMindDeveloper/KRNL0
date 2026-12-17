@@ -1,5 +1,6 @@
 import type { TextLook, TextState } from './types';
 import { LOOK_KINDS } from './types';
+import { cleanMarks, formatRange, isTextAlign, rebaseMarks, type StylePatch, type TextAlign, type TextMark } from './marks';
 
 /** Change a note into a sticky / shape (or back), and/or its colour. */
 export function textSetLook(s: TextState, args: Partial<TextLook>): TextState {
@@ -33,8 +34,26 @@ export function textSetRotation(s: TextState, args: { deg: number }): TextState 
   return { ...s, rotation: deg };
 }
 
-export function textSetText(s: TextState, args: { text: string }): TextState {
-  return { ...s, text: args.text };
+const withMarks = (s: TextState, marks: TextMark[]): TextState => {
+  const { marks: _drop, ...rest } = s;
+  void _drop;
+  return marks.length ? { ...rest, marks } : rest;
+};
+
+/** `marks` from the editor; without them (the CLI) the formatting follows the words. */
+export function textSetText(s: TextState, args: { text: string; marks?: TextMark[] }): TextState {
+  const marks = args.marks ? cleanMarks(args.marks, args.text.length) : rebaseMarks(s.text ?? '', args.text, s.marks);
+  return withMarks({ ...s, text: args.text }, marks);
+}
+
+/** Formats part of the text, or all of it. */
+export function textFormat(s: TextState, args: { patch: StylePatch; from?: number; to?: number }): TextState {
+  const text = s.text ?? '';
+  return withMarks(s, formatRange(text, s.marks, args.from ?? 0, args.to ?? text.length, args.patch));
+}
+
+export function textSetAlign(s: TextState, args: { align: TextAlign }): TextState {
+  return isTextAlign(args.align) ? { ...s, align: args.align } : s;
 }
 
 export function textSetSize(

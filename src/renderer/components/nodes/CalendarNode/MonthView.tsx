@@ -13,6 +13,7 @@ import { dayOnlyPlans } from './dayOnly';
 import { DueFlag } from './DueFlag';
 import { putPlanOnDay } from '../../../store/scheduleActions';
 import { toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { TaskInfoPopup } from '../../ui/TaskInfoPopup';
 import { useShallow } from 'zustand/react/shallow';
 import { selectSchedule, selectScheduledTasksForRange } from '../../../store/scheduleSelector';
@@ -147,6 +148,7 @@ function formatMonthLabel(anchor: Date): string {
 }
 
 export function MonthView({ state, config, onCommand, navSlot, navCompact = false, navToday }: MonthViewProps) {
+  useTaskColors();
   const anchor = parseAnchorDate(state.anchorDate);
   // Re-renders at midnight, so the today cell moves with the clock.
   const todayYMD = useLocalDay();

@@ -5,6 +5,32 @@ All notable changes to krnl0 will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Text on the canvas is plain text in the app's font; right-click formats words (bold, italic, underline, strikethrough, size, colour, highlight, alignment). `krnl text format`.
+- Fonts for text (Rounded, Serif, Handwritten, Typewriter, Pixel, Stencil); the text and frame popups are one bar beside the thing, with your own words as the preview.
+- A click on a night or a nap opens its card; right-click menus for sleep; every right-click menu says what it is about.
+- Health has a Sleep view: the night's chart, which nights reached 7 hours, your focus after full and short nights, and when to be asleep tonight. Its four cards open with more.
+- Right-click a sticky note or a shape for what it is and its colour; double-click to write, then right-click for the words.
+- Frames take a colour: right-click a frame, or `krnl frame tint`.
+- A session can be for anything, as on the Stopwatch: a name you used, a task, or a new name and kind.
+- Tasks have the colour of their kind, the same on their cards, the Calendar, the Clock and the Todo list; a task without a kind gets a colour of its own. Change a kind's colour in the kind list or with `krnl todo tags color`.
+- Calmer task cards on the canvas: the name first, the kind's colour on the circle and its name.
+- Health opens at once after it was hidden.
+- The app's dropdowns keep readable rows however long the list is, and a long one has a field to find in it.
+- Sleep and naps from the Fitbit on the Calendar and the Clock (Calendar menu › Sleep and naps, `krnl cal layers sleep on|off`), and the sleep stages in colour (`krnl cal layers stages on|off`).
+
+### Changed
+- Texts and sticky notes have no connection dots; a new turn key that shows the degrees.
+- iPad header: the date on the left, one row of keys on the right.
+
+### Fixed
+- "New kind" is always in sight in the timer's kind list (it was cut off with 15 kinds or more).
+- Phone: Settings icons are no longer cut; the Clock card's header sits inside its corner; the date is not cut.
+- Clock: a second ring only when plans of that half run at the same time.
+- Calendar: no overlapping day names for a moment when it opens.
+
 ## [0.21.3] — 2026-12-14
 
 ### Fixed

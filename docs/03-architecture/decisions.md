@@ -3405,3 +3405,17 @@ Requirements: health-biometrics F63-F69.
 4. **`krnl` falls back to the file** when it is not in KRNL0's Terminal, and ignores a file whose app is no longer running. The privacy rules are unchanged: an assistant still has to be allowed once before it reads health data (Decision 76), and Google account and calendar names never reach it (Decision 73).
 
 **Consequences.** Any program running as this person on this computer can use KRNL0 while it is open and the switch is on, as it could already read the board file. Turning the switch off removes the file; a tool that copied the token keeps it until KRNL0 quits. Terminal-finish TNF2 is narrowed accordingly.
+
+## Decision 85 — A task's colour is its kind's (2026-12-17)
+
+**Context.** Every task had one of 18 automatic colours, the same on the Clock, Calendar and Todo, so a task could be followed but its colour said nothing. Its kind (Study, Chores) had a second colour, shown as a second dot, and cards on the canvas had none. The owner asked what would be smartest for the user, and chose one rule for everywhere.
+
+**Decision.**
+1. **One rule** (`utils/taskColor.ts`): the colour given to the task, else its kind's, else an automatic one of its own (twelve, `--task-1..12`, no two alike until all are used). Every surface asks `toneVarForTask(id)`; `store/taskColors.ts` works the colours out from the board and `useTaskColors()` draws a component again when one changes.
+2. **The kind is the one the Todo row has,** else the one its words say: what the list would give it. The colours do not wait for the Todo list to be drawn (on a phone's Canvas it may never be).
+3. **A kind's colour can be changed**, built-in or not, and all its tasks follow. A built-in's new colour is an entry with its id in `tagLibrary`; no migration, and an older KRNL0 ignores it.
+4. **Side by side, shades.** Two plans of one kind next to each other differ in shade, never in colour.
+5. **No kind is not no colour.** For a few hours a task without a kind was grey. The owner: "you can't even see it on the calendar, and most newbies will just create tasks with no category". A first week must look alive, so these tasks keep a colour of their own; the Todo row shows it as a ring instead of a dot, which says a kind is still to be picked. Missed plans keep more of their colour for the same reason.
+6. Health's own colours for four kinds are gone.
+
+**Consequences.** The Calendar shows what a week is made of. Tasks of one kind are told apart by name and shade, so a student gives each course a kind of its own. Colours given by hand are kept.

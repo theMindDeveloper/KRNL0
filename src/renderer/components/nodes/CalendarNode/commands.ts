@@ -38,7 +38,7 @@ export const calendarSetZoom = (
 // Only booleans are taken; anything else keeps the current value.
 export const calendarSetLayers = (
   state: CalendarState,
-  args: { recorded?: unknown; habits?: unknown; routines?: unknown; linked?: unknown; linkedNote?: unknown },
+  args: { recorded?: unknown; habits?: unknown; routines?: unknown; linked?: unknown; linkedNote?: unknown; sleep?: unknown; sleepStages?: unknown; sleepStagesWeek?: unknown },
 ): CalendarState => {
   const cur = calendarLayersOf(state);
   const next = {
@@ -47,6 +47,9 @@ export const calendarSetLayers = (
     routines: typeof args.routines === 'boolean' ? args.routines : cur.routines,
     linked: typeof args.linked === 'boolean' ? args.linked : cur.linked,
     linkedNote: typeof args.linkedNote === 'boolean' ? args.linkedNote : cur.linkedNote,
+    sleep: typeof args.sleep === 'boolean' ? args.sleep : cur.sleep,
+    sleepStages: typeof args.sleepStages === 'boolean' ? args.sleepStages : cur.sleepStages,
+    sleepStagesWeek: typeof args.sleepStagesWeek === 'boolean' ? args.sleepStagesWeek : cur.sleepStagesWeek,
   };
   return { ...state, layers: next };
 };

@@ -302,7 +302,8 @@ function PhoneToday({ onFocus }: { onFocus: () => void }) {
           <h1>
             {/* The same words and order as every phone top (the Calendar's "Friday 11 December"). */}
             <span>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</span>{' '}
-            <span className="m-headline__date">{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</span>
+            {/* A narrow phone says the month short ("17 Dec") instead of cutting it (mobile.css). */}
+            <span className="m-headline__date" data-short={now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}><span>{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</span></span>
           </h1>
           <PhoneTopEnd />
         </div>
@@ -474,6 +475,13 @@ export function MobileShell({ ff }: { ff: Shell }) {
     return () => { window.removeEventListener('pointermove', onMove, true); window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // "Open Health" from a night on the Calendar or the Clock: here it is a view.
+  useEffect(() => {
+    const open = (e: Event): void => { if ((e as CustomEvent<{ view?: string }>).detail?.view === 'health') { e.preventDefault(); setView('health'); } };
+    window.addEventListener('krnl:open-view', open);
+    return () => window.removeEventListener('krnl:open-view', open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Help › What's new › "Show me" and others open Settings by event (as on the desktop).
   useEffect(() => {
     const open = (): void => setSettings(true);
@@ -548,11 +556,14 @@ export function MobileShell({ ff }: { ff: Shell }) {
             <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
             <p>{todayLine}</p>
           </div>
-          <BoardSwitcher />
-          {/* The app's own saved badge, on the left as in the top bar: saved and synced. */}
-          <SaveSyncBadge />
-          <span className="m-spacer" />
-          {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
+          {/* Title on the left, keys on the right, nothing lined up behind the title
+              (owner, 2026-12-17). Saved and synced is a quiet tick; words come only
+              when something needs you. */}
+          <div className="m-head__end">
+            <SaveSyncBadge />
+            {view === 'today' && <FocusPill onOpen={() => setFocus(true)} />}
+            <BoardSwitcher alignEnd />
+          </div>
         </header>}
         <main className={`m-body${bodyKinds(view, ff)}`}>
           {/* A phone on its side is too short to fit a day: an hour keeps 20 px and the hours scroll. */}

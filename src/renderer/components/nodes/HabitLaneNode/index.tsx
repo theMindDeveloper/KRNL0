@@ -33,7 +33,7 @@ import { HabitContextMenu } from '../HabitNode/HabitContextMenu';
 import { saveBoard } from '../../../store/eventLog';
 import { undoable } from '../../../store/undoNotice';
 import { MenuIcon } from '../../ui/menuIcons';
-import { CardMetaRow, cardFrameStyle, type CardTone } from '../TaskNode/CardParts';
+import { CardHead, CardMetaRow, cardFrameStyle, type CardTone } from '../TaskNode/CardParts';
 import { showEventOnCalendar } from '../../../store/showCli';
 
 const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -153,15 +153,15 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
   const canTick = scheduledToday || doneToday || !!weeklyTarget(habit);
 
   const editButton = (
-    <button type="button" data-testid="habit-card-menu" className="nodrag task-card-action" aria-label={`${habit.name}: options`} title="Days, time, name, colour…"
+    <button type="button" data-testid="habit-card-menu" className={`nodrag task-card-action${event ? '' : ' tc-act'}`} aria-label={`${habit.name}: options`} title="Days, time, name, colour…"
       onClick={openMenu} onMouseDown={(e) => e.stopPropagation()}
-      style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, cursor: 'pointer', border: 'none', padding: 0, color: 'var(--ink-3)', background: 'var(--paper-2)' }}>
+      style={event ? { width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, cursor: 'pointer', border: 'none', padding: 0, color: 'var(--ink-3)', background: 'var(--paper-2)' } : undefined}>
       {/* Its kind in the corner: a habit, a one-time event or a repeating one. */}
       <KindIcon kind={!event ? 'habit' : isOneTimeEvent(habit) ? 'event' : 'repeat'} size={13} />
     </button>
   );
   const title = (
-    <span title={habit.name} style={{ fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: '18px', color: 'var(--ink)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+    <span title={habit.name} className={event ? undefined : 'tc-title'} style={!event ? undefined : { fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: '18px', color: 'var(--ink)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
       {habit.name}
     </span>
   );
@@ -215,7 +215,7 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
     };
     return (
       <div data-testid="habit-lane-root" data-card="event" onContextMenu={openMenu}
-        style={{ ...cardFrameStyle(tone), cursor: 'grab', overflow: 'visible', ['--habit-color' as string]: color } as React.CSSProperties}>
+        style={{ ...cardFrameStyle(tone, color), cursor: 'grab', overflow: 'visible', ['--habit-color' as string]: color } as React.CSSProperties}>
         <div style={{ display: 'flex', gap: 10, minWidth: 0 }}>
           {/* The page: the next date it happens, like a little calendar. */}
           <div data-testid="event-card-date" aria-label={date ? `Next: ${date}` : last ? `Last: ${last}` : 'No more dates'}
@@ -345,25 +345,22 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
       data-card="habit"
       onContextMenu={openMenu}
       style={{
-        ...cardFrameStyle(tone), cursor: 'grab', overflow: 'visible', ['--habit-color' as string]: color,
-        // A habit is tinted in its own colour, so it reads apart from a task.
-        border: `1px solid color-mix(in srgb, ${color} ${doneToday ? 60 : 38}%, var(--paper-3))`,
-        background: `color-mix(in srgb, ${color} ${doneToday ? 11 : 6}%, var(--node-bg))`,
+        ...cardFrameStyle(tone, color), cursor: 'grab', overflow: 'visible', ['--habit-color' as string]: color,
       } as React.CSSProperties}
     >
       {/* Row 1: name · streak (or when it is next) · its menu */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+      <CardHead>
         {title}
         {statusText && (
-          <span data-testid="habit-card-left" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0, color: notToday || streak === 0 ? 'var(--ink-3)' : 'var(--acid-ink, var(--acid))' }}>
+          <span data-testid="habit-card-left" className="tc-side">
             {statusText}
           </span>
         )}
         {editButton}
-      </div>
+      </CardHead>
 
       {/* Row 2: what it is · its days (and time, or amount) */}
-      <CardMetaRow tag="habit" tone={color} icon="calendar" when={meta} />
+      <CardMetaRow tag="Habit" when={meta} />
 
       {/* Row 3: the week; today's square is the button */}
       <div data-testid="habit-card-week" style={{ display: 'flex', gap: 4, marginTop: 'auto' }}>{squares}</div>

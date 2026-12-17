@@ -33,6 +33,7 @@ import { useCliDispatch } from './store/useCliDispatch';
 import { installTimeLogWriter } from './store/timeLog';
 import { installHealthAutoSync } from './store/healthAutoSync';
 import { installHealthLive } from './store/healthLive';
+import { warmHealth } from './components/nodes/HealthNode/useHealthData';
 import { UndoNoticeBar } from './components/ui/UndoNoticeBar';
 import { UpdateNoticeBar } from './components/ui/UpdateNoticeBar';
 import { useUpdateBridge } from './store/updateStore';
@@ -269,6 +270,16 @@ export function App() {
   useEffect(() => installHealthAutoSync(), []);
   // health-biometrics F63-F69: live heart rate over Bluetooth while a session runs
   useEffect(() => installHealthLive(), []);
+  // The Health window's first answer, got while nothing else happens, so it opens at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const health = useBoardStore.getState().board?.nodes.find((n) => n.kind === 'health' && n.isMother);
+      if (!health) return;
+      const warm = (): void => warmHealth((health.state as { rangeDays?: number } | undefined)?.rangeDays ?? 30);
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 8000 }); else warm();
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     // window.krnl?.boardLoad() returns undefined when krnl bridge is absent;

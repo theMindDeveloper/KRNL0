@@ -15,6 +15,7 @@ import { highlightElement, nodeElement } from './highlight';
 import { useBoardStore, pushHistory } from './boardStore';
 import { unscheduleOne } from './chainSchedule';
 import type { Board } from '../../shared/types';
+import type { Node } from '../../shared/types/node';
 import { saveBoard } from './eventLog';
 import { pomoDeleteSegment, pomoRenameFreeName, pomoRetagSegment, pomoStopAt } from '../components/nodes/PomoNode/commands';
 import { pomoEditSegment, pomoAddSegmentFilling, spanProblem } from '../components/nodes/PomoNode/spanEdit';
@@ -158,7 +159,15 @@ export function setTaskReminder(taskId: string, min: number | null): Promise<voi
   return dispatchToTask(taskId, 'task.setRemind', { min });
 }
 
-/** A task's own colour on every block (null = automatic again). */
+const todoMotherOf = (board: Board | null): Node | undefined => board?.nodes.find((n) => n.kind === 'todo' && n.isMother) ?? board?.nodes.find((n) => n.kind === 'todo');
+
+/** A kind's colour, on every task of that kind (null gives a built-in its own back). CLI: todo tags color. */
+export function setKindColor(id: string, color: string | null): void {
+  const todo = todoMotherOf(useBoardStore.getState().board);
+  if (todo) void import('../components/Canvas/commandDispatch').then(({ makeCommandHandler }) => makeCommandHandler(todo.id)('todo.setTagColor', { id, color }));
+}
+
+/** A task's own colour on every block (null = its kind's again). */
 export function setTaskColor(taskId: string, color: string | null): Promise<void> {
   return dispatchToTask(taskId, 'task.setColor', { color });
 }

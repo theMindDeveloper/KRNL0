@@ -116,10 +116,10 @@ describe('clock half / cal zoom', () => {
   it('cal layers shows and switches the recorded rail and habit pills', async () => {
     seed();
     const changed = vi.fn();
-    expect((await facade().run(['cal', 'layers'])).message).toBe('recorded on · habits on · routines on · linked on · note on');
+    expect((await facade().run(['cal', 'layers'])).message).toBe('recorded on · habits on · routines on · linked on · note on · sleep on · stages on · week-stages off');
     const off = await facade(changed).run(['cal', 'layers', 'habits', 'off']);
     expect(off.ok).toBe(true);
-    expect(node('mother-calendar').state['layers']).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true });
+    expect(node('mother-calendar').state['layers']).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false });
     expect(changed).toHaveBeenCalled();
     expect((await facade().run(['cal', 'layers', 'habits', 'maybe'])).ok).toBe(false);
     expect((await facade().run(['cal', 'layers', 'pomo', 'on'])).ok).toBe(false);

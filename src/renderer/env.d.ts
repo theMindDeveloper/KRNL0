@@ -77,6 +77,8 @@ interface KrnlBridge {
   healthConfirm?: (id: string, yes: boolean) => Promise<{ ok: boolean; message: string }>
   onHealthConfirmRequested?: (cb: (req: { id: string; what: string }) => void) => () => void
   healthData?: (date: string, rangeDays: number, live?: unknown) => Promise<unknown>
+  /** health-biometrics F88: nights and naps between two local days (SleepOnCalendar). */
+  healthSleep?: (from: string, to: string) => Promise<unknown>
   /** Decision 75: the study coach's answer (CoachOutput) for the Health window. */
   coachGet?: (moment: string, live?: unknown) => Promise<unknown>
   healthConnect?: (mode: 'shared' | 'own') => Promise<{ ok: boolean; message: string }>

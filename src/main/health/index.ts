@@ -8,6 +8,7 @@ import { statSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { isConfirmCommand } from '../../shared/health/port';
 import { homedir } from 'os';
+import { answerSleep } from '../../shared/health/sleepSpans';
 import { findClientFile, healthWindowData, refreshSummaries } from './report';
 import { localYMD } from '../../shared/ymd';
 import type { HealthWindowData, LiveSpanInput } from '../../shared/health/window';
@@ -159,6 +160,8 @@ export function initHealth(deps: {
     else if (!live) lastLiveEffort = null;
     return data;
   });
+  // F88: the nights and naps the Calendar draws (a light read: no scoring).
+  ipcMain.handle('health:sleep', (_e, from: unknown, to: unknown) => answerSleep(() => new HealthStore(healthDirOf(deps.boardPath())).readDaily().days, from, to));
   ipcMain.handle('health:setupLog', () => svc.setupLogRead());
   ipcMain.handle('health:connect', (_e, mode: unknown) => svc.connect(mode === 'own' ? 'own' : 'shared'));
   ipcMain.handle('health:sync', () => svc.sync());

@@ -362,3 +362,7 @@ Feature: Drag to add (F93, F94)
     Then the box is 11:00 → 12:20, right after the event
     And with Alt held it is 11:05 → 12:20
     And a plan moved so its end comes near 12:00 under a block at 12:00 ends at 12:00
+
+## The Clock's plan rings (2026-12-17)
+
+The half you look at draws as many rings as its own plans need: one, and more only where plans run at the same time. The dial keeps room for the busier half, so it is the same size in both; fewer rings stand in the middle of that room. (The morning used to show a second, empty ring because the afternoon had parallel plans.)

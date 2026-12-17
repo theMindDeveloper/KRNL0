@@ -168,8 +168,8 @@ export function calZoom(ctx: CalCtx & { onBoardChanged?: () => void }, zoom: num
 
 /**
  * krnl cal layers                     → show both layers' state
- * krnl cal layers recorded|habits|routines|linked|note on|off
- * (`note`: the "Nothing from Google Calendar this week" line.)
+ * krnl cal layers recorded|habits|routines|linked|note|sleep|stages|week-stages on|off
+ * (`week-stages`: the sleep stages on every night of a week, not only on the day you look at. `note`: the "Nothing from Google Calendar this week" line.)
  * The recorded rail and the habit pills over the plan (calendar F-layers).
  */
 export function calLayers(
@@ -183,11 +183,11 @@ export function calLayers(
   const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
   if (!cal) return { ok: false, message: 'No calendar on the board' };
   const cur = calendarLayersOf(cal.state as CalendarState);
-  const show = (l: typeof cur): string => `recorded ${l.recorded ? 'on' : 'off'} · habits ${l.habits ? 'on' : 'off'} · routines ${l.routines ? 'on' : 'off'} · linked ${l.linked ? 'on' : 'off'} · note ${l.linkedNote ? 'on' : 'off'}`;
+  const show = (l: typeof cur): string => `recorded ${l.recorded ? 'on' : 'off'} · habits ${l.habits ? 'on' : 'off'} · routines ${l.routines ? 'on' : 'off'} · linked ${l.linked ? 'on' : 'off'} · note ${l.linkedNote ? 'on' : 'off'} · sleep ${l.sleep ? 'on' : 'off'} · stages ${l.sleepStages ? 'on' : 'off'} · week-stages ${l.sleepStagesWeek ? 'on' : 'off'}`;
   if (layer === undefined) return { ok: true, message: json ? JSON.stringify(cur) : show(cur), data: cur };
-  if (layer !== 'recorded' && layer !== 'habits' && layer !== 'routines' && layer !== 'linked' && layer !== 'note') return { ok: false, message: 'cal layers <recorded|habits|routines|linked|note> <on|off>' };
+  if (layer !== 'recorded' && layer !== 'habits' && layer !== 'routines' && layer !== 'linked' && layer !== 'note' && layer !== 'sleep' && layer !== 'stages' && layer !== 'week-stages') return { ok: false, message: 'cal layers <recorded|habits|routines|linked|note|sleep|stages|week-stages> <on|off>' };
   if (on !== 'on' && on !== 'off') return { ok: false, message: `cal layers ${layer} needs on or off` };
-  cal.state = calendarSetLayers(cal.state as CalendarState, { [layer === 'note' ? 'linkedNote' : layer]: on === 'on' });
+  cal.state = calendarSetLayers(cal.state as CalendarState, { [layer === 'note' ? 'linkedNote' : layer === 'stages' ? 'sleepStages' : layer === 'week-stages' ? 'sleepStagesWeek' : layer]: on === 'on' });
   saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
   ctx.onBoardChanged?.();
   const next = calendarLayersOf(cal.state as CalendarState);

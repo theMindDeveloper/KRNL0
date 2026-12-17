@@ -27,7 +27,8 @@ import type { PomoConfig } from '../PomoNode/types';
 import { defaultPomoConfig } from '../PomoNode/types';
 import { breakdownPomoTime } from '../../../store/pomoSchedule';
 import { trackedSecondsByTask, selectPomoNode, pomoOnlyBoard } from '../../../store/trackedTime';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { knownTaskTone, toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { revertible, undoable } from '../../../store/undoNotice';
 import { WhenPopover, dayWord, fmtLength, type WhenValue } from '../../ui/WhenPopover';
 import { MenuIcon } from '../../ui/menuIcons';
@@ -59,6 +60,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
   const inputRef = useRef<HTMLInputElement>(null);
 
   // F5: inline edit state
+  useTaskColors();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
 
@@ -573,22 +575,19 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           flexShrink: 0,
         }}
       />
-      {/* Shared per-task color dot — links this todo row to its
-          Calendar block and Clock arc. Only shown when the item
-          is bound to an actual task node. */}
-      {item.taskNodeId !== null && (
-        <span
-          data-testid={`todo-color-dot-${item.id}`}
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            background: toneVarForTask(item.taskNodeId),
-            flexShrink: 0,
-            opacity: item.done ? 0.4 : 0.95,
-          }}
-        />
-      )}
+      {/* The row's one colour (Decision 85): its task's, as on the Calendar and
+          the Clock. It is also the way to its kind; a ring is a task without one, in
+          the colour it got by itself. */}
+      {(() => {
+        const known = item.taskNodeId !== null ? knownTaskTone(item.taskNodeId) : item.tag !== undefined ? tagDisplay(tagLibrary, item.tag).color : null;
+        const dot = <span aria-hidden data-testid={`todo-color-dot-${item.id}`} style={{ width: 9, height: 9, borderRadius: '50%', boxSizing: 'border-box', background: known ?? 'transparent', border: known ? 'none' : `2px solid ${item.taskNodeId !== null ? toneVarForTask(item.taskNodeId) : 'var(--ink-4)'}`, opacity: item.done ? 0.45 : 1 }} />;
+        const label = item.tag !== undefined ? tagDisplay(tagLibrary, item.tag).label : null;
+        return easy || item.done ? <span style={{ flexShrink: 0, display: 'grid', placeItems: 'center', width: 9 }}>{dot}</span> : (
+          <button type="button" data-testid={`todo-kind-dot-${item.id}`} title={label ? `${label}, click to change` : 'No kind yet, click to pick one'} aria-label={label ? `Kind: ${label}` : 'Pick a kind'}
+            onClick={(e) => { e.stopPropagation(); setTagPicker({ x: e.clientX, y: e.clientY, itemId: item.id }); }} onMouseDown={(e) => e.stopPropagation()}
+            style={{ flexShrink: 0, position: 'relative', width: 21, height: 24, margin: '-4px -6px', padding: 0, border: 'none', background: 'transparent', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>{dot}</button>
+        );
+      })()}
       {/* F3: checkbox — dispatches todo.toggle.
           Uses a theme-locked dark hex for the done bg + acid border
           + acid checkmark, so the "checked" state reads as a small
@@ -737,7 +736,9 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
           a tag the classifier guessed; solid means the user chose it.
           Untagged rows get a faint "+" so there's always a way in. */}
       {!easy && !item.done && (() => {
-        const disp = item.tag !== undefined ? tagDisplay(tagLibrary, item.tag) : null;
+        const kind = item.tag !== undefined ? tagDisplay(tagLibrary, item.tag) : null;
+        // In the task's colour, which is the kind's unless it was given its own.
+        const disp = kind ? { ...kind, color: (item.taskNodeId !== null ? knownTaskTone(item.taskNodeId) : null) ?? kind.color } : null;
         const isAuto = item.tagSource === 'auto';
         return (
           <button
@@ -769,10 +770,7 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
             }}
           >
             {disp ? (
-              <>
-                <span aria-hidden style={{ width: 5, height: 5, borderRadius: '50%', background: disp.color, flexShrink: 0 }} />
-                <span className="todo-tag__label">{disp.label}</span>
-              </>
+              <span className="todo-tag__label">{disp.label}</span>
             ) : '+'}
           </button>
         );
@@ -1052,7 +1050,8 @@ export function TodoNode({ node, onCommand, slotIndex = 2, slotTotal = MOTHER_TO
             item={item}
             state={state}
             onPick={(tag) => onCommand('todo.setItemTag', { id: item.id, tag })}
-            onDismiss={() => setTagPicker(null)}
+            onColor={(id, color) => onCommand('todo.setTagColor', { id, color })}
+          onDismiss={() => setTagPicker(null)}
           />
         );
       })()}

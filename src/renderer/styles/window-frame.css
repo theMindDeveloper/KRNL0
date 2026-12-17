@@ -189,8 +189,7 @@
    plan card). In a wide window the full row shows. */
 .todo-win { container-type: inline-size; }
 @container (max-width: 560px) {
-  .todo-win .todo-tag__label { display: none; }
-  .todo-win .todo-tag { padding: 1px 4px !important; border-color: transparent !important; background: transparent !important; }
+  .todo-win .todo-tag { display: none !important; } /* the dot at the row's start has its colour and opens the same list */
   .todo-win [data-testid="todo-item-tracked"] { display: none !important; }
 }
 
@@ -217,8 +216,7 @@
    "pick something else" hides the card and the picker row comes back.
    The card comes first in the page (drawn last, order 1), so a sibling rule
    finds the picker after it. Decision 83: no :has() anywhere in the app's CSS. */
-.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-now"],
-.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-tag"] { display: none !important; }
+.pomo-body[data-idle="true"] .pomo-what > .pomo-planned-now ~ [data-testid="pomo-now"] { display: none !important; }
 
 /* One height for header and time-row controls. A wider rule (tokens.css, the
    24 px click floor) made some segments 24 px inside a 22 px switch, so the

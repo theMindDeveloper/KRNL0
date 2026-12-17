@@ -1,4 +1,4 @@
-// Observe mode — "what am I doing?" in one row. Shows the current name
+// "What am I doing?" in one row, for a session and for the stopwatch. Shows the current name
 // (with its category or ☑ task) and opens the list below. Picking sets what
 // Start / Continue / Back to work records; ✕ clears it so the next span is
 // asked about.
@@ -19,6 +19,7 @@ import { Popover } from '../../ui/Popover';
 import { CategoryIcon } from './CategoryIcon';
 import { useBoardStore } from '../../../store/boardStore';
 import { toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { addKind, toggleTaskDone } from '../../../store/scheduleActions';
 import { spanTagFor } from '../../../store/spanTags';
 import { nameKey, nameScore, usedNames, type UsedName } from './nameMatch';
@@ -42,6 +43,7 @@ export interface DoingPickerProps {
 }
 
 export function DoingPicker({ caption, current, tasks, library, onPick, onClear }: DoingPickerProps) {
+  useTaskColors();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const curCat = current && !current.taskId && current.tag ? library.find((t) => t.id === current.tag) : undefined;
@@ -79,7 +81,7 @@ export function DoingPicker({ caption, current, tasks, library, onPick, onClear 
             type="button"
             data-testid="pomo-now-clear"
             aria-label="Clear"
-            title="Clear — the next span will be asked about"
+            title="Clear"
             onClick={onClear}
             style={{ background: 'transparent', border: 'none', color: 'var(--ink-3)', cursor: 'pointer', fontSize: 11, padding: '0 4px', lineHeight: 1 }}
           >
@@ -238,6 +240,14 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
     finish({ label: c.label, tag: namesOnly ? c.tag : kindPick === undefined ? c.tag : kindPick, taskId: null });
   };
 
+  /** Makes the kind being typed and files this time under it. */
+  const makeKind = (): void => {
+    if (!newKind?.trim()) return;
+    const made = addKind(newKind);
+    setNewKind(null);
+    if (made) { setKindPick(made); setKindOpen(false); }
+  };
+
   const rowStyle = (on: boolean): React.CSSProperties => ({
     display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: ROW_H, flexShrink: 0, padding: '0 10px', boxSizing: 'border-box',
     border: 'none', borderRadius: ctlRadius(7), cursor: 'pointer', textAlign: 'left',
@@ -297,10 +307,12 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
         )}
       </div>
 
-      {/* At most five lines, the box as tall as what it shows: names, or the kinds while the pill is open. */}
-      <div data-testid={id('rows')} style={{ maxHeight: ROWS * ROW_H + (ROWS - 1), display: 'flex', flexDirection: 'column', gap: 1, overflow: 'hidden' }}>
+      {/* At most five names; the kinds show all of them, with New kind always in
+          sight under them (with 15 kinds it was the sixth row, cut off — owner, 2026-12-17). */}
+      <div data-testid={id('rows')} style={{ ...(kindOpen ? {} : { maxHeight: ROWS * ROW_H + (ROWS - 1), overflow: 'hidden' }), display: 'flex', flexDirection: 'column', gap: 1 }}>
         {kindOpen ? (
-          <div role="listbox" aria-label="Kind of work" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, alignContent: 'start', maxHeight: ROWS * ROW_H + (ROWS - 1), overflowY: 'auto' }}>
+          <>
+          <div role="listbox" aria-label="Kind of work" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2, alignContent: 'start', maxHeight: 'min(300px, 50vh)', overflowY: 'auto' }}>
             {[...library.map((t) => ({ id: t.id as string | null, label: t.label, color: t.color })), { id: null as string | null, label: 'No kind', color: 'var(--ink-4)' }].map((t) => (
               <button
                 key={t.id ?? 'none'}
@@ -315,14 +327,16 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
               </button>
             ))}
-            {/* A kind that does not exist yet (Play): typed here, made at once, filed under it. */}
+          </div>
+          {/* A kind that does not exist yet (Play): typed here, made at once, filed under it. */}
             {newKind === null ? (
               <button type="button" data-testid={id('kind-new')} onClick={() => setNewKind('')}
-                style={{ ...rowStyle(false), height: 28, padding: '0 8px', gap: 6, fontSize: 12.5, color: 'var(--ink-3)' }}>
+                style={{ ...rowStyle(false), height: 32, marginTop: 4, padding: '0 8px', gap: 6, fontSize: 12.5, background: SURFACE.fill, color: 'var(--ink-2)' }}>
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
                 <span style={{ whiteSpace: 'nowrap' }}>New kind</span>
               </button>
             ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, height: 32, padding: '0 4px 0 0', borderRadius: ctlRadius(7), background: SURFACE.fill }}>
               <input
                 data-testid={id('kind-new-name')}
                 aria-label="New kind of work"
@@ -335,14 +349,17 @@ export function DoingList({ current, tasks, library, onPick, pastTime = false, o
                   e.stopPropagation();
                   if (e.key !== 'Enter' || !newKind.trim()) return;
                   e.preventDefault();
-                  const made = addKind(newKind);
-                  setNewKind(null);
-                  if (made) { setKindPick(made); setKindOpen(false); }
+                  makeKind();
                 }}
-                style={{ gridColumn: '1 / -1', height: 28, boxSizing: 'border-box', padding: '0 8px', borderRadius: ctlRadius(7), border: '1px solid transparent', background: SURFACE.fill, color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
+                style={{ flex: 1, minWidth: 0, height: 32, boxSizing: 'border-box', padding: '0 8px', border: 'none', background: 'transparent', color: 'var(--ink)', fontFamily: 'var(--font-read)', fontSize: 12.5, outline: 'none' }}
               />
+              <button type="button" data-testid={id('kind-new-add')} disabled={!newKind.trim()} onClick={makeKind}
+                style={{ flexShrink: 0, height: 24, padding: '0 10px', border: 'none', borderRadius: ctlRadius(6), cursor: newKind.trim() ? 'pointer' : 'default', background: newKind.trim() ? 'var(--btn-primary-bg)' : 'transparent', color: newKind.trim() ? 'var(--btn-primary-fg)' : 'var(--ink-4)', fontFamily: 'var(--font-read)', fontSize: 12, fontWeight: 600 }}>
+                Add
+              </button>
+              </div>
             )}
-          </div>
+          </>
         ) : rows.map((r, i) => {
           const on = i === active && !!q;
           if (r.kind === 'none') {

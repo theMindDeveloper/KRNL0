@@ -21,7 +21,6 @@ import { Outline } from './variants/Outline';
 import { Mac } from './variants/Mac';
 import { Minimal } from './variants/Minimal';
 import { useFrameTheme } from '../../../themes/useFrameTheme';
-import { AppSelect } from '../../ui/AppSelect';
 import { boardTagLibrary, spanTagFor } from '../../../store/spanTags';
 import { PomoTimeLinks } from './PomoTimeLinks';
 import { DiscardButton } from './DiscardButton';
@@ -219,12 +218,13 @@ export function PomoNode({
   }, [observe, easy, state.history.length, lastRec]);
   const askRec = askId ? state.history.find((r) => r.id === askId) : undefined;
   const tagLibrary = useBoardStore((s) => boardTagLibrary(s.board));
-  // Observe mode — what is being recorded (carried across breaks and stops),
-  // what Continue resumes, and recent names to pick from instead.
-  const doing: DoingChoice | null = !observe || easy ? null
+  // What the time is for, in a session as on the stopwatch (owner, 2026-12-17:
+  // one question, one picker): carried across breaks and stops. On the
+  // stopwatch it is also what Continue resumes.
+  const doing: DoingChoice | null = easy ? null
     : state.activeTaskId ? { label: state.label || 'task', tag: null, taskId: state.activeTaskId }
     : state.label ? { label: state.label, tag: state.tag ?? null, taskId: null } : null;
-  const continueName = doing?.label ?? '';
+  const continueName = observe ? doing?.label ?? '' : '';
   const guessCategory = (text: string) => spanTagFor(useBoardStore.getState().board, text);
   const taskName = (id: string) => {
     const n = useBoardStore.getState().board?.nodes.find((x) => x.id === id);
@@ -642,8 +642,8 @@ export function PomoNode({
               only a label on the recorded spans; changing it never resets
               the timer, and recorded spans can be retagged later from the
               Calendar/Clock. Starting untagged suggests the task planned now. */}
-          {/* Observe mode — pick what you're doing (recent, a task, or new);
-              Start / Continue / Back to work record it. */}
+          {/* Both modes — pick what you're doing (a recent name, a task, or a new
+              name and its kind); the time recorded from now on carries it. */}
           {/* window-frame.md, Timer A — one row under the time: the state as a small
               marker, the session dots, then what you are on. No line of words. */}
           <div className="pomo-what" data-testid="pomo-what" style={{ display: tight ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
@@ -668,7 +668,7 @@ export function PomoNode({
               first in the page (drawn last: order 1) so window-frame.css can hide
               the picker after it with `~`, never with :has() (Decision 83). */}
           {!away && <PlannedNowChip state={state} easy={easy} onCommand={onCommand} />}
-          {observe && !easy && !askRec && (
+          {!easy && !askRec && (
             <DoingPicker
               caption={state.status === 'running' ? 'doing' : 'next'}
               current={doing}
@@ -679,44 +679,6 @@ export function PomoNode({
                 : onCommand('pomo.setLiveLabel', { label: c.label, tag: c.tag })}
               onClear={() => onCommand('pomo.tag', { taskId: null })}
             />
-          )}
-          {!observe && (
-          <label
-            data-testid="pomo-tag"
-            title="Link a task: time recorded from now counts toward that task (and its category). It never controls the timer."
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              alignSelf: 'center',
-              maxWidth: '100%',
-              minWidth: 0,
-              gap: 8,
-              height: 36,
-              padding: '0 8px 0 14px',
-              borderRadius: 999,
-              background: 'var(--paper-2)',
-              fontFamily: 'var(--font-read)',
-              fontSize: 12.5,
-              color: 'var(--ink-3)',
-            }}
-          >
-            <span aria-hidden style={{ color: isTaskMode ? 'var(--acid-ink, var(--acid))' : 'var(--ink-3)', lineHeight: 0 }}><SettingsIcon name={isTaskMode ? 'finished' : 'box'} size={12} /></span>
-            <AppSelect
-              ariaLabel="Link this session to a task"
-              testId="pomo-tag-select"
-              value={state.activeTaskId ?? ''}
-              onChange={(v) => onCommand('pomo.tag', { taskId: v === '' ? null : v })}
-              options={[
-                { value: '', label: 'No task' },
-                ...(state.activeTaskId !== null && !tagOptions.some((o) => o.id === state.activeTaskId)
-                  ? [{ value: state.activeTaskId, label: state.label || 'task' }]
-                  : []),
-                // The running session can only be on an open task (a done one is reopened first).
-                ...tagOptions.filter((o) => !o.done).map((o) => ({ value: o.id, label: truncate(o.text, 28) })),
-              ]}
-              style={{ flex: '0 1 auto', minWidth: 0, background: 'transparent', border: 'none', fontFamily: 'var(--font-read)', fontSize: 13.5, padding: '2px 0' }}
-            />
-          </label>
           )}
           </div>
 

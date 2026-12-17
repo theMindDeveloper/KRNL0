@@ -1,26 +1,30 @@
 /**
- * TextNode — editable, resizable, connectable text-note card.
+ * TextNode — text on the canvas: plain words, a sticky note or a shape.
  *
  * Click selects (and drags); double-click (or Enter) → edit mode: the text
- * opens and the style bar shows (store/editMode.ts). Debounced 400 ms autosave. Escape cancels.
+ * opens. Debounced 400 ms autosave. Escape cancels. Right-click: what it is and
+ * its colour, or, while writing, its words (ItemMenu.tsx).
  * NodeResizer becomes visible when `selected`. State.width/height persist;
  * absent values render with defaults (260 × 120).
  *
- * Style follows LifeOS Whiteboard `.node.text`: transparent bg, dashed border
- * at rest, solid on hover, body uses Instrument Serif at 18 px.
+ * Plain text is just text (owner, 2026-12-17): no card behind it, in the app's
+ * own font, as tall as its words. Right-click formats it (TextMenu.tsx): the
+ * formatting lies beside the words as marks (marks.ts).
  */
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import type { TextState, TextConfig } from './types';
 import { useCornerProximity } from '../../../hooks/useCornerProximity';
 import { useShiftHeld } from '../../../hooks/useShiftHeld';
-import { LookBar } from './LookBar';
-import { STICKY_COLORS, type TextLook } from './types';
+import { baseSizeOf, STICKY_COLORS, type TextLook } from './types';
 import { normalizeRotation } from './commands';
 import { TEXT_EDIT_EVENT } from './editEvent';
-import { enterEditMode, showsToolbar, useIsEditing } from '../../../store/editMode';
+import { RichEditor, RichText } from './RichText';
+import type { TextMark } from './marks';
+import { useBoardStore } from '../../../store/boardStore';
+import { saveBoard } from '../../../store/eventLog';
 
 // Sticky notes are handwritten (Caveat, via Fontsource — loaded on demand).
 const STICKY_FONT = "'Caveat', 'Segoe Print', 'Comic Sans MS', cursive";
@@ -35,6 +39,16 @@ function loadStickyFont(): void {
 const PAPER_GRAIN = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.07 0'/></filter><rect width='120' height='120' filter='url(#n)'/></svg>")}")`;
 
 const AUTOSAVE_MS = 400;
+/** The ruled paper's line height (the lines are drawn this far apart). */
+const PAPER_LINE = 28;
+/** A turn this close to straight, or to a quarter, lands on it. */
+const TURN_SNAP = 3;
+
+const NO_MARKS: TextMark[] = [];
+interface Draft { text: string; marks: TextMark[] }
+const sameDraft = (a: Draft, b: Draft): boolean => a.text === b.text && JSON.stringify(a.marks) === JSON.stringify(b.marks);
+/** The formatting is sent only when there is some, or some to take away. */
+const textArgs = (d: Draft, before: readonly TextMark[]): Record<string, unknown> => ({ text: d.text, ...(d.marks.length || before.length ? { marks: d.marks } : {}) });
 
 export function TextNode({
   node,
@@ -48,11 +62,29 @@ export function TextNode({
   const lookColor = look.color ?? (look.kind === 'sticky' ? STICKY_COLORS[0] : '#a8e6ff');
   const isSticky = look.kind === 'sticky';
   if (isSticky) loadStickyFont();
+  const isNote = look.kind === 'note';
   const isShape = look.kind === 'rect' || look.kind === 'ellipse' || look.kind === 'diamond';
   // Padding that keeps text inside the shape's inscribed box (a diamond's is
   // the middle 50%, an ellipse's roughly the middle 70%).
   const shapePad = look.kind === 'diamond' ? '25%' : look.kind === 'ellipse' ? '15%' : '12px 14px';
   const shapeFill = `color-mix(in srgb, ${lookColor} 42%, var(--paper))`;
+  const marks = state.marks ?? NO_MARKS;
+  const align = state.align ?? (isShape ? 'center' : 'left');
+  const lineStep = isSticky ? PAPER_LINE : undefined;
+  /** The words, the same at rest and while editing (nothing may move when it opens). */
+  const textStyle: CSSProperties = {
+    padding: isShape ? 0 : isSticky ? '6px 14px 10px 40px' : '4px 6px',
+    fontFamily: isSticky ? STICKY_FONT : 'var(--font-read, var(--font-sans))',
+    fontSize: baseSizeOf(look.kind),
+    ...(isSticky || isShape ? { fontWeight: 500 } : {}),
+    lineHeight: isSticky ? `${PAPER_LINE}px` : 1.4,
+    color: isSticky ? '#2a2620' : 'var(--ink)',
+    textAlign: align,
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    boxSizing: 'border-box',
+    position: 'relative',
+  };
 
   // Sticky notes turn: drag the round handle above the note (Shift: 15-degree steps).
   const [liveRot, setLiveRot] = useState<number | null>(null);
@@ -74,7 +106,9 @@ export function TextNode({
     const t = turnFrom.current;
     if (!t) return;
     let deg = normalizeRotation(pointerDeg(e, t.cx, t.cy) - t.offset);
+    const quarter = Math.round(deg / 90) * 90;
     if (e.shiftKey) deg = normalizeRotation(Math.round(deg / 15) * 15);
+    else if (Math.abs(deg - quarter) <= TURN_SNAP) deg = normalizeRotation(quarter);
     setLiveRot(deg);
   };
   const onTurnUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -86,12 +120,11 @@ export function TextNode({
   };
 
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(text);
+  const [draft, setDraft] = useState<Draft>({ text, marks });
   const [hover, setHover] = useState(false);
-  const taRef = useRef<HTMLTextAreaElement | null>(null);
   // Text at the moment editing began. The 400 ms autosave may already have
   // written part of the edit, so Escape restores this, not the live text.
-  const originalRef = useRef(text);
+  const originalRef = useRef<Draft>({ text, marks });
   const cancellingRef = useRef(false);
   // Text taller than the box fades out at the bottom, so "there is more" is
   // visible without opening the note.
@@ -108,38 +141,48 @@ export function TextNode({
     return () => ro.disconnect();
   }, [text, editing]);
 
-  // Keep draft in sync if the upstream state.text changes while NOT editing.
-  useEffect(() => {
-    if (!editing) setDraft(text);
-  }, [text, editing]);
-
   // Debounced autosave while editing.
   useEffect(() => {
     if (!editing) return;
-    if (draft === text) return;
+    if (sameDraft(draft, { text, marks })) return;
     const t = setTimeout(() => {
-      onCommand('text.setText', { text: draft });
+      onCommand('text.setText', textArgs(draft, marks));
     }, AUTOSAVE_MS);
     return () => clearTimeout(t);
-  }, [draft, editing, text, onCommand]);
+  }, [draft, editing, text, marks, onCommand]);
 
-  // Focus textarea on enter-edit; caret at end.
+  // Plain text is as tall as its words. After a change made here (never on
+  // load: opening a board writes nothing) its stored height follows, as part
+  // of that change's undo step. Undoing brings back the old height with the
+  // old words, so nothing is left to write then.
+  const shownAs = `${look.kind}|${state.width ?? ''}|${align}|${text}|${JSON.stringify(marks)}`;
+  const fittedFor = useRef(shownAs);
   useEffect(() => {
-    if (editing && taRef.current) {
-      const el = taRef.current;
-      el.focus();
-      const len = el.value.length;
-      el.setSelectionRange(len, len);
-    }
-  }, [editing]);
+    if (editing || fittedFor.current === shownAs) return;
+    fittedFor.current = shownAs;
+    if (!isNote || !bodyRef.current) return;
+    const range = document.createRange();
+    range.selectNodeContents(bodyRef.current);
+    const rect = typeof range.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null;
+    const box = bodyRef.current.getBoundingClientRect();
+    // Screen pixels to the board's own (the canvas may be zoomed).
+    const zoom = box.width / (bodyRef.current.offsetWidth || 1);
+    if (!rect || !rect.height || !zoom) return;
+    const height = Math.max(34, Math.ceil(rect.height / zoom) + 10);
+    if (Math.abs(height - (state.height ?? 120)) <= 1) return;
+    const store = useBoardStore.getState();
+    const now = store.board?.nodes.find((n) => n.id === node.id);
+    if (!now) return;
+    store.updateNode(node.id, { state: { ...(now.state as TextState), width: state.width ?? 260, height } }, { skipHistory: true });
+    const saved = useBoardStore.getState().board;
+    if (saved) void saveBoard(saved);
+  }, [shownAs, editing, isNote, node.id, state.width, state.height]);
 
-  const inEditMode = useIsEditing(node.id);
   const enterEdit = () => {
-    enterEditMode(node.id);
     if (editing) return;
-    originalRef.current = text;
+    originalRef.current = { text, marks };
     cancellingRef.current = false;
-    setDraft(text);
+    setDraft({ text, marks });
     setEditing(true);
   };
 
@@ -155,17 +198,17 @@ export function TextNode({
   }, [node.id]);
 
   const commit = () => {
-    // The textarea blurs as it unmounts after Escape; that blur must not
+    // The editor may blur as it closes after Escape; that blur must not
     // re-save the abandoned draft.
     if (cancellingRef.current) return;
-    if (draft !== text) onCommand('text.setText', { text: draft });
+    if (!sameDraft(draft, { text, marks })) onCommand('text.setText', textArgs(draft, marks));
     setEditing(false);
   };
 
   const cancel = () => {
     cancellingRef.current = true;
     const original = originalRef.current;
-    if (text !== original) onCommand('text.setText', { text: original });
+    if (!sameDraft(original, { text, marks })) onCommand('text.setText', textArgs(original, marks));
     setDraft(original);
     setEditing(false);
   };
@@ -176,9 +219,6 @@ export function TextNode({
   ): void => {
     onCommand('text.setSize', { width: p.width, height: p.height });
   };
-
-  const borderStyle = hover || editing ? 'solid' : 'dashed';
-  const showShadow = hover || editing;
 
   // Proximity reveal for the corner resize handle — invisible until the
   // cursor is within ~48px of the bottom-right corner.
@@ -199,14 +239,16 @@ export function TextNode({
       data-look={look.kind}
       style={{
         width: '100%',
-        height: '100%',
-        background: 'rgba(245,241,232,0.04)',
-        border: `1px ${borderStyle} var(--paper-3)`,
-        borderRadius: 'var(--radius-lg, 10px)',
-        boxShadow: showShadow
-          ? '0 2px 0 rgba(26,24,20,.04), 0 8px 24px rgba(26,24,20,.10)'
-          : 'none',
-        transition: 'box-shadow 120ms ease, border-style 120ms ease, background 160ms ease',
+        // Text grows with its words, its outline with it.
+        ...(isNote ? { height: 'auto', minHeight: '100%' } : { height: '100%' }),
+        // Just the words. A thin line shows where the text's box is only while
+        // you point at it, select it or write in it.
+        background: 'transparent',
+        border: 'none',
+        borderRadius: 6,
+        boxShadow: selected || editing
+          ? '0 0 0 1.5px var(--acid)'
+          : hover ? '0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent)' : 'none',
         position: 'relative',
         boxSizing: 'border-box',
         ...(isSticky && rot ? { rotate: `${rot}deg` } : {}),
@@ -250,33 +292,38 @@ export function TextNode({
       )}
       {isSticky && selected === true && !editing && (
         <div
-          className="nodrag nopan krnl-turn-handle"
+          className="nodrag nopan krnl-turn"
           data-testid="text-turn-handle"
+          data-turning={liveRot !== null || undefined}
           role="slider"
+          tabIndex={0}
           aria-label="Turn note"
           aria-valuemin={-180}
           aria-valuemax={180}
           aria-valuenow={rot}
-          title="Drag to turn (Shift: 15 degree steps, double-click: straight)"
+          aria-valuetext={`${rot} degrees`}
+          title="Drag to turn · Shift for 15° steps · double-click to straighten"
           onPointerDown={onTurnDown}
           onPointerMove={onTurnMove}
           onPointerUp={onTurnUp}
           onPointerCancel={onTurnUp}
           onDoubleClick={(e) => { e.stopPropagation(); if (state.rotation) onCommand('text.setRotation', { deg: 0 }); }}
-          style={{
-            position: 'absolute', left: '50%', top: -34, width: 24, height: 24, marginLeft: -12,
-            borderRadius: '50%', background: 'var(--paper)', border: '1.5px solid var(--acid)',
-            display: 'grid', placeItems: 'center', cursor: turnFrom.current ? 'grabbing' : 'grab',
-            color: 'var(--ink)', touchAction: 'none', zIndex: 2,
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault(); e.stopPropagation();
+            onCommand('text.setRotation', { deg: rot + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 15 : 5) });
           }}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
-            <path d="M20 4v5h-5" />
-          </svg>
+          {/* The key stays upright whatever the note's turn. */}
+          <span className="krnl-turn__key" style={rot ? { rotate: `${-rot}deg` } : undefined}>
+            {liveRot !== null ? <span className="krnl-turn__deg">{rot}°</span> : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M19.5 10.5A7.8 7.8 0 0 0 5.3 8M4.6 4.2V8.4h4.2M4.5 13.5A7.8 7.8 0 0 0 18.7 16M19.4 19.8v-4.2h-4.2" />
+              </svg>
+            )}
+          </span>
         </div>
       )}
-      {showsToolbar(selected, inEditMode) && <LookBar look={look} onChange={(next) => onCommand('text.setLook', next)} />}
       {/* Resize handle — single bottom-right control with a diagonal-stripe
           glyph. Matches AnalyticsNode for visual consistency; cleaner than
           the 4-corner + 4-side NodeResizer chrome that selected text nodes
@@ -286,8 +333,8 @@ export function TextNode({
       {(showHandle || resizing) && (
         <NodeResizeControl
           position="bottom-right"
-          minWidth={180}
-          minHeight={80}
+          minWidth={isNote ? 60 : 180}
+          minHeight={isNote ? 34 : 80}
           maxWidth={1200}
           maxHeight={2000}
           // Shift keeps the proportions while resizing (a square stays square).
@@ -326,42 +373,23 @@ export function TextNode({
       )}
       {editing ? (
         <div style={isShape ? { position: 'absolute', inset: 0, padding: shapePad, boxSizing: 'border-box', display: 'flex', alignItems: 'center' } : { width: '100%', height: '100%' }}>
-        <textarea
-          ref={taRef}
-          // nodrag: selecting text with the mouse must not move the note.
-          className="text-body nodrag"
-          data-testid="text-node-textarea"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              cancel();
-            }
-          }}
-          style={{
-            width: '100%',
-            height: '100%',
-            border: 'none',
-            outline: 'none',
-            resize: 'none',
-            background: 'transparent',
-            padding: isShape ? 0 : isSticky ? '6px 14px 10px 40px' : '12px 14px',
-            fontFamily: isSticky ? STICKY_FONT : isShape ? 'var(--font-sans)' : 'var(--font-serif)',
-            fontSize: isSticky ? 21 : isShape ? 16 : 18,
-            lineHeight: isSticky ? '28px' : 1.35,
-            color: isSticky ? '#2a2620' : 'var(--ink)',
-            textAlign: isShape ? 'center' : 'left',
-            letterSpacing: '-0.005em',
-            boxSizing: 'border-box',
-            position: 'relative',
-            // Shapes size to their lines; a long note scrolls while editing
-            // instead of hiding what is past the box.
-            overflow: isShape ? 'hidden' : 'auto',
-            ...(isShape ? { height: `${Math.max(1, draft.split('\n').length) * 1.35}em`, maxHeight: '100%' } : {}),
-          }}
-        />
+          <RichEditor
+            nodeId={node.id}
+            label="Note text"
+            text={draft.text}
+            marks={draft.marks}
+            lineStep={lineStep}
+            onChange={setDraft}
+            onCommit={commit}
+            onCancel={cancel}
+            style={{
+              ...textStyle,
+              width: '100%',
+              ...(isShape ? { maxHeight: '100%', overflow: 'auto' } : isSticky ? { height: '100%', overflow: 'auto' } : { minHeight: '100%' }),
+              outline: 'none',
+              cursor: 'text',
+            }}
+          />
         </div>
       ) : (
         <div
@@ -382,26 +410,18 @@ export function TextNode({
             }
           }}
           style={{
+            ...textStyle,
             width: '100%',
             height: '100%',
-            padding: isShape ? shapePad : isSticky ? '6px 14px 10px 40px' : '12px 14px',
-            fontFamily: isSticky ? STICKY_FONT : isShape ? 'var(--font-sans)' : 'var(--font-serif)',
-            fontSize: isSticky ? 21 : isShape ? 16 : 18,
-            fontWeight: isSticky || isShape ? 500 : undefined,
-            lineHeight: isSticky ? '28px' : 1.35,
-            color: isSticky ? '#2a2620' : 'var(--ink)',
-            letterSpacing: '-0.005em',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            overflow: 'hidden',
+            ...(isShape ? { padding: shapePad } : {}),
+            // Plain text is never cut: the note is as tall as its words (fitHeight).
+            overflow: isNote ? 'visible' : 'hidden',
             cursor: 'inherit',
-            boxSizing: 'border-box',
-            position: 'relative',
-            ...(isShape ? { display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' } : {}),
+            ...(isShape ? { display: 'flex', alignItems: 'center', justifyContent: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center' } : {}),
             // Decision 60 — no fade at the bottom (it read as a blur); the note is clipped cleanly.
           }}
         >
-          {text || (
+          {text ? (isShape ? <span style={{ minWidth: 0 }}><RichText text={text} marks={state.marks} /></span> : <RichText text={text} marks={state.marks} lineStep={lineStep} />) : (
             <span style={{ color: 'var(--ink-4)', fontStyle: 'italic' }}>
               write...
             </span>

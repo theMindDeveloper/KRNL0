@@ -12,7 +12,7 @@ export interface SyncSummary {
   nights: number;
   devices: number;
   errors: string[];
-  /** Per type: values Google sent and values KRNL0 could read (NF2). Sleep: naps are not read. */
+  /** Per type: values Google sent and values KRNL0 could read (NF2). Sleep counts naps too (F88). */
   parse: Record<string, { raw: number; parsed: number }>;
 }
 

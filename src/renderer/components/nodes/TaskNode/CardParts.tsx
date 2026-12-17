@@ -4,31 +4,41 @@
 // where they are — only colours, the one action icon and the words change.
 //
 //   ┌──────────────────────────────────────────┐
-//   │ [✓] Title …………………………………………… [action] │  row 1
-//   │ (● Tag)  [icon] when                      │  row 2
+//   │ (✓) Title …………………………………………… [action] │  row 1
+//   │ Kind  when                                │  row 2
 //   │                                           │
 //   │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬                 │  meter
 //   │ left label                    right label │
 //   └──────────────────────────────────────────┘
+//
+// Quiet (the owner's pick of four, 2026-12-17, after a wash over the whole card
+// and a solid top were both turned down): a plain card, its colour on the
+// circle and the kind's name, and a slight touch of it on the card's edge and
+// ground ("a slight one"), so the names are what you read. card.css.
 
 import type { CSSProperties, ReactNode } from 'react';
+import './card.css';
 
 export const CARD_W = 220;
 export const CARD_H = 120;
 
 export type CardTone = 'open' | 'running' | 'paused' | 'missed' | 'done';
 
-const FRAME: Record<CardTone, { border: string; bg: string; shadow: string }> = {
-  open: { border: 'var(--paper-3)', bg: 'var(--node-bg)', shadow: 'var(--shadow-1)' },
-  running: { border: 'var(--acid)', bg: 'var(--node-bg)', shadow: '0 0 0 3px color-mix(in srgb, var(--acid) 18%, transparent), var(--shadow-1)' },
-  paused: { border: 'color-mix(in srgb, var(--acid) 60%, var(--paper-3))', bg: 'var(--node-bg)', shadow: 'var(--shadow-1)' },
-  missed: { border: 'color-mix(in srgb, var(--rust) 70%, var(--paper-3))', bg: 'var(--node-bg)', shadow: 'var(--shadow-1)' },
-  done: { border: 'color-mix(in srgb, var(--acid) 40%, var(--paper-3))', bg: 'color-mix(in srgb, var(--acid) 5%, var(--node-bg))', shadow: 'var(--shadow-1)' },
+// Its state is the border's.
+/** The slight touch of the card's colour: `n` percent of it in another colour. Kept low: at 15 % on the dark card every colour turned to mud. */
+const touch = (n: number, on: string): string => `color-mix(in oklab, var(--tone, var(--paper-3)) ${n}%, ${on})`;
+const FRAME: Record<CardTone, { border: string; shadow: string }> = {
+  open: { border: touch(40, 'var(--paper-3)'), shadow: 'var(--shadow-1)' },
+  running: { border: 'var(--acid)', shadow: '0 0 0 3px color-mix(in srgb, var(--acid) 22%, transparent), var(--shadow-1)' },
+  paused: { border: 'color-mix(in srgb, var(--acid) 60%, var(--paper-3))', shadow: 'var(--shadow-1)' },
+  missed: { border: touch(40, 'var(--paper-3)'), shadow: 'var(--shadow-1)' },
+  done: { border: touch(16, 'var(--paper-3)'), shadow: 'var(--shadow-1)' },
 };
 
-export function cardFrameStyle(tone: CardTone): CSSProperties {
+export function cardFrameStyle(tone: CardTone, color: string): CSSProperties {
   const f = FRAME[tone];
   return {
+    ['--tone' as string]: color,
     position: 'relative',
     width: CARD_W,
     minHeight: CARD_H,
@@ -39,10 +49,15 @@ export function cardFrameStyle(tone: CardTone): CSSProperties {
     gap: 7,
     borderRadius: 'var(--radius-lg)',
     border: `1px solid ${f.border}`,
-    background: f.bg,
+    background: touch(tone === 'done' ? 2 : 4, 'var(--node-bg)'),
     boxShadow: f.shadow,
     transition: 'border-color 0.2s, box-shadow 0.2s, background 0.2s',
   };
+}
+
+/** Row 1: check, name, action. The circle is in the card's colour (`--tone`, set on the frame). */
+export function CardHead({ done = false, children }: { done?: boolean; children: ReactNode }): JSX.Element {
+  return <div className="tc-head" data-done={done || undefined}>{children}</div>;
 }
 
 const ICONS = {
@@ -67,42 +82,30 @@ export function CardIcon({ name, size = 12 }: { name: CardIconName; size?: numbe
   );
 }
 
-/** Row 2: the tag (its colour dot) and when — always in the same place. */
-export function CardMetaRow({ tag, tone, icon, when, whenColor, iconColor }: { tag: string; tone: string; icon: CardIconName; when: string; whenColor?: string | undefined; iconColor?: string | undefined }) {
+/** Row 2: the kind in its colour, and when. The icon is for a state (running, finished, waiting), not for a date. */
+export function CardMetaRow({ tag, icon, when, whenColor }: { tag: string; icon?: CardIconName | undefined; when: string; whenColor?: string | undefined }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontFamily: 'var(--font-mono)', fontSize: 11 }}>
-      {tag && (
-        <span
-          className="task-tag"
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 5, height: 20, padding: '0 7px', borderRadius: 999, flexShrink: 0, maxWidth: 96,
-            background: `color-mix(in srgb, ${tone} 16%, transparent)`, color: `color-mix(in srgb, ${tone} 75%, var(--ink))`,
-            textTransform: 'capitalize', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}
-        >
-          <span aria-hidden style={{ width: 6, height: 6, borderRadius: 999, background: tone, flexShrink: 0 }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{tag.toLowerCase()}</span>
-        </span>
-      )}
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, color: whenColor ?? 'var(--ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        <span style={{ display: 'inline-flex', flexShrink: 0, ...(iconColor ? { color: iconColor } : {}) }}><CardIcon name={icon} size={11} /></span>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{when}</span>
+    <div className="tc-meta">
+      {tag && <span className="task-tag">{tag}</span>}
+      <span className="tc-when" style={whenColor ? { color: whenColor } : undefined}>
+        {icon && <CardIcon name={icon} size={12} />}
+        <span>{when}</span>
       </span>
     </div>
   );
 }
 
-/** The meter: one bar, a label under each end. Always the card's last row. */
+/** The meter: one bar (once there is something to measure), a label under each end. Always the card's last row. */
 export function CardMeter({ ratio, color, left, right, leftTestId, rightNode }: {
   ratio: number; color: string; left: ReactNode; right?: ReactNode | undefined; leftTestId?: string | undefined; rightNode?: ReactNode | undefined;
 }) {
   return (
     <div style={{ marginTop: 'auto' }} data-testid="task-meter">
-      <div style={{ height: 4, borderRadius: 2, background: 'var(--paper-3)', overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${Math.max(0, Math.min(1, ratio)) * 100}%`, background: color, borderRadius: 2, transition: 'width 0.3s' }} />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 5, fontFamily: 'var(--font-mono)', fontSize: 11, fontVariantNumeric: 'tabular-nums', gap: 8 }}>
-        <span data-testid={leftTestId} style={{ color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{left}</span>
+      {ratio > 0 && <div style={{ height: 5, borderRadius: 3, background: 'var(--paper-3)', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${Math.min(1, ratio) * 100}%`, background: color, borderRadius: 3, transition: 'width 0.3s' }} />
+      </div>}
+      <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 6, fontFamily: 'var(--font-read, var(--font-sans))', fontSize: 12, fontVariantNumeric: 'tabular-nums', gap: 8 }}>
+        <span data-testid={leftTestId} style={{ color: ratio > 0 ? 'var(--ink)' : 'var(--ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{left}</span>
         <span style={{ marginLeft: 'auto', color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{rightNode ?? right}</span>
       </div>
     </div>

@@ -23,6 +23,8 @@ export interface TagDef {
   builtin?: boolean;
 }
 
+// A kind's colour is its tasks' colour (Decision 85), so each stands apart from
+// the others, and none is grey: grey is a task without a kind.
 export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'code',
@@ -61,7 +63,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'meetings',
     label: 'Meetings',
-    color: 'var(--pick-rust)',
+    color: '#ff6259',
     builtin: true,
     strong: ['meeting', 'standup', 'sync', 'interview', 'zoom', '1on1', 'webinar'],
     keywords: ['call', 'meet', 'teams', 'presentation', 'present', 'demo', 'review', 'catchup', 'workshop', 'retro', 'pitch', 'client'],
@@ -69,7 +71,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'admin',
     label: 'Admin',
-    color: '#aab0b7',
+    color: '#5f9dff',
     builtin: true,
     strong: ['email', 'inbox', 'invoice', 'tax', 'paperwork', 'insurance', 'bank', 'bill'],
     keywords: ['mail', 'reply', 'pay', 'form', 'renew', 'application', 'apply', 'admin', 'slack', 'message', 'contract', 'sign', 'budget', 'expense', 'visa', 'appointment', 'register', 'account', 'cancel', 'subscription', 'refund'],
@@ -93,7 +95,7 @@ export const BUILTIN_TAGS: readonly TagDef[] = [
   {
     id: 'chores',
     label: 'Chores',
-    color: '#ff8e64',
+    color: '#ffa245',
     builtin: true,
     strong: ['laundry', 'dishes', 'groceries', 'grocery', 'vacuum', 'clean', 'tidy', 'errand', 'trash'],
     keywords: ['buy', 'shop', 'shopping', 'cook', 'milk', 'food', 'pick', 'pickup', 'repair', 'car', 'return', 'package', 'parcel', 'post', 'pharmacy', 'supermarket', 'wash', 'iron', 'fridge', 'kitchen', 'room', 'house', 'move', 'rent', 'plant'],

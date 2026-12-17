@@ -33,11 +33,11 @@ describe('the Health header at every width', () => {
     expect(Number(narrow![1])).toBeGreaterThan(MIN_WINDOW.width);
   });
 
-  it('the layout standard (owner, 2026-12-12): the time in the header, the four views as worded tabs under it, the live dot beside Now', () => {
+  it('the layout standard (owner, 2026-12-12): the time in the header, the views as worded tabs under it (icons in a narrow window, F91), the live dot beside Now', () => {
     expect(tsx).toContain('<div className="kw-range kw-toolbar hw-toolbar">');
     expect(tsx).toContain('<div ref={tabsRef} className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">');
     expect(tsx).toMatch(/aria-label=\{v === 'now' && liveIn \? `\$\{label\}, a session is running` : label\}/);
-    expect(tsx).toMatch(/<span className="hw-livedot" aria-hidden \/> : null\}\{label\}/);
+    expect(tsx).toMatch(/<span className="hw-livedot" aria-hidden \/> : null\}<span className="hw-tab-ic"[^\n]*<span className="hw-tab-w">\{label\}/);
     // owner, 2026-12-12: the header is the same in every view; a view's own time (Today's day,
     // Patterns' range) sits at the right of the tabs row; in the settings the sync fades in its place
     expect(tsx).toMatch(/view === 'today' && !unavailable && !plain \? <span className="kw-tctl"><DateNav/);

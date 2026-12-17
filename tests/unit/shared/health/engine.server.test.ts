@@ -19,7 +19,7 @@ describe('serverSync', () => {
     const status = r.writes.find((w) => w.name === 'health:status')?.body as { devices: Array<{ model: string }>; lastSyncAt: string };
     expect(status.devices[0]?.model).toBe('Fitbit Air');
     expect(status.lastSyncAt).toBe(new Date(now).toISOString());
-    expect(Object.keys(r.state as object).sort()).toEqual(['dailyThrough', 'devices', 'lastSyncAt', 'minutesThrough']);
+    expect(Object.keys(r.state as object).sort()).toEqual(['dailyThrough', 'devices', 'lastSyncAt', 'minutesThrough', 'sleepDetailRead']);
   });
 
   it('keeps Bluetooth minutes a computer wrote; Google beats them once it has the minute', async () => {

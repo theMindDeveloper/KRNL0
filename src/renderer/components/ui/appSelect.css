@@ -1,0 +1,13 @@
+/* The app's dropdown list (ui/AppSelect.tsx). */
+.asl { display: grid; gap: 6px; max-width: min(340px, calc(100vw - 32px)); font-family: var(--font-read, var(--font-sans)); font-size: 13.5px; }
+.asl-find { width: 100%; height: 34px; box-sizing: border-box; padding: 0 12px; border: 0; border-radius: var(--k-pop-row-radius, 6px); outline: none; background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); font: inherit; }
+.asl-find::placeholder { color: var(--ink-3); }
+.asl-list { position: relative; display: flex; flex-direction: column; gap: 1px; max-height: min(314px, 50vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent; }
+/* Never squeezed: without this every row shrank to fit the list's height. */
+.asl-list > button { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--k-pop-row-radius, 6px); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.asl-list > button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+.asl-list > button:hover, .asl-list > button[data-at] { background: var(--k-pop-fill, var(--paper-2)); }
+.asl-list > button[aria-selected="true"] { background: var(--k-pop-sel, var(--paper-3)); font-weight: 620; }
+.asl-list > button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
+.asl-list > p { margin: 0; padding: 8px 12px; color: var(--ink-3); }
+@media (pointer: coarse) { .asl-list > button, .asl-find { min-height: 44px; } .asl-find { font-size: 16px; } }

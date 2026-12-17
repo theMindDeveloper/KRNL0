@@ -201,7 +201,7 @@ describe('User-board fixture — focus vs event tasks pre-drawing (Issue #166)',
     );
 
     const taskArcPaths = Array.from(document.querySelectorAll('svg path')).filter(
-      (p) => p.getAttribute('fill') === 'none' && (p.getAttribute('stroke') ?? '').startsWith('var(--'),
+      (p) => p.getAttribute('fill') === 'none' && /^(var\(--|color-mix\(in oklab, var\(--)/.test(p.getAttribute('stroke') ?? ''),
     );
     expect(taskArcPaths).toHaveLength(0);
   });
@@ -230,7 +230,7 @@ describe('User-board fixture — focus vs event tasks pre-drawing (Issue #166)',
     );
 
     const taskArcPaths = Array.from(document.querySelectorAll('svg path')).filter(
-      (p) => p.getAttribute('fill') === 'none' && (p.getAttribute('stroke') ?? '').startsWith('var(--'),
+      (p) => p.getAttribute('fill') === 'none' && /^(var\(--|color-mix\(in oklab, var\(--)/.test(p.getAttribute('stroke') ?? ''),
     );
 
     // One solid plan arc per task
@@ -239,7 +239,7 @@ describe('User-board fixture — focus vs event tasks pre-drawing (Issue #166)',
     // Each arc stroke is a var(--token) CSS variable
     for (const arc of taskArcPaths) {
       const stroke = arc.getAttribute('stroke') ?? '';
-      expect(stroke).toMatch(/^var\(--[a-z][\w-]*\)/);
+      expect(stroke).toMatch(/^(color-mix\(in oklab, )?var\(--[a-z][\w-]*\)/);
     }
   });
 });

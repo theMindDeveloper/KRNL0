@@ -1,95 +1,102 @@
-// Task colours. Every task you still have (not archived) gets its own colour,
-// the same on the Clock, Calendar, Todo and pickers (#207).
+// A task's colour: one rule, the same on its card, the Calendar, the Clock, the
+// Todo list and every picker (Decision 85, owner, 2026-12-17):
 //
-//   - 18 colours (`--task-1` … `--task-18` in tokens.css, tuned per theme).
-//   - Assignment (assignTaskColors): tasks in creation order; each starts at a
-//     slot picked from its id (looks random) and moves on to the next free
-//     slot when that one is taken. Earlier tasks keep their colour when a new
-//     one is added; an archived task frees its colour for new tasks.
-//   - The live assignment is pushed in by store/taskColors.ts (a board-store
-//     subscription), so toneVarForTask(id) stays a plain function.
+//   1. the colour you gave this task;
+//   2. else its kind's colour (Study, Chores, a kind of your own);
+//   3. else a lively one of its own, so a new user's first tasks, made before
+//      any kind, are in colour too (owner, 2026-12-17: grey, "you can't even see
+//      it on the calendar"). Todo shows these as a ring, not a dot.
+//
+// store/taskColors.ts works the colours out from the board and hands them in
+// here, so toneVarForTask(id) stays a plain function; a component that draws
+// task colours also calls useTaskColors() there, to draw again when they change.
 
-export const TASK_COLOR_COUNT = 18;
+export { BLOCK_COLORS, isBlockColor } from '../../shared/blockColors';
 
-/** Legacy named tones (kept for callers that need a named token). */
-export const TASK_TONE_PALETTE = ['rust', 'spine', 'cyan', 'plum', 'rust-deep', 'amber'] as const;
-export type TaskTone = (typeof TASK_TONE_PALETTE)[number];
-export const TASK_TONE_VAR: Record<TaskTone, string> = {
-  rust: 'var(--rust)',
-  spine: 'var(--spine)',
-  cyan: 'var(--cyan)',
-  plum: 'var(--plum)',
-  'rust-deep': 'var(--rust-deep)',
-  amber: 'var(--amber)',
-};
+/** How many automatic colours there are (`--task-1` … in tokens.css). */
+export const AUTO_COLORS = 12;
+/** A task that is gone, with nothing known about it. */
+export const NO_KIND_TONE = 'var(--task-none)';
 
-/** FNV-1a + xorshift avalanche — an even spread for similar ids. */
-export function hashTaskId(taskId: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < taskId.length; i++) {
-    h ^= taskId.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x2c1b3c6d);
-  h ^= h >>> 12;
-  return h >>> 0;
+/** A task's kind (a tag): its id, name and colour. */
+export interface TaskKind { id: string; label: string; color: string }
+
+let kinds: ReadonlyMap<string, TaskKind> = new Map();
+let overrides: ReadonlyMap<string, string> = new Map();
+let auto: ReadonlyMap<string, number> = new Map();
+let version = 0;
+const listeners = new Set<() => void>();
+
+/** Set by store/taskColors.ts: each task's kind, the tasks with a colour of their own (palette ids), and the automatic slots of the rest. */
+export function setTaskTones(next: { kinds?: ReadonlyMap<string, TaskKind>; own?: ReadonlyMap<string, string>; auto?: ReadonlyMap<string, number> }): void {
+  if (next.kinds) kinds = next.kinds;
+  if (next.own) overrides = next.own;
+  if (next.auto) auto = next.auto;
+  version++;
+  listeners.forEach((f) => f());
+}
+export const taskTonesVersion = (): number => version;
+export function onTaskTones(f: () => void): () => void {
+  listeners.add(f);
+  return () => { listeners.delete(f); };
 }
 
-/** Old 6-tone hash (fallback only). */
-export function colorForTask(taskId: string): TaskTone {
-  return TASK_TONE_PALETTE[hashTaskId(taskId) % TASK_TONE_PALETTE.length]!;
+/** CSS colour of a task that has one (its own or its kind's), else null. */
+export function knownTaskTone(taskId: string): string | null {
+  const own = overrides.get(taskId);
+  return own ? `var(--pick-${own})` : kinds.get(taskId)?.color ?? null;
+}
+/** A task's kind, or null: the word that goes with its colour. */
+export const taskKindOf = (taskId: string): TaskKind | null => kinds.get(taskId) ?? null;
+/** CSS colour of a task. */
+export function toneVarForTask(taskId: string): string {
+  const known = knownTaskTone(taskId);
+  if (known) return known;
+  const slot = auto.get(taskId);
+  return slot === undefined ? NO_KIND_TONE : `var(--task-${slot + 1})`;
 }
 
 /**
- * Distinct colour slots for the given tasks (pure). With more tasks than
- * colours, the extra ones share — the earliest tasks keep unique colours.
+ * Pure: automatic colours for the tasks without a kind, oldest first. Each
+ * starts at a slot picked from its id and moves on to the next free one, so no
+ * two share until all are taken, and a new task never changes an older one's.
  */
-export function assignTaskColors(tasks: ReadonlyArray<{ id: string; createdAt?: string }>, count = TASK_COLOR_COUNT): Map<string, number> {
-  const ordered = tasks.slice().sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id));
+export function autoColours(tasks: ReadonlyArray<{ id: string; createdAt?: string }>): Map<string, number> {
   const used = new Set<number>();
   const out = new Map<string, number>();
-  for (const t of ordered) {
-    const start = hashTaskId(t.id) % count;
-    let slot = start;
-    if (used.size < count) {
-      while (used.has(slot)) slot = (slot + 1) % count;
-    }
+  for (const t of [...tasks].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.id.localeCompare(b.id))) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.id.length; i++) h = Math.imul(h ^ t.id.charCodeAt(i), 0x01000193);
+    h ^= h >>> 15;
+    if (used.size === AUTO_COLORS) used.clear();
+    let slot = (h >>> 0) % AUTO_COLORS;
+    while (used.has(slot)) slot = (slot + 1) % AUTO_COLORS;
     used.add(slot);
     out.set(t.id, slot);
   }
   return out;
 }
 
-let assigned: ReadonlyMap<string, number> = new Map();
-
-/** Set by store/taskColors.ts whenever the set of active tasks changes. */
-export function setTaskColorAssignments(map: ReadonlyMap<string, number>): void {
-  assigned = map;
-}
-
-/** The colour slot (0-based) of a task: its assigned one, else from its id. */
-export function taskColorSlot(taskId: string): number {
-  return assigned.get(taskId) ?? hashTaskId(taskId) % TASK_COLOR_COUNT;
-}
-
-/** CSS colour of a task. */
-export function toneVarForTask(taskId: string): string {
-  // A colour the user picked for this task wins everywhere (Calendar, Clock, Todo).
-  const own = overrides.get(taskId);
-  if (own) return `var(--pick-${own})`;
-  return `var(--task-${taskColorSlot(taskId) + 1})`;
-}
-
-export { BLOCK_COLORS, isBlockColor } from '../../shared/blockColors';
-
-
-let overrides: ReadonlyMap<string, string> = new Map();
-/** Set by store/taskColors.ts: the tasks that have a colour of their own. */
-export function setTaskColorOverrides(map: ReadonlyMap<string, string>): void {
-  overrides = map;
-}
 /** The colour a task was given by hand, or null (automatic). */
 export function taskColorOverride(taskId: string): string | null {
   return overrides.get(taskId) ?? null;
 }
+
+/**
+ * Tasks of one kind share a colour, so where two of them stand side by side
+ * (at the same time, or one right after the other) the later one takes another
+ * shade of it: 0, 1 or 2. `near` is the gap that still counts as side by side,
+ * in the unit of `start` and `end`.
+ */
+export function neighbourShades(items: ReadonlyArray<{ id: string; start: number; end: number; tone: string }>, near: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const placed: Array<{ id: string; start: number; end: number; tone: string }> = [];
+  for (const it of [...items].sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id))) {
+    const taken = new Set(placed.filter((p) => p.tone === it.tone && p.end + near >= it.start).map((p) => out.get(p.id)));
+    out.set(it.id, [0, 1, 2].find((n) => !taken.has(n)) ?? 0);
+    placed.push(it);
+  }
+  return out;
+}
+/** A solid colour in one of those shades: itself, lighter, deeper. */
+export const shadeOf = (tone: string, shade: number): string => (shade === 1 ? `color-mix(in oklab, ${tone} 68%, #fff)` : shade === 2 ? `color-mix(in oklab, ${tone} 72%, #000)` : tone);

@@ -18,12 +18,14 @@ import { useShallow } from 'zustand/react/shallow';
 import type { PomoState } from '../PomoNode/types';
 import { trackedSecondsForTask, selectPomoNode, pomoOnlyBoard } from '../../../store/trackedTime';
 import { DoneCard } from './DoneCard';
-import { CardIcon, CardMetaRow, CardMeter, cardFrameStyle, fmtDayAnyTime, fmtDur, fmtWhen } from './CardParts';
+import { CardMetaRow, CardHead, CardMeter, cardFrameStyle, fmtDayAnyTime, fmtDur, fmtWhen } from './CardParts';
 import { KindIcon } from '../../ui/kindIcons';
 import { saveBoard } from '../../../store/eventLog';
 import { undoable } from '../../../store/undoNotice';
 import { archiveDoneTask, bringBackTask, doneLabel, markDoneAsPlanned, plannedEndMs, wontDoTask } from '../../../store/planActions';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { taskKindOf, toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
+import { taskColourItem } from '../../ContextMenu/scheduleMenus';
 
 // TaskNode — child task card spawned when a todo item is added.
 // No slot tag, no corner brackets (those are mother-only, Decision #8).
@@ -334,6 +336,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
   // Calendar block: what happened, when, its name, More, then Won't do and
   // Delete. Everything used less often sits behind More.
   const plan = ctxMenu !== null || whenAt !== null ? planWhenOf({ taskId }) : null;
+  useTaskColors();
   const moreItems: ContextMenuItem[] = [
     { label: 'Length…', icon: <MenuIcon name="length" />, onSelect: startEtaEdit, disabled: state.done },
     { label: state.note && state.note.length > 0 ? 'Edit note' : 'Add note', icon: <MenuIcon name="note" />, onSelect: startNoteEdit },
@@ -393,6 +396,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
         : { label: doneLabel(missedEnd), icon: <MenuIcon name="check" />, onSelect: () => { void markDoneAsPlanned(taskId); } },
     ...(plan ? [{ label: 'When…', icon: <MenuIcon name="when" />, onSelect: () => setWhenAt(ctxMenu ? { x: ctxMenu.x, y: ctxMenu.y } : { x: 200, y: 200 }) }] : []),
     { label: 'Rename', icon: <MenuIcon name="rename" />, onSelect: startEdit },
+    taskColourItem(taskId, <MenuIcon name="color" />),
     { label: 'More', icon: <MenuIcon name="more" />, children: moreItems, onSelect: () => {} },
     // Decision 80 — this card on other boards.
     ...(boardRows.length > 0
@@ -443,8 +447,6 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
   const cardTone = isActiveRunning ? 'running' : isActivePaused ? 'paused' : isPastScheduled ? 'missed' : 'open';
   const tagTone = toneVarForTask(taskId);
   const when = fmtWhen(state.scheduledFor, nowMs) ?? (onDay ? fmtDayAnyTime(onDay, nowMs) : null);
-  // Icons show state: green = set (on the Calendar / has a length), grey = not yet, rust = missed.
-  const planCol = isPastScheduled ? 'var(--rust)' : when ? 'var(--planned)' : 'var(--ink-4)';
   const plannedMin = state.plannedMin ?? state.durationMin ?? 25;
   const trackedMin = elapsedSec / 60;
   const over = !state.timeOpen && trackedMin > plannedMin + 0.5;
@@ -460,11 +462,11 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
       className={isActive ? 'active' : undefined}
       onContextMenu={handleContextMenu}
       // The card moves: grab everywhere on it; its buttons show the pointer (#226).
-      style={{ ...cardFrameStyle(cardTone), opacity: 1, cursor: 'grab', overflow: 'visible' }}
+      style={{ ...cardFrameStyle(cardTone, tagTone), opacity: 1, cursor: 'grab', overflow: 'visible' }}
       onDoubleClick={handleBodyDoubleClick}
     >
       {/* Row 1: check · title · the one action (drag onto the Calendar) */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+      <CardHead>
           <button
             type="button"
             className={`task-check${popping ? ' task-check--pop' : ''}`}
@@ -479,7 +481,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
 
           {isEditing ? (
             <input
-              className="nodrag"
+              className="nodrag tc-title"
               type="text"
               value={editValue}
               autoFocus
@@ -488,22 +490,14 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
               onBlur={commitEdit}
               onClick={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
-              style={{
-                flex: 1, minWidth: 0, background: 'transparent', border: 'none', borderBottom: '1px solid var(--ink-3)', outline: 'none',
-                fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: 1.4, color: 'var(--ink)', caretColor: 'var(--acid)', padding: '1px 0',
-              }}
             />
           ) : (
             <span
-              className="task-text"
+              className="task-text tc-title"
               title={state.text}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 startEdit();
-              }}
-              style={{
-                fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: '18px', color: 'var(--ink)', flex: 1, minWidth: 0,
-                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               }}
             >
               {state.text}
@@ -515,33 +509,28 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
               moves on the canvas (React Flow ignores .nodrag). */}
           <span
             data-testid="task-calendar-grip"
-            className="nodrag task-card-action"
+            className="nodrag task-card-action tc-act"
             title={isPastScheduled ? 'Missed — drag onto the Calendar to move it' : when ? `On the Calendar (${when}) — drag to move it` : 'Not on the Calendar — drag it there to plan it'}
             onPointerDown={(e) => {
               e.stopPropagation();
               const len = state.plannedMin > 0 ? state.plannedMin : 25;
               beginCalendarDrag(e, { item: { kind: 'task', id: taskId, name: state.text, tone: toneVarForTask(taskId), lenMin: len, plannedMin: len } });
             }}
-            style={{
-              width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, cursor: 'grab',
-              color: isPastScheduled ? 'var(--rust)' : planCol,
-              background: isPastScheduled ? 'color-mix(in srgb, var(--rust) 14%, transparent)' : when ? `color-mix(in srgb, ${planCol} 14%, transparent)` : 'var(--paper-2)',
-            }}
+            data-missed={isPastScheduled || undefined}
+            style={{ cursor: 'grab' }}
           >
             {/* Its kind in the corner (a task), or replan when it was missed. */}
-            <KindIcon kind={isPastScheduled ? 'replan' : 'task'} size={13} />
+            <KindIcon kind={isPastScheduled ? 'replan' : 'task'} size={14} />
           </span>
-      </div>
+      </CardHead>
 
       {/* Row 2: tag · when */}
       <CardMetaRow
         // Easy hides tags (easy-mode D8) — on the card too, like the Todo list (#228).
-        tag={easy ? '' : tag}
-        tone={tagTone}
-        icon={isActiveRunning ? 'clock' : 'calendar'}
+        tag={easy ? '' : taskKindOf(taskId)?.label ?? tag}
+        icon={isActiveRunning ? 'clock' : undefined}
         when={isActiveRunning ? 'Focusing now' : isActivePaused ? 'Paused' : when ? (isPastScheduled ? `Was ${when}` : when) : 'Not on the calendar'}
         whenColor={isActiveRunning ? 'var(--acid-ink, var(--acid))' : isPastScheduled ? 'color-mix(in srgb, var(--rust) 72%, var(--ink))' : undefined}
-        iconColor={isActiveRunning || isActivePaused ? undefined : planCol}
       />
 
         {/* Note — free-form text under the task body. Click to edit.
@@ -609,7 +598,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
             estimate — double-click to change it. */}
         <CardMeter
           ratio={state.timeOpen ? (trackedMin > 0 ? 1 : 0) : plannedMin > 0 ? trackedMin / plannedMin : 0}
-          color={over ? 'var(--rust)' : isActive ? 'var(--acid)' : 'var(--ink-3)'}
+          color={over ? 'var(--rust)' : isActive ? 'var(--acid)' : tagTone}
           left={trackedMin >= 1 ? fmtDur(trackedMin) + (over ? ` · +${fmtDur(trackedMin - plannedMin)}` : '') : isActive ? 'Started' : 'Not started'}
           rightNode={isEditingEta ? (
             <input
@@ -634,7 +623,6 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
               // Part of the card: grab like the rest of it (#226).
               style={{ cursor: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              <span style={{ display: 'inline-flex', color: state.timeOpen ? 'var(--ink-4)' : 'var(--planned)' }}><CardIcon name="clock" size={11} /></span>
               {state.timeOpen ? 'no set time' : trackedMin >= 1 ? `of ${fmtDur(plannedMin)}` : fmtDur(plannedMin)}
             </span>
           )}

@@ -11,6 +11,8 @@ import {
 } from '../../../../shared/tags/classify';
 import type { TagDef, TagExample } from '../../../../shared/tags/classify';
 import { isoToYMD, toYMD } from '../../../analytics/dateRange';
+import { BUILTIN_TAGS } from '../../../../shared/tags/taxonomy';
+import { isBlockColor } from '../../../../shared/blockColors';
 
 export interface TodoEnv {
   uuid: () => string;
@@ -272,12 +274,26 @@ export const todoAddTag = (
   return todoReclassify({ ...state, tagLibrary: [...custom, tag] });
 };
 
+// todo.setTagColor — a kind's colour, for every task of that kind (Decision
+// 85). `color` is a palette id (blockColors.ts); null gives a built-in its own
+// colour back. A built-in's new colour is kept as an entry with its id.
+export const todoSetTagColor = (state: TodoState, args: { id: string; color: string | null }): TodoState => {
+  const tag = todoTagLibrary(state).find((t) => t.id === args.id);
+  if (!tag || (args.color !== null && !isBlockColor(args.color))) return state;
+  const custom = state.tagLibrary ?? [];
+  const color = args.color === null ? null : `var(--pick-${args.color})`;
+  if (!tag.builtin) return color === null || tag.color === color ? state : { ...state, tagLibrary: custom.map((t) => (t.id === tag.id ? { ...t, color } : t)) };
+  const others = custom.filter((t) => t.id !== tag.id);
+  if (color === null) return others.length === custom.length ? state : { ...state, tagLibrary: others };
+  return { ...state, tagLibrary: [...others, { id: tag.id, label: tag.label, color }] };
+};
+
 // todo.removeTag — delete a custom tag (built-ins can't be removed). Open
 // items that carried it go back to the classifier; done items keep the id so
 // their history still groups together (it then renders as a plain label).
 export const todoRemoveTag = (state: TodoState, args: { id: string }): TodoState => {
   const custom = state.tagLibrary ?? [];
-  if (!custom.some((t) => t.id === args.id)) return state;
+  if (!custom.some((t) => t.id === args.id) || BUILTIN_TAGS.some((t) => t.id === args.id)) return state;
   const next: TodoState = {
     ...state,
     tagLibrary: custom.filter((t) => t.id !== args.id),

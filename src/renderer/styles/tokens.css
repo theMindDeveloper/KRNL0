@@ -832,49 +832,39 @@ select option { background: var(--paper); color: var(--ink); }
   outline-offset: 1px;
 }
 
-/* ── Task colours (#207) ─────────────────────────────────────────────────
-   One per task you still have (utils/taskColor.ts assigns them so no two
-   current tasks share one). 18 hues, interleaved so neighbouring slots are
-   far apart on the colour wheel; lighter on dark, deeper on light. */
+/* ── A task without a kind (Decision 85) ─────────────────────────────────
+   Every other task has its own colour or its kind's (utils/taskColor.ts).
+   These get one of twelve, 30 degrees apart, ordered so that neighbours in the
+   list are far apart on the wheel. The grey is for a task that is gone. */
 :root {
-  --task-1: oklch(0.60 0.15 12);
-  --task-2: oklch(0.60 0.15 152);
-  --task-3: oklch(0.60 0.15 292);
-  --task-4: oklch(0.60 0.15 72);
-  --task-5: oklch(0.60 0.15 212);
-  --task-6: oklch(0.60 0.15 352);
-  --task-7: oklch(0.60 0.15 132);
-  --task-8: oklch(0.60 0.15 272);
-  --task-9: oklch(0.60 0.15 52);
-  --task-10: oklch(0.60 0.15 192);
-  --task-11: oklch(0.60 0.15 332);
-  --task-12: oklch(0.60 0.15 112);
-  --task-13: oklch(0.60 0.15 252);
-  --task-14: oklch(0.60 0.15 32);
-  --task-15: oklch(0.60 0.15 172);
-  --task-16: oklch(0.60 0.15 312);
-  --task-17: oklch(0.60 0.15 92);
-  --task-18: oklch(0.60 0.15 232);
+  --task-none: oklch(0.62 0.012 260);
+  --task-1: oklch(0.62 0.16 262);
+  --task-2: oklch(0.62 0.16 32);
+  --task-3: oklch(0.62 0.16 152);
+  --task-4: oklch(0.62 0.16 322);
+  --task-5: oklch(0.62 0.16 82);
+  --task-6: oklch(0.62 0.16 202);
+  --task-7: oklch(0.62 0.16 352);
+  --task-8: oklch(0.62 0.16 122);
+  --task-9: oklch(0.62 0.16 232);
+  --task-10: oklch(0.62 0.16 52);
+  --task-11: oklch(0.62 0.16 292);
+  --task-12: oklch(0.62 0.16 182);
 }
 [data-theme="dark"] {
-  --task-1: oklch(0.75 0.13 12);
-  --task-2: oklch(0.75 0.13 152);
-  --task-3: oklch(0.75 0.13 292);
-  --task-4: oklch(0.75 0.13 72);
-  --task-5: oklch(0.75 0.13 212);
-  --task-6: oklch(0.75 0.13 352);
-  --task-7: oklch(0.75 0.13 132);
-  --task-8: oklch(0.75 0.13 272);
-  --task-9: oklch(0.75 0.13 52);
-  --task-10: oklch(0.75 0.13 192);
-  --task-11: oklch(0.75 0.13 332);
-  --task-12: oklch(0.75 0.13 112);
-  --task-13: oklch(0.75 0.13 252);
-  --task-14: oklch(0.75 0.13 32);
-  --task-15: oklch(0.75 0.13 172);
-  --task-16: oklch(0.75 0.13 312);
-  --task-17: oklch(0.75 0.13 92);
-  --task-18: oklch(0.75 0.13 232);
+  --task-none: oklch(0.66 0.012 260);
+  --task-1: oklch(0.76 0.14 262);
+  --task-2: oklch(0.76 0.14 32);
+  --task-3: oklch(0.76 0.14 152);
+  --task-4: oklch(0.76 0.14 322);
+  --task-5: oklch(0.76 0.14 82);
+  --task-6: oklch(0.76 0.14 202);
+  --task-7: oklch(0.76 0.14 352);
+  --task-8: oklch(0.76 0.14 122);
+  --task-9: oklch(0.76 0.14 232);
+  --task-10: oklch(0.76 0.14 52);
+  --task-11: oklch(0.76 0.14 292);
+  --task-12: oklch(0.76 0.14 182);
 }
 
 /* ── Colours you pick (owner, 2026-12-09) ────────────────────────────────
@@ -940,7 +930,7 @@ select option { background: var(--paper); color: var(--ink); }
   [data-testid^="clock-window-"], [data-testid^="clock-day-"], [data-testid="layout-menu"],
   [data-testid="topbar-canvas-switcher"], [data-testid^="pomo-mode-"], [data-testid="week-prev"],
   [data-testid="week-next"], [data-testid^="ambient-radio-preset-"], [data-testid="topbar-settings"],
-  [data-testid="pomo-tag-select"], [data-testid="habit-add-input"]
+  [data-testid="pomo-now-pick"], [data-testid="habit-add-input"]
 ) { min-height: 24px; box-sizing: border-box; }
 
 :where(

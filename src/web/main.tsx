@@ -21,6 +21,7 @@ import '../renderer/styles/window-frame.css';
 import '../renderer/styles/arrange.css';
 import '../renderer/styles/themes-2026.css';
 import '../renderer/styles/launch.css';
+import '../renderer/styles/popups.css';
 import './fonts';
 import './web.css';
 import { SyncEngine } from '../shared/sync/engine';

@@ -48,6 +48,13 @@ export interface SleepNight {
   minutesToFallAsleep?: number;
 }
 
+/** A sleep beside the night's main one (F88). */
+export interface SleepNap {
+  start: string;
+  end: string;
+  minutesAsleep: number;
+}
+
 /** Daily values (civil date of the wearer, the day the night ends on). */
 export interface DailyHealth {
   restingHr?: number;
@@ -63,6 +70,10 @@ export interface DailyHealth {
   tempBaseline?: number;
   tempDelta?: number;
   sleep?: SleepNight;
+  /** F88: every other sleep that ended that day. Only shown (the Calendar, `krnl health nights`): readiness goes by the night. */
+  naps?: SleepNap[];
+  /** F89: the night's stages in order (stages.ts), for the night that began at `start`. Beside `sleep`, not in it, so a KRNL0 that does not know them never drops them in a merge. */
+  stages?: { start: string; seq: string };
   demo?: boolean;
   /** health-server-sync F2: when Google last gave each value (field → ISO): a newer read wins on every device, also when it is smaller. */
   read?: Record<string, string>;
@@ -116,6 +127,8 @@ export interface HealthState {
   refetchDays?: string[];
   /** F73: daily.json was unreadable and had no good copy: the next sync reads 90 days of nights again. */
   backfillDaily?: boolean;
+  /** F88, F89: naps and stages were read for the last 90 days (a KRNL0 before them stored neither); then routine syncs keep up. */
+  sleepDetailRead?: boolean;
   /** F80: the Google account whose data is stored (kept through a disconnect, cleared by forget). */
   dataAccount?: string;
   /** F80: counts `krnl health forget`; a sync that sees it change stops writing. */

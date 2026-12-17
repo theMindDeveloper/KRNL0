@@ -93,6 +93,7 @@ import {
   todoSetItemTag,
   todoAddTag,
   todoRemoveTag,
+  todoSetTagColor,
   todoArchiveDone,
   todoClearArchived,
   todoReclassify,
@@ -180,7 +181,7 @@ import {
 } from '../nodes/FrameNode/commands';
 
 // ── Text + Image ──────────────────────────────────────────────────────
-import { textSetText, textSetSize, textSetLook, textSetRotation } from '../nodes/TextNode/commands';
+import { textFormat, textSetAlign, textSetText, textSetSize, textSetLook, textSetRotation } from '../nodes/TextNode/commands';
 import { mediaSetPage, mediaSetSize, mediaSetTitle, mediaSetAspect } from '../nodes/MediaNode/commands';
 import {
   imageSetAsset,
@@ -413,6 +414,7 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
         // ADR 0016 — tags + Done/Archive lifecycle.
         case 'todo.setItemTag':     return { state: todoSetItemTag(s as never, args as never) };
         case 'todo.addTag':         return { state: todoAddTag(s as never, args as never) };
+        case 'todo.setTagColor':    return { state: todoSetTagColor(s as never, args as never) };
         case 'todo.removeTag':      return { state: todoRemoveTag(s as never, args as never) };
         case 'todo.archiveDone':    return { state: todoArchiveDone(s as never) };
         case 'todo.clearArchived':  return { state: todoClearArchived(s as never) };
@@ -527,6 +529,8 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
     case 'text': {
       switch (command) {
         case 'text.setText': return { state: textSetText(s as never, args as never) };
+        case 'text.format': return { state: textFormat(s as never, args as never) };
+        case 'text.setAlign': return { state: textSetAlign(s as never, args as never) };
         case 'text.setSize': return { state: textSetSize(s as never, args as never) };
         case 'text.setLook': return { state: textSetLook(s as never, args as never) };
         case 'text.setRotation': return { state: textSetRotation(s as never, args as never) };

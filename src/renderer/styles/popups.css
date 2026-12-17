@@ -1,0 +1,106 @@
+/* Popups over the board: the bar beside a thing on the canvas, right-click
+   menus, the sleep card. Not part of any window, so they may fade and scale in
+   (windowNoLayers.test keeps that out of the windows' own stylesheets). Their
+   surface is the shared --k-pop-* tokens (ui/surface.ts). */
+
+/* ── The bar beside a thing on the canvas (ui/CanvasBar.tsx) ────────────────
+   One row of keys next to what it edits, never on it. What a key opens is a
+   card of its own that grows away from the thing. */
+@keyframes cb-in { from { opacity: 0; scale: 0.96; } }
+.cb { font-family: var(--font-read, var(--font-sans)); font-size: 13px; color: var(--ink); user-select: none; width: max-content; max-width: calc(100vw - 16px); }
+.cb-bar, .cb-tray { background: var(--k-pop-bg, var(--paper)); border: 1px solid var(--k-pop-line, var(--paper-3)); box-shadow: var(--k-pop-shadow, 0 16px 40px rgba(0, 0, 0, 0.5)); border-radius: var(--k-pop-radius-sm, 14px); }
+.cb-bar { display: flex; align-items: center; gap: 4px; padding: 5px; animation: cb-in 130ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cb { position: relative; }
+.cb-tray { position: absolute; left: 0; width: max-content; padding: 6px; max-width: calc(100vw - 16px); animation: cb-in 130ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cb button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+.cb button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -1px; }
+.cb-group { display: inline-flex; gap: 1px; }
+.cb-rule { flex: none; width: 1px; height: 18px; background: var(--k-pop-line, var(--paper-3)); }
+.cb-key { flex: none; min-width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; border-radius: max(2px, calc(var(--k-pop-radius-sm, 14px) - 6px)); background: transparent; font-size: 15px !important; transition: background-color 110ms ease-out, color 110ms ease-out; }
+.cb-key:hover:not(:disabled) { background: var(--k-pop-fill, var(--paper-2)); }
+.cb-key[aria-pressed="true"] { background: var(--ink); color: var(--k-pop-bg, var(--paper)); }
+.cb-key[aria-expanded="true"] { background: var(--k-pop-sel, var(--paper-3)); }
+.cb-key:disabled { opacity: 0.32; cursor: default; }
+.cb-key--wide { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 118px; padding: 0 10px; font-size: 14px !important; }
+.cb-key--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--rust) 16%, transparent); color: var(--rust); }
+.cb-font { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.cb-caret { flex: none; color: var(--ink-3); transition: rotate 130ms ease-out; }
+[aria-expanded="true"] > .cb-caret { rotate: 180deg; }
+.cb-step { display: inline-flex; align-items: center; }
+.cb-step > span { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.cb-ink { display: grid; justify-items: center; gap: 2px; font-weight: 650; font-size: 14px; line-height: 15px; }
+.cb-ink > i { width: 17px; height: 4px; border-radius: 2px; }
+.cb-aa { font-size: 15px; font-weight: 620; letter-spacing: -0.02em; }
+
+/* Fonts: your own words in each, the name beside them. */
+.cb-fonts { display: grid; grid-template-columns: minmax(0, 1fr); width: 300px; max-width: calc(100vw - 30px); }
+.cb-fonts > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 0 12px; border-radius: max(2px, calc(var(--k-pop-radius-sm, 14px) - 6px)); background: transparent; text-align: left; }
+.cb-fonts > button:hover { background: var(--k-pop-fill, var(--paper-2)); }
+.cb-fonts > button[aria-selected="true"] { background: var(--k-pop-sel, var(--paper-3)); }
+.cb-fonts__words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; line-height: 1.35; }
+.cb-fonts__name { flex: none; font-size: 12px; color: var(--ink-3); }
+
+/* Colours and highlights: the first letters of your words, wearing them. */
+.cb-inks { display: grid; grid-template-columns: repeat(6, 44px); gap: 2px; }
+.cb-inks > button { height: 40px; padding: 0; border-radius: max(2px, calc(var(--k-pop-radius-sm, 14px) - 6px)); background: transparent; font-size: 19px !important; font-weight: 600 !important; line-height: 1 !important; white-space: nowrap; overflow: hidden; }
+.cb-inks > button:hover { background: var(--k-pop-fill, var(--paper-2)); }
+.cb-inks > button[aria-selected="true"] { background: var(--k-pop-sel, var(--paper-3)); }
+.cb-inks mark { padding: 3px 5px; border-radius: 4px; background: transparent; color: var(--ink); }
+
+/* A frame's colours are small frames. */
+.cb-frames { display: inline-flex; gap: 1px; }
+.cb-frames > button { width: 34px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: max(2px, calc(var(--k-pop-radius-sm, 14px) - 6px)); background: transparent; }
+.cb-frames > button:hover { background: var(--k-pop-fill, var(--paper-2)); }
+.cb-frames > button[aria-selected="true"] { background: var(--k-pop-sel, var(--paper-3)); }
+.cb-frames i { --c: color-mix(in srgb, var(--ink) 55%, transparent); width: 22px; height: 17px; border-radius: 5px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); box-sizing: border-box; }
+
+/* Fingers: bigger keys; the bar takes a second row instead of shrinking. */
+@media (pointer: coarse) {
+  .cb-bar { flex-wrap: wrap; justify-content: center; gap: 4px 6px; max-width: 344px; }
+  .cb-key { min-width: 40px; height: 40px; }
+  .cb-key--wide { width: 132px; }
+  .cb-rule { display: none; }
+  /* Two rows: the font, the size, clear and delete; then the styles. */
+  .cb-bar > .cb-group { order: 1; }
+  .cb-bar > .cb-key, .cb-bar > .cb-step, .cb-bar > .cb-frames, .cb-bar > .cb-group:last-child { order: 0; }
+  .cb-fonts > button { min-height: 46px; }
+  .cb-inks { grid-template-columns: repeat(6, 1fr); width: min(332px, calc(100vw - 30px)); }
+  .cb-inks > button { height: 46px; }
+  .cb-frames { flex-wrap: wrap; justify-content: center; }
+  .cb-frames > button { width: 44px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .cb-bar, .cb-tray, .cm, .sc { animation: none !important; } }
+
+/* ── Right-click menus (ContextMenu): they start with what you clicked ───── */
+.cm { animation: cb-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.cm-head { display: grid; gap: 1px; max-width: 300px; padding: 7px 14px 9px 12px; font-size: 13.5px; font-weight: 620; line-height: 1.35; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cm-head > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-head small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.cm-icon svg { width: 16px; height: 16px; }
+
+/* ── A night or a nap, opened (ui/SleepCard.tsx) ─────────────────────────── */
+.sc { width: 392px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 18px 18px 16px; font-family: var(--font-read, var(--font-sans)); color: var(--ink); user-select: none; animation: cb-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: 0 40px; }
+.sc h3, .sc p { margin: 0; }
+.sc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sc-head h3 { font-size: 17px; font-weight: 640; line-height: 1.3; letter-spacing: -0.01em; }
+.sc-head p { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sc .sc-say { margin: 12px 0 14px; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.sc-say b { color: var(--ink); font-weight: 640; }
+/* A night's chart (ui/SleepGraph.tsx StageChart): also in the Health window. */
+.sg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) 20px; column-gap: 10px; height: 148px; min-height: 0; }
+.sg-names, .sg-times { display: grid; grid-template-rows: repeat(4, 1fr); align-items: center; font-size: 12.5px; }
+.sg-names button { height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.sg-names button:hover, .sg-names button[aria-pressed="true"] { color: var(--ink); font-weight: 620; }
+.sg-times { justify-items: end; }
+.sg-times b { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sg-plot { position: relative; min-height: 0; }
+.sg-tick { position: absolute; top: 0; bottom: -4px; width: 1px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.sg-hours { position: relative; grid-column: 2; align-self: end; height: 15px; font-size: 11.5px; line-height: 15px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sg-hours > * { position: absolute; font-weight: 400; }
+.sg-hours > span { translate: -50% 0; }
+.sg-hours > b { color: var(--ink-2); font-weight: 600; }
+.sc .sc-none { padding: 12px 14px; border-radius: 12px; background: var(--k-pop-fill, var(--paper-2)); font-size: 13px; color: var(--ink-2); }
+.sc .sc-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.sc-open { width: 100%; height: 38px; margin-top: 14px; border: 0; border-radius: min(var(--k-ctl-radius, 12px), 999px); background: var(--k-pop-ctl, var(--paper-3)); color: var(--ink); font: 600 13.5px/1 var(--font-read, var(--font-sans)); cursor: pointer; }
+.sc-open:hover { background: var(--k-pop-sel, var(--paper-3)); }
+.sc :is(button):focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: 1px; }

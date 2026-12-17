@@ -32,7 +32,7 @@ import type { SyncPort } from '../shared/sync/port';
 import * as syncCmd from './commands/sync';
 import * as backupCmd from './commands/backup';
 import * as viewsCmd from './commands/views';
-import { textAdd, textSet, textResize, textLook, textRotate } from './commands/text';
+import { textAdd, textFormatCli, textSet, textResize, textLook, textRotate } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
 import { canvasList, canvasAdd, canvasSwitch, canvasRename, canvasDelete } from './commands/canvas';
 import { boardList, boardNew, boardSwitch, boardRename, boardDelete, cardShow, cardHide } from './commands/boards';
@@ -1219,6 +1219,7 @@ export class SysFacade {
         case 'resize': return textResize(command.id, command.w, command.h);
         case 'look':   return textLook(command.id, command.look);
         case 'rotate': return textRotate(command.id, command.deg);
+        case 'format': return textFormatCli(command.id, command.args);
       }
     }
 

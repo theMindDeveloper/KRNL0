@@ -5,11 +5,11 @@
 // owner's local date and the last forget. Moved from service.ts's runSync.
 
 import { buildDay, dayHasData, mergeDayFrom, resyncFrom, utcDateOf, utcDates, utcDayStart, type HrSample, type HrvSample, type StepsInterval } from './minutes';
-import { DAY_MS, type DailyFile, type DailyHealth, type HealthScopeKey, type HealthState, type MinuteDay } from './types';
+import { DAY_MS, type DailyFile, type DailyHealth, type HealthScopeKey, type HealthState, type MinuteDay, type SleepNap } from './types';
 import type { HealthResult, SyncSummary } from './port';
 import { addDaysYMD } from '../ymd';
 import {
-  DAILY_TYPES, HealthApiError, isTruncated, MINUTE_TYPES, parseDaily, parseHeartRate, parseHrv, parseSleep, parseSteps, type GoogleHealthClient,
+  DAILY_TYPES, HealthApiError, isTruncated, MINUTE_TYPES, parseDaily, parseHeartRate, parseAnySleep, parseHrv, parseSteps, type GoogleHealthClient,
 } from './google';
 import { SignInExpired } from './token';
 import { trimDayBefore } from './mirror';
@@ -158,6 +158,7 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
     if (nightFloor !== null && dFrom <= nightFloor) dFrom = addDaysYMD(nightFloor, 1);
     const dTo = addDaysYMD(localToday, 1);
     const nights: Record<string, DailyHealth> = {};
+    let sleepDetailRead = false;
     const readAt = new Date(now).toISOString();
     const put = (date: string, v: DailyHealth): void => {
       if (nightFloor !== null && date <= nightFloor) return;
@@ -181,21 +182,37 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
       }
       if (has('sleep')) {
         try {
-          const raw = await api.sleepData(dFrom, dTo);
+          // F88: data stored before naps were kept: one longer read brings them in
+          let sFrom = asked === undefined && state.dailyThrough && !state.sleepDetailRead ? addDaysYMD(localToday, -MAX_SYNC_DAYS) : dFrom;
+          if (nightFloor !== null && sFrom <= nightFloor) sFrom = addDaysYMD(nightFloor, 1);
+          if (sFrom > dFrom) sFrom = dFrom;
+          const raw = await api.sleepData(sFrom, dTo);
           answered++;
           // F79: a night already stored keeps its date (re-read after travel it would land on another
           // local date); a new night goes by Google's civil end date, else the owner's local date
           const filed = new Map<string, string>();
           for (const [date, v] of Object.entries(store.readDaily().days)) if (v.sleep?.end) filed.set(v.sleep.end, date);
           let ok = 0;
+          const naps = new Map<string, SleepNap[]>();
+          const nap = (date: string, n: { start: string; end: string; minutesAsleep: number }): void => {
+            naps.set(date, [...(naps.get(date) ?? []), { start: n.start, end: n.end, minutesAsleep: n.minutesAsleep }]);
+          };
           for (const dp of raw) {
-            const r = parseSleep(dp, ymdOf);
+            const r = parseAnySleep(dp, ymdOf);
             if (!r) continue;
             ok++;
-            const date = filed.get(r[1].end) ?? r[0];
+            if (!r.main) { nap(r.date, r.night); continue; }
+            const date = filed.get(r.night.end) ?? r.date;
             const cur = nights[date]?.sleep;
-            if (!cur || r[1].minutesAsleep > cur.minutesAsleep) put(date, { sleep: r[1] });
+            // Two "main" sleeps on one day: the longer is the night, the other is kept as a nap
+            if (cur && cur.start === r.night.start) continue;
+            if (cur) nap(date, r.night.minutesAsleep > cur.minutesAsleep ? cur : r.night);
+            if (!cur || r.night.minutesAsleep > cur.minutesAsleep) put(date, { sleep: r.night, ...(r.stages ? { stages: { start: r.night.start, seq: r.stages } } : {}) });
           }
+          // Every day read gets its list as Google has it now, also when a nap was deleted there
+          for (const [date, v] of Object.entries(store.readDaily().days)) if (v.naps?.length && !v.demo && date >= sFrom && date < dTo && !naps.has(date)) naps.set(date, []);
+          for (const [date, list] of naps) put(date, { naps: list.sort((a, b) => a.start.localeCompare(b.start)) });
+          sleepDetailRead = !isTruncated(raw);
           count('sleep', raw.length, ok);
         } catch (err) {
           if (err instanceof SignInExpired) throw err;
@@ -231,6 +248,7 @@ export async function runSyncCore(input: SyncCoreInput): Promise<HealthResult> {
     // F80: signed out while this sync ran (disconnect): not "connected" again without a sign-in
     store.patchState({
       connected: input.signedIn(), lastSyncAt: new Date(now).toISOString(), minutesThrough: today, dailyThrough: localToday,
+      ...(sleepDetailRead ? { sleepDetailRead: true } : {}),
       refetchDays: incomplete.size ? [...incomplete].sort() : undefined, backfillDaily: undefined,
       lastSyncError: errors.length ? errors[0] : undefined, ...(devices ? { devices } : {}), lastSyncParse: parse,
     });

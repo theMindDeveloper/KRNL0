@@ -1,0 +1,22 @@
+/* A task's kind, and the colour of each kind (TodoNode/TagPicker.tsx). */
+[data-testid="tag-picker"] { box-sizing: border-box; padding: 6px; gap: 4px; font-family: var(--font-read, var(--font-sans)); font-size: 13.5px; color: var(--ink); }
+[data-testid="tag-picker"] button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.tp-find { flex: none; width: 100%; height: 34px; box-sizing: border-box; padding: 0 12px; border: 0; outline: none; border-radius: var(--k-pop-row-radius, 6px); background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); font: inherit; }
+.tp-find::placeholder { color: var(--ink-3); }
+.tp-list { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent; }
+.tp-label { padding: 8px 10px 4px; font-size: 12px; color: var(--ink-3); }
+.tp-row { display: flex; align-items: center; border-radius: var(--k-pop-row-radius, 6px); }
+.tp-row:hover { background: var(--k-pop-fill, var(--paper-2)); }
+.tp-kind[data-on] > .tp-row { background: var(--k-pop-sel, var(--paper-3)); font-weight: 620; }
+[data-testid="tag-picker"] .tp-dot { flex: none; width: 34px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: inherit; }
+.tp-dot > i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 0 transparent; }
+.tp-dot:hover > i, .tp-dot[aria-expanded="true"] > i { box-shadow: 0 0 0 2px var(--k-pop-bg, var(--paper)), 0 0 0 3.5px color-mix(in srgb, var(--ink) 55%, transparent); }
+[data-testid="tag-picker"] .tp-name { flex: 1; min-width: 0; height: 32px; padding: 0 10px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.tp-colours { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 6px 8px 10px; }
+[data-testid="tag-picker"] .tp-colours > button { aspect-ratio: 1; padding: 0; border-radius: 50%; }
+.tp-colours > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--k-pop-bg, var(--paper)), 0 0 0 3.5px var(--ink); }
+.tp-foot { flex: none; display: grid; gap: 2px; padding-top: 4px; border-top: 1px solid var(--k-pop-line, var(--paper-3)); }
+[data-testid="tag-picker"] .tp-foot > button { height: 32px; padding: 0 12px; border-radius: var(--k-pop-row-radius, 6px); text-align: left; color: var(--ink-2); }
+[data-testid="tag-picker"] .tp-foot > button:hover { background: var(--k-pop-fill, var(--paper-2)); color: var(--ink); }
+[data-testid="tag-picker"] button:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -2px; }
+@media (pointer: coarse) { [data-testid="tag-picker"] .tp-name, [data-testid="tag-picker"] .tp-dot { height: 42px; } [data-testid="tag-picker"] .tp-dot { width: 44px; } .tp-find { height: 42px; font-size: 16px; } .tp-colours { grid-template-columns: repeat(5, 1fr); gap: 10px 14px; } }

@@ -14,6 +14,7 @@ import { calendarGeometryMoved, externalDragEnd, isOverCalendar } from '../nodes
 import { calendarCarryEnd, calendarCarryLanded, calendarCarryMove, calendarCarryOut, calendarCarryShowHome, calendarCarryStart, canvasDragItem } from './calendarCarry';
 import { afterPaint } from '../../utils/afterPaint';
 import { toneVarForTask } from '../../utils/taskColor';
+import { useTaskColors } from '../../store/taskColors';
 import { createPortal, flushSync } from 'react-dom';
 import { scheduleBatch } from '../../utils/rafBatcher';
 import { CanvasMiniMap } from './CanvasMiniMap';
@@ -59,7 +60,9 @@ import { targetNodeIdAt } from './connectTarget';
 import { PieMenu } from '../ui/PieMenu';
 import { canvasWheelItems } from './canvasWheel';
 import { useDrawStore } from '../../store/drawStore';
-import type { TextLook } from '../nodes/TextNode/types';
+import { isLooseText, type TextLook } from '../nodes/TextNode/types';
+import { TextItemMenu } from '../nodes/TextNode/ItemMenu';
+import { FrameMenu } from '../nodes/FrameNode/FrameMenu';
 import { ChassisLayer } from '../ChassisLayer';
 import { CanvasGrid } from './CanvasGrid';
 import { createCanvasLayer, installNodeSnap, snapViewportToPixels, type CanvasLayer } from './canvasLayer';
@@ -69,6 +72,7 @@ import { useDockStyle } from '../ChassisLayer/useDockStyle';
 import { useLayerVisibility, kindToLayer } from '../../store/layerVisibility';
 import { finishedCardIds, finishedClockKey, useFinishedCards } from '../../store/finishedCards';
 import { ContextMenu } from '../ContextMenu';
+import { MenuIcon } from '../ui/menuIcons';
 import { ingestImageFile, imageRejectReason, initialDisplaySize } from './dropImage';
 import { classifyFile, classifyUrl } from './dropMedia';
 import { ingestMediaFile } from './ingestMedia';
@@ -93,7 +97,6 @@ import { Z } from '../ui/layers';
 import { ROW, SURFACE, menuSurface } from '../ui/surface';
 import { shortcutBlocked, isControlTarget } from '../../utils/keyboardTargets';
 import { requestTextEdit } from '../nodes/TextNode/editEvent';
-import { editingId, enterEditMode, exitEditMode } from '../../store/editMode';
 import { undoable } from '../../store/undoNotice';
 
 // Canvas-mode mother row: first slot x and the step between slots (540 wide +
@@ -133,7 +136,7 @@ function miniMapNodeColor(n: KrnlRFNode): string {
     case 'terminal':   return '#5a5244';
     case 'calendar':   return '#5e7d1d';
     case 'clock':      return '#a78bfa';
-    case 'todo.task':  return '#22d3ee';
+    case 'todo.task':  return toneVarForTask(n.id);
     case 'habit.lane': return '#c9f158';
     case 'text':       return '#9a9180';
     case 'image':      return '#c2b89c';
@@ -898,6 +901,11 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   } | null>(null);
   const closePaneNamePrompt = useCallback(() => setPaneNamePrompt(null), []);
 
+  // The minimap's tasks in their own colours; a new function when those change.
+  const colours = useTaskColors();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const miniColor = useMemo(() => (n: KrnlRFNode) => miniMapNodeColor(n), [colours]);
+
   const onNodeContextMenu = useCallback(
     (event: React.MouseEvent, rfNode: KrnlRFNode) => {
       event.preventDefault();
@@ -924,6 +932,12 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   );
 
   const closeCtxMenu = useCallback(() => setCtxMenu(null), []);
+  // What the menu is about when everything picked is of one kind.
+  const ctxMenuKind = useMemo(() => {
+    const nodes = useBoardStore.getState().board?.nodes ?? [];
+    const kinds = new Set((ctxMenu?.nodeIds ?? []).map((id) => nodes.find((n) => n.id === id)?.kind));
+    return kinds.size === 1 ? [...kinds][0] : undefined;
+  }, [ctxMenu]);
 
   const handleEdgeContextMenu = useCallback((e: React.MouseEvent, edge: RFEdge) => {
     e.preventDefault();
@@ -1000,30 +1014,14 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       if ((e.key !== 'Enter' && e.key !== 'F2') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (shortcutBlocked(e) || isControlTarget(e.target) || !onCanvas(e)) return;
       const selected = (getNodes() as KrnlRFNode[]).filter((n) => n.selected && !isStrokeId(n.id));
-      if (selected.length !== 1) return;
-      // Edit mode (store/editMode.ts): Enter is the keyboard's double-click.
-      if (selected[0]!.type !== 'text') {
-        if (selected[0]!.data?.node?.isMother) return;
-        e.preventDefault();
-        enterEditMode(selected[0]!.id);
-        return;
-      }
+      // Enter is the keyboard's double-click: it opens a text's words.
+      if (selected.length !== 1 || selected[0]!.type !== 'text') return;
       e.preventDefault();
-      enterEditMode(selected[0]!.id);
       requestTextEdit(selected[0]!.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [getNodes]);
-
-  // Escape leaves edit mode (the toolbar goes; the item stays selected).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && editingId() !== null) exitEditMode();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   // Delete / Backspace removes what is selected: drawings and free nodes
   // (tasks with their chain cascade, as from the right-click menu). Mother
@@ -1606,6 +1604,8 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const existingEdges = board?.edges ?? [];
     const sourceNode = nodes.find((n) => n.id === conn.source);
     const targetNode = nodes.find((n) => n.id === conn.target);
+    // Texts and sticky notes take no wires, also not one dropped on them.
+    if (isLooseText(sourceNode) || isLooseText(targetNode)) return;
     const srcIsTask = sourceNode?.kind === 'todo.task';
     const tgtIsTask = targetNode?.kind === 'todo.task';
     const srcIsHabitLane = sourceNode?.kind === 'habit.lane';
@@ -1817,7 +1817,10 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       : onCanvas;
     // Habit and event cards have no wire dots, so an old wire to one has
     // nothing to attach to: it is not drawn (it still exists in the board).
-    const visibleEdges = withoutMothers.filter((e) => kindMap.get(e.from.nodeId) !== 'habit.lane' && kindMap.get(e.to.nodeId) !== 'habit.lane');
+    // The same for a text or a sticky note: its old wires come back if it becomes a shape.
+    const loose = new Set(board.nodes.filter(isLooseText).map((n) => n.id));
+    const bare = (id: string): boolean => kindMap.get(id) === 'habit.lane' || loose.has(id);
+    const visibleEdges = withoutMothers.filter((e) => !bare(e.from.nodeId) && !bare(e.to.nodeId));
     // Task chains: which wires are walked (both done) and which one leads
     // from the last done card to the next open one.
     const doneIds = new Set(
@@ -2308,12 +2311,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Double-click on an item: edit mode (its toolbar shows; a note opens its text).
-  const onNodeDoubleClick = useCallback((_e: React.MouseEvent, n: KrnlRFNode) => {
-    if (isStrokeId(n.id) || n.data?.node?.isMother) return;
-    enterEditMode(n.id);
-  }, []);
-
   // A card's drag, by React Flow (mouse, pen) or by a held finger (touchCardHold.ts):
   // the same start and moves, so a card carried to the Calendar lands there either way.
   const dragMovedAt = useLatest((clientX: number, clientY: number, n: KrnlRFNode): void => {
@@ -2338,8 +2335,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     }
   });
   const dragStartedAt = useLatest((clientX: number, clientY: number, n: KrnlRFNode): void => {
-    // A drag is a move, never an edit: the toolbar goes.
-    exitEditMode();
     lastDragPointer.current = { x: clientX, y: clientY };
     carriedOver.current = null;
     // A carry left by a drag that never ended (let go outside the window)
@@ -2393,9 +2388,6 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const onSelectionChange = useCallback(
     ({ nodes }: OnSelectionChangeParams) => {
       selectNode(nodes.length === 1 && !isStrokeId(nodes[0]!.id) ? nodes[0]!.id : null);
-      // Edit mode ends when its item is no longer the one selected.
-      const editing = editingId();
-      if (editing !== null && !(nodes.length === 1 && nodes[0]!.id === editing)) exitEditMode();
     },
     [selectNode]
   );
@@ -2422,8 +2414,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       onConnectEnd={onConnectEnd}
       onNodeContextMenu={onNodeContextMenu}
       onEdgeContextMenu={handleEdgeContextMenu}
-      onNodeDoubleClick={onNodeDoubleClick}
-      onPaneClick={useLatest(() => { exitEditMode(); closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); })}
+      onPaneClick={useLatest(() => { closeCtxMenu(); closePaneCtxMenu(); setEdgeCtxMenu(null); })}
       onPaneMouseMove={useLatest((e: React.MouseEvent) => { lastPointer.current = { x: e.clientX, y: e.clientY }; })}
       // Right-click on empty canvas → wheel. Handled here, not via
       // onPaneContextMenu: with right-drag panning RF only fires that when the
@@ -2503,7 +2494,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
           click-to-pan to a region. nodeColor is a module-level function so
           the browser doesn't allocate a new closure per paint. */}
       {/* canvas-smoothness F9 — our own minimap: React Flow's repainted every window on every pan frame. */}
-      <CanvasMiniMap nodeColor={miniMapNodeColor} />
+      <CanvasMiniMap nodeColor={miniColor} />
 
       {/* Mother-row chassis (synthesizer / telemetry variants).
           Renders in flow coordinates behind the 6 fixed mother nodes via
@@ -2618,14 +2609,24 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
         />
       )}
 
+      {/* Text, sticky notes and shapes: the thing, or its words while writing (text-node F16). */}
+      {ctxMenu && ctxMenuKind === 'text' && (
+        <TextItemMenu key={`${ctxMenu.x}:${ctxMenu.y}`} x={ctxMenu.x} y={ctxMenu.y} nodeIds={ctxMenu.nodeIds} onDelete={deleteFromCtxMenu} onDismiss={closeCtxMenu} />
+      )}
+
+      {ctxMenu && ctxMenuKind === 'frame' && (
+        <FrameMenu key={`${ctxMenu.x}:${ctxMenu.y}`} x={ctxMenu.x} y={ctxMenu.y} nodeIds={ctxMenu.nodeIds} onDelete={deleteFromCtxMenu} onDismiss={closeCtxMenu} />
+      )}
+
       {/* The app's shared menu (same look as every other right-click menu). */}
-      {ctxMenu && (
+      {ctxMenu && ctxMenuKind !== 'text' && ctxMenuKind !== 'frame' && (
         <ContextMenu
           x={ctxMenu.x}
           y={ctxMenu.y}
           onDismiss={closeCtxMenu}
           items={[{
             label: ctxMenu.nodeIds.length > 1 ? `Delete ${ctxMenu.nodeIds.length} items` : 'Delete',
+            icon: <MenuIcon name="delete" />,
             danger: true,
             onSelect: deleteFromCtxMenu,
           }]}

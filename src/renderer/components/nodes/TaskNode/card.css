@@ -1,0 +1,23 @@
+/* The cards on the canvas (TaskNode/CardParts.tsx): plain, with the card's colour
+   on the circle and the kind's name only. On light paper both are a little
+   deeper, so a yellow is still read. */
+.tc-head, .tc-meta { --tc-mark: color-mix(in oklab, var(--tone) 84%, #1b1812); --tc-word: color-mix(in oklab, var(--tone) 58%, #1b1812); }
+[data-theme="dark"] :is(.tc-head, .tc-meta) { --tc-mark: var(--tone); --tc-word: color-mix(in oklab, var(--tone) 88%, #fff); }
+
+.tc-head { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 26px; }
+.tc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 560 14px/18px var(--font-read, var(--font-sans)); color: var(--ink); }
+input.tc-title { border: 0; border-bottom: 1.5px solid var(--ink-3); outline: none; padding: 1px 0; background: transparent; caret-color: var(--acid); text-overflow: clip; }
+.tc-head[data-done] .tc-title { font-weight: 450; color: var(--ink-3); }
+.tc-head .task-check:not(.task-check--done) { border: 2.5px solid var(--tc-mark) !important; background: transparent; }
+.tc-head .task-check:not(.task-check--done):hover { background: color-mix(in srgb, var(--tc-mark) 28%, transparent); }
+.tc-act { flex: none; width: 26px; height: 26px; margin-right: -3px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center; background: transparent; color: var(--ink-3); cursor: pointer; }
+.tc-act:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.tc-act[data-missed] { color: var(--rust); }
+.tc-act:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -1px; }
+.tc-act + .tc-act { margin-left: -8px; }
+.tc-side { flex: none; font: 500 12px/1 var(--font-read, var(--font-sans)); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.tc-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 12.5px/18px var(--font-read, var(--font-sans)); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tc-meta > .task-tag { flex: none; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--tc-word); }
+.tc-when { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.tc-when > span:last-child { overflow: hidden; text-overflow: ellipsis; }

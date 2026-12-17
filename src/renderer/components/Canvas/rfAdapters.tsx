@@ -19,6 +19,7 @@ import type {
 import type { Node } from '../../../shared/types/node';
 import type { Edge } from '../../../shared/types/edge';
 import type { NodeProps } from '../nodes/types';
+import { isLooseText } from '../nodes/TextNode/types';
 import type { ComponentType, CSSProperties } from 'react';
 
 // ── RFNodeData — the shape stored in RF's node.data ───────────────────────────
@@ -191,6 +192,8 @@ const handleStyle: React.CSSProperties = {
   zIndex: 10,
 };
 
+const noDotStyle: React.CSSProperties = { ...handleStyle, visibility: 'hidden', pointerEvents: 'none' };
+
 /**
  * HOC that adapts a KRNL NodeProps component to a React Flow node component.
  * Adds source/target Handles on left/right so node bodies are not touched.
@@ -208,14 +211,19 @@ export function createNodeAdapter<S = unknown, C = unknown>(
     // 2026-12-11), for brainstorming diagrams. Images, frames, media, habit
     // and event cards and every window have no connector dots.
     const showHandles = node.kind === 'todo.task' || node.kind === 'text';
+    // Plain text and sticky notes have none (owner, 2026-12-17). Their dots stay mounted but
+    // unseen and unusable: React Flow measures dots only when a card's size
+    // changes, so a note turned into a shape has its dots in place at once.
+    const noDots = isLooseText(node);
+    const dotStyle = noDots ? noDotStyle : handleStyle;
     return (
       <>
         {showHandles && (
           <Handle
             type="target"
             position={Position.Left}
-            style={handleStyle}
-            isConnectable={true}
+            style={dotStyle}
+            isConnectable={!noDots}
           />
         )}
         <Inner
@@ -230,8 +238,8 @@ export function createNodeAdapter<S = unknown, C = unknown>(
           <Handle
             type="source"
             position={Position.Right}
-            style={handleStyle}
-            isConnectable={true}
+            style={dotStyle}
+            isConnectable={!noDots}
           />
         )}
       </>

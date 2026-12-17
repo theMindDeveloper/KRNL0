@@ -153,6 +153,7 @@ export type SysCommand =
   | { kind: 'text'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
   | { kind: 'text'; sub: 'look'; id: string | undefined; look: { kind: string; color?: string } | undefined }
   | { kind: 'text'; sub: 'rotate'; id: string | undefined; deg: number | undefined }
+  | { kind: 'text'; sub: 'format'; id: string | undefined; args: string[] }
   | { kind: 'image'; sub: 'add'; path: string | undefined; at: { x: number; y: number } | undefined; near: string | undefined }
   | { kind: 'image'; sub: 'replace'; id: string | undefined; path: string | undefined }
   | { kind: 'image'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
@@ -630,7 +631,7 @@ export class SysParser {
           action: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined,
           label: rest[1] !== undefined && !rest[1].startsWith('--') ? rest[1] : undefined,
           keywords: flag(rest, 'keywords'),
-          color: flag(rest, 'color'),
+          color: flag(rest, 'color') ?? (rest[0] === 'color' ? rest[2] : undefined),
           json: hasFlag(rest, 'json'),
         };
       }
@@ -1021,6 +1022,8 @@ export class SysParser {
           h: numFlag(rest, 'h'),
         };
       }
+      // Flags parsed in commands/text.ts.
+      if (sub === 'format') return { kind: 'text', sub: 'format', id: rest[0], args: rest.slice(1) };
       if (sub === 'rotate') {
         const raw = rest[1] ?? flag(rest, 'deg');
         return { kind: 'text', sub: 'rotate', id: rest[0], deg: raw === undefined || raw === '' ? undefined : Number(raw) };

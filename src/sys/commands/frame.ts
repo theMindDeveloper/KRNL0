@@ -12,6 +12,8 @@ import {
 import {
   defaultFrameState,
   defaultFrameConfig,
+  FRAME_TINTS,
+  isFrameTint,
 } from '../../renderer/components/nodes/FrameNode/types';
 import type { FrameState, FrameConfig, FrameTint } from '../../renderer/components/nodes/FrameNode/types';
 import { FRAME_PADDING, FRAME_MIN_W, FRAME_MIN_H } from '../layout';
@@ -23,11 +25,7 @@ export interface FrameCtx {
   viewSize?: () => { width: number; height: number } | null;
 }
 
-const VALID_TINTS: readonly FrameTint[] = ['cyan', 'spine', 'rust', 'plum', 'neutral'];
-
-function isFrameTint(v: unknown): v is FrameTint {
-  return typeof v === 'string' && (VALID_TINTS as readonly string[]).includes(v);
-}
+const VALID_TINTS = FRAME_TINTS;
 
 interface AnyNode {
   id: string;

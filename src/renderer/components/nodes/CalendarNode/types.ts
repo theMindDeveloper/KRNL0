@@ -29,13 +29,20 @@ export interface CalendarLayers {
   /** The quiet "Nothing from Google Calendar this week · next: …" note
    *  (calendar-sync F-empty). Its × turns it off; the Calendar menu turns it back on. */
   linkedNote: boolean;
+  /** health-biometrics F88 — nights and naps from the watch. */
+  sleep: boolean;
+  /** F89 — its stages as a coloured graph: on the day you look at, and in a week on the
+   *  night you point at (most days you do not need them). Off: never. */
+  sleepStages: boolean;
+  /** F89 — the stages on every night of a week too, all the time. Off unless asked for. */
+  sleepStagesWeek: boolean;
 }
 
-export const DEFAULT_CAL_LAYERS: CalendarLayers = { recorded: true, habits: true, routines: true, linked: true, linkedNote: true };
+export const DEFAULT_CAL_LAYERS: CalendarLayers = { recorded: true, habits: true, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false };
 
 export function calendarLayersOf(state: { layers?: Partial<CalendarLayers> | undefined } | null | undefined): CalendarLayers {
   const l = state?.layers;
-  return { recorded: l?.recorded !== false, habits: l?.habits !== false, routines: l?.routines !== false, linked: l?.linked !== false, linkedNote: l?.linkedNote !== false };
+  return { recorded: l?.recorded !== false, habits: l?.habits !== false, routines: l?.routines !== false, linked: l?.linked !== false, linkedNote: l?.linkedNote !== false, sleep: l?.sleep !== false, sleepStages: l?.sleepStages !== false, sleepStagesWeek: l?.sleepStagesWeek === true };
 }
 
 export const CAL_ZOOM_MIN = 1;

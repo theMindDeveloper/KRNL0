@@ -21,9 +21,9 @@ import {
   toggleTaskDone,
   startFocusOnTask,
   focusNode,
-  setTaskColor,
+  setKindColor, setTaskColor,
 } from '../../store/scheduleActions';
-import { BLOCK_COLORS, taskColorOverride, toneVarForTask } from '../../utils/taskColor';
+import { BLOCK_COLORS, taskColorOverride, taskKindOf, toneVarForTask } from '../../utils/taskColor';
 
 export interface MenuSegment {
   id: string;
@@ -124,6 +124,25 @@ export function colourMenuItem(opts: { value: string | null; shown: string; auto
   };
 }
 
+/**
+ * A task's "Colour" row (Decision 85): the colour of this task alone
+ * (Automatic = its kind's), and under it the colour of its whole kind.
+ */
+export function taskColourItem(taskId: string, icon?: ReactNode): ContextMenuItem {
+  const kind = taskKindOf(taskId);
+  const row = colourMenuItem({ value: taskColorOverride(taskId), shown: toneVarForTask(taskId), auto: true, testId: 'menu-task-colour', ...(icon ? { icon } : {}), onPick: (c) => { void setTaskColor(taskId, c); } });
+  if (!kind) return row;
+  return {
+    ...row,
+    children: [
+      { label: 'This task only', header: true, onSelect: () => {} },
+      ...(row.children ?? []),
+      { label: `Every ${kind.label} task`, header: true, onSelect: () => {} },
+      { label: `Every ${kind.label} task`, onSelect: () => {}, testId: 'menu-kind-colour', swatches: { options: BLOCK_COLORS, value: /^var\(--pick-(\w+)\)$/.exec(kind.color)?.[1] ?? null, auto: false, onPick: (c) => setKindColor(kind.id, c) } },
+    ],
+  };
+}
+
 export function taskMenuItems(
   task: MenuTask,
   opts: { onDetails?: () => void; easy?: boolean } = {},
@@ -140,8 +159,7 @@ export function taskMenuItems(
   items.push(
     { label: task.done ? 'Mark not done' : 'Mark done', onSelect: () => { void toggleTaskDone(task.id); } },
     { label: 'Show on canvas', onSelect: () => focusNode(task.id) },
-    // Owner, 2026-12-08: the task's own colour on every block; Auto = its automatic one.
-    colourMenuItem({ value: taskColorOverride(task.id), shown: toneVarForTask(task.id), auto: true, testId: 'menu-task-colour', onPick: (c) => { void setTaskColor(task.id, c); } }),
+    taskColourItem(task.id),
     {
       // A chain successor is placed by its anchor: unscheduling it takes the chain off.
       label: 'Unschedule',

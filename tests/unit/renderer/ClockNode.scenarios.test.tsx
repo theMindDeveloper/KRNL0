@@ -165,7 +165,7 @@ function renderClockNode(
 /** Task arcs are <path> elements with fill="none" and a stroke that is a var(--...) token. */
 function getTaskArcPaths(): Element[] {
   return Array.from(document.querySelectorAll('svg path')).filter(
-    (p) => p.getAttribute('fill') === 'none' && (p.getAttribute('stroke') ?? '').startsWith('var(--'),
+    (p) => p.getAttribute('fill') === 'none' && /^(var\(--|color-mix\(in oklab, var\(--)/.test(p.getAttribute('stroke') ?? ''),
   );
 }
 

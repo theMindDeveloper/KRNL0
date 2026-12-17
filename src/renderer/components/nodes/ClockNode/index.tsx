@@ -3,7 +3,7 @@ import { WindowName } from '../WindowName';
 import { WindowIcon } from '../../ui/WindowIcon';
 import { nowReachMin } from '../CalendarNode/calendarDrag';
 import { SweepSecondHand, TickingSecondHand } from './SecondHand';
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { calendarGhost, subscribeCalendarGhost } from '../CalendarNode/DropGhost';
 import { checkCalendarDragLanded, registerCalendarSurface, type CalendarSurface } from '../CalendarNode/calendarDrag';
 import { dropOnTime } from '../../../store/dropOnTime';
@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import type { NodeProps } from '../types';
 import { pomoDeleteSegment, pomoRetagSegment } from '../PomoNode/commands';
 import { packLanes } from '../../../store/laneLayout';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { boardTagLibrary, spanTone } from '../../../store/spanTags';
 import { TaskInfoPopup } from '../../ui/TaskInfoPopup';
 import { useEasyMode } from '../../../store/uiMode';
@@ -37,6 +37,11 @@ import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { ClockBezel } from './ClockBezel';
 import { ClockWeek, buildWeek } from './ClockWeek';
 import { ContextMenu, type ContextMenuItem } from '../../ContextMenu';
+import { sleepAt, sleepPiecesOn } from '../../../../shared/health/sleepSpans';
+import { StageDial, stageWords } from '../../ui/SleepGraph';
+import { setSleepLayers, useSleep, useSleepShown, useStagesShown } from '../../../hooks/useSleep';
+import { SleepCardHost, sleepMenuItems, type SleepCardHandle } from '../../ui/SleepCard';
+import type { SleepSpan } from '../../../../shared/health/sleepSpans';
 import { segmentMenuItems, taskMenuItems } from '../../ContextMenu/scheduleMenus';
 import { spanTaskName, spanTaskTargets } from '../PomoNode/taskTargets';
 import { AppSelect } from '../../ui/AppSelect';
@@ -91,6 +96,8 @@ function fmtTime(h: number): string {
   const hr12 = ((hr + 11) % 12) + 1;
   return `${hr12}:${String(m).padStart(2, '0')}${ampm}`;
 }
+
+const NO_SLEEP: readonly SleepSpan[] = [];
 
 /** Format hour-float duration as "1h30" / "45m". */
 function fmtDur(h: number): string {
@@ -155,6 +162,8 @@ export function ClockNode({
   // ADR 0004 §3 — `selectedDate` (YYYY-MM-DD, local) drives task/habit
   // filtering. Defaults to today; the day-selector UI below lets the user
   // page through other days without touching the wall-clock hands.
+  // For the memo lists below: the plans and the week carry their tasks' colours.
+  const colours = useTaskColors();
   const { viewWindow, selectedDate } = node.state;
   const dialOnlyWanted = node.state.dialOnly === true;
   const weekView = node.state.weekView === true;
@@ -363,14 +372,14 @@ export function ClockNode({
   // Filter by selected day and 12-hour viewWindow.
   const planned: TaskEntry[] = useMemo(
     () => (placementsMap ? planForDay(placementsMap.values(), taskInfo, scheduledHabits, selectedDate, viewWindow) : []),
-    [placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
+    [colours, placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
   );
   // The other half of the day: the dial is sized for the whole day, so
   // switching AM / PM never resizes or moves it (owner, 2026-12-11: the button
   // moved out from under the pointer).
   const plannedOther: TaskEntry[] = useMemo(
     () => (placementsMap ? planForDay(placementsMap.values(), taskInfo, scheduledHabits, selectedDate, viewWindow === 1 ? 0 : 1) : []),
-    [placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
+    [colours, placementsMap, taskInfo, viewWindow, scheduledHabits, selectedDate],
   );
   // Decision 61 — what is being moved on the Calendar moves here too, live.
   // Decision 63 (owner, 2026-11-22: "too slow and too stuttery") — the Clock
@@ -420,6 +429,21 @@ export function ClockNode({
     [board0, liveMs, selectedDate, viewWindow],
   );
 
+  // health-biometrics F88 — the nights and naps of the shown day (or week).
+  const sleepShown = useSleepShown();
+  const stagesShown = useStagesShown();
+  // F90 — the card of a clicked night or nap.
+  const sleepCard = useRef<SleepCardHandle>(null);
+  const sleepPress = useRef<{ x: number; y: number } | null>(null);
+  const sleep = useSleep(weekView ? addDaysYMD(todayLocalYMD(), -6) : selectedDate, weekView ? todayLocalYMD() : selectedDate);
+  const sleepPieces = useMemo(() => {
+    if (!sleepShown || weekView) return [];
+    const lo = viewWindow * 720;
+    return sleepPiecesOn(sleep.spans, selectedDate)
+      .map((p) => ({ ...p, startH: Math.max(p.startMin, lo) / 60, endH: Math.min(p.endMin, lo + 720) / 60 }))
+      .filter((p) => p.endH > p.startH);
+  }, [sleep, sleepShown, weekView, selectedDate, viewWindow]);
+
   // #207 follow-up — app open / close markers for the shown day.
 
   // #207 — Week view model (built only while the week is shown).
@@ -428,7 +452,7 @@ export function ClockNode({
       ? buildWeek(todayLocalYMD(), selectPomoReality(board0, liveMs), placementsMap ? placementsMap.values() : null, taskInfo, scheduledHabits, tagLibrary, easy)
       : []),
     // `now` re-buckets the days after midnight.
-    [weekView, board0, liveMs, placementsMap, taskInfo, scheduledHabits, tagLibrary, easy, now],
+    [colours, weekView, board0, liveMs, placementsMap, taskInfo, scheduledHabits, tagLibrary, easy, now],
   );
 
   // Active-task / now-pointer concepts only apply when the user is viewing
@@ -449,7 +473,6 @@ export function ClockNode({
   // ride lanes just outside it.
   const REALITY_R = R_FACE;
   const REALITY_SW = 0;
-  const trackBaseR = R_FACE + 9; // center radius of plan lane 0
   const laneByTaskId = useMemo(() => {
     const lanes = packLanes(tasks.map((t) => ({ id: t.id, start: t.start, end: t.end })));
     const m = new Map<string, number>();
@@ -460,25 +483,40 @@ export function ClockNode({
     () => Math.max(0, ...[...packLanes(plannedOther.map((t) => ({ id: t.id, start: t.start, end: t.end }))).values()].map((pl) => pl.lane + 1)),
     [plannedOther],
   );
-  // The lanes of the busier half, so the dial is the same size in both.
-  const trackTotalLanes = Math.max(1, otherLanes, ...[...laneByTaskId.values()].map((l) => l + 1));
+  // The rings of the half you see: one, and more only where its own plans run
+  // at the same time (owner, 2026-12-17: the morning showed a second, empty ring
+  // because of the afternoon).
+  const ownLanes = Math.max(1, ...[...laneByTaskId.values()].map((l) => l + 1));
+  // Room for the busier half, so the dial is the same size in both.
+  const trackTotalLanes = Math.max(otherLanes, ownLanes);
   // Thinner lanes when many run in parallel, so the dial doesn't shrink to
   // make room for them (the viewBox grows with the outermost lane).
   const TRACK_STROKE = trackTotalLanes <= 2 ? 7 : trackTotalLanes <= 4 ? 5 : 4;
   const TRACK_LANE_GAP = trackTotalLanes <= 2 ? 2 : 1.5;
+  // Lane 0 stands right outside the face, whatever the other half of the day needs.
+  const RING_GAP = 3.5;
+  const trackBaseR = R_FACE + RING_GAP + TRACK_STROKE / 2;
   const trackInnerEdge = REALITY_R - REALITY_SW / 2;
   const trackOuterEdge = trackBaseR + (trackTotalLanes - 1) * (TRACK_STROKE + TRACK_LANE_GAP) + TRACK_STROKE / 2;
 
+  // Fewer rings than the other half has: the spare room stays outside them all
+  // (owner, 2026-12-17: no gaps between the face, its ring and the day's ring).
+  const laneStep = TRACK_STROKE + TRACK_LANE_GAP;
+  const ownBaseR = trackBaseR;
+  const ownOuterEdge = ownBaseR + (ownLanes - 1) * laneStep + TRACK_STROKE / 2;
+
   // engagement.md F18 — the outer ring closes as the day's planned blocks are ticked.
   const dayDone = useMemo(() => dayProgress(board0, selectedDate), [board0, selectedDate]);
-  // A clear gap between the plan arcs and the day's progress ring (owner: "cluttered").
-  const ringR = trackOuterEdge + 10;
+  // The same small gap between the plan arcs and the day's progress ring. A frame
+  // style's bezel stands where the busier half ends, and the ring outside it.
+  const ringOver = clockSkin.bezel !== 'none' ? 10 : RING_GAP + 1.25;
+  const ringR = (clockSkin.bezel !== 'none' ? trackOuterEdge : ownOuterEdge) + ringOver;
   // Grow the drawing area with the plan lanes so many parallel tasks are never
   // clipped by the panel (240 = the base dial). The second-hand layer uses it too.
   // It hugs what is drawn (owner, 2026-12-09: "the clock looks really small, there are a lot of
   // gaps"): a fixed 120 left a sixth of the box empty around a dial with no outer lanes.
   const [stageRef, stage] = useElementSize<HTMLDivElement>();
-  const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? 14 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
+  const dialHalf = Math.max(R_FACE + 12, Math.ceil(trackOuterEdge + (dayDone.planned > 0 ? ringOver + 3 : 4) + (clockSkin.bezel !== 'none' ? 8 : 0)));
   const dialViewBox = `${CX - dialHalf} ${CY - dialHalf} ${dialHalf * 2} ${dialHalf * 2}`;
   const ringC = 2 * Math.PI * ringR;
   const ringRoom = tasks.length > 0 || plannedOther.length > 0;
@@ -637,6 +675,8 @@ export function ClockNode({
         {weekView && (
           <ClockWeek
             week={week}
+            sleep={sleepShown ? sleep.spans : NO_SLEEP}
+            stages={stagesShown}
             nowH={now.getHours() + now.getMinutes() / 60}
             onPick={(ymd) => { onCommand('clock.setSelectedDate', { date: ymd }); onCommand('clock.setWeekView', { on: false }); }}
           />
@@ -775,13 +815,25 @@ export function ClockNode({
               const x = ev.clientX;
               const y = ev.clientY;
               const future = clickMs > Date.now();
+              const atMin = (clickMs - new Date(yy, mm - 1, dd).getTime()) / 60_000;
+              const slept = sleepShown ? sleepAt(sleep.spans, selectedDate, atMin) : null;
+              const log = {
+                label: future ? 'Log time… (only past time)' : `Log time at ${fmtClockHM(clickMs)}…`,
+                icon: <MenuIcon name="when" />,
+                disabled: future,
+                onSelect: () => openLogTime({ ...logTimeDefaults(clickMs), x, y }),
+              };
               setCtxMenu({
                 x, y,
-                items: [{
-                  label: future ? 'Log time… (only past time)' : `Log time at ${fmtClockHM(clickMs)}…`,
-                  disabled: future,
-                  onSelect: () => openLogTime({ ...logTimeDefaults(clickMs), x, y }),
-                }],
+                items: slept
+                  ? [...sleepMenuItems(slept, stagesShown, () => sleepCard.current?.open(slept, x, y)), { ...log, divider: true }]
+                  : [log, ...(sleep.any ? [{
+                    label: sleepShown ? 'Hide sleep' : 'Show sleep',
+                    icon: <MenuIcon name={sleepShown ? 'hide' : 'rest'} />,
+                    testId: 'clock-menu-sleep',
+                    divider: true,
+                    onSelect: () => { setSleepLayers({ sleep: !sleepShown }); },
+                  }] : [])],
               });
             }}
             viewBox={dialViewBox}
@@ -816,7 +868,7 @@ export function ClockNode({
                 Stroke width auto-shrinks as lanes are added so all rings
                 fit within the outer band without crossing the numerals. */}
             {(() => {
-              const totalLanes = trackTotalLanes;
+              const totalLanes = ownLanes;
 
               // ── Geometry: tracks grow OUTWARD from the clock edge ──
               // Lane 0 = innermost, sits just outside the clock face.
@@ -826,9 +878,8 @@ export function ClockNode({
               // Track geometry comes from the hoisted constants so the
               // now-pointer (rendered after this IIFE) can use the same span.
               const STROKE = TRACK_STROKE;
-              const LANE_GAP = TRACK_LANE_GAP;
               const radiusForLane = (lane: number): number =>
-                trackBaseR + lane * (STROKE + LANE_GAP);
+                ownBaseR + lane * laneStep;
               const radiusFor = (t: TaskEntry): number =>
                 radiusForLane(laneByTaskId.get(t.id) ?? 0);
               const stroke = STROKE;
@@ -1017,7 +1068,7 @@ export function ClockNode({
 
               return [...tracks, ...arcs];
             })()}
-            <ClockCarriedArc planned={planned} ymd={selectedDate} half={viewWindow} baseR={trackBaseR} laneStep={TRACK_STROKE + TRACK_LANE_GAP} stroke={TRACK_STROKE} />
+            <ClockCarriedArc planned={planned} ymd={selectedDate} half={viewWindow} baseR={ownBaseR} laneStep={laneStep} stroke={TRACK_STROKE} />
 
             {/* #180 — tracked reality moved to a dial-face wash (drawn above,
                 under the ticks). The old lane-ring stroke is gone so reality
@@ -1035,8 +1086,8 @@ export function ClockNode({
                 overflowed the node's clip box. */}
             {nowInWindow && (() => {
               const pIn  = pt(nowFloat, trackInnerEdge);
-              const pOut = pt(nowFloat, trackOuterEdge);
-              const pDot = pt(nowFloat, trackBaseR);
+              const pOut = pt(nowFloat, ownOuterEdge);
+              const pDot = pt(nowFloat, ownBaseR);
               return (
                 <>
                   <line
@@ -1072,6 +1123,44 @@ export function ClockNode({
               stroke="var(--k-clock-face-edge, var(--paper-3))"
               strokeWidth={1}
             />
+
+            {/* health-biometrics F88 — sleep and naps: a soft wedge in the
+                Calendar's sleep blue, under the recorded time, with a moon. */}
+            {sleepPieces.map((p) => {
+              const span = p.endH - p.startH;
+              // The words keep clear of the hands: in the middle of the wedge, or
+              // beside it when a hand points there (never over the date or AM).
+              const clear = (h: number): number => Math.min(...[hourAng, minAng].map((a) => { const d = Math.abs(h * 30 - a) % 360; return Math.min(d, 360 - d); }));
+              const mid = p.startH + span / 2;
+              const sayH = span < 2.5 || clear(mid) >= 32 ? mid : [mid, 2, 2.6, 3.3, 4, 4.6, 8, 9, 10].filter((h) => h === mid || (h >= p.startH + 1 && h <= p.endH - 1)).reduce((a, b) => (clear(b) > clear(a) + 4 ? b : a));
+              const moon = pt(sayH, span >= 2.5 ? 33 : 42);
+              const graph = stagesShown && p.stages ? p.stages : null;
+              const off = p.offFrom + Math.round(p.startH * 60 - p.startMin);
+              return (
+                <g
+                  key={`sleep-${p.key}`} data-testid={p.nap ? 'clock-nap' : 'clock-sleep'} className={`clock-sleep clock-sleep--live`}
+                  onPointerDown={(e) => { sleepPress.current = { x: e.clientX, y: e.clientY }; }}
+                  onClick={(e) => {
+                    // The click that ends a drag round the dial is not a click on the night.
+                    const from = sleepPress.current;
+                    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) return;
+                    const span = sleep.spans.find((s) => p.key === `${s.start}|${s.nap ? 'nap' : 'night'}`);
+                    if (span) sleepCard.current?.open(span, e.clientX, e.clientY);
+                  }}
+                >
+                  <title>{`${p.nap ? 'Nap' : 'Sleep'} · ${fmtClockHM(p.from)}–${fmtClockHM(p.to)} · ${fmtDur(p.minutesAsleep / 60)} asleep${graph ? ` · ${stageWords(graph)}. The wider the band, the deeper the sleep` : ''}`}</title>
+                  <path d={sectorPath(p.startH, p.endH, R_FACE - 1)} />
+                  {graph && <StageDial seq={graph} from={off} to={off + Math.round(span * 60)} startH={p.startH} r={R_FACE - 1} inner={R_FACE - 15} />}
+                  {/* How long, and when you got up, where the wedge has room. */}
+                  {span >= 2.5 ? (
+                    <g className="clock-sleep__say" transform={`translate(${moon.x} ${moon.y})`}>
+                      <text y={-1}>{fmtDur(p.minutesAsleep / 60)}</text>
+                      {p.to <= ymdStartMs(selectedDate) + (viewWindow + 1) * 43_200_000 && <text className="clock-sleep__up" y={8.5}>{`up ${fmtClockHM(p.to)}`}</text>}
+                    </g>
+                  ) : span >= 0.75 && <path className="clock-sleep__moon" transform={`translate(${moon.x - 6} ${moon.y - 6}) scale(0.5)`} d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />}
+                </g>
+              );
+            })}
 
             {/* Pomo = colour inside the clock: each recorded span fills its
                 wedge of the face, in the colour of the task it is tagged with
@@ -1287,6 +1376,7 @@ export function ClockNode({
       </div>
 
       {/* #6/#12 — tracked-reality info + delete popup (right-click an arc). */}
+      <SleepCardHost ref={sleepCard} usualMin={sleep.usualMin} />
       {ctxMenu && (
         <ContextMenu x={ctxMenu.x} y={ctxMenu.y} items={ctxMenu.items} onDismiss={() => setCtxMenu(null)} />
       )}
