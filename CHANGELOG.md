@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.22.1] — unreleased
+## [0.22.1] — 2026-12-17
 
 ### Added
 - All-day events, over one or several days: holidays, an exam period, the end of lectures. A bar on the Calendar, "All day" in the event form, `krnl event add "Exam period" --on 2027-01-25 --to 2027-02-13`, `krnl event dates`.
