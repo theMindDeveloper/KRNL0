@@ -2324,7 +2324,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   }
   /** A block as it is drawn (px), from how long it lasts and its share of the day. */
   function drawnBox(dayYMD: string, minutes: number, lanes: number): { width: number; height: number } {
-    return axis.box((minutes / 60) * rowHeight, (dayLanePx(dayYMD) - habitStripOf(dayYMD) - railPxFor(dayYMD)) / lanes);
+    const lane = (dayLanePx(dayYMD) - habitStripOf(dayYMD) - railPxFor(dayYMD)) / lanes;
+    // (Rows: the text stands across the day, so the room kept between lanes comes off here.)
+    return axis.box((minutes / 60) * rowHeight, axis.rows ? lane - 2 : lane);
   }
 
   /** Of a drawn box, the side that lies across the day. */
@@ -3149,7 +3151,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             </span>
           )}
           {lenUnder && <span className="cal-sleep__len cal-sleep__len--under">{Math.floor(p.minutesAsleep / 60)}h{String(p.minutesAsleep % 60).padStart(2, '0')}</span>}
-          {withTimes && <span className="cal-sleep__side" style={{ width: room }}><small>{upBelow ? `asleep at ${clock(p.from)}` : `${clock(p.from)} to ${clock(p.to)}`}</small>{withKey && graph && <StageKey seq={graph} bars={room >= 220} />}</span>}
+          {withTimes && <span className="cal-sleep__side" style={axis.rows && !withKey ? undefined : { width: room }}><small>{upBelow ? `asleep at ${clock(p.from)}` : `${clock(p.from)} to ${clock(p.to)}`}</small>{withKey && graph && <StageKey seq={graph} bars={room >= 220} />}</span>}
           {upBelow && <small className="cal-sleep__up">up at {clock(p.to)}</small>}
         </div>
       );
@@ -4231,14 +4233,15 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               ['sleep', 'Sleep and naps'],
               ...(sleep.any && layers.sleep ? [['sleepStages', 'Sleep stages'] as const] : []),
               ...(sleep.any && layers.sleep && layers.sleepStages ? [['sleepStagesWeek', 'Stages on every night'] as const] : []),
-            ] as const).map(([k, label]): ContextMenuItem => ({
+            ] as const).map(([k, label], i): ContextMenuItem => ({
               label,
+              ...(i === 0 ? { divider: true } : {}),
               icon: layers[k] ? <MenuIcon name="check" /> : <span />,
               hint: k === 'sleep' && !sleep.any ? 'needs your Fitbit' : k === 'sleepStages' && layers.sleepStages && !layers.sleepStagesWeek ? 'day, or point at a night' : layers[k] ? 'shown' : 'hidden',
               testId: `calendar-menu-layer-${k}`,
               onSelect: () => toggleLayer(k),
             }))),
-            { label: 'Repeating events…', icon: <MenuIcon name="repeat" />, ...(easy ? {} : { divider: true }), onSelect: () => setEventsOpen({ x: calMenu.x, y: calMenu.y }) },
+            { label: 'Repeating events…', icon: <MenuIcon name="repeat" />, divider: true, onSelect: () => setEventsOpen({ x: calMenu.x, y: calMenu.y }) },
             // Decision 59 — zoom is a gesture (pinch, Ctrl + scroll, drag the
             // hours), and here too for anyone who doesn't know the gesture.
             { label: 'Bigger hours', icon: <MenuIcon name="plus" />, hint: 'Ctrl + scroll', divider: true, keepOpen: true, disabled: shownZoom >= CAL_ZOOM_MAX, onSelect: () => zoomTo(shownZoom + CAL_ZOOM_STEP, null) },

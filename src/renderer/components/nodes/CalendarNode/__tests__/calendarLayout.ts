@@ -2,7 +2,8 @@
  * jsdom has no layout. For drag tests: each day column `[data-cal-day]` is
  * drawn 100 px wide side by side from x = 0, one hour = 40 px from y = 0
  * (rows 00–24), and `document.elementsFromPoint` finds the column (or a
- * given element) under a point.
+ * given element) under a point. `rows`: the days lie under each other instead
+ * (100 px thick from y = 0) and the hours run to the right from x = 0.
  */
 import { vi } from 'vitest';
 import { beginCalendarDrag, type DragItem } from '../calendarDrag';
@@ -10,15 +11,19 @@ import { beginCalendarDrag, type DragItem } from '../calendarDrag';
 export const HOUR_PX = 40;
 export const COL_PX = 100;
 
-export function mockCalendarLayout(opts: { outside?: () => Element | null } = {}): () => void {
+export function mockCalendarLayout(opts: { outside?: () => Element | null; rows?: boolean } = {}): () => void {
   const cols = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('[data-cal-day]'));
   const rect = (l: number, t: number, w: number, h: number): DOMRect => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON: () => ({}) } as DOMRect);
   const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const i = cols().indexOf(this);
-    if (i >= 0) return rect(i * COL_PX, 0, COL_PX, 24 * HOUR_PX);
+    if (i >= 0) return opts.rows ? rect(0, i * COL_PX, 24 * HOUR_PX, COL_PX) : rect(i * COL_PX, 0, COL_PX, 24 * HOUR_PX);
     if (this.hasAttribute('data-cal-anytime')) return rect(-1000, -1000, 0, 0);
     // The Calendar (a drop surface) and its hours: the columns' area.
-    if (this.hasAttribute('data-cal-surface') || this.getAttribute('data-testid') === 'calendar-grid-body') return rect(0, 0, Math.max(1, cols().length) * COL_PX, 24 * HOUR_PX);
+    if (this.hasAttribute('data-cal-surface') || this.getAttribute('data-testid') === 'calendar-grid-body') {
+      const days = Math.max(1, cols().length) * COL_PX;
+      // (Rows: the scale of hours and the days' names lie outside the days, as on screen.)
+      return opts.rows ? rect(-200, -24, 24 * HOUR_PX + 200, days + 24) : rect(0, 0, days, 24 * HOUR_PX);
+    }
     // A plan block: tall enough that a grab is never on its resize edges.
     if (this.getAttribute('data-testid')?.startsWith('task-block-')) return rect(-10000, -10000, 20000, 20000);
     return rect(0, 0, 0, 0);
