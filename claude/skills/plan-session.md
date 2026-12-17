@@ -17,68 +17,51 @@ Extract:
 - **Break preference** — default: 25-min pomodoros with 5-min breaks
 - **Linked habit** — if the user said "and mark <habit> done after each", note the habit name
 
-### 2. Read the board state
+### 2. Put it on the board: one card
+
+A block of work is one task with its length, not a card per pomodoro and break. The timer does the sessions.
 
 ```bash
-krnl info --json
+krnl arrange show                                          # does the thesis have a frame already?
+krnl task add "Thesis deep work" --duration 120 --frame "Thesis"   # no such frame: leave --frame out
+krnl task schedule "Thesis deep work" --at 2026-12-18T14:00        # only if they said when
 ```
 
-`info` gives you mother-node ids (`motherIds.pomo`, `motherIds.habit`, …) and counts in one call. If you need full state, also `krnl board show --json`.
+If the user names parts with an order ("outline, then the introduction, then references"), those are real steps: one `krnl arrange plan` with `after`, as in [`canvas-layout.md`](canvas-layout.md).
 
-### 3. Build the task chain
-
-A 2-hour block as a task chain (each `task add` auto-chains to the previous):
+### 3. Set the timer
 
 ```bash
-krnl task add "Pomodoro 1: <label>" --duration 25
-krnl task add "Short break" --duration 5
-krnl task add "Pomodoro 2: <label>" --duration 25
-krnl task add "Short break" --duration 5
-krnl task add "Pomodoro 3: <label>" --duration 25
-krnl task add "Short break" --duration 5
-krnl task add "Pomodoro 4: <label>" --duration 25
-krnl task add "Long break" --duration 15
+krnl pomo config --mode pomodoro --session 25 --short 5 --long 15 --every 4
 ```
 
-Every `task add` automatically creates a `task.next → task.activate` edge from the previous sibling to the new task, so the canvas shows them as a visual chain. **(See "Edges today" below.)**
+Pomodoro changes the timer for the whole board. If it is on Observe (a stopwatch) and the user asked only for "two hours", leave it there.
 
-### 4. Start the first pomodoro
+### 4. Start, if they want to start now
 
 ```bash
-krnl task list --json
-# pick the 8-char prefix of the first "Pomodoro 1" task, then:
-krnl task pomo <prefix>
+krnl task pomo "Thesis deep work"
 ```
 
-`task pomo` sets `pomo.state.activeTaskId` and starts the canvas timer.
+This tags the timer with the task and starts it if it is idle.
 
 ### 5. (Optional) Mark the habit
-
-The canvas user marks habits by clicking. The CLI peer is:
 
 ```bash
 krnl habit done "<habit name or id-prefix>"
 ```
 
-Offer to run this after the last pomodoro. There is **no auto-firing edge today** (see step 6).
+Offer it for after the block. Nothing ticks by itself.
 
 ### 6. Reply
 
-> "All set — 4 × 25-min pomodoros with breaks, ~2 hours. First pomodoro started on 'thesis'. I'll mark 'deep-work' done after the last one."
-
----
-
-## Edges today — what works and what doesn't
-
-- **Edges are visual.** `task.next` edges drawn by `task add` / `task chain` show the chain order on the canvas. They render as lines between nodes.
-- **Edges do NOT auto-fire commands.** When pomodoro 1 finishes, pomodoro 2 does not start by itself; a `pomo:done → habit:markDone` edge does not mark the habit. The runtime edge-dispatch is in the architecture (Decision 8) but not in the current renderer — confirmed by `grep` of `src/renderer/components/Canvas/`.
-- **What to do instead.** After each pomodoro, the user (or you, on user request) runs the next command explicitly: `krnl task pomo <next-id>` or `krnl habit done <name>`. When edge dispatch lands, this skill should switch back to `krnl edge add`.
+> "Two hours for the thesis, in four sessions of 25 minutes with breaks. The timer is running. Tell me when you're done and I tick 'deep work'."
 
 ---
 
 ## Notes
 
-- Mother nodes (`mother-pomo`, `mother-todo`, `mother-habit`) are auto-injected by migrations — never create them.
-- The standalone `krnl pomo start/stop/status` commands are still stubbed today. Use `krnl task pomo <ref>` for real pomo control — it routes through the PomoNode FSM.
-- If the user didn't specify a label, use "focus session" as the default.
+- The main windows (Timer, Todo, Habits) are always there; never create them.
+- Lines between cards are drawn only. When one session ends, the timer goes on by its own settings; the next task does not start by itself.
+- No name given? Use "Focus session".
 - Keep the spoken reply under 3 sentences.

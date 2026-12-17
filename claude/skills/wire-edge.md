@@ -5,6 +5,8 @@ Use this when the user says something like:
 - "Connect my pomo to my habit tracker"
 - "Wire the timer to the todos so it checks the first task"
 
+**An order between tasks is not a wire you draw by hand.** "First this, then that" is `after` in a `krnl arrange plan`: it draws the lines and places the cards in that order ([`canvas-layout.md`](canvas-layout.md)). One more step after a task: `krnl task addNext <ref> "…"`. Draw a line with `edge add` only for a connection that is not an order, such as a task and the habit it belongs to.
+
 ---
 
 ## Important honesty up front
@@ -29,7 +31,7 @@ Do not promise the wire will fire automatically.
 
 ## What edges DO work today
 
-- **`task.next → task.activate` chain edges** between sibling tasks are auto-created by `task add`, `task subtask`, and `task chain`. They render as lines showing chain order. They do not auto-advance.
+- **The lines between steps** (`task.next → task.activate`) are drawn by `after` in a plan, `task addNext`, `task subtask` and `task chain`. A plain `task add` draws none. They show the order; they do not start the next task and do not move its time.
 - **Manual user-defined edges** can be added with any `event:command` strings. They render. They do not fire.
 
 ---
