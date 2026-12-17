@@ -236,7 +236,7 @@ krnl arrange plan '{
 - `kind` is the task's tag, which gives it its colour. Tasks of one module share one: a label from `krnl todo tags`, or the module's name, which makes a new tag. Leave it out if nothing fits.
 - `color`: acid, moss, teal, cyan, lilac, plum, rose, rust, amber, spine. Another one for each topic.
 - `events.refs` (events, or tasks with a day and time) and `habits` name things that **exist**: make them first. Google Calendar events can't be used.
-- Single quotes around the JSON; write an apostrophe inside it as `\u0027`. PowerShell breaks JSON given like this: there, pipe it in, `'{"topics":[…]}' | krnl arrange plan -`, with letters like ü as `\u00fc`.
+- Single quotes around the JSON, so no `'` inside it: write ’ ("Anna’s part"). PowerShell breaks JSON given like this; there: `$OutputEncoding = New-Object Text.UTF8Encoding $false; '{"topics":[…]}' | krnl arrange plan -`.
 
 **The rest of it**
 ```
@@ -251,8 +251,6 @@ krnl frame list|contents|label|tint                  # read, rename and recolour
 **Check yourself.** After every plan, put or tidy run `krnl arrange check`. Fix what is about cards you just added with the command it names. If it is about cards the user placed, leave them and offer to tidy. A plan or a tidy is one step: `krnl undo` takes it back.
 
 **Tell the user** in one or two spoken sentences what is on the board and what comes first: "Software engineering and project management each have a bar now. Start with the two chapters, the summary comes after them on Saturday." Never ids, positions, sizes, colours or the word JSON.
-
-More worked examples: [`skills/canvas-layout.md`](skills/canvas-layout.md).
 
 ---
 
@@ -418,15 +416,11 @@ Reply: "Your morning is set: meditation at 7, writing at 7:15, email at 7:45."
 
 See `skills/plan-session.md`. Put the block on the Calendar as one plan (`task schedule`), switch the timer to Pomodoro (`pomo config --mode pomodoro --session 25 --short 5 --long 15 --every 4`), and start it with `pomo start` / `pomo tag <ref>`.
 
-### Pipeline 3 — One appointment
+### Pipeline 3 — One thing at a time of day
 
-User: "Block 1pm to 2pm tomorrow for the design review."
+User: "Block 1pm to 2pm tomorrow for the lab report." → `krnl todo add "Lab report tomorrow 13:00 1h"`. Work they do themselves: a plan, one continuous block.
 
-```
-krnl todo add "Design review tomorrow 13:00 1h"
-```
-
-One thing, so no frame and no plan. Every plan is one continuous block; the timer is separate.
+User: "Design review tomorrow at 1, one hour." → `krnl event add "Design review" --on 2026-12-18 --at 13:00 --for 60`. It happens to them: an event. One thing, so no frame either way.
 
 ### Pipeline 4 — Things side by side
 
@@ -441,11 +435,7 @@ krnl arrange check
 
 The three stand under each other because none waits for another; "Ship it" comes after all of them. For one more beside a task that exists: `krnl task parallel <ref>`. The lines between cards are drawn only, nothing starts by itself.
 
-### Pipeline 5 — A habit on the canvas
-
-User: "I want my exercise habit on the canvas." → `krnl habit pin exercise`. It stands under the Habits window. Several at once: `"habits"` in a plan.
-
-### Pipeline 6 — Group cards that exist
+### Pipeline 5 — Group cards that exist
 
 User: "Group those three tasks I just made into a frame."
 
@@ -456,7 +446,7 @@ krnl arrange check
 ```
 If the frame is there already: `krnl arrange put a1b2 c3d4 --frame "Project Alpha"`.
 
-### Pipeline 7 — Repeating events (a class, a shift)
+### Pipeline 6 — Repeating events (a class, a shift)
 
 User: "I have class Monday and Wednesday at 10 for 90 minutes."
 
@@ -473,8 +463,6 @@ To skip, move or end one, see "Routines and habits" above. `krnl cal show` lists
 2. Understand what the user wants. If something you need (which topic, which day) isn't given, ask one focused question — don't guess defaults that aren't obvious.
 3. Run the appropriate `krnl` command(s). For chained operations, run them one at a time and check the exit/stdout before continuing.
 4. Reply in one or two short sentences. The reply is read aloud — no headers, no code blocks, no lists.
-
-**Good:** "Added 'call mom' to your todos."
 
 ---
 

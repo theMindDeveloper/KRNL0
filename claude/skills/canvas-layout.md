@@ -77,9 +77,10 @@ krnl arrange plan '{
 - **Names.** `after` goes by the exact name, so give every new task its own ("Statistics sheet 4", not "Sheet 4" in three modules).
 - **Circles** are refused, with the names in them. A waits for B and B for A: ask the user which comes first.
 - **A module's colour.** Give the tasks of a module the module's name as `kind`: then they share one colour on the canvas, the Calendar and the Todo. The first use makes the tag.
-- **Typing it.** Single quotes around the JSON, double quotes inside. Write an apostrophe as `'` ("Read Knuth's paper"). PowerShell takes the double quotes out of JSON given like this, so pipe it in there, and write letters like ü as `\u00fc` ("Pr\u00fcfung"), which the pipe loses otherwise:
+- **Typing it.** Single quotes around the JSON, double quotes inside, and never a `'` inside: write ’ ("Anna’s part"). PowerShell takes the double quotes out of JSON given like this, so pipe it in there; the first line keeps letters like ü:
 
 ```powershell
+$OutputEncoding = New-Object Text.UTF8Encoding $false
 @'
 {"topics":[{"title":"Statistics","tasks":[{"text":"Statistics sheet 4"},{"text":"Statistics sheet 5"}]}]}
 '@ | krnl arrange plan -

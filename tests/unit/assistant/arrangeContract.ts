@@ -2,7 +2,7 @@
 // commands and flags, and the plan's JSON. The instructions in claude/ and the
 // evaluation set are held against this.
 
-/** Used until the `arrange` group is in the command registry; then the registry is asked, and must hold at least this. */
+/** Used until the `arrange` group is in the command registry; then the registry is asked, and must say the same. (`--board <ref>`, which every one takes, is not taught.) */
 export const ARRANGE_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   show: ['json'],
   plan: ['file', 'dry', 'json'],

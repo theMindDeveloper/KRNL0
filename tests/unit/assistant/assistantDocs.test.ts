@@ -72,8 +72,13 @@ describe('every command the assistant is taught exists', () => {
 });
 
 describe('the arrange commands are the ones of the contract', () => {
-  it.runIf(inRegistry)('the registry has each with its flags', () => {
+  it.runIf(inRegistry)('the registry has each with its flags, and nothing the instructions do not know', () => {
     const subs = subsOf('arrange');
+    expect([...subs.keys()].sort()).toEqual(Object.keys(ARRANGE_COMMANDS).sort());
+    for (const [sub, usage] of subs) {
+      const flags = [...usage.matchAll(/--([a-z][a-z-]*)/g)].map((m) => m[1]!).filter((f) => f !== 'board');
+      for (const f of flags) expect(ARRANGE_COMMANDS[sub], `arrange ${sub} --${f} is new: teach it or leave it out on purpose`).toContain(f);
+    }
     for (const [sub, flags] of Object.entries(ARRANGE_COMMANDS)) {
       expect(subs.has(sub), `arrange ${sub}`).toBe(true);
       for (const f of flags) expect(subs.get(sub), `arrange ${sub}`).toContain(`--${f}`);
@@ -122,6 +127,10 @@ describe('every plan in the instructions is a good plan', () => {
       for (const c of colours) expect(tints.has(c), `${where}: colour ${c}`).toBe(true);
       expect(new Set(colours).size, `${where}: two topics with one colour`).toBe(colours.length);
     }
+  });
+
+  it('no escape like \\u0027: an assistant writes its command as JSON, which turns it into the quote that ends the plan', () => {
+    for (const f of FILES) expect(readDoc(f), f).not.toMatch(/\\u[0-9a-f]{4}/i);
   });
 
   it('the validator says no to what the contract says no to', () => {

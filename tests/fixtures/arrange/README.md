@@ -35,4 +35,8 @@ Twelve things a person says, the plan a good assistant makes of it, and what the
 
 Always checked: no card on a card, none on a window, no frame across another, no line running backwards, and the engine's own `check` finds nothing.
 
+Some numbers are this set's own, the contract gives none: gaps in a column equal to 2 px, "centred" within 24 px, "room for one more card" = 220 px, and in case 04 the note far to the right (3200 px) that no bar should reach. When only one of these fails, look at the picture first: the case may be wrong, not the engine.
+
+To try an engine from another checkout: `ARRANGE_ENGINE=<path to its src/shared/arrange/index.ts> npx vitest run tests/unit/assistant/arrangeEval.test.ts`.
+
 A new case is a new file. Names must differ within a case, because everything is found by its name.

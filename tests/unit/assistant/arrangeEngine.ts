@@ -1,6 +1,6 @@
 // The one place where the evaluation set calls the arrange engine
 // (src/shared/arrange/index.ts). Its names are the ones the engine's author
-// gave: applyPlan, tidyBoard, checkBoard. If they differ after the merge,
+// gave: parsePlan, applyPlan, tidyBoard, checkBoard. If they differ after the merge,
 // change them here.
 
 import { existsSync } from 'fs';
@@ -35,10 +35,12 @@ export async function loadEngine(): Promise<Engine> {
     if (typeof f !== 'function') throw new Error(`${ENTRY} has no ${name}(); it has: ${Object.keys(mod).join(', ')}. Set the names in tests/unit/assistant/arrangeEngine.ts`);
     return f as Fn;
   };
-  const [applyPlan, tidyBoard, checkBoard] = [fn('applyPlan'), fn('tidyBoard'), fn('checkBoard')];
+  const [parsePlan, applyPlan, tidyBoard, checkBoard] = [fn('parsePlan'), fn('applyPlan'), fn('tidyBoard'), fn('checkBoard')];
   return {
     plan(board, plan) {
-      const r = applyPlan(board, plan) as { ok: true; board: EvalBoard } | { ok: false; errors: string[] };
+      const read = parsePlan(plan) as { ok: true; plan: unknown } | { ok: false; errors: string[] };
+      if (!read.ok) throw new Error(`the engine cannot read the plan: ${read.errors.join('; ')}`);
+      const r = applyPlan(board, read.plan) as { ok: true; board: EvalBoard } | { ok: false; errors: string[] };
       if (!r.ok) throw new Error(`the engine refused the plan: ${r.errors.join('; ')}`);
       return r.board;
     },
