@@ -215,7 +215,9 @@ function look(c: Case, before: EvalBoard, b: EvalBoard): string[] {
   for (const [a, z] of e.notWired ?? []) say(!line(a, z) && !line(z, a), `a line between "${a}" and "${z}" nobody asked for`);
   for (const x of b.edges) {
     const [a, z] = [cards.find((n) => n.id === x.from.nodeId), cards.find((n) => n.id === x.to.nodeId)];
-    if (a && z && x.from.event === 'task.next') say(boxOf(a).x + boxOf(a).w <= boxOf(z).x, `the line "${nameOfNode(a)}" → "${nameOfNode(z)}" runs backwards`);
+    // Bars stand under each other, so a line between two of them may run back.
+    const home = (n: EvalNode | undefined): string | undefined => frames.find((f) => ((f.state['childIds'] as string[] | undefined) ?? []).includes(n?.id ?? ''))?.id;
+    if (a && z && x.from.event === 'task.next' && home(a) === home(z)) say(boxOf(a).x + boxOf(a).w <= boxOf(z).x, `the line "${nameOfNode(a)}" → "${nameOfNode(z)}" runs backwards`);
   }
 
   // Habits, notes, what stays

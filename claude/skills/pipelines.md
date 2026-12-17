@@ -60,7 +60,7 @@ krnl arrange plan '{"topics":[{"title":"App","color":"teal","tasks":[
 krnl arrange check
 ```
 
-No `after`, so they stand under each other. One more beside a task that is there: `krnl task parallel <ref>`, then `krnl task edit <new-ref> "…"`.
+No `after`: they stand side by side, with no lines between them. One more beside a task that is there: `krnl task parallel <ref>`, then `krnl task edit <new-ref> "…"`.
 
 ---
 

@@ -7,10 +7,10 @@ import { CLI_REGISTRY } from '../../../src/shared/cli/commandRegistry';
 
 export const ROOT = resolve(__dirname, '../../..');
 
-/** Every instruction file the in-app assistant has: claude/CLAUDE.md and claude/skills/*.md. */
+/** Every instruction file the in-app assistant has: claude/CLAUDE.md, claude/AGENTS.md (for Codex) and claude/skills/*.md. */
 export function docFiles(): string[] {
   const skills = readdirSync(resolve(ROOT, 'claude/skills')).filter((f) => f.endsWith('.md')).sort();
-  return ['claude/CLAUDE.md', ...skills.map((f) => `claude/skills/${f}`)];
+  return ['claude/CLAUDE.md', 'claude/AGENTS.md', ...skills.map((f) => `claude/skills/${f}`)];
 }
 
 export const readDoc = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8').replace(/\r\n/g, '\n');

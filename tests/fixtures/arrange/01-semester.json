@@ -54,9 +54,7 @@
       ["Pick a topic", "Write the proposal"],
       ["Kick-off", "Write the project plan"]
     ],
-    "sameColumn": [
-      ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3"]
-    ],
+    "row": ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3"],
     "notWired": [
       ["Exercise sheet 1", "Exercise sheet 2"],
       ["Exercise sheet 2", "Exercise sheet 3"],

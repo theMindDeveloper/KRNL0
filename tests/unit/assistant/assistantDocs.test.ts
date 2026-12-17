@@ -52,7 +52,7 @@ const FILES = docFiles();
 describe('every command the assistant is taught exists', () => {
   it.each(FILES)('%s', (file) => {
     const cmds = commandsIn(file);
-    expect(cmds.length, 'the reader found no commands: it is broken, not the file').toBeGreaterThan(3);
+    expect(cmds.length, 'the reader found no commands: it is broken, not the file').toBeGreaterThan(file === 'claude/AGENTS.md' ? 1 : 3);
     expect(cmds.flatMap(problems)).toEqual([]);
   });
 
@@ -63,6 +63,10 @@ describe('every command the assistant is taught exists', () => {
       'nope add', 'task fly', 'task add warp', 'arrange plan dry', 'habit pin|unpin', 'pomo tag', 'habit explode', 'edge list json',
     ]);
     expect(cmds.flatMap(problems)).toHaveLength(4);
+  });
+
+  it('nothing sets the focus kind, which the app refuses (#180)', () => {
+    for (const f of FILES) expect(commandTexts(readDoc(f)).filter((c) => c.fenced && /\btask kind\b.*\bfocus\b/.test(c.text)), f).toEqual([]);
   });
 
   it.each(Object.entries(PARSER_ONLY))('%s: missing in the registry, known to the parser', (_name, p) => {

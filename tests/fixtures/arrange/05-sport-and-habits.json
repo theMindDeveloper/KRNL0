@@ -37,9 +37,7 @@
     "notWired": [
       ["Buy running shoes", "Sign up for the half marathon"]
     ],
-    "sameColumn": [
-      ["Buy running shoes", "Sign up for the half marathon"]
-    ],
+    "row": ["Buy running shoes", "Sign up for the half marathon"],
     "underHabits": ["Weight training", "Running"],
     "newTasks": 2
   },

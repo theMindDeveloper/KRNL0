@@ -199,7 +199,7 @@ A person looks at the canvas and should see what belongs together and what comes
 
 **What a good board looks like**
 - **A topic is a bar**: a wide, low frame with its name. The bars stand under each other like a list, each with free room at the right for what comes later.
-- **Left to right is time.** What waits for something stands to its right. What can happen at the same time stands under each other, and the step that needs all of it comes after them.
+- **Left to right is time.** What waits for something stands to its right. Steps that the same step waits for stand under each other, with that step after them. Tasks with no order at all stand side by side, without lines.
 - **Events** stand in a row by date, in a frame of their own. **Habit cards** stand under the Habits window.
 - Nothing overlaps. What the user placed by hand stays where it is.
 
@@ -433,7 +433,7 @@ krnl arrange plan '{"topics":[{"title":"App","color":"teal","tasks":[
 krnl arrange check
 ```
 
-The three stand under each other because none waits for another; "Ship it" comes after all of them. For one more beside a task that exists: `krnl task parallel <ref>`. The lines between cards are drawn only, nothing starts by itself.
+The three stand under each other because "Ship it" waits for all of them. For one more beside a task that exists: `krnl task parallel <ref>`. The lines between cards are drawn only, nothing starts by itself.
 
 ### Pipeline 5 — Group cards that exist
 
@@ -486,7 +486,7 @@ Skills are detailed playbooks for specific scenarios. Read the relevant one befo
 - [`skills/canvas-layout.md`](skills/canvas-layout.md) — how to put topics, steps, events and habits on the canvas: worked examples and what not to do
 - [`skills/plan-session.md`](skills/plan-session.md) — build a focus session (deep-work block)
 - [`skills/wire-edge.md`](skills/wire-edge.md) — edges + the honest "they don't fire" caveat
-- [`skills/task-kind-and-pomo.md`](skills/task-kind-and-pomo.md) — older notes on the timer (plans are always single blocks now; see "Plans and the timer are separate" above)
+- [`skills/task-kind-and-pomo.md`](skills/task-kind-and-pomo.md) — plans and the timer: start it on a task, stopwatch or pomodoros
 - [`skills/habit-lifecycle.md`](skills/habit-lifecycle.md) — color/icon/note/rename/schedule/pin/archive in one place
 - [`skills/pipelines.md`](skills/pipelines.md) — requests with several parts, in the right order
 - [`skills/analytics-and-log.md`](skills/analytics-and-log.md) — which analytics read answers which question; the event log

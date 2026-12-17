@@ -70,9 +70,7 @@
     "notWired": [
       ["Statistics sheet 4", "Statistics sheet 5"]
     ],
-    "sameColumn": [
-      ["Statistics sheet 4", "Statistics sheet 5"]
-    ],
+    "row": ["Statistics sheet 4", "Statistics sheet 5"],
     "bars": ["Statistics", "Physics lab"],
     "underHabits": ["Reading"],
     "unmoved": ["Buy milk", "Call the landlord"],

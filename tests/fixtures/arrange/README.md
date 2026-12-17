@@ -26,14 +26,14 @@ Twelve things a person says, the plan a good assistant makes of it, and what the
 | `sameColumn` | Under each other, same left edge, even gaps |
 | `leftToRight` | The first ends before the second begins |
 | `centredOn` | The card stands at the middle height of these cards |
-| `row` | One row, in this order |
+| `row` | One row, in this order: events by date, or tasks no line joins (they stand side by side, as named) |
 | `wired` / `notWired` | A line from the first to the second / none between them, either way |
 | `underHabits` | Habit cards below the Habits window, in one column, in this order |
 | `notes` | A text in that frame holds these words |
 | `unmoved` | Still where it was |
 | `newTasks` | So many tasks were made; nothing was made twice |
 
-Always checked: no card on a card, none on a window, no frame across another, no line running backwards, and the engine's own `check` finds nothing.
+Always checked: no card on a card, none on a window, no frame across another, no line running backwards inside a frame, and the engine's own `check` finds nothing.
 
 Some numbers are this set's own, the contract gives none: gaps in a column equal to 2 px, "centred" within 24 px, "room for one more card" = 220 px, and in case 04 the note far to the right (3200 px) that no bar should reach. When only one of these fails, look at the picture first: the case may be wrong, not the engine.
 

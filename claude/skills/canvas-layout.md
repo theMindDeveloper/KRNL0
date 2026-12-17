@@ -21,7 +21,7 @@ krnl arrange check           # exit 0 = nothing wrong; else each problem with th
 ```
 
 - **Always look first.** A topic that is there is used again by its exact title. Cards that exist are used by `ref`, not made twice.
-- **Read the dry run like the user would see it.** Is each thing under the right topic? Does the first step stand first? Are things that have no order under each other, not in a chain? If not, fix the plan and run the dry run again.
+- **Read the dry run like the user would see it.** Is each thing under the right topic? Does the first step stand first? Are things that have no order free of lines between them? If not, fix the plan and run the dry run again.
 - **Fix only your own.** If `check` names cards you just added, run the command it gives. If it names cards the user placed, leave them and say: "Two of your cards overlap, shall I tidy that?"
 - **One step back.** A whole plan or tidy is undone with one `krnl undo`.
 
@@ -118,7 +118,7 @@ The dry run reads right, so the same command without `--dry`, then `krnl arrange
 
 **User:** "For the software engineering exam I need to read chapters 1 to 4, then write a summary, then do the old exam. The exam is on February 12 at 9, two hours."
 
-**Think:** Nobody said the chapters have an order, so they stand under each other. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: an event, which the Calendar shows. It is the only one, so no events row; the topic's note says when it is.
+**Think:** Nobody said the chapters have an order, so none waits for another. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: an event, which the Calendar shows. It is the only one, so no events row; the topic's note says when it is.
 
 ```bash
 krnl arrange show
