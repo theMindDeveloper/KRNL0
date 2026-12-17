@@ -157,7 +157,7 @@ import {
   calendarSetView,
   calendarSelectDate,
   calendarSetAnchor,
-  calendarSetZoom, calendarSetLayers,
+  calendarSetZoom, calendarSetDirection, calendarSetLayers,
 } from '../nodes/CalendarNode/commands';
 import type { CalendarConfig, CalendarState } from '../nodes/CalendarNode/types';
 
@@ -495,6 +495,8 @@ function applyCommand(node: Node, command: string, args: Args): DispatchResult |
           return { state: calendarSetAnchor(calState, args as never) };
         case 'calendar.setZoom':
           return { state: calendarSetZoom(calState, args as never) };
+        case 'calendar.setDirection':
+          return { state: calendarSetDirection(calState, args) };
         case 'calendar.setLayers':
           return { state: calendarSetLayers(calState, args) };
         // calendar.schedule: cross-node router (handled in makeCommandHandler).

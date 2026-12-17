@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 import { toYMD } from '../HabitNode/types';
+import type { CalendarDirection } from './calendarAxis';
 
 export type CalendarView = 'day' | 'week' | 'month' | 'year';
 
@@ -14,6 +15,9 @@ export interface CalendarState {
   // higher values stretch the grid so pomo/task blocks are easier to read and
   // the gutter shows :30 / :15 sub-marks. Clamped to [CAL_ZOOM_MIN, CAL_ZOOM_MAX].
   zoom?: number;
+  /** Day and week: days side by side with the hours down ('columns', also when
+   *  missing), or days under each other with the hours to the right ('rows'). */
+  direction?: CalendarDirection;
   /** Layers over the plan (calendar-clock-visuals F-layers): the recorded rail
    *  and the habit pills. Missing = both on. */
   layers?: CalendarLayers;
@@ -75,6 +79,7 @@ export const CalendarStateSchema = z.object({
   selectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   zoom: z.number().min(CAL_ZOOM_MIN).max(CAL_ZOOM_MAX).optional(),
+  direction: z.enum(['columns', 'rows']).optional(),
   layers: z.object({ recorded: z.boolean(), habits: z.boolean() }).optional(),
 });
 

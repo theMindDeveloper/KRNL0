@@ -33,8 +33,9 @@ const BLEND = 1;
  * space to the next, drawn in real pixels, so it stays crisp at every zoom;
  * their left side is one wave, further out the deeper the sleep. `from`..`to`
  * are minutes after the night's start; `pxPerMin` is how tall a minute is.
+ * `lying`: along the bottom instead, for hours that run to the right (the wave up).
  */
-export const StageBand = memo(function StageBand({ seq, from, to, width, pxPerMin }: { seq: string; from: number; to: number; width: number; pxPerMin: number }) {
+export const StageBand = memo(function StageBand({ seq, from, to, width, pxPerMin, lying = false }: { seq: string; from: number; to: number; width: number; pxPerMin: number; lying?: boolean }) {
   const id = useId().replace(/:/g, '');
   const { blocks, outline, height } = useMemo(() => {
     const spans = decodeStages(seq);
@@ -42,11 +43,13 @@ export const StageBand = memo(function StageBand({ seq, from, to, width, pxPerMi
     // Short hours: a shallow, slow wave instead of a row of spikes.
     const play = Math.min(1, (65 * pxPerMin) / (0.64 * width));
     const soft = Math.min(14, Math.max(SOFT, (0.64 * width * play) / (5 * pxPerMin)));
+    // Every point is (how deep, when); lying, the two change places.
+    const pt2 = (deep: number, when: number): string => (lying ? `${when.toFixed(2)} ${deep.toFixed(2)}` : `${deep.toFixed(2)} ${when.toFixed(2)}`);
     const x = (y: number): number => width * (1 - bandWidth(spans, from + y / pxPerMin, soft)) * play;
     const wave = (a: number, b: number, inset: number): string => {
       const n = Math.max(1, Math.ceil((b - a) / 2));
       let d = '';
-      for (let k = 0; k <= n; k++) { const y = a + ((b - a) * k) / n; d += `L${(x(y) + inset).toFixed(2)} ${y.toFixed(2)}`; }
+      for (let k = 0; k <= n; k++) { const y = a + ((b - a) * k) / n; d += `L${pt2(x(y) + inset, y)}`; }
       return d;
     };
     const list = stageBlocks(spans, from, to, 0).map((b) => {
@@ -58,14 +61,14 @@ export const StageBand = memo(function StageBand({ seq, from, to, width, pxPerMi
       const r = Math.min(pxPerMin < 0.7 ? 0.6 : 2.5, (y1 - y0) / 4);
       const a = y0 + gap + r;
       const e = y1 - gap - r;
-      return { key: b.from, stage: b.stage, r, d: `M${width + 4} ${a.toFixed(2)}${wave(a, e, r)}L${width + 4} ${e.toFixed(2)}Z` };
+      return { key: b.from, stage: b.stage, r, d: `M${pt2(width + 4, a)}${wave(a, e, r)}L${pt2(width + 4, e)}Z` };
     });
-    return { blocks: list, outline: `M${width} 0${wave(0, tall, 0)}L${width} ${tall}Z`, height: tall };
-  }, [seq, from, to, width, pxPerMin]);
+    return { blocks: list, outline: `M${pt2(width, 0)}${wave(0, tall, 0)}L${pt2(width, tall)}Z`, height: tall };
+  }, [seq, from, to, width, pxPerMin, lying]);
   if (!blocks.length) return null;
   return (
-    <svg className="sb" data-testid="sleep-stages" style={{ width }} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity="0.2" /><stop offset="0.7" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+    <svg className={lying ? 'sb sb--lying' : 'sb'} data-testid="sleep-stages" style={lying ? { height: width } : { width }} viewBox={lying ? `0 0 ${height} ${width}` : `0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden>
+      <defs><linearGradient id={id} x1="0" y1="0" x2={lying ? 0 : 1} y2={lying ? 1 : 0}><stop offset="0" stopColor="#fff" stopOpacity="0.2" /><stop offset="0.7" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
       {blocks.map((b) => <path key={b.key} d={b.d} style={{ fill: STAGE_VAR[b.stage], stroke: STAGE_VAR[b.stage] }} strokeWidth={2 * b.r} strokeLinejoin="round" />)}
       <path d={outline} fill={`url(#${id})`} />
     </svg>
