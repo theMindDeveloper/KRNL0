@@ -5027,3 +5027,16 @@ Typecheck clean; all tests pass.
 - **The Session timer uses the Stopwatch's picker** (pomo-node F25): any name, a task, or a new name and kind, instead of open tasks only.
 - **Dropdowns** (`ui/AppSelect.tsx`): a long list squeezed its rows to fit 240 px (the timer's tasks); rows keep their height now, the list scrolls, and nine or more get a find field.
 - Google approved the calendar sign-in (calendar-sync.md); no code change.
+
+## [2026-12-17] — Days under each other, cards that find their place, an assistant that plans by meaning
+
+**Type:** Feature (Decision 86)
+**Branch:** `TMD/ui-improvements-bugs-d867e7` (parts `TMD/calendar-sideways-part`, `TMD/canvas-arrange-part`, `TMD/ai-canvas-part`)
+
+**Summary**
+- **Calendar in two directions** (F95 to F106). One view over `CalendarNode/calendarAxis.ts`; rows have their own name fitting, habit strip and lying sleep stages, and a lane is at most 76 px thick (64 on a phone). Side by side is unchanged: old and new compared with no differences. `krnl cal direction [columns|rows]`. The iPad held upright gives the Calendar two thirds of the Week page. Six lines of the Calendar tour have a version for rows, silent until recorded.
+- **Arrange engine** (`src/shared/arrange`, `docs/06-requirements/canvas-arrange.md`). Every automatic task, habit and event card is placed by it, in the app and in `krnl`. `krnl arrange show | plan | put | tidy | check`, `task add --frame`, "Tidy up" on a frame and "Tidy" on the canvas (one undo). `krnl task parallel` copies only the direct wires, as the app does.
+- **Assistant.** `claude/CLAUDE.md` teaches the canvas as a picture and plans by meaning, never coordinates; new `claude/skills/canvas-layout.md` and `claude/AGENTS.md`. 12 evaluation cases run against the engine (`tests/fixtures/arrange`).
+- **Sleep** is quiet on the Calendar, the stages on demand; naps look like nights.
+
+**Open:** a guided tour for both features, the six voice lines, a try in the desktop app.

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Calendar: show the days under each other with the hours running left to right (Calendar menu, "Days under each other"; day and week, every device), or `krnl cal direction rows`.
+- Cards find their place: topics stand as bars under each other, steps run left to right, steps at the same time stand under each other, habits stand under Habits.
+- Tidy up: right-click a frame, or the empty canvas for the whole board. One undo brings everything back.
+- Your assistant builds a whole plan on the canvas at once and sees what is already there (`krnl arrange show, plan, put, tidy, check`).
+- A frame that grows makes room: what is below it moves down, whole.
+- Nights on the Calendar are quiet: the stages show on the night you point at, or on every night if you turn that on (`krnl cal layers week-stages on|off`). Naps look like nights.
 - Text on the canvas is plain text in the app's font; right-click formats words (bold, italic, underline, strikethrough, size, colour, highlight, alignment). `krnl text format`.
 - Fonts for text (Rounded, Serif, Handwritten, Typewriter, Pixel, Stencil); the text and frame popups are one bar beside the thing, with your own words as the preview.
 - A click on a night or a nap opens its card; right-click menus for sleep; every right-click menu says what it is about.
