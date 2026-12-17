@@ -465,8 +465,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .krnl-week-grid[data-cal-dir="rows"] { overscroll-behavior-x: contain; }
 .m-shell--phone .cal-rows { --rows-bg: var(--paper); }
 .cal-rows__top { position: sticky; top: 0; z-index: 9; flex: none; display: flex; background: var(--rows-bg); border-bottom: 1px solid var(--paper-3); box-sizing: border-box; }
-.cal-rows__corner { position: sticky; left: 0; z-index: 2; flex: none; width: calc(var(--names) + var(--any)); background: inherit; display: flex; align-items: center; padding-left: 6px; box-sizing: border-box; }
-.cal-rows__week { padding-left: 6px; font: 500 11px/1 var(--font-read, var(--font-sans)); color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.cal-rows__corner { position: sticky; left: 0; z-index: 2; flex: none; width: calc(var(--names) + var(--any)); background: inherit; display: flex; align-items: center; padding-left: 3px; box-sizing: border-box; }
+.cal-rows__week { padding-left: 7px; font: 500 11px/1 var(--font-read, var(--font-sans)); color: var(--ink-4); font-variant-numeric: tabular-nums; }
 .cal-rows__scale { position: relative; flex: none; cursor: ew-resize; touch-action: none; }
 .cal-rows__hour, .cal-rows__now { position: absolute; top: 50%; translate: -50% -50%; font-family: var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }
 .cal-rows__hour { font-size: 11px; line-height: 12px; color: var(--ink-3); }
@@ -482,6 +482,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-event > .cal-beside { pointer-events: none; }
 .cal-smalltime { display: block; margin: 0 2px; flex-shrink: 0; position: relative; z-index: 1; font: 500 10px/13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); pointer-events: none; }
 .cal-wrap > .cal-smalltime { margin: 0; }
+/* How long a plan or an event is, after its time. */
+.cal-len { color: color-mix(in srgb, var(--acid-ink, var(--acid)) 28%, var(--ink-3)); white-space: nowrap; }
 .cal-wrap--in { margin: 2px 2px 0 4px; overflow-wrap: break-word; }
 [data-cal-dir="rows"] .cal-block > .cal-wrap:not(.cal-beside) { margin: 0 2px; overflow-wrap: break-word; }
 

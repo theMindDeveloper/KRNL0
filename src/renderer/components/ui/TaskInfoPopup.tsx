@@ -136,7 +136,7 @@ function TaskInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInfo
   const start = startMs ?? (info.scheduledFor ? new Date(info.scheduledFor).getTime() : undefined);
   const end = endMs ?? (start !== undefined && info.plannedMin ? start + info.plannedMin * 60_000 : undefined);
   const when = start !== undefined
-    ? `${new Date(start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hm(start)}${end !== undefined ? `–${hm(end)}` : ''}`
+    ? `${new Date(start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hm(start)}${end !== undefined ? `–${hm(end)} · ${fmtMin(Math.round((end - start) / 60_000))}` : ''}`
     : 'not scheduled';
   const act = (fn: () => void) => () => { fn(); onClose(); };
 
@@ -207,7 +207,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
         <div style={{ fontSize: 13, color: 'var(--ink-2)', marginBottom: 12, paddingLeft: 19 }}>
           {/* Decision 62 — a one-time event: its day and time. */}
           {info.once && `${new Date(`${info.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · `}
-          {startMs !== undefined && `${hm(startMs)}${endMs !== undefined ? `–${hm(endMs)}` : ''}`}
+          {startMs !== undefined && `${hm(startMs)}${endMs !== undefined ? `–${hm(endMs)} · ${fmtMin(Math.round((endMs - startMs) / 60_000))}` : ''}`}
           {!info.once && ` · ${info.skipped ? 'skipped this time' : 'every week'}`}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>

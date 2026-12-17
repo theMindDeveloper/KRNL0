@@ -134,6 +134,15 @@ describe.each(['columns', 'rows'] as const)('the week in %s', (d) => {
     expect(set?.[1]).toMatchObject({ habitId: 'e1', schedule: { timeOfDay: '14:00', durationMin: 150 } });
   });
 
+  it('time asleep is not time to add: no box starts on a nap', async () => {
+    await show(d);
+    const a = at(d, '2026-05-14', 13 * 60 + 20, VIEW_HOUR);
+    fireEvent.pointerDown(column('2026-05-14'), { button: 0, clientX: a.x, clientY: a.y });
+    act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: a.x + 40, clientY: a.y + 40 })); });
+    expect(screen.queryByTestId('cal-drag-box')).toBeNull();
+    act(() => { window.dispatchEvent(new MouseEvent('pointerup', { clientX: a.x + 40, clientY: a.y + 40 })); });
+  });
+
   it('dragging over empty time draws a box, into the next day too', async () => {
     await show(d);
     const a = at(d, '2026-05-16', 20 * 60, VIEW_HOUR);

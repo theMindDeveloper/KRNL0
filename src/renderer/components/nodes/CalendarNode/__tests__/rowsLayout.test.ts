@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besideNamePx, insideLines, placeHabits, rowReach, stacksOf, wrappedLines, ROW_MIN_HOUR } from '../rowsLayout';
+import { besidePx, betterBeside, smallTimeFits, insideLines, placeHabits, rowReach, stacksOf, wrappedLines, ROW_MIN_HOUR } from '../rowsLayout';
 import { dragStepFor } from '../calendarDrag';
 import { sleepFitRows } from '../sleepFit';
 
@@ -17,7 +17,7 @@ describe('rows: names', () => {
   it('a short block has its name after it, and the lane plan keeps that room free', () => {
     const r = rowReach(600, 615, 52, 'Groceries');
     expect(r.name).toBe('after');
-    expect(((r.to - 615) / 60) * 52).toBeGreaterThanOrEqual(besideNamePx('Groceries'));
+    expect(((r.to - 615) / 60) * 52).toBeGreaterThanOrEqual(besidePx('Groceries'));
   });
   it('at the very end of the day the name goes before it', () => {
     const r = rowReach(1420, 1435, 52, 'Last thing');
@@ -50,6 +50,19 @@ describe('rows: a tall day', () => {
     const name = 'Outline thesis chapter 3';
     expect(rowReach(570, 660, 52, name).name).toBe('after');
     expect(rowReach(570, 660, 52, name, 3).name).toBe('inside');
+  });
+});
+
+describe('rows: the time of a short plan', () => {
+  it('its time shows where it fits, whole or broken at its dash', () => {
+    expect(smallTimeFits('Email', 57, 44)).toBe(true);
+    expect(smallTimeFits('Email', 57, 39)).toBe(false);
+    expect(smallTimeFits('Email', besidePx('Email') + 8, 30)).toBe(true);
+  });
+  it('a name that fits where its time does not stands better beside its block; never a long one\'s', () => {
+    expect(betterBeside(840, 900, 52, 'Email', 39)).toBe(true);
+    expect(betterBeside(840, 900, 52, 'Email', 100)).toBe(false);
+    expect(betterBeside(840, 1020, 52, 'Email', 20)).toBe(false);
   });
 });
 

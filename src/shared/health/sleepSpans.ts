@@ -102,3 +102,16 @@ export function sleepPiecesOn(spans: readonly SleepSpan[], dayYMD: string): Slee
   }
   return out.filter((p) => p.endMin > p.startMin);
 }
+
+/** The parts of a day (minutes, 0 to `until`) that were not slept through. Slivers under 5 minutes are left out. */
+export function awakeParts(pieces: ReadonlyArray<{ startMin: number; endMin: number }>, until: number): Array<{ from: number; to: number }> {
+  const out: Array<{ from: number; to: number }> = [];
+  let from = 0;
+  for (const p of [...pieces].sort((a, b) => a.startMin - b.startMin)) {
+    if (p.startMin - from >= 5) out.push({ from, to: Math.min(p.startMin, until) });
+    from = Math.max(from, p.endMin);
+    if (from >= until) return out;
+  }
+  if (until - from >= 5) out.push({ from, to: until });
+  return out;
+}

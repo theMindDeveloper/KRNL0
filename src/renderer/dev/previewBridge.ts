@@ -168,7 +168,7 @@ function stressBoard(): Json {
     span('r3', at(10, 40), at(10, 55), 'break', null, ''),
     span('r4', at(10, 55), at(11, 45), 'work', 't-read-a', 'Read chapter A'),
     span('r5', at(14, 0), at(14, 25), 'work', null, ''),
-  ];
+  ].filter((x) => Date.parse(String(x['endedAt'])) <= Date.now());
 
   // Finished tasks + a deleted one in the completion ledger, so the analytics
   // "Plan vs actual" view has something to compare.

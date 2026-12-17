@@ -36,7 +36,7 @@ import { AppSelect } from '../../ui/AppSelect';
 import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../../ui/SpanEditor';
 import { popupColumn } from '../../ui/spacing';
 import { useAppMarkers } from '../../../store/appSessions';
-import { sleepAt, sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
+import { awakeParts, sleepAt, sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
 import { SleepCardHost, sleepMenuItems, type SleepCardHandle } from '../../ui/SleepCard';
 import { useSleep } from '../../../hooks/useSleep';
 import { StageBand, StageKey, stageWords } from '../../ui/SleepGraph';
@@ -83,7 +83,7 @@ import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
-import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, insideLines, placeHabits, rowReach, smallTimeFits, stacksOf, type Reach, type Stack } from './rowsLayout';
+import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, TIME_LINE, besidePx, betterBeside, insideLines, placeHabits, rowReach, smallTimeFits, stacksOf, type Reach, type Stack } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
 import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
@@ -329,6 +329,8 @@ const EDGE_REST_MS = 260;
 const DAYS_SLIVER = 40;
 /** Rows: the least room a day keeps for plans, empty or not. */
 const MIN_ROW_PLANS = 22;
+/** Rows: px a day has in its window from which on a stack of plans makes its day thicker for their times. */
+const ROOMY_DAY = 88;
 /** Rows: the shortest a plan is drawn: its real time, only never too thin to see (its name stands beside it). */
 const ROW_MIN_BLOCK = 4;
 const MIN_BLOCK_PX = 14; // px — a planned block is never thinner than one text line
@@ -363,6 +365,14 @@ const smallName = (name: string, widthPx: number, heightPx: number): boolean =>
 /** Whole lines of the small type in so many px (`ends`: what its block keeps at top and bottom), the last one with dots when the name goes on. */
 const nameClamp = (thickPx: number, ends = 4): React.CSSProperties => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: Math.max(1, Math.floor((thickPx - ends) / NAME_LINE)) });
 
+/** How long a plan or an event is, after its time: quiet, and only in a big block (owner, 2026-12-17: more was "too noisy"); every block's card says it. */
+function Length({ min }: { min: number }) {
+  return <span className="cal-len">{fmtDur(min)}</span>;
+}
+
+/** px: a block this wide and high says how long it is too. */
+const saysLength = (widthPx: number, heightPx: number): boolean => widthPx >= 110 && heightPx >= 48;
+
 /** Rows: the time under a small name. */
 function SmallTime({ from, to, color }: { from: string; to: string; color?: string }) {
   return <span className="cal-smalltime" style={{ color }}>{from}–<wbr />{to}</span>;
@@ -370,7 +380,7 @@ function SmallTime({ from, to, color }: { from: string; to: string; color?: stri
 
 /** Rows: the name of a block too short to hold it, whole and upright beside it (the block keeps its real length; it is pressed and dragged by its name too). */
 function BesideName({ place, name, thickPx, testId, done = false, color, time }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string; time?: ReactNode }) {
-  const width = besideNamePx(name);
+  const width = besidePx(name);
   return (
     <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} style={{ [place === 'before' ? 'right' : 'left']: `calc(100% + ${NAME_GAP}px)`, width, ...nameClamp(thickPx, 0), textAlign: place === 'before' ? 'right' : undefined, color }}>{name}{smallTimeFits(name, width + 8, thickPx) && time}</span>
   );
@@ -640,7 +650,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         startMin: number; endMin: number; live: boolean;
         startMs: number; endMs: number;
       }>>();
-      for (const seg of segs) {
+      const now = Date.now();
+      for (const raw of segs) {
+        // What happened cannot lie ahead (a clock set back, another device's clock): it ends now at the latest.
+        const seg = raw.endMs > now ? { ...raw, endMs: now } : raw;
         // Split a span that crosses midnight into one piece per day.
         let cursor = seg.startMs;
         for (let guard = 0; guard < 14 && cursor < seg.endMs; guard++) {
@@ -1121,21 +1134,50 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // Rows: how thick each day is drawn (they share the window, and a day with
   // many plans beside each other is thicker). Only text fitting reads it.
   const [rowPx, setRowPx] = useState<ReadonlyMap<string, number>>(new Map());
-  // By what the days have on average: a day that grows for its names can never
-  // take the lines back from the others and start over.
-  const nameLines = insideLines((rowPx.size ? [...rowPx.values()].reduce((a, b) => a + b, 0) / rowPx.size : 0) - HABIT_STRIP);
+  // What text fits is decided by a day's even share of the window, never by how
+  // thick it is drawn: a day that grows for its names cannot change them again.
+  const [dayShare, setDayShare] = useState(0);
+  const nameLines = insideLines(dayShare - HABIT_STRIP);
   /**
    * Decision 60 — ONE lane plan per day for plans and repeating events
    * (routineLanes.sharedLanes): a plan and an event at the same time sit side
    * by side, never on top of each other.
    */
   const dayLanes = (dayYMD: string) => sharedLanes(dayReaches(dayYMD).map(({ id, kind, at }): KindSpan => ({ id, kind, startMin: at.from, endMin: at.to })));
-  const dayReaches = (dayYMD: string): Array<{ id: string; kind: KindSpan['kind']; at: Reach }> => [
-    ...routineHitsOn(dayYMD).map((r) => ({ id: routineKey(r), kind: 'event' as const, at: routineReach(r) })),
-    ...(slicesByDay.get(dayYMD) ?? []).map((sl) => ({ id: sl.task.id, kind: 'task' as const, at: sliceReach(sl) })),
-    // Decision 64: events from other calendars share the day's lanes too.
-    ...(linkedByDay.timed.get(dayYMD) ?? []).map((x) => ({ id: linkedKey(x), kind: 'event' as const, at: linkedReach(x) })),
-  ];
+  type DayReach = { id: string; kind: KindSpan['kind']; at: Reach };
+  const reachesSeen = new Map<string, DayReach[]>();
+  const dayReaches = (dayYMD: string): DayReach[] => {
+    const seen = reachesSeen.get(dayYMD);
+    if (seen) return seen;
+    const things = [
+      ...routineHitsOn(dayYMD).map((r) => ({ id: routineKey(r), kind: 'event' as const, a: r.occ.startMin, b: r.occ.endMin, name: eventTitleAndPlaceOf(r.h).title })),
+      ...(slicesByDay.get(dayYMD) ?? []).map((sl) => ({ id: sl.task.id, kind: 'task' as const, a: sl.sliceStartMin, b: sl.sliceEndMin, name: sl.task.text })),
+      // Decision 64: events from other calendars share the day's lanes too.
+      ...(linkedByDay.timed.get(dayYMD) ?? []).map((x) => ({ id: linkedKey(x), kind: 'event' as const, a: x.startMin, b: x.endMin, name: x.ev.title })),
+    ];
+    let out: DayReach[] = things.map((t) => ({ id: t.id, kind: t.kind, at: reachOf(t.a, t.b, t.name) }));
+    // Rows: short plans side by side all say their time, or the odd one looks
+    // broken. One whose name fits in it but not its time gets both beside it,
+    // where that takes no lane from anything.
+    if (axis.rows && dayShare > 0) {
+      const lanesOf = (list: DayReach[]) => sharedLanes(list.map(({ id, kind, at }): KindSpan => ({ id, kind, startMin: at.from, endMin: at.to })));
+      let lanes = lanesOf(out);
+      const room = dayShare - railPxFor(dayYMD);
+      things.forEach((t, i) => {
+        const n = lanes.get(t.id)?.lanes ?? 1;
+        if (out[i]!.at.name !== 'inside' || !betterBeside(t.a, t.b, rowHeight, t.name, (room - (n > 1 ? HABIT_STRIP : 0)) / n)) return;
+        const next = out.map((x, k) => (k === i ? { ...x, at: rowReach(t.a, t.b, rowHeight, t.name, 0) } : x));
+        const then = lanesOf(next);
+        if ([...then].some(([id, l]) => l.lanes > (lanes.get(id)?.lanes ?? 1))) return;
+        out = next;
+        lanes = then;
+      });
+    }
+    reachesSeen.set(dayYMD, out);
+    return out;
+  };
+  /** What one thing on a day takes up as it is drawn. */
+  const reachOn = (dayYMD: string, id: string, startMin: number, endMin: number): Reach => dayReaches(dayYMD).find((x) => x.id === id)?.at ?? { from: startMin, to: endMin, name: 'inside', thick: 0 };
   /**
    * The minutes a thing takes up as it is drawn: never less than one line of
    * text down the hours; in rows, a short one with the name beside it.
@@ -1143,9 +1185,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const reachOf = (startMin: number, endMin: number, name: string): Reach => (axis.rows
     ? rowReach(startMin, endMin, rowHeight, name, nameLines)
     : { from: startMin, to: Math.max(endMin, startMin + (MIN_BLOCK_PX / rowHeight) * 60), name: 'inside', thick: 0 });
-  const sliceReach = (sl: TaskSlice): Reach => reachOf(sl.sliceStartMin, sl.sliceEndMin, sl.task.text);
-  const routineReach = (r: { h: Habit; occ: RoutineSpan }): Reach => reachOf(r.occ.startMin, r.occ.endMin, eventTitleAndPlaceOf(r.h).title);
-  const linkedReach = (x: { ev: LinkedEvent; startMin: number; endMin: number }): Reach => reachOf(x.startMin, x.endMin, x.ev.title);
+  const sliceReach = (dayYMD: string) => (sl: TaskSlice): Reach => reachOn(dayYMD, sl.task.id, sl.sliceStartMin, sl.sliceEndMin);
+  const routineReach = (dayYMD: string, r: { h: Habit; occ: RoutineSpan }): Reach => reachOn(dayYMD, routineKey(r), r.occ.startMin, r.occ.endMin);
+  const linkedReach = (dayYMD: string, x: { link: CalendarLink; ev: LinkedEvent; startMin: number; endMin: number }): Reach => reachOn(dayYMD, linkedKey(x), x.startMin, x.endMin);
   /**
    * Owner, 2026-11-25: the starts and ends of what is on a day (plans, events,
    * other calendars' events), so a block carried or drawn near one lands on it.
@@ -1176,7 +1218,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   };
   /** The event of another calendar under a click (exact: only in its own lane). */
   const linkedAt = (dayYMD: string, minute: number, xFrac: number, exact: boolean) => {
-    const under = linkedOnDay(dayYMD).filter((r) => { const at = linkedReach(r); return minute >= at.from && minute < at.to; });
+    const under = linkedOnDay(dayYMD).filter((r) => { const at = linkedReach(dayYMD, r); return minute >= at.from && minute < at.to; });
     const hit = under.find((r) => onLane(dayYMD, r, xFrac, r.startMin));
     return hit ?? (exact ? null : under[0] ?? null);
   };
@@ -1193,7 +1235,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (!layers.routines) return null;
     const under = routinesOnDay(dayYMD).filter((r) => {
       // Rows: the name beside a short event answers for it too.
-      const at = axis.rows ? routineReach(r) : { from: r.occ.startMin, to: r.occ.endMin };
+      const at = axis.rows ? routineReach(dayYMD, r) : { from: r.occ.startMin, to: r.occ.endMin };
       return minute >= at.from && minute < at.to;
     });
     const hit = under.find((r) => onLane(dayYMD, r, xFrac, r.occ.startMin)) ?? under[0];
@@ -1305,10 +1347,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       return m;
     };
     const raw0 = minAt(e);
+    // Time asleep is already known: no box starts on it, and one beside it stops at it.
+    const asleep = layers.sleep ? [-1, 0, 1].flatMap((d) => sleepPiecesOn(sleep.spans, addDays(dayYMD, d)).map((p) => ({ from: p.startMin + d * 1440, to: p.endMin + d * 1440 }))) : [];
+    if (asleep.some((p) => raw0 >= p.from && raw0 < p.to)) return;
     const a = Math.max(0, Math.min(1440 - S, toNow(raw0, Math.floor(raw0 / S) * S, e.altKey)));
     // A box that starts in the past (before the now line) stops at the now
     // line: it is always logged time (owner, 2026-11-25).
-    const endCap = a < nowRel ? nowRel : Infinity;
+    const endCap = a < nowRel ? Math.min(nowRel, ...asleep.filter((p) => p.from >= raw0).map((p) => p.from)) : Infinity;
+    const startCap = Math.max(-Infinity, ...asleep.filter((p) => p.to <= raw0).map((p) => p.to));
     const x0 = e.clientX;
     const y0 = e.clientY;
     let moved = touch;
@@ -1321,7 +1367,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const raw = minAtPoint(ev);
       const m = toNow(raw, Math.round(raw / S) * S, ev.altKey);
       // At least 5 minutes, at most 12 hours (an event's limit); it may run into the next day.
-      const b = m >= a ? Math.min(endCap, Math.max(a + S, Math.min(m, a + 720))) : Math.min(a - S, Math.max(m, a - 720));
+      const b = m >= a ? Math.min(endCap, Math.max(a + S, Math.min(m, a + 720))) : Math.min(a - S, Math.max(m, a - 720, startCap));
       setDrawBox({ day: dayYMD, a, b, card: null });
     };
     const stop = (): void => {
@@ -2174,9 +2220,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             onSelect: () => setEventCard({ x, y, day: dayYMD, allowOnce: true, initial: { name: '', mode: 'once', days: [isoDow], time: at, lengthMin: 60 } }),
           },
           {
-            label: future ? 'Log time here… (only past time)' : 'Log time here…',
+            label: slept ? 'Log time here… (you were asleep)' : future ? 'Log time here… (only past time)' : 'Log time here…',
             icon: <MenuIcon name="when" />,
-            disabled: future,
+            disabled: future || !!slept,
             onSelect: () => openLogTime({ ...logTimeDefaults(clickMs), x, y }),
           },
         ],
@@ -2267,9 +2313,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const next = new Map(days.map((el) => [el.dataset['calDay']!, el.clientHeight] as const));
       return next.size === prev.size && [...next].every(([d, h]) => prev.get(d) === h) ? prev : next;
     });
+    const share = (): void => setDayShare(Math.max(0, (root.clientHeight - ROW_SCALE_H) / Math.max(1, days.length)));
     read();
+    share();
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(read);
+    const ro = new ResizeObserver(() => { read(); share(); });
+    ro.observe(root);
     for (const el of days) ro.observe(el);
     return () => ro.disconnect();
   }, [axis, weekDays]);
@@ -2314,7 +2363,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   /** Rows: the least height that keeps every lane readable. */
   function dayMinPx(dayYMD: string): number {
     const lanes = dayLanes(dayYMD);
-    const plans = Math.max(MIN_ROW_PLANS, ...dayReaches(dayYMD).map((x) => (lanes.get(x.id)?.lanes ?? 1) * x.at.thick));
+    // A window with room for it gives every lane its time under the name: a stack
+    // without times beside a lone plan that has one looked broken (owner, 2026-12-17).
+    const time = dayShare >= ROOMY_DAY ? TIME_LINE : 0;
+    const plans = Math.max(MIN_ROW_PLANS, ...dayReaches(dayYMD).map((x) => (lanes.get(x.id)?.lanes ?? 1) * (x.at.thick + time)));
     return railPxFor(dayYMD) + habitStripOf(dayYMD) + plans;
   }
   /**
@@ -2359,7 +2411,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const dayRailPx = railPxFor(dayYMD);
     if (!slices || slices.length === 0) return null;
 
-    const rawLayout = computeColumnLayout(slices, sliceReach);
+    const rawLayout = computeColumnLayout(slices, sliceReach(dayYMD));
     const shades = neighbourShades(slices.map((sl) => ({ id: sl.task.id, start: sl.sliceStartMin, end: sl.sliceEndMin, tone: toneVarForTask(sl.task.id) })), 10);
 
     // Readable parallel tasks: names only where lanes are READABLE_LANE_PX wide.
@@ -2369,7 +2421,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const railNumAll = dayRailPx;
     const dayLayout = axis.rows
       // Rows: lanes lie under each other, so a name always has its line; a full day grows instead.
-      ? layoutDayBlocks(slices.map((sl) => { const at = sliceReach(sl); return { id: sl.task.id, startMin: at.from, endMin: at.to, slice: sl }; }), rawLayout, Number.MAX_SAFE_INTEGER, 1, Number.MAX_SAFE_INTEGER)
+      ? layoutDayBlocks(slices.map((sl) => { const at = sliceReach(dayYMD)(sl); return { id: sl.task.id, startMin: at.from, endMin: at.to, slice: sl }; }), rawLayout, Number.MAX_SAFE_INTEGER, 1, Number.MAX_SAFE_INTEGER)
       : layoutDayBlocks(
         slices.map((sl) => ({ id: sl.task.id, startMin: sl.sliceStartMin, endMin: sl.sliceEndMin, slice: sl })),
         rawLayout,
@@ -2541,7 +2593,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       // the first character only when not even three letters fit across.
       const blockH = Math.max(MIN_BLOCK_PX, heightPx - BLOCK_GAP);
       // Rows: a block too short for its name has it beside it, in the room the lane plan kept free.
-      const namePlace = sliceReach(slice).name;
+      const namePlace = sliceReach(dayYMD)(slice).name;
       const wrapCols = Math.floor((widthPx - 4) / WRAP_CH_PX);
       const wrapLines = Math.floor((blockH - 3) / WRAP_LINE_PX);
       const wrap = axis.rows ? namePlace === 'inside' && smallName(task.text, widthPx, blockH)
@@ -2769,6 +2821,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               <span>
                 {task.timeOpen ? `${fmtMinOfDay(blockStartMin)} · no set time` : <>{fmtMinOfDay(blockStartMin)}–<wbr />{fmtMinOfDay(blockEndMin)}</>}
               </span>
+              {!task.timeOpen && saysLength(widthPx, blockH) && <Length min={blockEndMin - blockStartMin} />}
               {startNote && <span data-testid={`task-start-delta-${task.id}`} style={{ whiteSpace: 'nowrap' }}>{startNote.replace(/^ · /, '')}</span>}
               {isMissed && !isContinuation && <span style={{ whiteSpace: 'nowrap', color: 'var(--ink-2)', fontWeight: 600 }}>Missed</span>}
               {overrunMin > 0
@@ -3067,12 +3120,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const look = linkedLook(link.color);
       const { width: laneW, height: boxH } = drawnBox(dayYMD, endMin - startMin, lanes, startMin);
       const blockH = Math.max(5, Math.max(6, boxH) - 2);
-      const place = linkedReach({ ev, startMin, endMin }).name;
+      const place = linkedReach(dayYMD, { link, ev, startMin, endMin }).name;
       const slim = axis.rows && place === 'inside' && smallName(ev.title, laneW - BLOCK_GAP, blockH);
       const textW = laneW - 4 - 6 - 6;
       const showIcon = textW >= 110;
       const time = `${ev.start.slice(11, 16)}–${ev.end.slice(11, 16)}`;
-      const lines = eventLines(blockH, textW - (showIcon ? 15 : 0), ev.title, !!ev.place, `${time} · ${link.name}`);
+      const mins = Math.max(1, Math.round((Date.parse(ev.end) - Date.parse(ev.start)) / 60_000));
+      const lines = eventLines(blockH, textW - (showIcon ? 15 : 0), ev.title, !!ev.place, `${time}${saysLength(laneW, blockH) ? ` ${fmtDur(mins)}` : ''} · ${link.name}`);
       return (
         <div
           key={`linked-${link.id}-${ev.id}`}
@@ -3104,7 +3158,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               </div>
               {lines.showTime && (
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, lineHeight: `${EVENT_TEXT.metaLine}px`, color: look.meta, whiteSpace: 'normal', overflow: 'hidden', maxHeight: lines.metaLines * EVENT_TEXT.metaLine, fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
-                  {ev.start.slice(11, 16)}–<wbr />{ev.end.slice(11, 16)}<span style={{ whiteSpace: 'nowrap' }}>{` · ${link.name}`}</span>
+                  {ev.start.slice(11, 16)}–<wbr />{ev.end.slice(11, 16)}{saysLength(laneW, blockH) && <> <Length min={mins} /></>}<span style={{ whiteSpace: 'nowrap' }}>{` · ${link.name}`}</span>
                 </span>
               )}
               {lines.showPlace && ev.place && (
@@ -3130,7 +3184,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (!layers.sleep) return null;
     const clock = (ms: number): string => fmtHM(ms);
     const len = (min: number): string => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ''}` : `${min}m`);
-    const left = railPxFor(dayYMD);
+    // (The recorded line stops at sleep, so the words need not keep clear of it.)
+    const left = 3;
     return sleepPiecesOn(sleep.spans, dayYMD).map((p) => {
       const long = ((p.endMin - p.startMin) / 60) * rowHeight;
       const name = p.nap ? 'Nap' : 'Sleep';
@@ -3140,7 +3195,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const words = `${name} ${clock(p.from)}–${clock(p.to)}, ${len(p.minutesAsleep)} asleep${stages ? ` (${stageWords(stages)})` : ''}`;
       const fit = axis.rows
         ? sleepFitRows({ long, thick: dayLanePx(dayYMD), graph: !!graph, main: p.main, nap: p.nap, name })
-        : sleepFitColumns({ long, thick: colPxNow - left, rowHeight, graph: !!graph, main: p.main, nap: p.nap, ends: p.endMin < 1440, rail: Math.max(0, RAIL_PX(singleDay, tinyDays) - left) });
+        : sleepFitColumns({ long, thick: colPxNow - left, rowHeight, graph: !!graph, main: p.main, nap: p.nap, ends: p.endMin < 1440, rail: 0 });
       const { band, room, withKey, named, roomy, lenBeside, lenUnder, withTimes, upBelow } = fit;
       const peek = !always && stages ? stages : null;
       // Cut by midnight: that edge runs on into the next day.
@@ -3182,7 +3237,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const { width: laneW, height: boxH } = drawnBox(dayYMD, occ.endMin - occ.startMin, lanes, occ.startMin);
       const lead = 6;
       const blockH = Math.max(5, Math.max(6, boxH) - 2);
-      const nameAt = routineReach({ h, occ }).name;
+      const nameAt = routineReach(dayYMD, { h, occ }).name;
       // Rows: an hour is narrow, so the name wraps down it in the small type plans use.
       const slim = axis.rows && nameAt === 'inside' && smallName(eventTitleAndPlaceOf(h).title, laneW - BLOCK_GAP, blockH);
       const { title, place } = eventTitleAndPlaceOf(h);
@@ -3195,9 +3250,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const time = occ.spill
         ? `until ${fmtMinOfDay(occ.endMin)} · from last night`
         : `${fmtMinOfDay(occ.fullStart)}–${fmtMinOfDay(occ.fullEnd)}`;
+      const mins = occ.fullEnd - occ.fullStart;
+      const timeAndLength = occ.spill || !saysLength(laneW, blockH) ? time : `${time} ${fmtDur(mins)}`;
       // Decision 60 — how often, in words, beside the time (small).
       const every = occ.skipped ? 'skipped' : occ.moved ? 'moved' : !h.schedule || h.schedule.kind === 'daily' ? 'every day' : h.schedule.kind === 'weekdays' ? 'weekdays' : 'every week';
-      const lines = sideways || slim || nameAt !== 'inside' ? { titleLines: 0, showTime: false, metaLines: 0, showPlace: false } : eventLines(blockH, textW - (showIcon ? 15 : 0), title, !!place, once ? time : `${time} · ${every}`);
+      const lines = sideways || slim || nameAt !== 'inside' ? { titleLines: 0, showTime: false, metaLines: 0, showPlace: false } : eventLines(blockH, textW - (showIcon ? 15 : 0), title, !!place, once ? timeAndLength : `${timeAndLength} · ${every}`);
       out.push(
         <div
           key={`routine-${h.id}${occ.spill ? '-spill' : ''}`}
@@ -3257,7 +3314,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               {lines.showTime && (
                 // Decision 60 — the time and how often, small, wrapping in a narrow block.
                 <span data-testid={`calendar-routine-time-${h.id}`} style={{ fontFamily: 'var(--font-mono)', fontSize: 10, lineHeight: `${EVENT_TEXT.metaLine}px`, color: 'var(--ink-3)', whiteSpace: 'normal', overflow: 'hidden', maxHeight: lines.metaLines * EVENT_TEXT.metaLine, fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
-                  {occ.spill ? time : <>{fmtMinOfDay(occ.fullStart)}–<wbr />{fmtMinOfDay(occ.fullEnd)}</>}{!once && <span style={{ whiteSpace: 'nowrap' }}>{` · ${every}`}</span>}
+                  {occ.spill ? time : <>{fmtMinOfDay(occ.fullStart)}–<wbr />{fmtMinOfDay(occ.fullEnd)}{saysLength(laneW, blockH) && <> <Length min={mins} /></>}</>}{!once && <span style={{ whiteSpace: 'nowrap' }}>{` · ${every}`}</span>}
                 </span>
               )}
               {lines.showPlace && place && (
@@ -3293,15 +3350,18 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const trackEnd = segs.length === 0 && dayYMD !== todayYMD ? 0
       : RAIL_STYLE !== 'A4' || dayYMD < todayYMD ? dayPx - 3 : dayYMD === todayYMD ? nowPx : 0;
     const out: ReactNode[] = [];
-    if (trackEnd > 3) {
+    // It starts where you woke up: time asleep is not time to record (owner, 2026-12-17).
+    const until = dayYMD === todayYMD && RAIL_STYLE === 'A4' ? nowD.getHours() * 60 + nowD.getMinutes() : rowCount * 60;
+    const awake = trackEnd > 3 ? awakeParts(layers.sleep ? sleepPiecesOn(sleep.spans, dayYMD) : [], until) : [];
+    for (const part of awake) {
       out.push(
         <div
-          key="reality-track"
+          key={`reality-track-${part.from}`}
           data-testid="calendar-reality-track"
           className="cal-rail"
           aria-hidden
           style={{
-            position: 'absolute', ...axis.time(3, dayYMD === todayYMD && RAIL_STYLE === 'A4' ? rh((nowD.getHours() * 60 + nowD.getMinutes()) / 60, -3) : rh(rowCount, -6)), ...axis.laneSized(trackLeft, trackW),
+            position: 'absolute', ...axis.time(rh(part.from / 60, 3), rh((part.to - part.from) / 60, part.to === rowCount * 60 ? -6 : -3)), ...axis.laneSized(trackLeft, trackW),
             borderRadius: trackW / 2, pointerEvents: 'none', zIndex: 0,
           }}
         />,
@@ -3547,13 +3607,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     textTransform: 'uppercase',
     whiteSpace: 'nowrap',
   });
-  /** "MON 7"; `tiny`: "M 7". */
-  function renderDayTitle(dayYMD: string, tiny: boolean) {
+  /** "MON 7"; `tiny`: "M 7"; `stacked` (rows): the date under the name. */
+  function renderDayTitle(dayYMD: string, tiny: boolean, stacked = false) {
     const isToday = dayYMD === today;
     const dayNum = parseInt(dayYMD.slice(8, 10), 10);
     return (
       <>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: tiny ? 3 : 6 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', flexDirection: stacked ? 'column' : 'row', gap: stacked ? 1 : tiny ? 3 : 6 }}>
         <span>{tiny ? DAY_LABELS[ymdToIsoDow(dayYMD) - 1]!.slice(0, 1) : DAY_LABELS[ymdToIsoDow(dayYMD) - 1]}</span>
         <span
           data-testid={`week-col-date-${dayYMD}`}
@@ -3789,8 +3849,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         )}
         name={singleDay ? null : (dayYMD) => (
           <div data-testid={`week-col-header-${dayYMD}`} data-today-col={dayYMD === today ? 'true' : undefined} className="cal-rows__title" style={dayTitleStyle(dayYMD)}>
-            {renderDayTitle(dayYMD, narrowRows)}
-            {!narrowRows && renderDayTracked(dayYMD)}
+            {renderDayTitle(dayYMD, onPhone, true)}
+            {renderDayTracked(dayYMD)}
           </div>
         )}
         anyTime={(dayYMD) => (
