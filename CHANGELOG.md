@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The chat bubble (Ask KRNL0) answered that it was blocked and changed nothing: with a current Claude Code it never got KRNL0's instructions.
+
 ## [0.22.0] — 2026-12-17
 
 ### Added

@@ -5084,3 +5084,11 @@ Typecheck clean; all tests pass.
 - Server 0.4.4 ships its website; signature verified before publishing, and `:latest` is the signed image.
 - The KRNL0 skill knows the canvas (`krnl arrange`, marked 0.22+).
 - krnl0.com was left as it is, on the owner's word. Open: the guided tours and six voice lines.
+
+## [2026-12-17] — The chat bubble gets its instructions again
+
+**Type:** Bug Fix
+**Branch:** `fix/orb-instructions`
+**Files changed:** `src/main/assistant/askClaude.ts`, `tests/unit/main/googlePrivacy.test.ts`, `CHANGELOG.md`
+
+**Summary:** The rule that keeps the chat bubble's Claude from reading files also kept Claude Code 2.1.337 from loading `CLAUDE.md`, so it didn't know `krnl`, tried `ls` and gave up. The instructions are now handed over with `--append-system-prompt-file`; the rule stays. Checked live with the owner's own request (24 s).
