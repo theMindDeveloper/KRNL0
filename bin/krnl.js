@@ -97,6 +97,27 @@ if (argv.includes('--password-stdin')) {
   argv = argv.filter((a) => a !== '--password-stdin').concat([`--password=${pw}`]);
 }
 
+// `krnl arrange plan -` and `--file <path>`: the app never sees this terminal's
+// stdin or folder, so the plan is read here and sent as text. A byte order mark
+// (PowerShell may put one in front) is not part of it.
+if (argv[0] === 'arrange' && argv[1] === 'plan' && !argv.includes('--help')) {
+  const at = argv.indexOf('--file');
+  let text = null;
+  if (at > 0 && argv[at + 1]) {
+    try { text = fs.readFileSync(argv[at + 1], 'utf8'); } catch {
+      process.stderr.write(`krnl: cannot read ${argv[at + 1]}\n`);
+      process.exit(1);
+    }
+    argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
+  } else if (argv.includes('-')) {
+    const chunks = [];
+    for await (const ch of process.stdin) chunks.push(ch);
+    text = Buffer.concat(chunks).toString('utf8');
+    argv = argv.filter((a) => a !== '-');
+  }
+  if (text !== null) argv = ['arrange', 'plan', text.replace(/^\uFEFF/, '').trim(), ...argv.slice(2)];
+}
+
 // Route to RPC
 const socketPath = process.env['KRNL0_RPC_SOCKET'] || conn?.socket;
 const token = process.env['KRNL0_RPC_TOKEN'] || conn?.token;

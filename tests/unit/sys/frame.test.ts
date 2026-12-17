@@ -157,7 +157,7 @@ describe('frame add', () => {
 describe('frame add --near <todo.task> walks the chain', () => {
   // Build a 3-task chain: task-A → task-B → task-C connected by task.next
   // edges, mirroring what `krnl task addNext` produces. Task layout uses
-  // TASK_W=220, TASK_H=140 (see src/sys/layout.ts).
+  // a card's real size, 220 x 120 (spawnPlace.ts CARD_SIZE).
   function seedTaskChain(): void {
     const board = {
       version: 1,
@@ -228,12 +228,12 @@ describe('frame add --near <todo.task> walks the chain', () => {
     seedTaskChain();
     // bbox of chain: x range = [0, 600 + 220] = [0, 820], width = 820
     // Expected frame width = 820 + 2*40 (FRAME_PADDING) = 900
-    // Expected frame height = 140 + 2*40 = 220, but FRAME_MIN_H=200 already <= 220
+    // Expected frame height = 120 + 2*40 = 200 (FRAME_MIN_H)
     const res = await frameAdd(ctx, { near: 'task-A' });
     expect(res.ok).toBe(true);
     const frame = getFrames()[0]!;
     expect(frame.state.width).toBe(900);
-    expect(frame.state.height).toBe(220);
+    expect(frame.state.height).toBe(200);
     // Frame top-left = bbox.min - FRAME_PADDING
     expect(frame.position!.x).toBe(-40);
     expect(frame.position!.y).toBe(960);

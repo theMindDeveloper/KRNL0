@@ -36,6 +36,7 @@ import { textAdd, textFormatCli, textSet, textResize, textLook, textRotate } fro
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
 import { canvasList, canvasAdd, canvasSwitch, canvasRename, canvasDelete } from './commands/canvas';
 import { boardList, boardNew, boardSwitch, boardRename, boardDelete, cardShow, cardHide } from './commands/boards';
+import { arrangeCheck, arrangePlan, arrangePut, arrangeShow, arrangeTidy } from './commands/arrange';
 import { mediaAdd, mediaList, mediaResize, mediaPage } from './commands/media';
 import { pomoStart, pomoStop, pomoStatus, pomoBreak, pomoExtend, pomoConfig, pomoPause, pomoResume, pomoDiscard, pomoTag, pomoRetag, pomoDeleteSegmentCmd, pomoSegments, pomoEditSegmentCmd, pomoAddSegmentCmd, pomoRenameNameCmd } from './commands/pomo';
 import {
@@ -141,6 +142,8 @@ const TIME_READS = new Set(['pomo status', 'pomo segments', 'pomo config', 'task
 function changesTime(command: SysCommand): boolean {
   // `time rename` renames recorded spans: the log must hear it (Analytics reads the log).
   if (command.kind === 'time') return command.sub === 'rename';
+  // A plan makes tasks and gives them times.
+  if (command.kind === 'arrange') return command.sub === 'plan' && !command.dry;
   if (command.kind !== 'pomo' && command.kind !== 'task' && command.kind !== 'todo') return false;
   return !TIME_READS.has(`${command.kind} ${command.sub}`);
 }
@@ -674,6 +677,18 @@ export class SysFacade {
       }
     }
 
+    // ── Decision 86 — the arrange engine ────────────────────────────────────
+    if (command.kind === 'arrange') {
+      const aCtx = { boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) };
+      switch (command.sub) {
+        case 'show':  return arrangeShow(aCtx, command.board, command.json);
+        case 'check': return arrangeCheck(aCtx, command.board, command.json);
+        case 'plan':  return arrangePlan(aCtx, command.plan, command.file, command.dry, command.board, command.json);
+        case 'put':   return arrangePut(aCtx, command.refs, command.frame, command.board, command.json);
+        case 'tidy':  return arrangeTidy(aCtx, command.frames, { all: command.all, topics: command.topics, dry: command.dry, json: command.json, board: command.board });
+      }
+    }
+
     // ── Decision 29 — frame CRUD ────────────────────────────────────────────
     if (command.kind === 'frame') {
       const fCtx: FrameCtx = {
@@ -1030,7 +1045,7 @@ export class SysFacade {
       };
       switch (command.sub) {
         case 'list':    return task.taskList(ctx, command.todoId, command.json);
-        case 'add':     return task.taskAdd(ctx, command.todoId, command.text, command.durationMin);
+        case 'add':     return task.taskAdd(ctx, command.todoId, command.text, command.durationMin, command.frame);
         case 'edit':    return task.taskEdit(ctx, command.id, command.text);
         case 'toggle':  return task.taskToggle(ctx, command.id, command.at);
         case 'archive': return task.taskArchive(ctx, command.id, command.undo);

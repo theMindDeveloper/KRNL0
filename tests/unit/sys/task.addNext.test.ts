@@ -1,10 +1,9 @@
 /**
  * sys task addNext — ADR 0004 sequential successor CLI tests.
- * Verifies that addNext creates a task positioned beside (x+252) the source,
+ * Verifies that addNext creates a task positioned in the column after the source,
  * at the same layer, wires a task.next edge, and creates a linked TodoItem.
  */
 
-import { placeClear } from '../../../src/shared/spawnPlace';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -99,25 +98,13 @@ describe('sys task addNext', () => {
     expect(next).toBeDefined();
   });
 
-  it('positions the new task beside the source (TASK_STEP_X)', async () => {
-    // TASK_STEP_X = TASK_W (220) + TASK_GAP_X (80) = 300 (see src/sys/layout.ts).
-    // Bumped from the previous 252 (32 px gap) so AI-generated pipelines
-    // sit cleaner on the canvas and frames around them don't visually
-    // collide with their contents.
+  it('positions the new task in the next column, level with the source', async () => {
+    // A card (220) and the room its wire needs (80): src/shared/arrange/constants.ts.
     await taskAdd(ctx, TODO_MOTHER_ID, 'first task');
     const source = findTasks()[0]!;
-    const sourceX = source.position?.x ?? 0;
-    const sourceY = source.position?.y ?? 0;
     await taskAddNext(ctx, source.id, 'next task');
-    const board = readBoard();
-    const next = board.nodes.find((n) => n.kind === 'todo.task' && (n.state as TaskState).text === 'next task')!;
-    // Beside the source when that spot is free; otherwise the nearest free
-    // spot (task-node F23: never on a window or another card).
-    const others = board.nodes.filter((n) => n.id !== next.id);
-    const want = placeClear(others, { ...next, position: { x: sourceX + 300, y: sourceY } });
-    expect(next.position).toEqual(want.position);
-    const free = placeClear(others.filter((n) => !n.isMother), { ...next, position: { x: sourceX + 300, y: sourceY } });
-    expect(free.position).toEqual({ x: sourceX + 300, y: sourceY });
+    const next = findTasks().find((t) => (t.state as TaskState).text === 'next task')!;
+    expect(next.position).toEqual({ x: source.position!.x + 300, y: source.position!.y });
   });
 
   it('creates a task.next edge from source to the new node', async () => {

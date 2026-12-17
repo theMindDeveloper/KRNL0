@@ -1061,13 +1061,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       const childNode: Node = {
         id: childNodeId,
         kind: 'todo.task',
-        // Mirror CLI spacing constants (src/sys/layout.ts TASK_STEP_X = 300,
-        // TASK_H + GAP_Y ≈ 200 for layer-down). Previously 252 / 160 which
-        // produced visibly cramped chains.
-        position: {
-          x: spotHere(node).x + (seq - 1) * 300,
-          y: spotHere(node).y + 200,
-        },
+        position: spotHere(node), // the arrange engine places it (addNode below)
         isMother: false,
         state: childState,
         config: { showDuration: true },
@@ -1081,7 +1075,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       };
 
       const { addNode, addEdge } = useBoardStore.getState();
-      addNode(childNode, { clear: true });
+      addNode(childNode, { place: { after: [nodeId] } });
       addEdge(edge);
       const updated = useBoardStore.getState().board;
       if (updated) void saveBoard(updated);
@@ -1164,8 +1158,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       const newNode: Node = {
         id: newNodeId,
         kind: 'todo.task',
-        // ADR 0004 §2 — one card width to the right, same y.
-        position: { x: spotHere(node).x + 252, y: spotHere(node).y },
+        position: spotHere(node), // the arrange engine places it: the next column
         isMother: false,
         state: newState,
         config: { showDuration: true },
@@ -1181,7 +1174,7 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       // #173: Add next task only adds the card and draws the line; it gets no
       // time from the task before it (connections mean nothing).
       const { addNode, addEdge } = useBoardStore.getState();
-      addNode(newNode, { clear: true });
+      addNode(newNode, { place: { after: [nodeId] } });
       addEdge(edge);
       const updated = useBoardStore.getState().board;
       if (updated) void saveBoard(updated);
@@ -1199,11 +1192,6 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       );
       if (existing) return;
 
-      // Spawn habit lanes in their own Y band, well below the typical task
-      // chain band (motherY + 760 .. ~+1100). HABIT_LANE_OFFSET_Y is in
-      // src/sys/layout.ts. Previously this was motherY + 540 which collided
-      // with task chains spawning at motherY + 580 — habit lanes and tasks
-      // fought for the same horizontal strip (user report 2026-05-17).
       spawnHabitCard(board, node, habitId);
       return;
     }
@@ -1479,22 +1467,6 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       });
       const n = siblingTaskNodes.length + 1;
 
-      // Spawn rule: if siblings exist, place right next to the most recently
-      // added one (chronological tail). If no siblings yet, drop the first
-      // task below the parent mother (540px tall + 40px gap).
-      let position: { x: number; y: number };
-      if (siblingTaskNodes.length === 0) {
-        position = { x: todoNode.position.x, y: todoNode.position.y + 580 };
-      } else {
-        const last = siblingTaskNodes
-          .slice()
-          .sort((a, b) =>
-            (a.state as TaskState).createdAt.localeCompare((b.state as TaskState).createdAt),
-          )
-          .at(-1)!;
-        position = { x: last.position.x + 252, y: last.position.y };
-      }
-
       const addedItem = nextState.items[nextState.items.length - 1];
       // Use stripped text from the item (todoAdd already received the stripped text).
       const text = addedItem?.text ?? (effectiveArgs['text'] as string | undefined) ?? '';
@@ -1538,14 +1510,15 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
       const taskNode: Node = {
         id: taskNodeId,
         kind: 'todo.task',
-        position,
+        position: todoNode.position,
         isMother: false,
         state: taskState,
         config: { showDuration: true },
       };
 
       const { addNode } = useBoardStore.getState();
-      addNode(taskNode, { clear: true });
+      // A frame that is clearly its place, else the rows under the windows.
+      addNode(taskNode, { place: { loose: true } });
 
       // Set taskNodeId on the TodoItem (bidirectional link)
       const boardAfterAdd = useBoardStore.getState().board;
@@ -1853,31 +1826,24 @@ function _dispatch(nodeId: string, command: string, args: Args): void {
 }
 
 /**
- * Decision 42 — put a habit's (or repeating event's) card on the board, in
- * the habit cards' own band below the Habits window, three to a row. Never two
- * cards for one habit. Returns the card's id.
+ * Decision 42 — put a habit's (or repeating event's) card on the board: a habit
+ * in the column under the Habits window, an event with the other events. Never
+ * two cards for one habit. Returns the card's id.
  */
 export function spawnHabitCard(board: { nodes: Node[] }, habitMother: Node, habitId: string): string {
   const existing = board.nodes.find(
     (n) => n.kind === 'habit.lane' && (n.state as HabitLaneState | null)?.habitId === habitId,
   );
   if (existing) return existing.id;
-  // Their own Y band, below the task chains (HABIT_LANE_OFFSET_Y, src/sys/layout.ts).
-  const laneCount = board.nodes.filter((n) => n.kind === 'habit.lane').length;
-  const HABIT_LANE_OFFSET_Y = 1300;
-  const position = {
-    x: habitMother.position.x + (laneCount % 3) * 250,
-    y: habitMother.position.y + HABIT_LANE_OFFSET_Y + Math.floor(laneCount / 3) * 150,
-  };
   const lane: Node = {
     id: `habit-lane-${crypto.randomUUID()}`,
     kind: 'habit.lane',
-    position,
+    position: habitMother.position,
     isMother: false,
     state: { habitId },
     config: { days: 28 },
   };
-  useBoardStore.getState().addNode(lane, { clear: true });
+  useBoardStore.getState().addNode(lane, { place: { habit: true } });
   const updated = useBoardStore.getState().board;
   if (updated) void saveBoard(updated);
   emit('node.added', `habit card for ${habitId.slice(0, 8)}`, { refId: lane.id });
@@ -1927,11 +1893,11 @@ function promoteTodoItemToTask(itemId: string, plannedMin?: number): string | nu
   addNode({
     id: taskNodeId,
     kind: 'todo.task',
-    position: { x: todoNode.position.x, y: todoNode.position.y + 580 + siblings.length * 8 },
+    position: todoNode.position,
     isMother: false,
     state: taskState,
     config: { showDuration: true },
-  }, { clear: true });
+  }, { place: { loose: true } });
   updateNode(todoNode.id, { state: todoLinkTask(todoNode.state as TodoState, { itemId, taskNodeId }) });
   emit('task.created', `task ${shortId(taskNodeId)} added via calendar drop`, { refId: taskNodeId });
   return taskNodeId;

@@ -14,7 +14,7 @@ import { saveAppFont } from '../themes/appFont';
 import { useEffect } from 'react';
 import { useBoardStore, historyGroup } from './boardStore';
 import { emit, saveBoard } from './eventLog';
-import { deleteTaskNodesCascade, makeCommandHandler } from '../components/Canvas/commandDispatch';
+import { deleteTaskNodesCascade, makeCommandHandler, spawnHabitCard } from '../components/Canvas/commandDispatch';
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import { activeCanvasOf, isOnCanvas } from '../../shared/canvas';
 import type { BoardShape } from '../../shared/dispatch/types';
@@ -442,31 +442,10 @@ export function useCliDispatch(): void {
               message = `habit already pinned (lane ${existing.id.slice(0, 13)})`;
               break;
             }
-            const laneCount = currentBoard.nodes.filter((n) => n.kind === 'habit.lane').length;
-            // HABIT_LANE_OFFSET_Y must mirror src/sys/layout.ts. Bumped from
-            // the old inline 540 (which collided with the task-chain band
-            // starting at MOTHER_OFFSET_Y = 760, plus parallel-fork sprawl
-            // down to ~1200) so habit lanes land in their own band below
-            // the deepest realistic task chain. User report 2026-05-17 r2.
-            const HABIT_LANE_OFFSET_Y = 1300;
-            const position = {
-              x: habitMother.position.x + (laneCount % 3) * 300,
-              y: habitMother.position.y + HABIT_LANE_OFFSET_Y + Math.floor(laneCount / 3) * 160,
-            };
-            const lane: Node = {
-              id: `habit-lane-${crypto.randomUUID()}`,
-              kind: 'habit.lane',
-              position,
-              isMother: false,
-              state: { habitId },
-              config: { days: 28 },
-            };
-            addNode(lane, { clear: true });
-            const finalBoard = store.getState().board;
-            if (finalBoard) void saveBoard(finalBoard);
-            emit('node.added', `habit.lane spawned for habit ${habitId.slice(0, 8)}`, { refId: lane.id });
+            // The same card, in the same place, as the window's own button makes.
+            const laneId = spawnHabitCard(currentBoard, habitMother, habitId);
             ok = true;
-            message = `habit pinned: lane ${lane.id.slice(0, 13)}`;
+            message = `habit pinned: lane ${laneId.slice(0, 13)}`;
             break;
           }
 

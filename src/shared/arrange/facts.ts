@@ -96,7 +96,9 @@ export class Facts {
     let out: CardKind | null = null;
     if (n?.kind === 'todo.task') {
       this.tagOf ??= makeTagOrNull(this.board.nodes as unknown as Array<Record<string, unknown>>, tagCompletionsOf(this.board));
-      const tag = this.tagOf(taskId, String(stateOf(n)['text'] ?? ''), null);
+      // A card made just now is not linked to its Todo row yet: its own tag speaks.
+      const own = stateOf(n)['tag'];
+      const tag = this.tagOf(taskId, String(stateOf(n)['text'] ?? ''), typeof own === 'string' ? own : null);
       const todo = this.board.nodes.find((x) => x.kind === 'todo' && x.isMother);
       const def = tag ? findTag(mergeTagLibrary((stateOf(todo) as Partial<TodoState>).tagLibrary), tag) : undefined;
       if (def) out = { id: def.id, label: def.label, tint: tintOf(def.color) };
