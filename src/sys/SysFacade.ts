@@ -975,6 +975,7 @@ export class SysFacade {
         // Decision 29 — new habit subcommands
         case 'rename':     return habit.cliRename(ctx, command.ref, command.newName);
         case 'icon':       return habit.cliIcon(ctx, command.ref, command.icon, command.clear);
+        case 'icons':      return habit.cliIcons(command.words);
         case 'note':       return habit.cliNote(ctx, command.ref, command.text, command.clear);
         case 'schedule':   return habit.cliSchedule(ctx, command.ref, command.scheduleKind, command.days, command.at, command.durationMin, command.invalidDays);
         case 'unschedule': return habit.cliUnschedule(ctx, command.ref);

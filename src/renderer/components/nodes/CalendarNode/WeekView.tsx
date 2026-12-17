@@ -36,12 +36,12 @@ import { AppSelect } from '../../ui/AppSelect';
 import { SpanTimeEditor, CountsToward, openLogTime, logTimeDefaults } from '../../ui/SpanEditor';
 import { popupColumn } from '../../ui/spacing';
 import { useAppMarkers } from '../../../store/appSessions';
-import { awakeParts, sleepAt, sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
+import { addableAround, awakeParts, sleepAt, sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
 import { SleepCardHost, sleepMenuItems, type SleepCardHandle } from '../../ui/SleepCard';
 import { useSleep } from '../../../hooks/useSleep';
 import { StageBand, StageKey, stageWords } from '../../ui/SleepGraph';
 import { trackedSecondsByTask, selectPomoNode, pomoOnlyBoard } from '../../../store/trackedTime';
-import { selectPomoReality, pomoIsLive } from '../../../store/pomoReality';
+import { selectPomoReality, untilNow, pomoIsLive } from '../../../store/pomoReality';
 import type { PomoBreakdown } from '../../../store/pomoSchedule';
 import type { TaskKind, TaskState } from '../TaskNode/types';
 import type { CalendarConfig, CalendarLayers, CalendarState } from './types';
@@ -79,7 +79,7 @@ import { EVENT_TEXT, eventLines, eventTitleAndPlace, eventTitleAndPlaceOf } from
 import { parseQuickAdd } from '../../../../shared/quickAdd';
 import { Z } from '../../ui/layers';
 import { MenuIcon } from '../../ui/menuIcons';
-import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
+import { HabitIcon, iconOfHabit } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
@@ -641,16 +641,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // (a span crossing midnight is clamped to its start day for now).
   const realityByDay = useBoardStore(
     useShallow((s) => {
-      const segs = selectPomoReality(s.board, liveMs);
+      const segs = untilNow(selectPomoReality(s.board, liveMs));
       const map = new Map<string, Array<{
         id: string; kind: 'work' | 'break'; taskId: string | null; tag: string | null; label: string;
         startMin: number; endMin: number; live: boolean;
         startMs: number; endMs: number;
       }>>();
-      const now = Date.now();
-      for (const raw of segs) {
-        // What happened cannot lie ahead (a clock set back, another device's clock): it ends now at the latest.
-        const seg = raw.endMs > now ? { ...raw, endMs: now } : raw;
+      for (const seg of segs) {
         // Split a span that crosses midnight into one piece per day.
         let cursor = seg.startMs;
         for (let guard = 0; guard < 14 && cursor < seg.endMs; guard++) {
@@ -1328,13 +1325,14 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     };
     const raw0 = minAt(e);
     // Time asleep is already known: no box starts on it, and one beside it stops at it.
-    const asleep = layers.sleep ? [-1, 0, 1].flatMap((d) => sleepPiecesOn(sleep.spans, addDays(dayYMD, d)).map((p) => ({ from: p.startMin + d * 1440, to: p.endMin + d * 1440 }))) : [];
-    if (asleep.some((p) => raw0 >= p.from && raw0 < p.to)) return;
     const a = Math.max(0, Math.min(1440 - S, toNow(raw0, Math.floor(raw0 / S) * S, e.altKey)));
+    // (A start that landed on the now line starts now: it may run on.)
+    const free = addableAround(layers.sleep ? sleep.spans : [], new Date(yy, mo - 1, dd0).getTime(), a === nowRel ? a : raw0, nowRel);
+    if (!free) return;
     // A box that starts in the past (before the now line) stops at the now
     // line: it is always logged time (owner, 2026-11-25).
-    const endCap = a < nowRel ? Math.min(nowRel, ...asleep.filter((p) => p.from >= raw0).map((p) => p.from)) : Infinity;
-    const startCap = Math.max(-Infinity, ...asleep.filter((p) => p.to <= raw0).map((p) => p.to));
+    const endCap = free.to;
+    const startCap = free.from;
     const x0 = e.clientX;
     const y0 = e.clientY;
     let moved = touch;
@@ -3516,7 +3514,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           }}>
             {done
               ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-              : iconOnly ? (habitIconId(habit.icon) ? <HabitIcon icon={habit.icon} size={11} /> : (habit.name.trim()[0] ?? '').toUpperCase()) : null}
+              : iconOnly ? <HabitIcon icon={iconOfHabit(habit)} size={12} fallback={(habit.name.trim()[0] ?? '').toUpperCase()} /> : null}
           </span>
           {!iconOnly && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, lineHeight: 1, paddingBlock: 1, color: done ? 'var(--ink-3)' : 'var(--ink)', textDecoration: done ? 'line-through' : 'none', textDecorationColor: 'color-mix(in srgb, var(--ink) 35%, transparent)' }}>{habit.name}</span>}
           {habit.amount && !done && !iconOnly && (
@@ -4848,7 +4846,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         return (
           <HabitSwapModal
             habitName={habitRecord?.name ?? swapModal.habit.name}
-            habitIcon={habitRecord?.icon}
+            habitIcon={habitRecord ? iconOfHabit(habitRecord) : undefined}
             habitNumber={habitIndex + 1}
             streakDays={habitRecord && habitStreak(habitRecord, todayStr).unit === 'day' ? habitStreak(habitRecord, todayStr).current : 0}
             dropDayYMD={swapModal.dayYMD}

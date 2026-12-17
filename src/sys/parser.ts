@@ -200,6 +200,7 @@ export type SysCommand =
   | { kind: 'task'; sub: 'note'; ref: string | undefined; text: string | undefined; clear: boolean }
   | { kind: 'habit'; sub: 'rename'; ref: string | undefined; newName: string | undefined }
   | { kind: 'habit'; sub: 'icon'; ref: string | undefined; icon: string | undefined; clear: boolean }
+  | { kind: 'habit'; sub: 'icons'; words: string }
   | { kind: 'habit'; sub: 'note'; ref: string | undefined; text: string | undefined; clear: boolean }
   | {
       kind: 'habit';
@@ -838,6 +839,9 @@ export class SysParser {
       // Decision 29 — new habit subcommands
       if (sub === 'rename') {
         return { kind: 'habit', sub: 'rename', ref: rest[0], newName: rest[1] };
+      }
+      if (sub === 'icons') {
+        return { kind: 'habit', sub: 'icons', words: rest.filter((w) => !w.startsWith('--')).join(' ') };
       }
       if (sub === 'icon') {
         return { kind: 'habit', sub: 'icon', ref: rest[0], icon: rest[1], clear: hasFlag(rest, 'clear') };

@@ -107,3 +107,8 @@ export function pomoIsLive(board: Board | null): boolean {
   const status = (pomo.state as PomoState).status;
   return status === 'running' || status === 'break';
 }
+
+/** What happened cannot lie ahead (sample data, another device's clock): the Calendar and the Clock draw it up to now. */
+export function untilNow(segs: readonly RealitySegment[], now = Date.now()): RealitySegment[] {
+  return segs.flatMap((s) => (s.startMs >= now ? [] : s.endMs > now ? [{ ...s, endMs: now }] : [s]));
+}

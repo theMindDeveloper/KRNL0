@@ -63,7 +63,7 @@ import { useLocalDay } from '../../../hooks/useLocalDay';
 import { MotherFrame, MOTHER_WIDTH, MOTHER_TOTAL } from '../MotherFrame';
 import { HabitPopover } from './HabitPopover';
 import { HabitContextMenu } from './HabitContextMenu';
-import { HabitIcon } from './HabitIcon';
+import { HabitIcon, iconOfHabit } from './HabitIcon';
 import { Z } from '../../ui/layers';
 import { undoable } from '../../../store/undoNotice';
 import { openShare } from '../../../launch/launchStore';
@@ -81,7 +81,6 @@ function getISOWeek(date: Date): number {
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const GLYPHS = ['✎', '↗', '◍', '⌬', '◆', '▷', '○'];
 
 const WEEK_CELL_SIZE = 18;
 const WEEK_CELL_GAP = 3;
@@ -98,10 +97,6 @@ function isValidColor(c: unknown): c is HabitColor {
 
 function habitColor(c: unknown): HabitColor {
   return isValidColor(c) ? c : 'acid';
-}
-
-function fallbackGlyph(habitIdx: number): string {
-  return GLYPHS[habitIdx % GLYPHS.length] ?? '●';
 }
 
 interface MenuState {
@@ -717,7 +712,7 @@ const WeekRow = memo(function WeekRow({
   const repairDay = repairCandidate !== null && repairCandidate !== repairHiddenDay && !repairDismissed(habit.id, repairCandidate) ? repairCandidate : null;
   const repairLabel = repairDay === null ? '' : repairDay === addDaysLocal(today, -1) ? 'yesterday' : new Date(`${repairDay}T00:00:00`).toLocaleDateString('en', { weekday: 'long' });
   const logSet = useMemo(() => new Set(habit.log), [habit.log]);
-  const glyph = habit.icon ?? fallbackGlyph(habitIdx);
+  const glyph = iconOfHabit(habit, habitIdx);
   const rowRef = useRef<HTMLDivElement>(null);
 
   // Decision 63 — the one drag engine carries the row to the Calendar; let go
@@ -1067,7 +1062,7 @@ const MonthRow = memo(function MonthRow({
   const color = habitColor(habit.color);
   const { current: streak, unit: streakUnit } = useMemo(() => habitStreak(habit, today), [habit, today]);
   const logSet = useMemo(() => new Set(habit.log), [habit.log]);
-  const glyph = habit.icon ?? fallbackGlyph(habitIdx);
+  const glyph = iconOfHabit(habit, habitIdx);
   const monthRowRef = useRef<HTMLDivElement>(null);
 
   // Decision 63 — the one drag engine (see the week rows).
@@ -1233,7 +1228,7 @@ const YearRow = memo(function YearRow({
 }: YearRowProps) {
   const color = habitColor(habit.color);
   const { current: streak, unit: streakUnit } = useMemo(() => habitStreak(habit, today), [habit, today]);
-  const glyph = habit.icon ?? fallbackGlyph(habitIdx);
+  const glyph = iconOfHabit(habit, habitIdx);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The squares fill the window's width (5–12 px), not a fixed 5 px strip.
   const wrapRef = useRef<HTMLDivElement>(null);

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Habits: 383 icons with a search ("teeth", "piano", "dog"), in the first right-click menu. A habit without one gets the icon its name suggests. `krnl habit icons`.
+- Time asleep is not time to add: nothing can be drawn or logged on it, on the Calendar and on the Clock, and the recorded line starts where you woke up.
 - Calendar: show the days under each other with the hours running left to right (Calendar menu, "Days under each other"; day and week, every device), or `krnl cal direction rows`.
 - Cards find their place: topics stand as bars under each other, steps run left to right, steps at the same time stand under each other, habits stand under Habits.
 - Tidy up: right-click a frame, or the empty canvas for the whole board. One undo brings everything back.

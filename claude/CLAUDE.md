@@ -113,7 +113,7 @@ Full lifecycle via CLI:
 krnl habit add "meditation"
 krnl habit rename meditation "morning sit"
 krnl habit color meditation cyan                       # acid|rust|cyan|plum|spine|ink|amber|rose|teal|lilac|sand|moss
-krnl habit icon meditation meditate                    # a named icon: meditate, run, book, study, strength … (krnl help habit icon)
+krnl habit icon meditation yoga                        # by name or by what it is for; krnl habit icons [words] lists them
 krnl habit icon meditation --clear                     # remove icon
 krnl habit note meditation "10 min minimum, breath count"
 krnl habit note meditation --clear

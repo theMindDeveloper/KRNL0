@@ -3,6 +3,7 @@
 // `kind === 'habit' && isMother === true`. Habits are resolved by id (exact)
 // or case-insensitive name match.
 
+import { HABIT_ICON_GROUPS, habitIconId, searchHabitIcons } from '../../shared/habitIcons';
 import { randomUUID } from 'crypto';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
@@ -444,7 +445,9 @@ export async function cliIcon(
   if (!mother) return notFound();
   const resolved = resolveHabit(mother.state, ref);
   if ('error' in resolved) return { ok: false, message: resolved.error };
-  const iconValue = clear ? '' : (icon ?? '');
+  // A name of an icon, or what it is for ("teeth", "yoga"): the best match of `habit icons`.
+  const asked = clear ? '' : (icon ?? '').trim();
+  const iconValue = habitIconId(asked) ?? searchHabitIcons(asked, 1)[0] ?? asked;
   mother.state = habitSetIcon(mother.state, { id: resolved.habit.id, icon: iconValue });
   writeBoard(ctx, board, mother);
   const action = clear || !iconValue.trim() ? 'cleared' : `set to "${iconValue.trim()}"`;
@@ -453,6 +456,17 @@ export async function cliIcon(
     message: `habit icon for "${resolved.habit.name}" ${action}`,
     data: { id: resolved.habit.id },
   };
+}
+
+/** `habit icons [words]`: the icons there are, by group, or the ones that fit some words. */
+export function cliIcons(words: string): SysResult {
+  if (words.trim()) {
+    const found = searchHabitIcons(words, 20);
+    return found.length > 0
+      ? { ok: true, message: `icons for "${words.trim()}", best first:\n  ${found.join(', ')}\nSet one: habit icon <id|name> ${found[0]}`, data: { icons: found } }
+      : { ok: true, message: `no icon for "${words.trim()}". Try a simpler word, or see them all: habit icons`, data: { icons: [] } };
+  }
+  return { ok: true, message: HABIT_ICON_GROUPS.map((g) => `${g.label}:\n  ${Object.keys(g.icons).join(', ')}`).join('\n'), data: { icons: HABIT_ICON_GROUPS.flatMap((g) => Object.keys(g.icons)) } };
 }
 
 export async function cliNote(

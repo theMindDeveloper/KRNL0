@@ -26,7 +26,7 @@ import { useBoardStore } from '../../../store/boardStore';
 import { dueOnDay } from '../../../../shared/dueOn';
 import { MenuIcon } from '../../ui/menuIcons';
 import { selectSchedule } from '../../../store/scheduleSelector';
-import { selectPomoReality, pomoIsLive, type RealitySegment } from '../../../store/pomoReality';
+import { selectPomoReality, untilNow, pomoIsLive, type RealitySegment } from '../../../store/pomoReality';
 import type { TaskState } from '../TaskNode/types';
 import { Z } from '../../ui/layers';
 import { SURFACE, ctlRadius, floatingSurface, popRadiusSm } from '../../ui/surface';
@@ -37,7 +37,7 @@ import { useFrameTheme } from '../../../themes/useFrameTheme';
 import { ClockBezel } from './ClockBezel';
 import { ClockWeek, buildWeek } from './ClockWeek';
 import { ContextMenu, type ContextMenuItem } from '../../ContextMenu';
-import { sleepAt, sleepPiecesOn } from '../../../../shared/health/sleepSpans';
+import { addableAround, sleepAt, sleepPiecesOn } from '../../../../shared/health/sleepSpans';
 import { StageDial, stageWords } from '../../ui/SleepGraph';
 import { setSleepLayers, useSleep, useSleepShown, useStagesShown } from '../../../hooks/useSleep';
 import { SleepCardHost, sleepMenuItems, type SleepCardHandle } from '../../ui/SleepCard';
@@ -314,6 +314,9 @@ export function ClockNode({
   // Hand angles (degrees from 12, CW)
   const hourAng = ((hours % 12) + mins / 60) / 12 * 360;
   const minAng  = mins / 60 * 360;
+  /** Where a line of words stands on the dial's middle axis: above or below the hub, wherever the hands are not. */
+  const handGap = (deg: number): number => Math.min(...[hourAng, minAng].map((a) => { const d = Math.abs(deg - a) % 360; return Math.min(d, 360 - d); }));
+  const wordsBelow = handGap(180) >= handGap(0);
 
   // Board + selectors
   const board = useBoardStore((s) => s.board);
@@ -425,7 +428,7 @@ export function ClockNode({
   // 12-hour window. These are the filled "what actually happened" arcs (work +
   // break), distinct from the hollow scheduled-event plan arcs above.
   const realitySegments = useMemo(
-    () => realityForDay(selectPomoReality(board0, liveMs), selectedDate, viewWindow),
+    () => realityForDay(untilNow(selectPomoReality(board0, liveMs)), selectedDate, viewWindow),
     [board0, liveMs, selectedDate, viewWindow],
   );
 
@@ -449,7 +452,7 @@ export function ClockNode({
   // #207 — Week view model (built only while the week is shown).
   const week = useMemo(
     () => (weekView
-      ? buildWeek(todayLocalYMD(), selectPomoReality(board0, liveMs), placementsMap ? placementsMap.values() : null, taskInfo, scheduledHabits, tagLibrary, easy)
+      ? buildWeek(todayLocalYMD(), untilNow(selectPomoReality(board0, liveMs)), placementsMap ? placementsMap.values() : null, taskInfo, scheduledHabits, tagLibrary, easy)
       : []),
     // `now` re-buckets the days after midnight.
     [colours, weekView, board0, liveMs, placementsMap, taskInfo, scheduledHabits, tagLibrary, easy, now],
@@ -749,9 +752,11 @@ export function ClockNode({
                 const reach = nowReachMin((2 * Math.PI * radiusPx) / 720, DIAL_SNAP_NOW_MIN);
                 const toNow = (raw: number, onGrid: number): number => (Math.abs(raw - nowMin) <= reach ? nowMin : onGrid);
                 const raw0 = (viewWindow * 12 + prev) * 60;
-                const m0 = toNow(raw0, Math.round(raw0 / S) * S);
-                // A drag that starts in the past stops at the now line: it is always logged time (owner, 2026-11-25).
-                const fromPast = m0 < nowMin;
+                // The Calendar's rule (addableAround): none on sleep, and one begun in the past stops now.
+                const start = toNow(raw0, Math.round(raw0 / S) * S);
+                const free = addableAround(sleepShown ? sleep.spans : [], ymdStartMs(day0), start === nowMin ? start : raw0, nowMin);
+                if (!free) return;
+                const m0 = Math.max(free.from, Math.min(free.to, start));
                 let cum = 0;
                 let moved = touch;
                 let dragged = false;
@@ -772,7 +777,7 @@ export function ClockNode({
                   const raw = raw0 + cum * 60;
                   // At least 5 minutes, at most 12 hours.
                   let m = toNow(raw, Math.round(raw / S) * S);
-                  if (m >= m0) m = Math.max(m0 + S, Math.min(m, m0 + 720, fromPast ? nowMin : Infinity)); else m = Math.min(m0 - S, Math.max(m, m0 - 720));
+                  if (m >= m0) m = Math.max(m0 + S, Math.min(m, m0 + 720, free.to)); else m = Math.min(m0 - S, Math.max(m, m0 - 720, free.from));
                   // The half holding the moving end (an end exactly on 12:00 still belongs to the half it closes).
                   const half = Math.floor((m > m0 ? m - 1 : m) / 720);
                   if (half !== shownHalf) {
@@ -795,11 +800,11 @@ export function ClockNode({
                   stop();
                   if (!moved) { dialStartRef.current = null; return; }
                   // A hold let go where it started: half an hour (to now from the past), in this half of the dial.
-                  const held = touch && !dragged ? Math.min(m0 + 30, (Math.floor(m0 / 720) + 1) * 720, fromPast ? nowMin : Infinity) : null;
+                  const held = touch && !dragged ? Math.min(m0 + 30, (Math.floor(m0 / 720) + 1) * 720, free.to) : null;
                   setDialDraw((cur) => (cur ? { ...cur, ...(held !== null ? { m: held } : {}), card: { x: e.clientX + 14, y: e.clientY - 20 } } : cur));
                 };
                 // On a touch screen the wedge shows as soon as the hold fires.
-                if (touch) setDialDraw({ day0, m0, m: Math.min(m0 + S, fromPast ? nowMin : Infinity), card: null });
+                if (touch) setDialDraw({ day0, m0, m: Math.min(m0 + S, free.to), card: null });
                 window.addEventListener('pointermove', move);
                 window.addEventListener('pointerup', up);
                 window.addEventListener('pointercancel', cancel);
@@ -818,9 +823,9 @@ export function ClockNode({
               const atMin = (clickMs - new Date(yy, mm - 1, dd).getTime()) / 60_000;
               const slept = sleepShown ? sleepAt(sleep.spans, selectedDate, atMin) : null;
               const log = {
-                label: future ? 'Log time… (only past time)' : `Log time at ${fmtClockHM(clickMs)}…`,
+                label: slept ? 'Log time… (you were asleep)' : future ? 'Log time… (only past time)' : `Log time at ${fmtClockHM(clickMs)}…`,
                 icon: <MenuIcon name="when" />,
-                disabled: future,
+                disabled: future || !!slept,
                 onSelect: () => openLogTime({ ...logTimeDefaults(clickMs), x, y }),
               };
               setCtxMenu({
@@ -1128,12 +1133,7 @@ export function ClockNode({
                 Calendar's sleep blue, under the recorded time, with a moon. */}
             {sleepPieces.map((p) => {
               const span = p.endH - p.startH;
-              // The words keep clear of the hands: in the middle of the wedge, or
-              // beside it when a hand points there (never over the date or AM).
-              const clear = (h: number): number => Math.min(...[hourAng, minAng].map((a) => { const d = Math.abs(h * 30 - a) % 360; return Math.min(d, 360 - d); }));
-              const mid = p.startH + span / 2;
-              const sayH = span < 2.5 || clear(mid) >= 32 ? mid : [mid, 2, 2.6, 3.3, 4, 4.6, 8, 9, 10].filter((h) => h === mid || (h >= p.startH + 1 && h <= p.endH - 1)).reduce((a, b) => (clear(b) > clear(a) + 4 ? b : a));
-              const moon = pt(sayH, span >= 2.5 ? 33 : 42);
+              const moon = pt(p.startH + span / 2, 42);
               const graph = stagesShown && p.stages ? p.stages : null;
               const off = p.offFrom + Math.round(p.startH * 60 - p.startMin);
               return (
@@ -1151,13 +1151,8 @@ export function ClockNode({
                   <title>{`${p.nap ? 'Nap' : 'Sleep'} · ${fmtClockHM(p.from)}–${fmtClockHM(p.to)} · ${fmtDur(p.minutesAsleep / 60)} asleep${graph ? ` · ${stageWords(graph)}. The wider the band, the deeper the sleep` : ''}`}</title>
                   <path d={sectorPath(p.startH, p.endH, R_FACE - 1)} />
                   {graph && <StageDial seq={graph} from={off} to={off + Math.round(span * 60)} startH={p.startH} r={R_FACE - 1} inner={R_FACE - 15} />}
-                  {/* How long, and when you got up, where the wedge has room. */}
-                  {span >= 2.5 ? (
-                    <g className="clock-sleep__say" transform={`translate(${moon.x} ${moon.y})`}>
-                      <text y={-1}>{fmtDur(p.minutesAsleep / 60)}</text>
-                      {p.to <= ymdStartMs(selectedDate) + (viewWindow + 1) * 43_200_000 && <text className="clock-sleep__up" y={8.5}>{`up ${fmtClockHM(p.to)}`}</text>}
-                    </g>
-                  ) : span >= 0.75 && <path className="clock-sleep__moon" transform={`translate(${moon.x - 6} ${moon.y - 6}) scale(0.5)`} d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />}
+                  {/* A nap has its moon; a night's hours stand on the dial's own line (below). */}
+                  {span < 2.5 && span >= 0.75 && <path className="clock-sleep__moon" transform={`translate(${moon.x - 6} ${moon.y - 6}) scale(0.5)`} d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />}
                 </g>
               );
             })}
@@ -1213,7 +1208,25 @@ export function ClockNode({
                 label for the half shown; click it to switch to the other.
                 A tiny green dot beside it when "now" is in the other half.
                 Drawn UNDER the hands; the overlay above lets clicks through. */}
-            {(() => {
+            {/* The night in one quiet line on the dial's middle axis, as a watch
+                carries its small print: how long, and when you got up. It stands
+                above or below the hub, wherever the hands are not; while a span is
+                being drawn it steps aside for the span's own times (owner, 2026-12-17). */}
+            {!dialDraw && (() => {
+              const p = sleepPieces.filter((x) => x.endH - x.startH >= 2.5).sort((a, b) => (b.endH - b.startH) - (a.endH - a.startH))[0];
+              if (!p) return null;
+              const y = wordsBelow ? CY + 41 : CY - 41;
+              const up = p.to <= ymdStartMs(selectedDate) + (viewWindow + 1) * 43_200_000 ? ` up ${fmtClockHM(p.to)}` : '';
+              const len = fmtDur(p.minutesAsleep / 60);
+              const half = ((len + up).length * 3.7 + 9) / 2;
+              return (
+                <g className="clock-night" data-testid="clock-night" pointerEvents="none">
+                  <path className="clock-night__moon" transform={`translate(${CX - half} ${y - 3.4}) scale(0.28)`} d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />
+                  <text x={CX - half + 9} y={y} dominantBaseline="central">{len}<tspan className="clock-night__up">{up}</tspan></text>
+                </g>
+              );
+            })()}
+            {!dialDraw && (() => {
               const other = viewWindow === 0 ? 1 : 0;
               const nowOther = isToday && (now.getHours() < 12 ? 0 : 1) === other;
               const flip = () => onCommand('clock.setViewWindow', { window: other });
@@ -1253,7 +1266,7 @@ export function ClockNode({
               return (
                 <g data-testid="clock-drag-span" pointerEvents="none">
                   {inE > inS && <path d={sectorPath((inS - off) / 60, (inE - off) / 60, R_FACE)} fill="color-mix(in srgb, var(--acid) 22%, transparent)" stroke="var(--acid)" strokeWidth={1.2} />}
-                  <text x={CX} y={CY + 30} textAnchor="middle" style={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: 'var(--acid-ink, var(--acid))' }}>{hmOfMin(((s0 % 1440) + 1440) % 1440)} → {hmOfMin(((e0 % 1440) + 1440) % 1440)}{nextDay ? ' +1 day' : ''}</text>
+                  <text x={CX} y={wordsBelow ? CY + 33 : CY - 39} textAnchor="middle" style={{ fontFamily: 'var(--k-clock-font, var(--font-read))', fontSize: 8.6, fontWeight: 600, fontVariantNumeric: 'tabular-nums', fill: 'var(--acid-ink, var(--acid))' }}>{hmOfMin(((s0 % 1440) + 1440) % 1440)} → {hmOfMin(((e0 % 1440) + 1440) % 1440)}{nextDay ? ' +1 day' : ''}</text>
                 </g>
               );
             })()}

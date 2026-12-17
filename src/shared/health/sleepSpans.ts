@@ -115,3 +115,24 @@ export function awakeParts(pieces: ReadonlyArray<{ startMin: number; endMin: num
   if (until - from >= 5) out.push({ from, to: until });
   return out;
 }
+
+/**
+ * Where time can be added on a day, the ONE rule of the Calendar and the Clock
+ * (they are two pictures of the same day). `at` and `now` are minutes from the
+ * day's 00:00 (below 0 and past 1440: the days beside it). Null: you were
+ * asleep then, nothing can be added. Else how far a span that holds `at` may
+ * reach: it stops at sleep, and one begun in the past stops now.
+ */
+export function addableAround(spans: readonly SleepSpan[], dayStartMs: number, at: number, now: number): { from: number; to: number } | null {
+  let from = -Infinity;
+  let to = at < now ? now : Infinity;
+  for (const s of spans) {
+    const a = Math.round((Date.parse(s.start) - dayStartMs) / 60_000);
+    const b = Math.round((Date.parse(s.end) - dayStartMs) / 60_000);
+    if (!(b > a)) continue;
+    if (at >= a && at < b) return null;
+    if (b <= at) from = Math.max(from, b);
+    else to = Math.min(to, a);
+  }
+  return { from, to };
+}

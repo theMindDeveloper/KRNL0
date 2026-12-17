@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { eventEndedAt } from '../../../store/finishedCards';
 import type { Habit, IsoDow } from './types';
 import { routineOccurrence, routineSpansOn } from './types';
-import { HabitIcon } from './HabitIcon';
+import { HabitIcon, iconOfHabit } from './HabitIcon';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -108,7 +108,7 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
           >
             <span style={{ color: `var(--pick-${h.color})`, display: 'inline-flex', width: 16, justifyContent: 'center', flexShrink: 0, fontSize: 9 }}>
               {/* No icon picked yet: a dot in its colour, so the row never starts with a gap. */}
-              <HabitIcon icon={h.icon} size={14} fallback="●" />
+              <HabitIcon icon={iconOfHabit(h, 0)} size={14} />
             </span>
             <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 600, color: 'var(--ink)', width: 84, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</span>
             <span aria-label={`on ${[...days].sort().map((d) => DAY_SHORT[d - 1]).join(', ')}`} style={{ display: 'inline-flex', gap: 3, flexShrink: 0 }}>

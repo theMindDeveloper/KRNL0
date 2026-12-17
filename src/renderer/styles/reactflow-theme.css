@@ -702,8 +702,9 @@ html[data-theme="dark"] { --stage-awake: #ffb070; --stage-rem: #bd8cff; --stage-
 .sl-key--bars em { height: 10px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .sl-key--bars em > i { display: block; height: 100%; border-radius: 4px; }
 .clock-sleep .sleep-dial path { fill-opacity: 1; stroke: none; }
-.clock-sleep__say text { text-anchor: middle; fill: var(--ink); font: 650 10px var(--k-clock-font, var(--font-read)); font-variant-numeric: tabular-nums; pointer-events: none; }
-.clock-sleep__say .clock-sleep__up { font-size: 7.6px; font-weight: 500; fill: var(--ink-2); }
+.clock-night text { fill: var(--ink-2); font: 600 6.8px var(--k-clock-font, var(--font-read)); font-variant-numeric: tabular-nums; }
+.clock-night__up { font-weight: 500; fill: var(--ink-3); }
+.clock-night__moon { fill: var(--cal-sleep); }
 
 /* The same two colours inside the Clock's face. */
 .clock-sleep path { fill: var(--cal-sleep); fill-opacity: 0.22; }
