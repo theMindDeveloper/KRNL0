@@ -147,9 +147,47 @@ export function isRoutine(h: { kind?: string } | null | undefined): boolean {
   return h?.kind === 'routine';
 }
 
-/** Decision 62 — an event that happens once (its first and last day are the same day). */
-export function isOneTimeEvent(h: { kind?: string; startsOn?: string; endsOn?: string } | null | undefined): boolean {
-  return !!h && h.kind === 'routine' && !!h.startsOn && h.startsOn === h.endsOn;
+/**
+ * Decision 87 — an event without a clock time: a holiday, an exam period, the
+ * end of lectures. It has a first and a last day (the same one for a single
+ * day) and no schedule, so nothing that counts hours ever sees it.
+ */
+export function isAllDayEvent(h: { kind?: string; startsOn?: string; endsOn?: string; schedule?: HabitSchedule } | null | undefined): h is { kind: 'routine'; startsOn: string; endsOn: string } {
+  return !!h && h.kind === 'routine' && !!h.startsOn && !!h.endsOn && !h.schedule?.timeOfDay;
+}
+
+/** Is an all-day event on this day? */
+export function allDayEventOn(h: Habit, date: string): boolean {
+  return isAllDayEvent(h) && !h.archived && h.startsOn <= date && date <= h.endsOn;
+}
+
+/** "Wed 23 Dec", or "Wed 23 Dec to Sat 2 Jan". */
+export function dayRangeWords(from: string, to: string): string {
+  const w = (d: string): string => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  return from === to ? w(from) : `${w(from)} to ${w(to)}`;
+}
+
+/** Decision 62 — an event that happens once: on one day, or all day over some days. */
+export function isOneTimeEvent(h: { kind?: string; startsOn?: string; endsOn?: string; schedule?: HabitSchedule } | null | undefined): boolean {
+  return !!h && h.kind === 'routine' && !!h.startsOn && (h.startsOn === h.endsOn || isAllDayEvent(h));
+}
+
+/**
+ * The next day an event happens, from `today` on (skipped ones too when asked),
+ * or null when it is over. A far one-time event is found at its own date: cards
+ * that only looked eight weeks ahead said "Ended" about an event in February.
+ */
+export function nextEventDay(h: Habit, today: string, skipped = false): string | null {
+  if (isAllDayEvent(h)) return h.archived || h.endsOn < today ? null : h.startsOn > today ? h.startsOn : today;
+  const d = new Date(`${h.startsOn && h.startsOn > today ? h.startsOn : today}T00:00:00`);
+  for (let i = 0; i < 370; i++) {
+    const ymd = toYMD(d);
+    if (h.endsOn && ymd > h.endsOn) return null;
+    const occ = routineOccurrence(h, ymd);
+    if (occ && (skipped || !occ.skipped)) return ymd;
+    d.setDate(d.getDate() + 1);
+  }
+  return null;
 }
 
 /** A habit (or routine) that repeats at a set time of day. */
@@ -220,6 +258,7 @@ export function routineOccurrence(h: Habit, date: string): RoutineOccurrence | n
  * page and its "Show" (owner, 2026-11-22: Show on an ended event lit up today).
  */
 export function lastRoutineDate(h: Habit, day: string): string | null {
+  if (isAllDayEvent(h)) return h.startsOn > day ? null : h.endsOn < day ? h.endsOn : day;
   let d = h.endsOn && h.endsOn < day ? h.endsOn : day;
   for (let i = 0; i < 400; i++) {
     const occ = routineOccurrence(h, d);

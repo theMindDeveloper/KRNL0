@@ -24,8 +24,11 @@ const day = (ms: number): string => new Date(ms).toLocaleDateString('en-GB', { w
 /** "Wednesday night", "Thursday nap": a night is called after the evening it began, also when that was past midnight. */
 export function sleepTitle(s: SleepSpan): string {
   const start = Date.parse(s.start);
-  if (s.nap) return `${day(start)} nap`;
-  return `${day(new Date(start).getHours() < 12 ? start - 12 * 3_600_000 : start)} night`;
+  if (s.nap && s.minutesAsleep < 180) return `${day(start)} nap`;
+  // Begun by day (15:00 to 21:00): no night, whatever the watch calls it.
+  const h = new Date(start).getHours();
+  if (h >= 9 && h < 18) return `${day(start)} sleep`;
+  return `${day(h < 12 ? start - 12 * 3_600_000 : start)} night`;
 }
 
 /** "32m less than usual", or null when there is nothing to compare with. */

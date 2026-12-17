@@ -18,7 +18,7 @@ import { toneVarForTask } from '../../utils/taskColor';
 import type { TaskState } from '../nodes/TaskNode/types';
 import type { TodoState } from '../nodes/TodoNode/types';
 import { habitStreak } from '../nodes/HabitNode/commands';
-import { isOneTimeEvent, todayLocal, type HabitState } from '../nodes/HabitNode/types';
+import { dayRangeWords, isAllDayEvent, isOneTimeEvent, todayLocal, type HabitState } from '../nodes/HabitNode/types';
 import { CategoryIcon } from '../nodes/PomoNode/CategoryIcon';
 import { useEasyMode } from '../../store/uiMode';
 import { Z } from './layers';
@@ -190,7 +190,7 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
       const date = startMs !== undefined ? ymdOf(startMs) : today;
       return {
         name: h.name, color: h.color, doneToday: h.log.includes(today), streak: habitStreak(h, today).current, streakUnit: habitStreak(h, today).unit,
-        routine: h.kind === 'routine', once: isOneTimeEvent(h), date, skipped: !!h.exceptions?.some((e) => e.date === date && e.skip),
+        allDay: isAllDayEvent(h) ? `${dayRangeWords(h.startsOn, h.endsOn)} · all day` : null, routine: h.kind === 'routine', once: isOneTimeEvent(h), date, skipped: !!h.exceptions?.some((e) => e.date === date && e.skip),
       };
     }),
   );
@@ -206,7 +206,8 @@ function HabitInfo({ taskId, x, y, startMs, endMs, onClose, onDetails }: TaskInf
         </div>
         <div style={{ fontSize: 13, color: 'var(--ink-2)', marginBottom: 12, paddingLeft: 19 }}>
           {/* Decision 62 — a one-time event: its day and time. */}
-          {info.once && `${new Date(`${info.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · `}
+          {info.allDay}
+          {info.once && !info.allDay && `${new Date(`${info.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · `}
           {startMs !== undefined && `${hm(startMs)}${endMs !== undefined ? `–${hm(endMs)} · ${fmtMin(Math.round((endMs - startMs) / 60_000))}` : ''}`}
           {!info.once && ` · ${info.skipped ? 'skipped this time' : 'every week'}`}
         </div>

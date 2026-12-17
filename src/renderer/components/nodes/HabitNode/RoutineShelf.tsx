@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { eventEndedAt } from '../../../store/finishedCards';
 import type { Habit, IsoDow } from './types';
-import { routineOccurrence, routineSpansOn } from './types';
+import { dayRangeWords, isAllDayEvent, nextEventDay, routineOccurrence, routineSpansOn } from './types';
 import { HabitIcon, iconOfHabit } from './HabitIcon';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -26,6 +26,8 @@ export type RoutineStatus =
   | { kind: 'skipped'; date: string }
   | { kind: 'next'; date: string; at: number }
   | { kind: 'ended'; date: string }
+  /** An all-day event on now: which of its days this is. */
+  | { kind: 'allday'; day: number; of: number }
   | { kind: 'none' };
 
 /**
@@ -34,6 +36,11 @@ export type RoutineStatus =
  */
 export function routineStatus(h: Habit, today: string, nowMin: number): RoutineStatus {
   if (h.endsOn && h.endsOn < today) return { kind: 'ended', date: h.endsOn };
+  if (isAllDayEvent(h)) {
+    if (h.startsOn > today) return { kind: 'next', date: h.startsOn, at: 0 };
+    const n = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1;
+    return { kind: 'allday', day: n(h.startsOn, today), of: n(h.startsOn, h.endsOn) };
+  }
   // A night shift from yesterday still running after midnight is "now".
   const spill = routineSpansOn(h, today).find((sp) => sp.spill && !sp.skipped);
   if (spill && nowMin < spill.endMin) return { kind: 'now', until: spill.endMin };
@@ -41,23 +48,25 @@ export function routineStatus(h: Habit, today: string, nowMin: number): RoutineS
   if (t && !t.skipped && nowMin >= t.startMin && nowMin < t.endMin) return { kind: 'now', until: t.endMin };
   if (t && !t.skipped && nowMin < t.startMin) return { kind: 'today', at: t.startMin };
   // The nearest coming occurrence: if it is skipped, say so; else when it is.
-  for (let i = t && nowMin < t.endMin ? 0 : 1; i < 56; i++) {
-    const date = addDays(today, i);
-    const occ = routineOccurrence(h, date);
-    if (!occ) continue;
-    if (occ.skipped) return { kind: 'skipped', date };
-    return { kind: 'next', date, at: occ.startMin };
-  }
-  return { kind: 'none' };
+  const date = nextEventDay(h, t && nowMin < t.endMin ? today : addDays(today, 1), true);
+  const occ = date ? routineOccurrence(h, date) : null;
+  if (!date || !occ) return { kind: 'none' };
+  return occ.skipped ? { kind: 'skipped', date } : { kind: 'next', date, at: occ.startMin };
 }
 
 function sortKey(s: RoutineStatus, today: string): string {
-  if (s.kind === 'now') return `0`;
+  if (s.kind === 'now' || s.kind === 'allday') return `0`;
   if (s.kind === 'today') return `1${pad(s.at)}`;
   if (s.kind === 'next') return `2${s.date}${pad(s.at)}`;
   if (s.kind === 'skipped') return `3${s.date}`;
   if (s.kind === 'ended') return `8${s.date}`;
   return `9${today}`;
+}
+
+/** "23 Dec – 2 Jan" */
+function shortRange(from: string, to: string): string {
+  const w = (d: string): string => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return from === to ? w(from) : `${w(from)} – ${w(to)}`;
 }
 
 function scheduledDows(h: Habit): Set<number> {
@@ -91,9 +100,10 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
   const past = all.filter((r) => r.over);
 
   const row = ({ h, s }: { h: Habit; s: RoutineStatus }): JSX.Element => {
+        const allDay = isAllDayEvent(h);
         const days = scheduledDows(h);
         const skippedDow = s.kind === 'skipped' ? dowOf(s.date) : null;
-        const range = h.schedule?.timeOfDay ? `${h.schedule.timeOfDay}–${hm(Math.min(1440, (Number(h.schedule.timeOfDay.slice(0, 2)) * 60 + Number(h.schedule.timeOfDay.slice(3))) + (h.schedule.durationMin ?? 60)))}` : '';
+        const range = h.schedule?.timeOfDay ? `${h.schedule.timeOfDay}–${hm(Math.min(1440, (Number(h.schedule.timeOfDay.slice(0, 2)) * 60 + Number(h.schedule.timeOfDay.slice(3))) + (h.schedule.durationMin ?? 60)))}` : allDay ? dayRangeWords(h.startsOn, h.endsOn) : '';
         return (
           <div
             key={h.id}
@@ -111,7 +121,7 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
               <HabitIcon icon={iconOfHabit(h, 0)} size={14} />
             </span>
             <span style={{ fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 600, color: 'var(--ink)', width: 84, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.name}</span>
-            <span aria-label={`on ${[...days].sort().map((d) => DAY_SHORT[d - 1]).join(', ')}`} style={{ display: 'inline-flex', gap: 3, flexShrink: 0 }}>
+            {allDay ? <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortRange(h.startsOn, h.endsOn)}</span> : <span aria-label={`on ${[...days].sort().map((d) => DAY_SHORT[d - 1]).join(', ')}`} style={{ display: 'inline-flex', gap: 3, flexShrink: 0 }}>
               {LETTERS.map((l, i) => {
                 const on = days.has(i + 1);
                 const skip = skippedDow === i + 1;
@@ -123,13 +133,14 @@ export function RoutineShelf({ routines, today, onMenu }: Props) {
                   }}>{l}</span>
                 );
               })}
-            </span>
+            </span>}
             <span style={{ marginLeft: 'auto', flexShrink: 0 }}>
               {s.kind === 'now' && <Chip tone="acid">now · until {hm(s.until)}</Chip>}
+              {s.kind === 'allday' && <Chip tone="acid">{s.of > 1 ? `day ${s.day} of ${s.of}` : 'today'}</Chip>}
               {s.kind === 'today' && <Chip tone="acid">today {hm(s.at)}</Chip>}
               {s.kind === 'skipped' && <Chip tone="rust">skipped {DAY_SHORT[dowOf(s.date) - 1]}</Chip>}
               {s.kind === 'ended' && <span data-testid={`routine-ended-${h.id}`} style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)' }}>ended {new Date(`${s.date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>}
-              {s.kind === 'next' && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)' }}>{DAY_SHORT[dowOf(s.date) - 1]} {hm(s.at)}</span>}
+              {s.kind === 'next' && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)' }}>{allDay ? 'all day' : `${DAY_SHORT[dowOf(s.date) - 1]} ${hm(s.at)}`}</span>}
             </span>
           </div>
         );

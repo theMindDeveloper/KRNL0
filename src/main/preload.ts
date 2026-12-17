@@ -181,6 +181,7 @@ contextBridge.exposeInMainWorld('krnl', {
   updateGetState: (): Promise<unknown> => ipcRenderer.invoke('update:get'),
   updateCheck: (): Promise<unknown> => ipcRenderer.invoke('update:check'),
   updateInstall: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('update:install'),
+  updateSkill: (update: boolean): Promise<unknown> => ipcRenderer.invoke('update:skill', update),
   updateOpenRelease: (): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('update:open'),
   onUpdateState: (callback: (state: unknown) => void) => {
     const listener = (_event: unknown, state: unknown) => callback(state)

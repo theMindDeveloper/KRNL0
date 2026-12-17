@@ -1,7 +1,8 @@
 // Settings → Updates (Decision 36, app-updates.md F5): the version, the update
 // state in plain words, and the buttons that act on it.
 
-import { describeUpdateState } from '../../../shared/update';
+import { useEffect, useState } from 'react';
+import { describeUpdateState, type SkillState } from '../../../shared/update';
 import {
   checkForUpdates,
   openReleasePage,
@@ -57,6 +58,35 @@ export function UpdatesSection() {
             What&apos;s new
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The skill that teaches Claude Code, Codex and other AI tools to use KRNL0: one button that gets the newest. */
+export function SkillSection() {
+  const [state, setState] = useState<SkillState | null>(null);
+  const [busy, setBusy] = useState(true);
+  const ask = async (update: boolean): Promise<void> => {
+    setBusy(true);
+    const r = await window.krnl?.updateSkill?.(update).catch(() => null) as SkillState | null | undefined;
+    setState(r && typeof r.message === 'string' ? r : { status: 'error', message: 'Could not check' });
+    setBusy(false);
+  };
+  useEffect(() => { void ask(false); }, []);
+  const ready = state?.status === 'old' || state?.status === 'missing';
+  return (
+    <div data-testid="settings-skill" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 11 }}>
+        <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>KRNL0 skill</span>
+        <span data-testid="settings-skill-state" style={{ color: state?.status === 'error' ? 'var(--rust)' : 'var(--ink-3)', lineHeight: 1.4 }}>{busy ? (state ? 'Updating…' : 'Checking…') : state?.message}</span>
+      </div>
+      <span style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: 1.5 }}>Teaches Claude Code, Codex and other AI tools on this computer to plan with KRNL0.</span>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button type="button" data-testid="settings-skill-update" disabled={busy || state?.status === 'current'} onClick={() => { void ask(state?.status !== 'error'); }}
+          style={{ ...button, ...(ready && !busy ? { border: '1px solid var(--btn-primary-ring)', background: 'var(--btn-primary-bg)', color: 'var(--btn-primary-fg)' } : {}), ...(busy || state?.status === 'current' ? { opacity: 0.5, cursor: 'default' } : {}) }}>
+          {state?.status === 'missing' ? 'Install skill' : state?.status === 'error' ? 'Try again' : 'Update skill'}
+        </button>
       </div>
     </div>
   );

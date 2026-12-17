@@ -326,6 +326,25 @@ describe('one new card at a time', () => {
   });
 });
 
+describe('one topic waits for another (owner, 2026-12-17)', () => {
+  it('its step stands to the right of what it waits for, also in the next bar, and a tidy keeps that', () => {
+    const p = parsePlan({ topics: [
+      { title: 'Release', tasks: [{ text: 'Write the help' }, { text: 'Submit', after: ['Write the help', 'Internet'] }] },
+      { title: 'Move', tasks: [{ text: 'Find a flat' }, { text: 'Pack', after: ['Find a flat'] }, { text: 'Internet', after: ['Pack'] }] },
+    ] });
+    if (!p.ok) throw new Error(p.errors.join());
+    const b = { nodes: [{ id: 'm-todo', kind: 'todo', isMother: true, position: { x: 0, y: 0 }, state: { items: [] }, config: {} }], edges: [] } as unknown as ABoard;
+    const r = applyPlan(b, p.plan);
+    if (!r.ok) throw new Error(r.errors.join());
+    const x = (board: ABoard, t: string): number => board.nodes.find((n) => (n.state as { text?: string }).text === t)!.position.x;
+    for (const board of [r.board, tidyBoard(r.board).board]) {
+      expect(x(board, 'Submit')).toBeGreaterThanOrEqual(x(board, 'Internet') + 220);
+      expect(x(board, 'Write the help')).toBe(x(board, 'Find a flat'));
+      expect(checkBoard(board)).toEqual([]);
+    }
+  });
+});
+
 describe('found by the benchmark (2026-12-17)', () => {
   const fresh = (id: string, text = id): ANode => task(id, 0, 0, text);
   const inside = (b: ABoard, label: string): string[] => (b.nodes.find((n) => n.kind === 'frame' && (n.state as { label: string }).label === label)!.state as { childIds: string[] }).childIds;

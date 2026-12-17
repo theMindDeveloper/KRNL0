@@ -156,3 +156,12 @@ function formatAgo(ms: number): string {
   if (h < 24) return `${h} h ago`;
   return `${Math.round(h / 24)} d ago`;
 }
+
+/** The KRNL0 skill of the AI tools on this computer (main/skillUpdate.ts). */
+export interface SkillState {
+  status: 'current' | 'old' | 'missing' | 'error';
+  /** In plain words, as Settings and `krnl update skill` show it. */
+  message: string;
+  /** Something was installed or updated just now. */
+  changed?: boolean;
+}

@@ -2,7 +2,7 @@
 // names, which are events and when, the habits in the window's order, and what
 // kind of task each one is.
 
-import { isRoutine, routineOccurrence, toYMD, type Habit } from '../../renderer/components/nodes/HabitNode/types';
+import { isAllDayEvent, isRoutine, routineOccurrence, toYMD, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TodoState } from '../../renderer/components/nodes/TodoNode/types';
 import { isBlockColor } from '../blockColors';
 import { findTag, fixedTagColor, mergeTagLibrary } from '../tags/classify';
@@ -20,6 +20,8 @@ const stamp = (ymd: string, min: number): string => `${ymd}T${pad(Math.floor(min
 /** The next time an event happens ("2026-12-20T17:00"), or the last when it is over; '9999' when it never does. */
 export function nextDateOf(h: Habit, now: Date): string {
   const today = toYMD(now);
+  // A row of events runs by when each one starts, also while a long one is on.
+  if (isAllDayEvent(h)) return h.startsOn;
   const minute = now.getHours() * 60 + now.getMinutes();
   for (let i = 0; i < 400; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
@@ -63,6 +65,12 @@ export class Facts {
     const h = this.habitOf(cardId);
     return h && isRoutine(h) ? nextDateOf(h, this.now) : null;
   };
+
+  /** The last day of an event over several days. */
+  untilOf(cardId: string): string | null {
+    const h = this.habitOf(cardId);
+    return h && isAllDayEvent(h) && h.endsOn !== h.startsOn ? h.endsOn : null;
+  }
 
   /** The given habit cards in the Habits window's order (events are not among them). */
   habitCards(cardIds: readonly string[]): string[] {

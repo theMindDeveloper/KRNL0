@@ -5092,3 +5092,15 @@ Typecheck clean; all tests pass.
 **Files changed:** `src/main/assistant/askClaude.ts`, `tests/unit/main/googlePrivacy.test.ts`, `CHANGELOG.md`
 
 **Summary:** The rule that keeps the chat bubble's Claude from reading files also kept Claude Code 2.1.337 from loading `CLAUDE.md`, so it didn't know `krnl`, tried `ls` and gave up. The instructions are now handed over with `--append-system-prompt-file`; the rule stays. Checked live with the owner's own request (24 s).
+
+## [2026-12-17] — All-day events, an assistant that draws how things lead to each other, sleep that moves
+
+**Type:** Feature / Bug Fix (Decision 87)
+**Branch:** `fix/orb-instructions`
+**Files changed:** `HabitNode/`, `HabitLaneNode/`, `CalendarNode/`, `HealthNode/`, `src/shared/arrange/`, `src/shared/health/sleepStudy.ts`, `src/main/skillUpdate.ts`, `src/sys/`, `claude/`
+
+**Summary:**
+- The owner asked an AI to add his semester dates. It made to-dos of holidays, then events at a made-up 08:00, no cards, no lines, and an event in February said "Ended". Each cause is fixed: all-day events, cards from `krnl event add`, lines to events (two filters hid them), the next date however far away.
+- **The assistant's guide** has one table for what to make of what, and "Draw the story". Tried with the real Claude in the real app on the owner's own text and on two topics that depend on each other: right frames, lines, deadlines and events in about 25 seconds.
+- **Skill button** in Settings › Updates.
+- **Sleep view** for people whose sleep moves around.

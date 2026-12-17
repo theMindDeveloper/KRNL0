@@ -21,6 +21,8 @@ export interface ReadCard {
   after?: string[];
   kind?: string;
   when?: string;
+  /** Its last day, for an event over several days. */
+  until?: string;
   done?: boolean;
 }
 export interface ReadThing { id: string; text: string; what: string }
@@ -61,7 +63,7 @@ export function readDraft(d: Draft, facts: Facts, name: string, boardFlag = ''):
     return {
       id, text: facts.nameOf(id), what: n.kind === 'todo.task' ? 'task' : isHabit.has(id) ? 'habit' : 'event',
       ...(column !== undefined ? { column } : {}), ...(after.length ? { after } : {}), ...(kind ? { kind } : {}),
-      ...(when && when !== '9999' ? { when } : {}), ...(s.done === true ? { done: true } : {}),
+      ...(when && when !== '9999' ? { when } : {}), ...(facts.untilOf(id) ? { until: facts.untilOf(id)! } : {}), ...(s.done === true ? { done: true } : {}),
     };
   };
   const split = (ids: readonly string[]): { steps: ReadCard[][]; cards: ReadCard[] } => {
@@ -114,7 +116,7 @@ export function whenWords(iso: string): string {
 }
 
 function cardLine(c: ReadCard, short: (id: string) => string): string {
-  const extra = [c.what === 'task' ? null : c.what, c.kind ?? null, c.when ? whenWords(c.when) : null, c.done ? 'done' : null,
+  const extra = [c.what === 'task' ? null : c.what, c.kind ?? null, c.when ? `${whenWords(c.when)}${c.until ? ` to ${whenWords(c.until)}` : ''}` : null, c.done ? 'done' : null,
     c.after?.length ? `after ${c.after.map((a) => `"${a}"`).join(' and ')}` : null].filter(Boolean);
   return `"${c.text}"${extra.length ? `, ${extra.join(', ')}` : ''}  [${short(c.id)}]`;
 }

@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] — unreleased
+
+### Added
+- All-day events, over one or several days: holidays, an exam period, the end of lectures. A bar on the Calendar, "All day" in the event form, `krnl event add "Exam period" --on 2027-01-25 --to 2027-02-13`, `krnl event dates`.
+- Settings › Updates: install or update the KRNL0 skill for Claude Code, Codex and other AI tools with one button, or `krnl update skill`.
+- Events can be steps of a plan: an exam after its registration, with the line drawn. A step that waits for another topic stands to the right of it.
+- Health › Sleep: go back and forward through your sleeps. The last one shows when none ended today, a long sleep by day counts, and sleep that moves around gets a "Next sleep" instead of "Tonight".
+
+### Changed
+- Your assistant knows better what to make of what you say (a task, an event, an all-day event, a habit) and draws how things lead to each other.
+- `krnl event add --on` puts the event's card on the canvas, as the app does.
+- Long names on cards get a second line; a card without a time shows its deadline.
+
 ### Fixed
 - The chat bubble (Ask KRNL0) answered that it was blocked and changed nothing: with a current Claude Code it never got KRNL0's instructions.
+- An event more than eight weeks away said "Ended, no more dates" on its card.
+- A line to an event's card was saved but never drawn.
 
 ## [0.22.0] — 2026-12-17
 

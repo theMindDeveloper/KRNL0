@@ -210,11 +210,13 @@ export function createNodeAdapter<S = unknown, C = unknown>(
     // after that one". Notes, stickies and shapes connect too (owner,
     // 2026-12-11), for brainstorming diagrams. Images, frames, media, habit
     // and event cards and every window have no connector dots.
-    const showHandles = node.kind === 'todo.task' || node.kind === 'text';
+    // Event cards keep theirs unseen: a line to one (an exam after its registration,
+    // `krnl arrange plan`) is drawn only between dots, and without them it was saved but invisible.
+    const showHandles = node.kind === 'todo.task' || node.kind === 'text' || node.kind === 'habit.lane';
     // Plain text and sticky notes have none (owner, 2026-12-17). Their dots stay mounted but
     // unseen and unusable: React Flow measures dots only when a card's size
     // changes, so a note turned into a shape has its dots in place at once.
-    const noDots = isLooseText(node);
+    const noDots = isLooseText(node) || node.kind === 'habit.lane';
     const dotStyle = noDots ? noDotStyle : handleStyle;
     return (
       <>

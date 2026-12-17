@@ -111,3 +111,7 @@ Feature: App updates
 - [x] F8 — disabled in dev / isolated data / env switch; `KRNL0_UPDATES=notify`
 - [x] F9 — background errors stay out of the notice
 - [ ] End-to-end on a real install — possible only once two updater-enabled releases are published (see RELEASING.md → "First release with the updater")
+
+## The KRNL0 skill (2026-12-17)
+
+- **F12** Settings › Updates has "KRNL0 skill": its state (up to date, a newer one, not installed) and one button that installs or updates it; `krnl update skill [--check]`. It comes from the public repository `theMindDeveloper/krnl0-skill`, needs no npm or Git, updates every place it is installed (`~/.claude`, `~/.agents`, `~/.gemini`), checks every file against GitHub's checksum before writing, and leaves files of the person's own alone. Code: `src/main/skillUpdate.ts`.

@@ -7,7 +7,7 @@ import type { SysResult } from '../SysFacade';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { ScheduledTaskPlacement } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
-import { isOneTimeEvent, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
+import { allDayEventOn, isOneTimeEvent, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { AnyNode as SharedAnyNode } from '../../shared/dispatch/types';
 import { isValidYMD, localYMD } from '../../shared/ymd';
@@ -295,6 +295,7 @@ function eventLines(board: Board, from: string | undefined, to: string | undefin
     const day = ymd(new Date(sy, sm - 1, sd + i));
     if (day > end) break;
     for (const h of habits) {
+      if (allDayEventOn(h, day)) { out.push({ key: `${day}T00:00`, line: `${day}  all day      [E]  ${h.id.slice(0, 8)}  ${h.name} (event${h.endsOn !== h.startsOn ? `, ${h.startsOn} to ${h.endsOn}` : ''})` }); continue; }
       const occ = routineOccurrence(h, day);
       if (!occ || occ.skipped) continue;
       const len = h.schedule?.durationMin ?? 60;

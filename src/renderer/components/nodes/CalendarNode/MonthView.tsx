@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { selectSchedule, selectScheduledTasksForRange } from '../../../store/scheduleSelector';
 import type { CalendarConfig, CalendarState } from './types';
 import { calendarLayersOf } from './types';
-import { getMonthDays, getMondayOf, toYMD, isRoutine } from '../HabitNode/types';
+import { getMonthDays, getMondayOf, toYMD, isRoutine, allDayEventOn, dayRangeWords, isAllDayEvent } from '../HabitNode/types';
 import { useLocalDay } from '../../../hooks/useLocalDay';
 import { selectPomoReality } from '../../../store/pomoReality';
 import { fmtMinutes } from '../ClockNode/dayModel';
@@ -262,6 +262,11 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
   // Decision 64: events from other calendars (Look A), each on its days.
   const calendarLinksRaw = useBoardStore((st) => (st.board as { calendarLinks?: unknown } | null)?.calendarLinks);
   const linkedLayerOn = calendarLayersOf(state).linked;
+  // Decision 87 — KRNL0's own all-day events, first in each of their days.
+  const eventsOn = calendarLayersOf(state).routines;
+  const ownAllDay = useMemo(() => (!eventsOn ? [] : (boardNodes ?? []).filter((n) => n.kind === 'habit')
+    .flatMap((n) => (n.state as { habits?: Habit[] } | null)?.habits ?? []).filter((h) => isAllDayEvent(h) && !h.archived)
+    .sort((a, b) => a.startsOn!.localeCompare(b.startsOn!))), [boardNodes, eventsOn]);
   const linkedByDay = useMemo(() => {
     const map = new Map<string, Array<{ link: CalendarLink; ev: LinkedEvent }>>();
     if (!linkedLayerOn || !cells.length) return map;
@@ -688,6 +693,23 @@ export function MonthView({ state, config, onCommand, navSlot, navCompact = fals
                     zIndex: 1,
                   }}
                 >
+                  {ownAllDay.filter((h) => allDayEventOn(h, ymd)).map((h) => (
+                    <button
+                      key={`ad-${h.id}`}
+                      type="button"
+                      data-testid="month-allday-chip"
+                      data-cal-item={h.id}
+                      title={`${h.name} · all day · ${dayRangeWords(h.startsOn!, h.endsOn!)}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.stopPropagation(); setTaskPopup({ taskId: `habit-${h.id}`, x: e.clientX, y: e.clientY }); }}
+                      style={{
+                        fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, flexShrink: 0, borderRadius: 2, padding: '1px 4px', lineHeight: '1.3', textAlign: 'left', border: 'none',
+                        overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', cursor: 'pointer', color: 'var(--ink)', background: `color-mix(in srgb, var(--pick-${h.color}) 30%, var(--paper-2))`,
+                      }}
+                    >
+                      {truncateLabel(h.name)}
+                    </button>
+                  ))}
                   {visible.map((task) => (
                     <div
                       key={task.id}

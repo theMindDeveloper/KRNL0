@@ -117,6 +117,7 @@ interface KrnlBridge {
   updateGetState?: () => Promise<unknown>
   updateCheck?: () => Promise<unknown>
   updateInstall?: () => Promise<{ ok: boolean; message: string }>
+  updateSkill?: (update: boolean) => Promise<unknown>
   updateOpenRelease?: () => Promise<{ ok: boolean; message: string }>
   onUpdateState?: (callback: (state: unknown) => void) => () => void
   // Decision 37 — pocket timer. Use renderer/pocket/*, not these directly.

@@ -16,6 +16,8 @@ export interface BoardPicture { svg: string; w: number; h: number }
 const INK: Readonly<Record<string, string>> = { acid: '#6f9a00', moss: '#4f7d3a', teal: '#0f8a7e', cyan: '#0a86b5', lilac: '#6a5bd0', plum: '#9a4aa8', rose: '#c9446b', rust: '#c4472b', amber: '#b07a00', spine: '#7d7a35' };
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
+const shortDay = (d: string): string => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 /** px of the windows' lower end that is shown over the cards. */
 const FOOT = 90;
 
@@ -80,7 +82,8 @@ export function pictureOf(d: Draft, facts: Facts, frame?: string): BoardPicture 
     name.forEach((l, k) => out.push(text(b.x + 12, b.y + 28 + k * (size + 4), size, l, `font-weight="${card ? 600 : 400}" fill="#1c1c22"${done ? ' text-decoration="line-through"' : ''}`)));
     if (!card) continue;
     const when = facts.dateOf(i.id);
-    const what = [i.node?.kind === 'todo.task' ? facts.kindOf(i.id)?.label : habits.has(i.id) ? 'habit' : 'event', when && when !== '9999' ? whenWords(when) : ''].filter(Boolean).join(' · ');
+    const until = facts.untilOf(i.id);
+    const what = [i.node?.kind === 'todo.task' ? facts.kindOf(i.id)?.label : habits.has(i.id) ? 'habit' : 'event', when && when !== '9999' ? (until ? `${shortDay(when)} – ${shortDay(until)}` : whenWords(when)) : ''].filter(Boolean).join(' · ');
     if (what) out.push(text(b.x + 12, b.y + b.h - 12, 15, lines(what, Math.floor((b.w - 24) / 8), 1)[0] ?? '', 'fill="#6b6b76"'));
   }
   return {

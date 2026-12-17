@@ -69,7 +69,7 @@ export class Draft {
   readonly boxes = new Map<string, Box>();
   /** The frame each thing is in (the smallest one around it). */
   readonly parent = new Map<string, string>();
-  /** Task to task: the second comes after the first. A wire that closes a circle is not among them. */
+  /** Card to card (tasks, and events on the way: an exam after its registration): the second comes after the first. A wire that closes a circle is not among them. */
   readonly wires: Wire[];
   /** The board's own order, which moving things does not change. */
   readonly rank: ReadonlyMap<string, number>;
@@ -102,13 +102,13 @@ export class Draft {
     this.findParents();
     this.rank = new Map([...this.items.keys()].map((id, i) => [id, i]));
     const visible = new Set(this.items.keys());
-    const isTask = (id: string): boolean => this.items.get(id)?.node?.kind === 'todo.task';
+    const isCard = (id: string): boolean => this.items.get(id)?.kind === 'card';
     const drawn = edgesOnCanvas(board.edges, visible, this.canvasId)
-      .filter((e) => e.from.nodeId !== e.to.nodeId && isTask(e.from.nodeId) && isTask(e.to.nodeId))
+      .filter((e) => e.from.nodeId !== e.to.nodeId && isCard(e.from.nodeId) && isCard(e.to.nodeId))
       .map((e): Wire => [e.from.nodeId, e.to.nodeId]);
     // Opened once for everyone: laying out, placing and checking must agree on
     // which wire of a circle is the one that runs back.
-    this.wires = withoutCircles([...this.items.keys()].filter(isTask), drawn).kept;
+    this.wires = withoutCircles([...this.items.keys()].filter(isCard), drawn).kept;
   }
 
   private add(item: Item, box: Box): void {

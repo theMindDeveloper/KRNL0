@@ -6,7 +6,7 @@ import { taskSetDuration, taskSetSchedule } from '../../renderer/components/node
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import { todoSetItemSchedule, todoSetItemTag } from '../../renderer/components/nodes/TodoNode/commands';
 import type { TodoState } from '../../renderer/components/nodes/TodoNode/types';
-import { isRoutine } from '../../renderer/components/nodes/HabitNode/types';
+import { isRoutine, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import { isOnCanvas, normalizeCanvases, showCardOn } from '../canvas';
 import { resolveHabitRef, resolveNodeRef } from '../dispatch/resolveRef';
 import { createTodoTaskPair } from '../dispatch/todo';
@@ -43,7 +43,8 @@ export type PlanResult = { ok: true; board: ABoard; report: PlanReport } | { ok:
 const textOf = (n: ANode | undefined): string => String((n?.state as { text?: unknown } | null | undefined)?.text ?? '').trim();
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-interface Step { task: PlanTask; topic: number; id: string | null; name: string }
+/** `eventId`: the step is an event that exists, not a task. */
+interface Step { task: PlanTask; topic: number; id: string | null; name: string; eventId?: string }
 
 export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanResult {
   const uuid = opts.uuid ?? ((): string => globalThis.crypto.randomUUID());
@@ -83,9 +84,29 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
     s.id = id;
     taken.set(id, s);
   };
+  // An event can be a step of a topic too (the exam after its registration).
+  const habits = new Facts(board, now).habits;
+  const cardOfHabit = (habitId: string): ANode | undefined => board.nodes.find((n) => n.kind === 'habit.lane' && (n.state as { habitId?: unknown } | null)?.habitId === habitId);
+  const eventCalled = (ref: string): Habit | undefined => {
+    const h = resolveHabitRef(loose(), ref);
+    const habit = h.ok ? habits.find((x) => x.id === h.id.habitId) : undefined;
+    return habit && isRoutine(habit) && !habit.archived ? habit : undefined;
+  };
+  const asEvent = (s: Step, h: Habit): void => {
+    if (steps.some((o) => o !== s && o.eventId === h.id)) { errors.push(`the event "${h.name}" is in the plan twice`); return; }
+    s.eventId = h.id;
+    s.name = h.name;
+    const card = cardOfHabit(h.id);
+    if (card) claim(s, card.id);
+  };
   for (const s of steps) {
+    // The name of an event is that event, not a new task called the same.
+    const named = s.task.text ? habits.find((h) => isRoutine(h) && !h.archived && same(h.name, s.task.text!)) : undefined;
+    if (named) { asEvent(s, named); continue; }
     if (!s.task.ref) continue;
     const r = resolveNodeRef(loose(), s.task.ref, 'todo.task');
+    const ev = r.ok ? undefined : eventCalled(s.task.ref);
+    if (ev) { asEvent(s, ev); continue; }
     if (r.ok) { claim(s, r.id); s.name = textOf(nodeOf(r.id)) || s.name; }
     else errors.push(r.reason === 'ambiguous' ? `ref "${s.task.ref}" matches several tasks: ${(r.matches ?? []).slice(0, 5).join(', ')}` : `no task matches the ref "${s.task.ref}"`);
   }
@@ -108,7 +129,7 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   ];
   for (const [pass, fits] of passes.entries()) {
     for (const s of steps) {
-      if (s.id || !s.task.text) continue;
+      if (s.id || s.eventId || !s.task.text) continue;
       const hits = named.filter((n) => !taken.has(n.id) && same(textOf(n), s.task.text!) && fits(n, s));
       // In another topic's frame: only when that topic is not in this plan, or
       // "Read chapter 1" of one module would be taken for that of the next.
@@ -127,21 +148,23 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
       if (all.length > 1) { errors.push(`"${s.name}" comes after "${ref}", and ${all.length} tasks in the plan have that name: give each its own name`); continue; }
       if (all[0]) { links.push({ from: all[0], to: s }); continue; }
       const r = resolveNodeRef(loose(), ref, 'todo.task');
+      const ev = r.ok ? undefined : eventCalled(ref);
+      const evCard = ev ? cardOfHabit(ev.id) : undefined;
       if (r.ok) links.push({ from: r.id, to: s });
+      else if (evCard) links.push({ from: evCard.id, to: s });
       else errors.push(r.reason === 'ambiguous' ? `"${s.name}" comes after "${ref}", which matches several tasks: ${(r.matches ?? []).slice(0, 5).join(', ')}` : `"${s.name}" comes after "${ref}", but no task has that name`);
     }
   }
   const keyOf = (x: Step | string): string => (typeof x === 'string' ? x : x.id ?? `new:${steps.indexOf(x)}`);
   const nameOf = new Map<string, string>(steps.map((s) => [keyOf(s), s.name]));
-  const isWire = (e: AEdge): boolean => e.from.event === 'task.next' && e.to.command === 'task.activate';
+  const isEventCard = (id: string): boolean => nodeOf(id)?.kind === 'habit.lane';
+  const isWire = (e: AEdge): boolean => (e.from.event === 'task.next' && e.to.command === 'task.activate') || isEventCard(e.from.nodeId) || isEventCard(e.to.nodeId);
   const there: Wire[] = board.edges.filter(isWire).map((e) => [e.from.nodeId, e.to.nodeId]);
   const wanted: Wire[] = links.map((l) => [keyOf(l.from), keyOf(l.to)]);
   const circle = circleIn(wanted, there);
   if (circle) errors.push(`these wait for each other in a circle: ${circle.map((k) => `"${nameOf.get(k) ?? textOf(nodeOf(k))}"`).join(' → ')}`);
 
   // ── Events and habits ────────────────────────────────────────────────────
-  const cardOfHabit = (habitId: string): ANode | undefined => board.nodes.find((n) => n.kind === 'habit.lane' && (n.state as { habitId?: unknown } | null)?.habitId === habitId);
-  const habits = new Facts(board, now).habits;
   interface Card { name: string; nodeId: string | null; habitId: string | null }
   const eventCards: Card[] = [];
   for (const ref of plan.events?.refs ?? []) {
@@ -149,6 +172,7 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
     const habit = h.ok ? habits.find((x) => x.id === h.id.habitId) : undefined;
     if (habit && isRoutine(habit)) {
       if (habit.archived) { errors.push(`the event "${habit.name}" is archived`); continue; }
+      if (steps.some((s) => s.eventId === habit.id)) { errors.push(`the event "${habit.name}" is in a topic and in the events: keep one`); continue; }
       eventCards.push({ name: habit.name, nodeId: cardOfHabit(habit.id)?.id ?? null, habitId: habit.id });
       continue;
     }
@@ -186,7 +210,18 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
     changed = true;
   };
   const made = new Set<string>();
+  const makeNode = (n: Omit<ANode, 'isMother' | 'canvasId'>): string => {
+    board.nodes = [...board.nodes, { ...n, isMother: false, canvasId } as ANode];
+    made.add(n.id);
+    changed = true;
+    return n.id;
+  };
+  const laneFor = (c: Card): string => {
+    if (c.nodeId) { here(c.nodeId); return c.nodeId; }
+    return makeNode({ id: `habit-lane-${uuid()}`, kind: 'habit.lane', position: { x: FAR, y: FAR }, state: { habitId: c.habitId }, config: { days: 28 } });
+  };
   for (const s of steps) {
+    if (s.eventId) { s.id = laneFor({ name: s.name, nodeId: s.id, habitId: s.eventId }); continue; }
     if (!s.id) {
       const pair = createTodoTaskPair(board as unknown as BoardShape, { text: s.task.text!, ...(s.task.min ? { plannedMin: s.task.min } : {}) }, env)!;
       s.id = pair.taskNodeId;
@@ -208,28 +243,21 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
       if (ts !== todo.state) setNode(todo.id, { ...todo, state: ts });
     }
   }
-  const tasks = steps.map((s) => ({ id: s.id!, text: textOf(nodeOf(s.id!)), made: made.has(s.id!), topic: plan.topics[s.topic]!.title }));
+  const tasks = steps.map((s) => ({ id: s.id!, text: textOf(nodeOf(s.id!)) || s.name, made: made.has(s.id!), topic: plan.topics[s.topic]!.title }));
 
   let wires = 0;
   for (const l of links) {
     const from = typeof l.from === 'string' ? l.from : l.from.id!;
     const to = l.to.id!;
     if (board.edges.some((e) => isWire(e) && e.from.nodeId === from && e.to.nodeId === to && (e.canvasId === undefined || e.canvasId === canvasId))) continue;
-    board.edges = [...board.edges, { id: `edge-${uuid()}`, from: { nodeId: from, event: 'task.next' }, to: { nodeId: to, command: 'task.activate' }, enabled: true, canvasId }];
+    board.edges = [...board.edges, isEventCard(from) || isEventCard(to)
+      // To an event a line is only drawn: it starts nothing.
+      ? { id: `edge-${uuid()}`, from: { nodeId: from, event: 'link' }, to: { nodeId: to, command: 'link' }, enabled: true, canvasId }
+      : { id: `edge-${uuid()}`, from: { nodeId: from, event: 'task.next' }, to: { nodeId: to, command: 'task.activate' }, enabled: true, canvasId }];
     wires++;
     changed = true;
   }
 
-  const makeNode = (n: Omit<ANode, 'isMother' | 'canvasId'>): string => {
-    board.nodes = [...board.nodes, { ...n, isMother: false, canvasId } as ANode];
-    made.add(n.id);
-    changed = true;
-    return n.id;
-  };
-  const laneFor = (c: Card): string => {
-    if (c.nodeId) { here(c.nodeId); return c.nodeId; }
-    return makeNode({ id: `habit-lane-${uuid()}`, kind: 'habit.lane', position: { x: FAR, y: FAR }, state: { habitId: c.habitId }, config: { days: 28 } });
-  };
   const eventIds = eventCards.map(laneFor);
   const habitIds = habitCards.map(laneFor);
 

@@ -24,7 +24,7 @@ import type { NodeProps } from '../types';
 import type { HabitLaneConfig, HabitLaneState } from './types';
 import type { Habit, HabitColor, HabitSchedule } from '../HabitNode/types';
 import { habitStreak } from '../HabitNode/commands';
-import { HABIT_COLORS, countOn, isDayScheduled, isOneTimeEvent, isRoutine, lastRoutineDate, routineOccurrence, toYMD, weeklyTarget } from '../HabitNode/types';
+import { HABIT_COLORS, countOn, dayRangeWords, isAllDayEvent, isDayScheduled, isOneTimeEvent, isRoutine, lastRoutineDate, routineOccurrence, toYMD, weeklyTarget } from '../HabitNode/types';
 import { KindIcon } from '../../ui/kindIcons';
 import { routineStatus } from '../HabitNode/RoutineShelf';
 import { useBoardStore } from '../../../store/boardStore';
@@ -170,7 +170,7 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
     </button>
   );
   const title = (
-    <span title={habit.name} className={event ? undefined : 'tc-title'} style={!event ? undefined : { fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: '18px', color: 'var(--ink)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+    <span title={habit.name} className={event ? 'tc-title tc-event' : 'tc-title'}>
       {habit.name}
     </span>
   );
@@ -197,7 +197,9 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
   if (event && status) {
     const now = status.kind === 'now';
     // The date the page shows: today while it happens or later today, else the next one.
-    const date = status.kind === 'now' || status.kind === 'today' ? today
+    const allDay = isAllDayEvent(habit);
+    // An all-day event's page is its first day, so a row of them reads as a timeline.
+    const date = allDay ? (status.kind === 'ended' ? null : habit.startsOn) : status.kind === 'now' || status.kind === 'today' ? today
       : status.kind === 'next' || status.kind === 'skipped' ? status.date : null;
     // Ended, or no more dates: the last time it happened (the page shows it
     // and "Show" goes there), never today.
@@ -205,19 +207,21 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
     const pageDate = date ?? last;
     const occ = pageDate ? routineOccurrence(habit, pageDate) : null;
     const d = pageDate ? new Date(`${pageDate}T00:00:00`) : null;
-    const top = now ? 'NOW' : date === today ? 'TODAY' : date && d ? d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase() : 'ENDED';
+    const top = now || status.kind === 'allday' ? 'NOW' : date === today ? 'TODAY' : date && d ? d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase() : 'ENDED';
     const days = date ? Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000) : 0;
     const when = now ? (() => { const left = Math.max(1, status.until - nowMin); return left >= 60 ? `${Math.round(left / 60)} h left` : `${left} min left`; })()
+      : status.kind === 'allday' ? (status.of > 1 ? `day ${status.day} of ${status.of}` : 'all day')
       : status.kind === 'today' ? inWords(status.at - nowMin)
-      : status.kind === 'next' ? (days === 1 ? 'tomorrow' : inWords(days * 24 * 60 + status.at - nowMin))
+      : status.kind === 'next' ? (days === 1 ? 'tomorrow' : allDay ? `in ${days} days` : inWords(days * 24 * 60 + status.at - nowMin))
       : status.kind === 'skipped' ? 'skipped'
       : status.kind === 'ended' ? 'ended' : 'no more dates';
     // The end is the start + its length (past midnight it reads 01:16, not 00:00).
     const len = Math.max(5, (habit.schedule as HabitSchedule | undefined)?.durationMin ?? 60);
-    const span = occ ? `${hm(occ.startMin)} – ${hm(occ.startMin + len)}` : (habit.schedule as HabitSchedule | undefined)?.timeOfDay ?? '';
+    const span = allDay ? (habit.startsOn === habit.endsOn ? 'all day' : `to ${dayRangeWords(habit.endsOn, habit.endsOn)}`) : occ ? `${hm(occ.startMin)} – ${hm(occ.startMin + len)}` : (habit.schedule as HabitSchedule | undefined)?.timeOfDay ?? '';
     const ratio = now && occ ? (nowMin - occ.startMin) / Math.max(1, occ.endMin - occ.startMin) : 0;
-    const pageInk = now || date === today ? 'var(--ink-on-bright, #111)' : `color-mix(in srgb, ${color} 55%, var(--ink))`;
-    const pageHead = now || date === today ? 'var(--acid)' : `color-mix(in srgb, ${color} 26%, var(--paper-3))`;
+    const lit = now || status.kind === 'allday' || date === today;
+    const pageInk = lit ? 'var(--ink-on-bright, #111)' : `color-mix(in srgb, ${color} 55%, var(--ink))`;
+    const pageHead = lit ? 'var(--acid)' : `color-mix(in srgb, ${color} 26%, var(--paper-3))`;
     const smallBtn: React.CSSProperties = {
       height: 22, padding: '0 8px', borderRadius: 6, border: '1px solid var(--paper-3)', background: 'transparent',
       color: 'var(--ink-2)', fontFamily: 'var(--font-mono)', fontSize: 10.5, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -249,7 +253,7 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
           </div>
         ) : (
           <div style={{ marginTop: 'auto', display: 'flex', gap: 6 }}>
-            {date && (status.kind === 'skipped' ? (
+            {date && !allDay && (status.kind === 'skipped' ? (
               <button type="button" data-testid="event-card-unskip" className="nodrag" style={smallBtn}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); onCommand('habit.lane.unskip', { date }); }}

@@ -69,10 +69,10 @@ export function withoutCircles(ids: readonly string[], wires: readonly Wire[]): 
 }
 
 /** Each step's column: one past the furthest step it waits for. */
-function columnsOf(n: number, out: readonly number[][]): number[] {
+function columnsOf(n: number, out: readonly number[][], from: readonly number[]): number[] {
   const waits = new Array<number>(n).fill(0);
   for (const to of out) for (const v of to) waits[v]!++;
-  const layer = new Array<number>(n).fill(0);
+  const layer = [...from];
   const ready: number[] = [];
   for (let v = 0; v < n; v++) if (!waits[v]) ready.push(v);
   for (let i = 0; i < ready.length; i++) {
@@ -138,8 +138,12 @@ export function rolesOf(ids: readonly string[], wires: readonly Wire[]): Map<str
 /** Rows of a block of `n` steps at the same time: low and wide, like the bar it stands in. */
 const blockRows = (n: number): number => (n <= 9 ? 3 : n <= 16 ? 4 : 5);
 
+/** The first column a step may stand in: it waits for something in another frame, which ends there. */
+export type Floors = ReadonlyMap<string, number>;
+const NO_FLOORS: Floors = new Map();
+
 /** Steps in columns; more than FAN_MAX with one role are laid out as a single block, and put in its rows afterwards. */
-export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[]): StepLayout {
+export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[], floors: Floors = NO_FLOORS): StepLayout {
   const ids = nodes.map((d) => d.id);
   const { kept } = withoutCircles(ids, wires);
   const role = rolesOf(ids, kept);
@@ -150,7 +154,7 @@ export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[]):
     same.set(r, [...(same.get(r) ?? []), d]);
   }
   const blocks = [...same.values()].filter((g) => g.length > FAN_MAX);
-  if (blocks.length === 0) return layoutColumns(nodes, wires);
+  if (blocks.length === 0) return layoutColumns(nodes, wires, floors);
 
   const blockOf = new Map<string, StepNode[]>(blocks.flatMap((g) => g.map((d) => [d.id, g] as const)));
   const gridOf = (g: StepNode[]): { rows: number; cols: number; w: number; h: number } => {
@@ -167,6 +171,7 @@ export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[]):
       return { id: d.id, w: cols * w + (cols - 1) * CARD_GAP, h: rows * h + (rows - 1) * ROW_GAP };
     }),
     kept.map(([a, b]) => [first(a), first(b)] as const),
+    floors,
   );
   const at = new Map(whole.at);
   const column = new Map(whole.column);
@@ -181,7 +186,7 @@ export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[]):
   return { at, column, w: whole.w, h: whole.h };
 }
 
-function layoutColumns(nodes: readonly StepNode[], wires: readonly Wire[]): StepLayout {
+function layoutColumns(nodes: readonly StepNode[], wires: readonly Wire[], floors: Floors): StepLayout {
   const empty: StepLayout = { at: new Map(), column: new Map(), w: 0, h: 0 };
   const n = nodes.length;
   if (n === 0) return empty;
@@ -189,7 +194,7 @@ function layoutColumns(nodes: readonly StepNode[], wires: readonly Wire[]): Step
   const { kept } = withoutCircles(nodes.map((d) => d.id), wires);
   const out: number[][] = nodes.map(() => []);
   for (const [a, b] of kept) out[index.get(a)!]!.push(index.get(b)!);
-  const layer = columnsOf(n, out);
+  const layer = columnsOf(n, out, nodes.map((d) => floors.get(d.id) ?? 0));
   const depth = Math.max(...layer) + 1;
 
   // Cards are 0..n-1; what follows are lanes (one per source and column, shared
@@ -243,6 +248,9 @@ function layoutColumns(nodes: readonly StepNode[], wires: readonly Wire[]): Step
 
   // ── Across ─────────────────────────────────────────────────────────────────
   const colW = cols.map((col) => Math.max(0, ...col.filter((v) => v < n).map((v) => nodes[v]!.w)));
+  // A column nothing of this topic stands in (the other topic's steps do) is as wide as a card.
+  const usual = Math.max(0, ...nodes.map((d) => d.w));
+  if (floors.size) colW.forEach((v, c) => { if (v === 0) colW[c] = usual; });
   const colX: number[] = [];
   for (let c = 0, x = 0; c < depth; c++) { colX.push(x); x += colW[c]! + STEP_GAP; }
 

@@ -1834,11 +1834,14 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
     const withoutMothers = motherIds
       ? onCanvas.filter((e) => !motherIds.has(e.from.nodeId) && !motherIds.has(e.to.nodeId))
       : onCanvas;
-    // Habit and event cards have no wire dots, so an old wire to one has
-    // nothing to attach to: it is not drawn (it still exists in the board).
+    // A line to an event is drawn (the exam after its registration); a habit has no
+    // place in an order, so an old wire to one is not (it still exists in the board).
     // The same for a text or a sticky note: its old wires come back if it becomes a shape.
     const loose = new Set(board.nodes.filter(isLooseText).map((n) => n.id));
-    const bare = (id: string): boolean => kindMap.get(id) === 'habit.lane' || loose.has(id);
+    const events = new Set(board.nodes.filter((n) => n.kind === 'habit' && n.isMother)
+      .flatMap((n) => ((n.state as HabitState | null)?.habits ?? []).filter((h) => h.kind === 'routine').map((h) => h.id)));
+    const habitCards = new Set(board.nodes.filter((n) => n.kind === 'habit.lane' && !events.has(String((n.state as { habitId?: unknown } | null)?.habitId))).map((n) => n.id));
+    const bare = (id: string): boolean => habitCards.has(id) || loose.has(id);
     const visibleEdges = withoutMothers.filter((e) => !bare(e.from.nodeId) && !bare(e.to.nodeId));
     // Task chains: which wires are walked (both done) and which one leads
     // from the last done card to the next open one.

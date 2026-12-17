@@ -27,6 +27,7 @@ import {
   habitStreak,
   habitSetSchedule,
   habitSetKind,
+  routineSetAllDay,
   routineSkip,
   routineUnskip,
   routineMove,
@@ -50,10 +51,13 @@ import {
   isHabitView,
   isValidTimeOfDay,
   routineOccurrence,
+  isAllDayEvent,
+  nextEventDay,
   todayLocal,
   countOn,
 } from '../../renderer/components/nodes/HabitNode/types';
 import { isValidYMD } from '../../shared/ymd';
+import { placeOn } from '../place';
 
 export interface HabitCtx {
   boardPath: string;
@@ -915,6 +919,7 @@ export function parseRoutineDays(raw: string | undefined): { kind: 'daily' } | {
 
 function routineLine(h: Habit): string {
   const sch = h.schedule;
+  if (isAllDayEvent(h)) return `${h.name} · all day ${h.startsOn}${h.endsOn !== h.startsOn ? ` to ${h.endsOn}` : ''} · ${h.id}`;
   const once = !!h.startsOn && h.startsOn === h.endsOn;
   const when = once ? `on ${h.startsOn}` : !sch ? '' : sch.kind === 'daily' ? 'every day' : sch.kind === 'weekdays' ? 'weekdays' : sch.days.map((d) => DAY_NAMES[d - 1]).join(',');
   const len = sch?.durationMin ? ` for ${sch.durationMin} min` : '';
@@ -923,18 +928,19 @@ function routineLine(h: Habit): string {
   return `${h.name} · ${when} ${sch?.timeOfDay ?? ''}${len}${end}${ex} · ${h.id}`;
 }
 
-/** The next date (today on) the routine happens, unskipped; null within 8 weeks. */
+/** The next date (today on) the event happens, unskipped, however far away it is. */
 function nextOccurrence(h: Habit, from: Date = new Date()): string | null {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  const nowMin = from.getHours() * 60 + from.getMinutes();
-  for (let i = 0; i < 56; i++) {
-    const ymd = localYMD(d);
-    const occ = routineOccurrence(h, ymd);
-    // Today's only counts if it hasn't started yet.
-    if (occ && !occ.skipped && (i > 0 || occ.startMin > nowMin)) return ymd;
-    d.setDate(d.getDate() + 1);
-  }
-  return null;
+  const today = localYMD(from);
+  const next = nextEventDay(h, today);
+  // Today's only counts if it hasn't started yet.
+  const occ = next === today ? routineOccurrence(h, today) : null;
+  if (!occ || occ.startMin > from.getHours() * 60 + from.getMinutes()) return next;
+  return nextEventDay(h, localYMD(new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)));
+}
+
+/** Its card on the canvas, as the app makes one (Decision 42); what had to make room, in words. */
+function addEventCard(board: BoardShape, habitId: string): string {
+  return placeOn(board, { id: `habit-lane-${randomUUID()}`, kind: 'habit.lane', position: { x: 0, y: 0 }, isMother: false, state: { habitId }, config: { days: 28 } }, { habit: true });
 }
 
 async function withRoutine(
@@ -958,27 +964,52 @@ async function withRoutine(
 }
 
 export async function cliRoutineAdd(
-  ctx: HabitCtx, name: string | undefined, daysRaw: string | undefined, at: string | undefined, forMin: number | undefined, on?: string,
+  ctx: HabitCtx, name: string | undefined, daysRaw: string | undefined, at: string | undefined, forMin: number | undefined, on?: string, to?: string,
 ): Promise<SysResult> {
-  const usage = 'event add "<name>" (--days mon,wed | --on YYYY-MM-DD) --at HH:MM --for <minutes>';
+  const usage = 'event add "<name>" (--days mon,wed | --on YYYY-MM-DD) --at HH:MM --for <minutes>, or all day: --on YYYY-MM-DD [--to YYYY-MM-DD]';
   if (!name?.trim()) return { ok: false, message: usage };
   // Decision 62 — `--on`: an event that happens once, on that day.
   if (on !== undefined && !YMD.test(on)) return { ok: false, message: 'event add: --on needs a real date, YYYY-MM-DD' };
   if (on !== undefined && daysRaw !== undefined) return { ok: false, message: 'event add: --days repeats it, --on is one day; give one of them' };
+  if (to !== undefined && (!on || !YMD.test(to) || to < on)) return { ok: false, message: 'event add: --to is the last day (YYYY-MM-DD), with --on as the first day' };
+  if (to !== undefined && at !== undefined) return { ok: false, message: 'event add: an event over several days (--to) is all day: leave --at out' };
+  if (on !== undefined && at === undefined) {
+    if (forMin !== undefined) return { ok: false, message: 'event add: --for needs --at HH:MM; without a time the event is all day' };
+    return addOneEvent(ctx, { name: name.trim(), kind: 'routine', on, until: to ?? on });
+  }
   const days = on !== undefined ? { kind: 'weekly' as const, days: [1 as const] } : parseRoutineDays(daysRaw);
   if ('error' in days) return { ok: false, message: `routine add: ${days.error}` };
   if (!at || !isValidTimeOfDay(at)) return { ok: false, message: `routine add: needs --at HH:MM (24-hour)` };
   const len = forMin ?? 60;
   if (!(len >= 5 && len <= 720)) return { ok: false, message: 'routine add: --for must be 5–720 minutes (90, 90m, 2h, 1h30)' };
+  return addOneEvent(ctx, { name: name.trim(), kind: 'routine', schedule: { ...days, timeOfDay: at, durationMin: len }, ...(on !== undefined ? { on } : {}) });
+}
+
+async function addOneEvent(ctx: HabitCtx, args: Parameters<typeof habitAdd>[1]): Promise<SysResult> {
   const board = loadBoard(ctx);
   const mother = findMother(board);
   if (!mother) return notFound();
   const before = new Set(mother.state.habits.map((h) => h.id));
-  mother.state = habitAdd(mother.state, { name: name.trim(), kind: 'routine', schedule: { ...days, timeOfDay: at, durationMin: len }, ...(on !== undefined ? { on } : {}) });
+  mother.state = habitAdd(mother.state, args);
   const added = mother.state.habits.find((h) => !before.has(h.id));
-  if (!added) return { ok: false, message: 'routine add: nothing added' };
+  if (!added) return { ok: false, message: 'event add: nothing added' };
+  // A one-time event gets its card, as in the app (an assistant once added six
+  // events and "I don't see any event cards"). A repeating one lives on the Calendar.
+  const once = args.on !== undefined;
+  const said = once ? addEventCard(board, added.id) : '';
   writeBoard(ctx, board, mother);
-  return { ok: true, message: `${on !== undefined ? 'event' : 'routine'} added: ${routineLine(added)}`, data: { id: added.id } };
+  return { ok: true, message: `${once ? 'event' : 'routine'} added: ${routineLine(added)}${once ? `. Its card is on the canvas.${said}` : ''}`, data: { id: added.id } };
+}
+
+/** `event dates <ref> --on D [--to D]`: all day on these days. */
+export function cliRoutineDates(ctx: HabitCtx, ref: string | undefined, on: string | undefined, to: string | undefined): Promise<SysResult> {
+  return withRoutine(ctx, ref, 'event dates <ref> --on YYYY-MM-DD [--to YYYY-MM-DD]', (h, st) => {
+    if (!on || !YMD.test(on)) return { error: 'event dates: needs --on YYYY-MM-DD, the first day' };
+    const until = to ?? on;
+    if (!YMD.test(until) || until < on) return { error: 'event dates: --to is the last day (YYYY-MM-DD), not before --on' };
+    const next = routineSetAllDay(st, { id: h.id, from: on, to: until });
+    return { state: next, message: `"${h.name}" is all day ${on}${until !== on ? ` to ${until}` : ''}` };
+  });
 }
 
 export async function cliRoutineList(ctx: HabitCtx, json = false): Promise<SysResult> {
