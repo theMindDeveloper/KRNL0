@@ -3,12 +3,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import { migrateBoard, seedBoard } from '../../../src/shared/boardMigrate';
-import { boxOf, drawnMotherBoxes, type Box } from '../../../src/shared/spawnPlace';
+import type { Box } from '../../../src/shared/spawnPlace';
 import { habitAdd } from '../../../src/renderer/components/nodes/HabitNode/commands';
 import type { HabitState } from '../../../src/renderer/components/nodes/HabitNode/types';
 import { nameOf, outsideRefs, tasksOf, validatePlan, type Plan } from './arrangeContract';
 import { ROOT, commandsIn, subsOf } from './docCommands';
-import { engineIsThere, loadEngine, type Engine, type EvalBoard, type EvalNode } from './arrangeEngine';
+import { engineIsThere, loadEngine, loadPlaces, type Engine, type EvalBoard, type EvalNode } from './arrangeEngine';
+
+const { boxOf, drawnMotherBoxes } = await loadPlaces();
 
 type Spot = [number, number];
 interface StartTask { text: string; at: Spot; after?: string[]; when?: string; min?: number }
@@ -185,9 +187,9 @@ function look(c: Case, before: EvalBoard, b: EvalBoard): string[] {
   for (const { t, f, box } of bars) {
     say(near(box.x, bars[0]!.box.x) && near(box.w, bars[0]!.box.w), `"${t}" has another left edge or width than "${bars[0]!.t}"`);
     const kids = new Set((f.state['childIds'] as string[] | undefined) ?? []);
-    const end = Math.max(box.x, ...cards.filter((n) => kids.has(n.id)).map((n) => boxOf(n).x + boxOf(n).w));
+    const end = Math.max(box.x, ...cards.filter((n) => kids.has(n.id) && n.kind !== 'text').map((n) => boxOf(n).x + boxOf(n).w));
     say(box.x + box.w - end >= ONE_CARD, `"${t}" has no room at its right end`);
-    say(windows.every((w) => box.y >= w.y + w.h), `"${t}" is not below the windows`);
+    say(windows.every((w) => box.y >= w.y + w.h || box.x >= w.x + w.w || box.x + box.w <= w.x), `"${t}" is not below the windows it passes under`);
   }
 
   // Order

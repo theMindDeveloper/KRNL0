@@ -4,14 +4,19 @@
 // change them here.
 
 import { existsSync } from 'fs';
-import { resolve } from 'path';
+import { dirname, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { ROOT } from './docCommands';
 import type { Plan } from './arrangeContract';
+import type * as SpawnPlace from '../../../src/shared/spawnPlace';
 
 /** ARRANGE_ENGINE=<path to an index.ts> tries an engine from somewhere else, such as another worktree. */
 const ENTRY = resolve(process.env['ARRANGE_ENGINE'] ?? resolve(ROOT, 'src/shared/arrange/index.ts'));
 export const engineIsThere = existsSync(ENTRY);
+
+/** Card sizes and windows as the engine under test sees them: from its own checkout. */
+export const loadPlaces = async (): Promise<typeof SpawnPlace> =>
+  (await import(/* @vite-ignore */ pathToFileURL(resolve(engineIsThere ? dirname(ENTRY) : resolve(ROOT, 'src/shared/arrange'), '../spawnPlace.ts')).href)) as typeof SpawnPlace;
 
 export interface EvalNode { id: string; kind: string; isMother?: boolean; position: { x: number; y: number }; canvasId?: string; state: Record<string, unknown>; config?: Record<string, unknown> }
 export interface EvalEdge { id: string; from: { nodeId: string; event: string }; to: { nodeId: string; command: string } }

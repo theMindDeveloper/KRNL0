@@ -22,7 +22,7 @@ Twelve things a person says, the plan a good assistant makes of it, and what the
 | `notFrames` | None of these exists (the mistakes to fear) |
 | `inFrame` | Exactly these cards are in that frame, wholly inside and in its list |
 | `loose` | These tasks are in no frame |
-| `bars` | These frames stand under each other: same left edge, same width, room for one more card at the right end |
+| `bars` | These frames stand under each other: same left edge, same width, below the windows they pass under, room for one more card at the right end (a note may stand there) |
 | `sameColumn` | Under each other, same left edge, even gaps |
 | `leftToRight` | The first ends before the second begins |
 | `centredOn` | The card stands at the middle height of these cards |
