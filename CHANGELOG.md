@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] — unreleased
+
 ### Added
 - Your assistant can look at the canvas: `krnl arrange picture` draws it as an image it opens, `krnl arrange show --positions` gives the place of everything.
 - Habits: 383 icons with a search ("teeth", "piano", "dog"), in the first right-click menu. A habit without one gets the icon its name suggests. `krnl habit icons`.
@@ -31,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sleep and naps from the Fitbit on the Calendar and the Clock (Calendar menu › Sleep and naps, `krnl cal layers sleep on|off`), and the sleep stages in colour (`krnl cal layers stages on|off`).
 
 ### Changed
+- Align to grid keeps one gap between cards, 20 px beside and under each other.
+- Calendar: the length of a block stands beside its time, small, on blocks with room for it.
 - Texts and sticky notes have no connection dots; a new turn key that shows the degrees.
 - iPad header: the date on the left, one row of keys on the right.
 

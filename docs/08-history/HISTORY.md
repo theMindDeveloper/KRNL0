@@ -5040,3 +5040,21 @@ Typecheck clean; all tests pass.
 - **Sleep** is quiet on the Calendar, the stages on demand; naps look like nights.
 
 **Open:** a guided tour for both features, the six voice lines, a try in the desktop app.
+
+## [2026-12-17] — Adding time, habit icons, calmer defaults, an assistant that looks at the canvas
+
+**Type:** Feature / Bug Fix
+**Branch:** `TMD/ui-improvements-bugs-d867e7`
+**Files changed:** `CalendarNode/`, `ClockNode/`, `HabitNode/`, `Canvas/alignGrid.ts`, `src/shared/arrange/`, `src/shared/habitIcons.ts`, `src/main/svgPicture.ts`, `src/sys/commands/arrange.ts`, `src/web/ids.ts`, `claude/`
+
+**Summary:**
+- **One rule for adding time** on the Calendar and the Clock: never on sleep; the recorded line runs from waking up to now. The Clock's middle no longer overlaps.
+- **Calendar blocks** have their true length; the time and length show only where there is room. Moving one shows the faded original and a dashed outline. What is being added is never covered by its card.
+- **Habit icons:** 383 with a search, in the first menu, before the name on habit cards.
+- **Defaults:** hours slept on, sleep stages off, days side by side.
+- **Arrange:** many parallel steps stand as a block; `arrange picture` (an image of the board), `arrange show --positions`, `arrange put --out`. Six trial requests found and fixed three placement mistakes.
+- **Align to grid** keeps the same 20 px gap in both directions.
+- The web app works over plain http in a home network (`crypto.randomUUID` is missing there).
+- Checked in the desktop app: every new saved field set through `krnl`, then a restart; nothing lost.
+
+**Open:** a guided tour for days under each other and for Tidy up, and the six voice lines. The owner decided 0.22.0 ships without its own "What's new" slides.
