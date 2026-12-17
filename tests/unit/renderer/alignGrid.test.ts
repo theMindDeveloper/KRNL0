@@ -6,13 +6,13 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.w + GAP && a.x + a.w + GAP > 
 
 describe('landing (F1–F2)', () => {
   it('F1: a drop in free space snaps its corner to the nearest grid point', () => {
-    expect(landing({ x: 47, y: 15, w: 220, h: 120 }, [])).toEqual({ x: 65, y: 0 });
-    expect(snapX(-50)).toBe(-65);
-    expect(snapY(-50)).toBe(-80);
+    expect(landing({ x: 47, y: 15, w: 220, h: 120 }, [])).toEqual({ x: 80, y: 0 });
+    expect(snapX(-50)).toBe(-80);
+    expect(snapY(-50)).toBe(-70);
     // One gap between cards, across and down (owner, 2026-12-17).
     const beside = landing({ x: 235, y: 0, w: 220, h: 120 }, [{ x: 0, y: 0, w: 220, h: 120 }]);
     const under = landing({ x: 0, y: 130, w: 220, h: 120 }, [{ x: 0, y: 0, w: 220, h: 120 }]);
-    expect([beside.x - 220, under.y - 120]).toEqual([40, 40]);
+    expect([beside.x - 220, under.y - 120]).toEqual([20, 20]);
   });
 
   it('F2: a drop on top of something goes to the nearest free grid spot, not on it', () => {
@@ -22,8 +22,8 @@ describe('landing (F1–F2)', () => {
     expect(p.x % GRID_X).toBe(0);
     expect(p.y % GRID_Y).toBe(0);
     expect(overlaps({ ...dropped, ...p }, card)).toBe(false);
-    // nearest: just below the card (y 128 → grid 160), not far away
-    expect(p).toEqual({ x: 0, y: 160 });
+    // nearest: just below the card (y 128 → grid 140), not far away
+    expect(p).toEqual({ x: 0, y: 140 });
   });
 
   it('F2: a crowded spot still finds the closest free cell around it', () => {
@@ -51,11 +51,11 @@ describe('alignAll — turning it on tidies once (F3)', () => {
       for (let j = 0; j < i; j++) expect(overlaps(final[i]!, final[j]!)).toBe(false);
     }
     // "a" was read first, so it gets the spot nearest to it (just right of the window)
-    expect(moves.get('a')).toEqual({ x: 455, y: 0 });
+    expect(moves.get('a')).toEqual({ x: 480, y: 0 });
   });
 
   it('things already on the grid and apart do not move', () => {
-    expect(alignAll([{ id: 'a', box: { x: 130, y: 80, w: 220, h: 120 }, movable: true }]).size).toBe(0);
+    expect(alignAll([{ id: 'a', box: { x: 160, y: 70, w: 220, h: 120 }, movable: true }]).size).toBe(0);
   });
 });
 

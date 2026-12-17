@@ -10,11 +10,11 @@
 // Pure geometry: CanvasFlow feeds it the measured boxes and applies the result.
 
 // A card is 220 × 120. Each direction has its own step, so cards beside and
-// under each other keep the SAME gap, 40 px, as "Tidy up" does (owner,
-// 2026-12-17; one step of 80 for both left 20 px across and 40 px down):
-// four steps across are 220 + 40, two steps down are 120 + 40.
-export const GRID_X = 65;
-export const GRID_Y = 80;
+// under each other keep the SAME small gap, 20 px (owner, 2026-12-17; one step
+// of 80 for both left 20 px across and 40 px down): three steps across are
+// 220 + 20, two steps down are 120 + 20.
+export const GRID_X = 80;
+export const GRID_Y = 70;
 /** Free space kept around a box so cards never touch. */
 export const GAP = 8;
 /** How far (in cells) a box may be moved to find a free spot. */
@@ -72,7 +72,7 @@ export function landing(box: Box, obstacles: readonly Box[]): { x: number; y: nu
       }
     }
     // A spot on this ring is always nearer than any on the next ring but one.
-    if (best && Math.sqrt(best.d) <= (ring + 0.5) * GRID_X) break;
+    if (best && Math.sqrt(best.d) <= (ring + 0.5) * GRID_Y) break;
   }
   return best ? { x: best.x, y: best.y } : { x: sx, y: sy };
 }
