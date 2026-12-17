@@ -5072,3 +5072,15 @@ Typecheck clean; all tests pass.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+## [2026-12-17] — v0.22.0 published
+
+**Type:** Release
+**PRs/Commits:** PR #363, PR #364, tag `v0.22.0`; krnl0-server PR 53 (0.4.4); krnl0-skill PR 2
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- KRNL0 0.22.0 is published: Windows installer, Mac `.dmg`, web app.
+- Server 0.4.4 ships its website; signature verified before publishing, and `:latest` is the signed image.
+- The KRNL0 skill knows the canvas (`krnl arrange`, marked 0.22+).
+- krnl0.com was left as it is, on the owner's word. Open: the guided tours and six voice lines.
