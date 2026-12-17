@@ -284,6 +284,13 @@ describe('one new card at a time', () => {
     expect([0, 1, 2, 3].map((i) => at(i).y)).toEqual([600, 600, 600, 600]);
     expect(at(4)).toEqual({ x: at(0).x, y: at(0).y + 160 });
   });
+  it('a parallel step stands right under its siblings, also when the bar below has a wire there', () => {
+    const b = run(emptyBoard(), { topics: [
+      { title: 'A', tasks: ['S', { text: 'P', after: ['S'] }] }, { title: 'B', tasks: ['x', { text: 'y', after: ['x'] }] }] });
+    const c = placeNew({ ...b, edges: [...b.edges, wire(by(b, 'S').id, 'new')] }, fresh('new', 'Q'), { beside: by(b, 'P').id }, opts).board;
+    expect(by(c, 'Q')).toMatchObject({ x: by(b, 'P').x, y: by(b, 'P').y + 160 });
+    expect(checkBoard(c, opts)).toEqual([]);
+  });
   it('joins the frame that is clearly its place', () => {
     let b = emptyBoard();
     b.nodes.push(frame('f', 'Study', -1400, 600, 1240, 192));

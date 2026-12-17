@@ -126,9 +126,13 @@ export class Draft {
     const around = (id: string, b: Box, whole: boolean): string | undefined =>
       bySize.find((f) => f !== id && (whole ? holds(this.box(f), b) && area(f) > b.w * b.h : centreIn(this.box(f), b)));
     for (const i of this.items.values()) {
-      // Where it stands says which frame it is in; a member that stands
-      // outside (moved by a command) still belongs to the frame that lists it.
-      const f = around(i.id, this.box(i.id), i.kind === 'frame') ?? (i.kind === 'frame' ? undefined : listed.get(i.id));
+      // Where it stands says which frame it is in. A member that stands outside
+      // its frame, or only partly in another one, still belongs to the frame
+      // that lists it: it slipped out, nobody put it there.
+      const b = this.box(i.id);
+      const stands = around(i.id, b, i.kind === 'frame');
+      const own = i.kind === 'frame' ? undefined : listed.get(i.id);
+      const f = own && stands !== own && !(stands && holds(this.box(stands), b)) ? own : stands ?? own;
       if (f) this.parent.set(i.id, f);
     }
     for (const [id, b] of this.unseen) {

@@ -69,6 +69,6 @@ export function canvasWheelItems(a: CanvasWheelActions): PieItem[] {
     // Pen turns the pen on and opens the pen wheel right where you are.
     { key: 'pen', label: 'Pen', shortcut: 'P', icon: I.pen, onSelect: a.pen },
     // The whole board: its topics under each other, its steps left to right.
-    { key: 'tidy', label: 'Tidy up', icon: I.tidy, onSelect: a.tidy },
+    { key: 'tidy', label: 'Tidy', icon: I.tidy, onSelect: a.tidy },
   ];
 }

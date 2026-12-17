@@ -17,17 +17,21 @@ import { grownBy, makeWay } from './room';
 /** A step down or up in a column. */
 const ROW = CARD_H + ROW_GAP;
 
-/** Does a drawn wire go behind `box`? Wires that end at `id` do not count. */
-function onAWire(d: Draft, id: string, box: Box): boolean {
+/**
+ * Does a drawn wire go behind `box`? Wires that end at `id` do not count. In a
+ * frame only its own wires do: what is below it makes way, wires and all.
+ */
+function onAWire(d: Draft, id: string, box: Box, frame?: string): boolean {
   return d.wires.some(([a, b]) => {
     if (a === id || b === id || !d.boxes.has(a) || !d.boxes.has(b)) return false;
+    if (frame && (d.parent.get(a) !== frame || d.parent.get(b) !== frame)) return false;
     const { p, q } = wireEnds(d.box(a), d.box(b));
     return wireHits(p, q, box, 4);
   });
 }
 
 /** How many cards the wires to and from `id` would run behind if it stood at `box`. */
-function coveredBy(d: Draft, id: string, box: Box, ignore: ReadonlySet<string>): number {
+function coveredBy(d: Draft, id: string, box: Box, ignore: ReadonlySet<string>, frame?: string): number {
   let n = 0;
   for (const [a, b] of d.wires) {
     if (a !== id && b !== id) continue;
@@ -35,7 +39,7 @@ function coveredBy(d: Draft, id: string, box: Box, ignore: ReadonlySet<string>):
     if (ignore.has(other) || !d.boxes.has(other)) continue;
     const { p, q } = a === id ? wireEnds(box, d.box(other)) : wireEnds(d.box(other), box);
     for (const i of d.items.values()) {
-      if (i.kind === 'card' && i.id !== a && i.id !== b && !ignore.has(i.id) && wireHits(p, q, d.box(i.id), 4)) n++;
+      if (i.kind === 'card' && (!frame || d.parent.get(i.id) === frame) && i.id !== a && i.id !== b && !ignore.has(i.id) && wireHits(p, q, d.box(i.id), 4)) n++;
     }
   }
   return n;
@@ -83,7 +87,7 @@ function columnSpot(d: Draft, id: string, x: number, y: number, frame: string | 
         const box = { ...b, x: x + col * (CARD_W + STEP_GAP), y: y + dir * k * ROW };
         if (box.y < top || !isClear(box, others) || (frame && !holdsWith(d, frame, box))) continue;
         // Down before up at the same distance; off the wires where it can be.
-        const cost = k * ROW + (dir < 0 ? 1 : 0) + (onAWire(d, id, box) ? 500 : 0) + 300 * coveredBy(d, id, box, skip);
+        const cost = k * ROW + (dir < 0 ? 1 : 0) + (onAWire(d, id, box, frame) ? 500 : 0) + 300 * coveredBy(d, id, box, skip, frame);
         if (!best || cost < best.cost) best = { box, cost };
       }
     }
@@ -230,7 +234,7 @@ function beforeWhatWaits(d: Draft, frame: string, id: string, there: ReadonlySet
       for (const dir of k ? [1, -1] : [1]) {
         const box = { ...b, x, y: level + dir * k * ROW };
         if (box.y < d.box(frame).y + FRAME_HEAD || !isClear(box, others) || !holdsWith(d, frame, box)) continue;
-        if (onAWire(d, id, box) || coveredBy(d, id, box, skip)) continue;
+        if (onAWire(d, id, box, frame) || coveredBy(d, id, box, skip, frame)) continue;
         d.place(id, box.x, box.y);
         takeIn(d, frame, [id]);
         return true;
