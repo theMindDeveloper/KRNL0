@@ -209,8 +209,8 @@ A person looks at the canvas and should see what belongs together and what comes
 3. **Is the topic there already?** Read `krnl arrange show` first. The same title adds to that frame; a second frame for the same topic is a mistake.
 4. **Does a step really need another one first?** Only then `after`. Chapters, exercises and errands have no order unless the user gives one. A summary or a hand-in waits for what it is made of.
 5. **Can steps run at the same time?** No `after` between them. The step that needs them all names them all.
-6. **Does it have a day and time?** Work they plan to do: `when` on the task. Something that happens to them once (an exam, a presentation): `krnl todo add "Statistics exam 12 feb 9:00 2h"`, then its name in `events`; a single one needs no row. A last day to finish something: `krnl todo deadline`, not `when`.
-7. **Does it repeat?** Ticked off (gym, reading): `krnl habit add`, then `habits` in the plan. Just happens (a class, a shift): `krnl event add … --days`; that lives on the Calendar and has no card.
+6. **Does it have a day and time?** Work they plan to do: `when` on the task. Something that happens to them once (an exam, a presentation, the dentist): `krnl event add "Statistics exam" --on 2027-02-12 --at 09:00 --for 120`; when there are two or more, their names in `events`. A last day to finish something: `krnl todo deadline`, not `when`.
+7. **Does it repeat?** Ticked off (gym, reading): `krnl habit add`, then `habits` in the plan. Just happens (a class, a shift): `krnl event add … --days`; the Calendar shows it, the canvas needs no card.
 8. **Does a frame say something here?** Yes for a topic with several things, or one the user says will grow: a topic without tasks is an empty bar, ready to fill. No for habits (they have their place), for a single task, or for every category just because it exists.
 9. **A note** only for a fact about the whole topic that the user told you (exam date, room, goal).
 10. **Not sure** what belongs where or what comes first? Ask one question, or leave it without an order. Never invent tasks, dates or an order.
@@ -233,10 +233,10 @@ krnl arrange plan '{
 ```
 - Only a topic's `title` and a task's `text` (new) or `ref` (a task that exists: id prefix or whole name) are needed. Leave out what you don't know.
 - `after` names tasks of this plan by their exact `text`, or existing ones by reference. Give every new task a name of its own ("Read chapter 1 of Statistics"), so `after` is clear.
-- `kind` is the task's tag, which gives it its colour. Tasks of one module share one: a label from `krnl todo tags`, or first `krnl todo tags add "Statistics"`. Leave it out if nothing fits.
+- `kind` is the task's tag, which gives it its colour. Tasks of one module share one: a label from `krnl todo tags`, or the module's name, which makes a new tag. Leave it out if nothing fits.
 - `color`: acid, moss, teal, cyan, lilac, plum, rose, rust, amber, spine. Another one for each topic.
-- `events.refs` (dated to-dos) and `habits` name things that **exist**: make them first. Google Calendar events can't be used.
-- Single quotes around the JSON; write an apostrophe inside it as `\u0027`. In PowerShell, send the JSON through the pipe instead: `krnl arrange plan -`.
+- `events.refs` (events, or tasks with a day and time) and `habits` name things that **exist**: make them first. Google Calendar events can't be used.
+- Single quotes around the JSON; write an apostrophe inside it as `\u0027`. PowerShell breaks JSON given like this: there, pipe it in, `'{"topics":[…]}' | krnl arrange plan -`, with letters like ü as `\u00fc`.
 
 **The rest of it**
 ```
@@ -389,13 +389,12 @@ Most operations need an ID. The flow is always:
 1. **List or read first** — `krnl task list --json`, `krnl habit list --json`, `krnl frame list --json`, etc.
 2. **Refs accept any of:** full UUID, ≥4-char id prefix (git-style), or unique text/name match.
 3. **Names must match exactly** (case does not matter): a habit or task by its whole name. A part of a name does not resolve; list and use the id prefix.
-4. **Never invent IDs.** If you don't see one in the most recent listing, list again.
 
 ---
 
 ## Pipelines — worked examples
 
-A "pipeline" is a request with several parts (a routine, a module, a project). The order is always the same: read (`krnl arrange show`), make the habits and events that don't exist yet, hand over everything else in one `krnl arrange plan`, then `krnl arrange check`.
+A "pipeline" is a request with several parts. The order is always the same: read (`krnl arrange show`), make the habits and events that don't exist yet, hand over everything else in one `krnl arrange plan`, then `krnl arrange check`.
 
 ### Pipeline 1 — Morning routine (habit + tasks)
 
@@ -481,7 +480,7 @@ To skip, move or end one, see "Routines and habits" above. `krnl cal show` lists
 
 ## Rules
 
-1. **Never write `board.json` directly.** Use `krnl` only.
+1. **Never read or write `board.json`, its backups or copies.** Use `krnl` only; it keeps Google Calendar data out (Decision 73).
 2. **Never hallucinate IDs.** List first, then act.
 3. **If you can't do something, say so plainly.** "I couldn't find a habit called 'meditation' — want me to add it?" beats silently guessing.
 4. **One action at a time** unless the user explicitly asks for a multi-step plan. For plans, read "The canvas is a picture" and `Pipelines` above.
@@ -489,7 +488,6 @@ To skip, move or end one, see "Routines and habits" above. `krnl cal show` lists
 6. **The CLI is the source of truth for what's possible.** If `krnl help` doesn't mention a feature, it doesn't exist yet — don't promise it.
 7. **Exit 2 means the window must be open.** Tell the user, don't loop retrying.
 8. **A damaged board.json blocks every change** (the command says so). Ask the user to make any change in the KRNL0 window, which writes the board back, then try again.
-9. **Never read `board.json`, its backups or copies directly.** Google Calendar data on the board is kept from AI tools (Decision 73); `krnl` is the only way you read the board.
 
 ---
 

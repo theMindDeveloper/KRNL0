@@ -7,7 +7,7 @@ Use this when the user describes something with several pieces: "set up my morni
 ## The recipe
 
 1. **Read**: `krnl arrange show` for the canvas, `krnl habit list --json` / `krnl todo list --json` for what exists, `krnl cal show` when times matter. Nothing gets made twice.
-2. **Make what a plan can only point at**: habits (`krnl habit add`, `krnl habit schedule`) and dated to-dos for events (`krnl todo add "… 20 dec 10:00"`).
+2. **Make what a plan can only point at**: habits (`krnl habit add`, `krnl habit schedule`) and events (`krnl event add "…" --on 2026-12-20 --at 10:00`).
 3. **Hand over the rest in one plan**: `krnl arrange plan '…'` makes the tasks, their order, their times, the frames and the habit cards. Not one command per task.
 4. **Check**: `krnl arrange check`, and `krnl cal show` when you set times.
 5. **Say it** in one or two sentences.

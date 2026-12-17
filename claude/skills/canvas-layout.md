@@ -36,10 +36,10 @@ krnl arrange check           # exit 0 = nothing wrong; else each problem with th
 | Can they run at the same time, in any order? | No `after` between them. |
 | Does one step need them all? | Its `after` names all of them. |
 | Work with a day and time? | `when` on the task. |
-| Happens to them once (exam, presentation, trip)? | `krnl todo add` with its day, then `events`. |
+| Happens to them once (exam, presentation, dentist)? | `krnl event add … --on`. Two or more: their names in `events`. |
 | A last day to finish? | `krnl todo deadline`. It is not a `when`. |
 | Repeats and gets ticked? | `krnl habit add`, then `habits`. |
-| Repeats and just happens (class, shift)? | `krnl event add … --days`. On the Calendar, no card. |
+| Repeats and just happens (class, shift)? | `krnl event add … --days`. The Calendar shows it; no card needed. |
 | Will the topic grow, but nothing is known yet? | A topic with only a title: an empty bar with room. |
 | A fact about the whole topic? | Its `note`. |
 | Not sure? | Ask one question, or leave the order out. Never invent. |
@@ -68,16 +68,16 @@ krnl arrange plan '{
 | `topics[].note` | One fact about the topic the user told you | no |
 | `tasks[].text` / `ref` | `text` makes a task; `ref` uses one that exists (id prefix or whole name) | one of them |
 | `tasks[].min` | Length in minutes, if said or clear | no |
-| `tasks[].kind` | Its tag, which gives its colour: a label from `krnl todo tags` | no |
+| `tasks[].kind` | Its tag, which gives its colour: a label from `krnl todo tags`, or a new name, which makes a new tag | no |
 | `tasks[].after` | What it waits for: names from this plan, or references | no |
 | `tasks[].when` | `YYYY-MM-DDTHH:MM`, the user's own time | no |
-| `events.title`, `events.refs` | The row's name, and to-dos that exist and have a day | no |
+| `events.title`, `events.refs` | The row's name, and events that exist (or tasks with a day and time) | no |
 | `habits` | Habits that exist, by name | no |
 
 - **Names.** `after` goes by the exact name, so give every new task its own ("Statistics sheet 4", not "Sheet 4" in three modules).
 - **Circles** are refused, with the names in them. A waits for B and B for A: ask the user which comes first.
-- **A module's colour.** Give each module a tag of its own once (`krnl todo tags add "Statistics"`), then its tasks share one colour on the canvas, the Calendar and the Todo.
-- **Typing it.** Single quotes around the JSON, double quotes inside. Write an apostrophe as `'` ("Read Knuth's paper"). In PowerShell, pipe it in instead:
+- **A module's colour.** Give the tasks of a module the module's name as `kind`: then they share one colour on the canvas, the Calendar and the Todo. The first use makes the tag.
+- **Typing it.** Single quotes around the JSON, double quotes inside. Write an apostrophe as `'` ("Read Knuth's paper"). PowerShell takes the double quotes out of JSON given like this, so pipe it in there, and write letters like ü as `\u00fc` ("Pr\u00fcfung"), which the pipe loses otherwise:
 
 ```powershell
 @'
@@ -117,16 +117,15 @@ The dry run reads right, so the same command without `--dry`, then `krnl arrange
 
 **User:** "For the software engineering exam I need to read chapters 1 to 4, then write a summary, then do the old exam. The exam is on February 12 at 9, two hours."
 
-**Think:** Nobody said the chapters have an order, so they stand under each other. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: a dated to-do. It is the only event, so no events row; it belongs to this topic and comes last in it.
+**Think:** Nobody said the chapters have an order, so they stand under each other. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: an event, which the Calendar shows. It is the only one, so no events row; the topic's note says when it is.
 
 ```bash
 krnl arrange show
-krnl todo add "Software engineering exam 12 feb 9:00 2h"
+krnl event add "Software engineering exam" --on 2027-02-12 --at 09:00 --for 120
 krnl arrange plan '{"topics":[{"title":"Software engineering","note":"Exam on 12 February, 9:00","tasks":[
   {"text":"Read SE chapter 1"},{"text":"Read SE chapter 2"},{"text":"Read SE chapter 3"},{"text":"Read SE chapter 4"},
   {"text":"Write the SE summary","after":["Read SE chapter 1","Read SE chapter 2","Read SE chapter 3","Read SE chapter 4"]},
-  {"text":"Do the old SE exam","after":["Write the SE summary"]},
-  {"ref":"Software engineering exam","after":["Do the old SE exam"]}]}]}'
+  {"text":"Do the old SE exam","after":["Write the SE summary"]}]}]}'
 krnl arrange check
 ```
 
@@ -196,9 +195,9 @@ krnl arrange check
 **Think:** Three things that happen on a day: one row, by date. KRNL0 sorts them, the order in `refs` does not matter. No `after`: a date is not a dependency.
 
 ```bash
-krnl todo add "KAS semester project 20 dec 10:00"
-krnl todo add "Sprint review 19 jan 14:00 1h"
-krnl todo add "Statistics exam 12 feb 9:00"
+krnl event add "KAS semester project" --on 2026-12-20 --at 10:00
+krnl event add "Sprint review" --on 2027-01-19 --at 14:00 --for 60
+krnl event add "Statistics exam" --on 2027-02-12 --at 09:00
 krnl arrange plan '{"events":{"title":"Events","refs":["KAS semester project","Sprint review","Statistics exam"]}}'
 krnl arrange check
 ```
@@ -213,14 +212,14 @@ krnl arrange check
 - Two sheets, one topic: Statistics.
 - Measurements, then the report: Lab report. One has to come first, the user said so.
 - Milk, landlord: two single errands with nothing in common. No frame, just to-dos.
-- Dentist: one dated thing. On the Calendar, no events row for a single one.
+- Dentist: one event. The Calendar shows it, no events row for a single one.
 - Reading every evening: a habit.
 
 ```bash
 krnl arrange show
 krnl todo add "Buy milk"
 krnl todo add "Call the landlord"
-krnl todo add "Dentist tuesday 9:00"
+krnl event add "Dentist" --on 2026-12-22 --at 09:00
 krnl habit add "Reading"
 krnl habit schedule Reading --daily
 krnl arrange plan '{"topics":[
