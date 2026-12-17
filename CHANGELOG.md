@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.22.0] — unreleased
+## [0.22.0] — 2026-12-17
 
 ### Added
 - Your assistant can look at the canvas: `krnl arrange picture` draws it as an image it opens, `krnl arrange show --positions` gives the place of everything.

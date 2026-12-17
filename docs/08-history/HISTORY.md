@@ -5058,3 +5058,17 @@ Typecheck clean; all tests pass.
 - Checked in the desktop app: every new saved field set through `krnl`, then a restart; nothing lost.
 
 **Open:** a guided tour for days under each other and for Tidy up, and the six voice lines. The owner decided 0.22.0 ships without its own "What's new" slides.
+
+## [2026-12-17] — Release v0.22.0
+
+**Type:** Release
+**PRs/Commits:** PR #363, release PR on `chore/release-v0.22.0`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.21.3 → 0.22.0`. Notes: `docs/releases/v0.22.0.md`.
+- Prepared by hand: the owner decided that this release has no What's new slides in the app, which `npm run release -- prepare minor` asks for. After the update the app shows none; Help still opens the 0.21 ones.
+- The KRNL0 skill's 0.22 version (krnl0-skill PR 2) is merged after publishing.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.
