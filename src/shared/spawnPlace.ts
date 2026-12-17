@@ -31,12 +31,21 @@ export const MIN_GAP = 16;
 /** Space left between a moved node and what was in its way. */
 export const PLACE_GAP = 40;
 
+/** A task, habit or event card as it is drawn (TaskNode/CardParts.tsx CARD_W, CARD_H). */
+export const CARD_SIZE = { w: 220, h: 120 } as const;
+/** A task card that carries a note line is a little taller. */
+const NOTED_CARD_H = 128;
+
+// The one table of sizes for what has none of its own, as the canvas draws
+// them (rfAdapters.tsx, MediaNode/types.ts). Spacing depends on it: guessed
+// sizes made neat rows look uneven.
 const SIZE_BY_KIND: Readonly<Record<string, { w: number; h: number }>> = {
-  'todo.task': { w: 220, h: 140 },
-  'habit.lane': { w: 240, h: 150 },
-  text: { w: 280, h: 140 },
-  image: { w: 320, h: 240 },
-  media: { w: 360, h: 240 },
+  'todo.task': CARD_SIZE,
+  'habit.lane': CARD_SIZE,
+  text: { w: 260, h: 120 },
+  image: { w: 240, h: 180 },
+  media: { w: 480, h: 300 },
+  frame: { w: 360, h: 240 },
 };
 const DEFAULT_SIZE = { w: 240, h: 150 };
 
@@ -48,6 +57,11 @@ export function boxOf(n: PlaceNode): Box {
   const s = (n.state ?? {}) as { width?: unknown; height?: unknown };
   const c = (n.config ?? {}) as { width?: unknown; height?: unknown };
   const d = SIZE_BY_KIND[n.kind] ?? DEFAULT_SIZE;
+  if (n.kind === 'todo.task' || n.kind === 'habit.lane') {
+    // Cards have one size; only a note makes one taller.
+    const note = n.kind === 'todo.task' ? (n.state as { note?: unknown } | null | undefined)?.note : undefined;
+    return { x: posOf(n).x, y: posOf(n).y, w: d.w, h: typeof note === 'string' && note ? NOTED_CARD_H : d.h };
+  }
   return { x: posOf(n).x, y: posOf(n).y, w: num(s.width) ?? num(c.width) ?? d.w, h: num(s.height) ?? num(c.height) ?? d.h };
 }
 
@@ -66,14 +80,19 @@ export function motherRowYOf(nodes: readonly PlaceNode[]): number {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-/** The windows of the row where the canvas draws them (in columns). */
-export function drawnMotherBoxes(nodes: readonly PlaceNode[], isHidden: (n: PlaceNode) => boolean = defaultHidden): Box[] {
+/** The windows of the row where the canvas draws them (in columns), left to right. */
+export function drawnMothers(nodes: readonly PlaceNode[], isHidden: (n: PlaceNode) => boolean = defaultHidden): Array<{ id: string; kind: string; box: Box }> {
   const row = nodes.filter((n) => n.isMother && !isHidden(n)).slice().sort((a, b) => posOf(a).x - posOf(b).x);
   if (row.length === 0) return [];
   const startX = Math.min(...row.map((n) => posOf(n).x), MOTHER_ROW_START_X);
   // Columns: a window may stand under another (motherLayout.ts).
   const at = motherPlaces(row, startX, motherRowYOf(nodes), nodes.filter((n) => n.isMother));
-  return row.map((n) => { const s = motherSizeOf(n); const p = at.get(n.id)!; return { x: p.x, y: p.y, w: s.width, h: s.height }; });
+  return row.map((n) => { const s = motherSizeOf(n); const p = at.get(n.id)!; return { id: n.id, kind: n.kind, box: { x: p.x, y: p.y, w: s.width, h: s.height } }; });
+}
+
+/** Only their boxes. */
+export function drawnMotherBoxes(nodes: readonly PlaceNode[], isHidden: (n: PlaceNode) => boolean = defaultHidden): Box[] {
+  return drawnMothers(nodes, isHidden).map((m) => m.box);
 }
 
 const touches = (a: Box, b: Box, gap: number): boolean =>
