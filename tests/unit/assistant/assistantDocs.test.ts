@@ -141,10 +141,11 @@ describe('every plan in the instructions is a good plan', () => {
     const bad: unknown[] = [
       [], {}, { topics: [{}] }, { topics: [{ title: 'A', x: 4 }] }, { topics: [{ title: 'A', tasks: [{ min: 4 }] }] },
       { topics: [{ title: 'A', tasks: [{ text: 'a', at: '1,2' }] }] }, { topics: [{ title: 'A', tasks: [{ text: 'a', when: '2026-02-30T10:00' }] }] },
-      { topics: [{ title: 'A', tasks: [{ text: 'a', after: ['b'] }, { text: 'b', after: ['a'] }] }] }, { habits: 'Reading' }, { events: { refs: [''] } },
+      { topics: [{ title: 'A', tasks: [{ text: 'a', after: ['b'] }, { text: 'b', after: ['a'] }] }] }, { habits: 5 }, { events: { refs: [''] } },
     ];
     for (const b of bad) expect(validatePlan(b), JSON.stringify(b)).not.toEqual([]);
     expect(validatePlan({ topics: [{ title: 'Only a title' }] })).toEqual([]);
+    expect(validatePlan({ habits: 'Reading' })).toEqual([]);
   });
 });
 
