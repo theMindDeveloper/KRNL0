@@ -170,6 +170,7 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
     // carry (reading them at every step forced a layout each time).
     const cols = new Map<string, { x: number; y: number; w: number; h: number } | null>();
     let parentW = -1;
+    let parentH = -1;
     const colOf = (el: HTMLElement, day: string) => {
       if (!cols.has(day)) {
         const c = el.parentElement?.querySelector<HTMLElement>(`[data-cal-day="${day}"]`);
@@ -177,7 +178,7 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
       }
       return cols.get(day) ?? null;
     };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cols.clear(); parentW = -1; }) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cols.clear(); parentW = -1; parentH = -1; }) : null;
     let observed = false;
     const apply = () => {
       raf = 0;
@@ -191,10 +192,15 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
       // (read before anything is written, so it costs no layout).
       const pweek = g ? el.closest<HTMLElement>('[data-phone-week="true"]') : null;
       const sx = pweek ? pweek.scrollLeft : 0;
+      // Rows: the scale of hours stays at the top while the days scroll; what the line needs of the page is read here too.
+      const rowsBox = g && geo.current.axis.rows ? el.closest<HTMLElement>('[data-cal-dir]') : null;
+      const sy = rowsBox ? rowsBox.scrollTop : 0;
+      if (rowsBox && g?.ruleOnly && parentH < 0) parentH = el.parentElement?.clientHeight ?? 0;
       const col = g ? colOf(el, g.day) : null;
       if (!g || !col) {
         cols.clear();
         parentW = -1;
+        parentH = -1;
         if (shown) {
           // Hidden and out of the way: a hidden box far down still made the hours scroll.
           for (const x of [el, rule]) {
@@ -266,12 +272,11 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
         const atEnd = g.edge === 'bottom';
         rule.classList.toggle('cal-drop-rule--rows', ax.rows);
         if (ax.rows) {
-          // Down from the scale of hours (it stays at the top while the days scroll) to the block; a habit's crosses every day.
-          const top = el.closest<HTMLElement>('[data-cal-dir]')?.scrollTop ?? 0;
+          // Down from the scale of hours to the block; a habit's crosses every day.
           rule.style.width = '0px';
-          rule.style.height = `${(g.ruleOnly ? el.parentElement?.clientHeight ?? 0 : y + h) - top}px`;
+          rule.style.height = `${(g.ruleOnly ? Math.max(0, parentH) : y + h) - sy}px`;
           rule.style.zIndex = '9';
-          rule.style.transform = `translate3d(${atEnd ? x + w + 3 : x}px, ${top}px, 0)`;
+          rule.style.transform = `translate3d(${atEnd ? x + w + 3 : x}px, ${sy}px, 0)`;
         } else {
         const ly = atEnd ? y + h : y;
         // A habit moves on every day it is on: its line crosses the whole

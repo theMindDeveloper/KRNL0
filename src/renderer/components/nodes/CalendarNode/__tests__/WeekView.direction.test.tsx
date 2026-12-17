@@ -13,6 +13,7 @@ import { PhoneAddContext } from '../../../ui/PhoneAdd';
 import { setCalendarGhost, calendarGhost } from '../DropGhost';
 import { carryIn, mockCalendarLayout, nextFrame, planItem, release, COL_PX, HOUR_PX } from './calendarLayout';
 import { NOW, richBoard, richSleep } from './richBoard';
+import { CALENDAR_REVEAL_EVENT } from '../../../../store/scheduleActions';
 import type { CalendarConfig, CalendarState } from '../types';
 import type { CalendarDirection } from '../calendarAxis';
 
@@ -77,6 +78,39 @@ describe.each(['columns', 'rows'] as const)('the week in %s', (d) => {
     expect(calendarGhost()).toMatchObject({ day: '2026-05-15', startMin: 600, endMin: 690 });
     await act(async () => { await release(to.x, to.y); });
     expect(onCommand).toHaveBeenCalledWith('calendar.schedule', expect.objectContaining({ taskId: 't2', scheduledFor: '2026-05-15T10:00' }));
+  });
+
+  it('reads nothing from the page while a plan is carried (measured once, when it starts)', async () => {
+    await show(d);
+    const from = at(d, '2026-05-13', 15 * 60 + 30);
+    fireEvent.pointerDown(screen.getByTestId('task-block-t2'), { button: 0, clientX: from.x, clientY: from.y });
+    const go = async (min: number): Promise<void> => {
+      const p = at(d, '2026-05-15', min);
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: p.x, clientY: p.y }));
+      await act(async () => { await nextFrame(); });
+    };
+    await go(600);
+    const read = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const before = read.mock.calls.length;
+    for (const min of [620, 640, 700, 760]) await go(min);
+    expect(read.mock.calls.length).toBe(before);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+
+  it('a search result or "Show on calendar" scrolls its hours into view', async () => {
+    await show(d, { zoom: 4 });
+    const grid = screen.getByTestId('calendar-grid-body');
+    act(() => { window.dispatchEvent(new CustomEvent(CALENDAR_REVEAL_EVENT, { detail: { startISO: '2026-05-15T15:00:00' } })); });
+    expect(d === 'rows' ? grid.scrollLeft : grid.scrollTop).toBe(14 * VIEW_HOUR * 4);
+    expect(d === 'rows' ? grid.scrollTop : grid.scrollLeft).toBe(0);
+  });
+
+  it('a click on the recorded line opens what was recorded', async () => {
+    await show(d);
+    const p = at(d, '2026-05-12', 12 * 60, VIEW_HOUR);
+    const line = d === 'rows' ? { x: p.x, y: p.y - COL_PX / 2 + 4 } : { x: p.x - COL_PX / 2 + 4, y: p.y };
+    fireEvent.click(column('2026-05-12'), { clientX: line.x, clientY: line.y });
+    expect(screen.getByTestId('calendar-reality-popup').textContent).toContain('recorded');
   });
 
   it('a plan from outside lands at the slot under the pointer', async () => {
@@ -146,6 +180,16 @@ describe.each(['columns', 'rows'] as const)('the week in %s', (d) => {
     expect(rows.textContent).toContain('Days under each other');
     act(() => { fireEvent.click(d === 'rows' ? columns : rows); });
     expect(onCommand).toHaveBeenCalledWith('calendar.setDirection', { direction: d === 'rows' ? 'columns' : 'rows' });
+  });
+});
+
+describe('a narrow single day, side by side', () => {
+  it('keeps its list, and the note about the other calendars beside a deadline', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    // Thursday has a deadline and nothing from the other calendar.
+    await show('columns', { anchorDate: '2026-05-14' }, true);
+    expect(document.querySelector('[data-testid="calendar-agenda"]')).toBeTruthy();
+    expect(document.body.textContent).toContain('Nothing from Work');
   });
 });
 

@@ -86,7 +86,7 @@ import { screenScale } from './screenScale';
 import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, placeHabits, rowReach, type PlacedHabit, type Reach } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
-import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint } from './calendarAxis';
+import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
 import { useLocalDay } from '../../../hooks/useLocalDay';
 import { AddFab, usePhoneAdd, useShellAddMark } from '../../ui/PhoneAdd';
 import { useCalPhoneTop } from './phoneTop';
@@ -1566,11 +1566,16 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     // the hours move on while it rests at their edge (over a day, not over the
     // names; only passing the edge on the way in moves nothing).
     glide: (x, y) => {
+      // (The hours' box as measured for this drag: nothing is read from the page while it only passes.)
       const clip = geom.current?.clip;
-      const p = { clientX: x, clientY: y };
-      if (!axis.rows || !canScroll || !clip || !inBox(clip, x, y) || !atHoursEdge(p)) { edgeSince.current = null; return false; }
+      const el = gridBodyRef.current;
+      const way = axis.rows && canScroll && el && clip && inBox(clip, x, y) ? atHoursEdge({ clientX: x, clientY: y }, boxRect(clip)) : 0;
+      if (!el || !way) { edgeSince.current = null; return false; }
       edgeSince.current ??= Date.now();
-      return Date.now() - edgeSince.current < EDGE_REST_MS || glideAtEdge(p, 9);
+      if (Date.now() - edgeSince.current < EDGE_REST_MS) return true;
+      const before = axis.scrollPos(el);
+      axis.setScrollPos(el, before + way * 9);
+      return axis.scrollPos(el) !== before;
     },
     // Owner, 2026-12-13 — the lifted block starts where its ghost would be
     // drawn (CalendarGhostLayer's box: the plan area, 2 px in, 3 px gap below),
@@ -1866,25 +1871,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     else { axis.setScrollPos(el, axis.scrollPos(el) + by); setGridTop(axis.scrollPos(el)); }
   };
   void stepHourWindow;
-  /** Whether a screen point is close to the last (1) or the first (-1) hour shown; 0: neither. */
-  const atHoursEdge = (p: ScreenPoint): 1 | -1 | 0 => {
-    const el = gridBodyRef.current;
-    if (!el) return 0;
-    const rect = el.getBoundingClientRect();
+  /** Whether a screen point is close to the last (1) or the first (-1) hour shown in the box `hours`; 0: neither. */
+  const atHoursEdge = (p: ScreenPoint, hours: ScreenRect): 1 | -1 | 0 => {
     const at = axis.timeOf(p);
-    if (!Number.isFinite(at) || axis.timeSize(rect) <= 0) return 0;
-    const first = axis.timeStart(rect) + lead * (axis.rows ? screenScale(el) : 1);
-    if (at > axis.timeStart(rect) + axis.timeSize(rect) - 28) return 1;
+    const first = axis.timeStart(hours);
+    if (!Number.isFinite(at) || axis.timeSize(hours) <= 0) return 0;
+    if (at > first + axis.timeSize(hours) - 28) return 1;
     return at < first + 28 ? -1 : 0;
-  };
-  /** Something is carried there: the hours move on by `step` px. Whether they did. */
-  const glideAtEdge = (p: ScreenPoint, step: number): boolean => {
-    const el = gridBodyRef.current;
-    const way = atHoursEdge(p);
-    if (!el || !way) return false;
-    const before = axis.scrollPos(el);
-    axis.setScrollPos(el, before + way * step);
-    return axis.scrollPos(el) !== before;
   };
   /** Since when what is carried rests at an edge of the hours (rows). */
   const edgeSince = useRef<number | null>(null);
@@ -3996,7 +3989,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
 
       {/* Decision 64 — nothing from the other calendars in the days shown: say where the next is.
           In the hours view the note sits inside the empty ANY TIME strip (above); only the list has it as a line. */}
-      {(useAgenda || axis.rows) && layers.linked && layers.linkedNote && weekDays.length > 0 && !anyInRows && (
+      {(useAgenda || (axis.rows && !anyInRows)) && layers.linked && layers.linkedNote && weekDays.length > 0 && (
         <LinkedEmptyHint links={shownLinks} fromYMD={weekDays[0]!} toYMD={weekDays[weekDays.length - 1]!} period={singleDay ? 'this day' : 'this week'} onJump={(d) => onCommand('calendar.setAnchor', { date: d })} onHide={() => onCommand('calendar.setLayers', { linkedNote: false })} />
       )}
       {useAgenda && renderAgenda(weekDays[0]!)}
@@ -4030,7 +4023,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         }}
         onDragOver={(e) => {
           // Held near the hours' first or last edge while dragging: they glide on.
-          glideAtEdge(e, 10);
+          const way = atHoursEdge(e, e.currentTarget.getBoundingClientRect());
+          if (way) axis.setScrollPos(e.currentTarget, axis.scrollPos(e.currentTarget) + way * 10);
         }}
         style={{
           display: useAgenda ? 'none' : 'flex',
