@@ -15,6 +15,8 @@ export interface CanvasWheelActions {
   mediaFile: () => void;
   frame: () => void;
   pen: () => void;
+  /** Lay out the whole board again (Decision 86). */
+  tidy: () => void;
 }
 
 const I = {
@@ -30,6 +32,7 @@ const I = {
   image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></>,
   file: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /></>,
   frame: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 9h18" /></>,
+  tidy: <><rect x="3" y="4" width="18" height="6.5" rx="1.5" /><rect x="3" y="13.5" width="18" height="6.5" rx="1.5" /><path d="M6.5 7.2h4M6.5 16.7h7" /></>,
   pen: <><path d="M4 20l1.5-4.5L16 5a2 2 0 0 1 3 3L8.5 18.5z" /><path d="M14 7l3 3" /></>,
   marker: <><path d="M9 15l-4 4h4l2-2" /><path d="M9 15l8.5-8.5a2.1 2.1 0 0 1 3 3L12 18z" /></>,
   highlighter: <><path d="M5 20h6" /><path d="M8 16l-2-2 9-9 4 4-9 9z" /><path d="M12 8l4 4" /></>,
@@ -65,5 +68,7 @@ export function canvasWheelItems(a: CanvasWheelActions): PieItem[] {
     ...(isEasyBoard(useBoardStore.getState().board) ? [] : [{ key: 'frame', label: 'Frame', shortcut: 'F', icon: I.frame, onSelect: a.frame }]),
     // Pen turns the pen on and opens the pen wheel right where you are.
     { key: 'pen', label: 'Pen', shortcut: 'P', icon: I.pen, onSelect: a.pen },
+    // The whole board: its topics under each other, its steps left to right.
+    { key: 'tidy', label: 'Tidy up', icon: I.tidy, onSelect: a.tidy },
   ];
 }

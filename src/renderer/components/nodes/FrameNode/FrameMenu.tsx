@@ -1,4 +1,4 @@
-// Right-click a frame: its colours, drawn as small frames, and its name.
+// Right-click a frame: its colours, drawn as small frames, its name, and a tidy of what is in it.
 
 import { CanvasBar, BarKey, BarRule } from '../../ui/CanvasBar';
 import { MenuIcon } from '../../ui/menuIcons';
@@ -8,7 +8,7 @@ import { BLOCK_COLORS } from '../../../../shared/blockColors';
 import { requestFrameRename } from './renameEvent';
 import type { FrameConfig } from './types';
 
-export function FrameMenu({ x, y, nodeIds, onDelete, onDismiss }: { x: number; y: number; nodeIds: readonly string[]; onDelete: () => void; onDismiss: () => void }) {
+export function FrameMenu({ x, y, nodeIds, onTidy, onDelete, onDismiss }: { x: number; y: number; nodeIds: readonly string[]; onTidy: () => void; onDelete: () => void; onDismiss: () => void }) {
   const tint = useBoardStore((s) => (s.board?.nodes.find((n) => n.id === nodeIds[0])?.config as FrameConfig | undefined)?.tint ?? 'neutral');
   const one = nodeIds.length === 1;
   return (
@@ -23,6 +23,7 @@ export function FrameMenu({ x, y, nodeIds, onDelete, onDismiss }: { x: number; y
       </span>
       <BarRule />
       <span className="cb-group">
+        <BarKey id="frame-menu-tidy" label="Tidy up" act={() => { onDismiss(); onTidy(); }}><MenuIcon name="tidy" size={16} /></BarKey>
         {one && <BarKey id="frame-menu-rename" label="Rename" act={() => { onDismiss(); requestFrameRename(nodeIds[0]!); }}><MenuIcon name="rename" size={16} /></BarKey>}
         <BarKey id="frame-menu-delete" label={one ? 'Delete the frame' : `Delete ${nodeIds.length} frames`} danger act={() => { onDismiss(); onDelete(); }}><MenuIcon name="delete" size={16} /></BarKey>
       </span>

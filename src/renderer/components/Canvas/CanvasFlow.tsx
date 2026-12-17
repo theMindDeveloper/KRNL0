@@ -52,6 +52,8 @@ import { toRfNode, toRfEdge, type KrnlRFNode, type RFNodeData, type WireFlow } f
 import { makeCommandHandler, deleteTaskNodesCascade } from './commandDispatch';
 import { Dock } from '../Dock';
 import { DrawLayer } from './DrawLayer';
+import { useGlide } from './glide';
+import { BOARD_RELOAD_EVENT } from '../../store/useBoardChannel';
 import { motherRowY } from './motherRow';
 import { motherPlaces, MOTHER_ROW_START_X } from '../../../shared/motherLayout';
 import { DrawStrokeNode, STROKE_NODE_PREFIX, STROKE_Z, strokeBox } from './DrawStrokeNode';
@@ -1786,11 +1788,28 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
   const lastDragPointer = useRef<{ x: number; y: number } | null>(null);
 
   // Before paint: after a rename the old name must not show for a frame.
+  const target = useRef(derivedNodes);
+  const glide = useGlide(setNodes, target);
   useLayoutEffect(() => {
-    if (!isDraggingRef.current) {
+    target.current = derivedNodes;
+    if (!isDraggingRef.current && !glide.take()) {
       setNodes(derivedNodes);
     }
-  }, [derivedNodes]);
+  }, [derivedNodes, glide]);
+
+  // Decision 86 — "Tidy up": the cards glide to the places the arrange engine
+  // gives them; one undo brings everything back.
+  const tidy = useCallback((frames?: readonly string[]): void => {
+    const before = useBoardStore.getState().board;
+    glide.begin(getNodes() as KrnlRFNode[]);
+    undoable(frames ? (frames.length === 1 ? 'Tidied up the frame' : `Tidied up ${frames.length} frames`) : 'Tidied up the board', () => useBoardStore.getState().tidyCanvas(frames));
+    if (useBoardStore.getState().board === before) glide.finish();
+  }, [getNodes, glide]);
+  useEffect(() => {
+    const onReload = (): void => { if (!isDraggingRef.current) glide.begin(getNodes() as KrnlRFNode[]); };
+    window.addEventListener(BOARD_RELOAD_EVENT, onReload);
+    return () => window.removeEventListener(BOARD_RELOAD_EVENT, onReload);
+  }, [getNodes, glide]);
 
   // ── Derive RF edges from boardStore ──────────────────────────────────────
   // Each edge is memoised by id; cache hits when edge ref + endpoint kinds are
@@ -2419,7 +2438,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       // Right-click on empty canvas → wheel. Handled here, not via
       // onPaneContextMenu: with right-drag panning RF only fires that when the
       // mouse moved 0px, so any jitter swallowed the menu.
-      onPointerDownCapture={useLatest((e: React.PointerEvent) => { if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; })}
+      onPointerDownCapture={useLatest((e: React.PointerEvent) => { glide.finish(); if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY }; })}
       onContextMenu={useLatest((e: React.MouseEvent) => {
         const t = e.target as HTMLElement;
         if (!t.closest('.react-flow__pane') || t.closest('.react-flow__node, .react-flow__edge')) return;
@@ -2587,6 +2606,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
             },
             frame: () => handleAddNode({ kind: 'frame', at: { x: paneCtxMenu.flowX, y: paneCtxMenu.flowY } }),
             pen: () => useDrawStore.getState().openWheel(paneCtxMenu.x, paneCtxMenu.y),
+            tidy: () => tidy(),
           })}
         />
       )}
@@ -2615,7 +2635,7 @@ function CanvasFlowInner({ initialViewport }: CanvasFlowInnerProps) {
       )}
 
       {ctxMenu && ctxMenuKind === 'frame' && (
-        <FrameMenu key={`${ctxMenu.x}:${ctxMenu.y}`} x={ctxMenu.x} y={ctxMenu.y} nodeIds={ctxMenu.nodeIds} onDelete={deleteFromCtxMenu} onDismiss={closeCtxMenu} />
+        <FrameMenu key={`${ctxMenu.x}:${ctxMenu.y}`} x={ctxMenu.x} y={ctxMenu.y} nodeIds={ctxMenu.nodeIds} onTidy={() => tidy(ctxMenu.nodeIds)} onDelete={deleteFromCtxMenu} onDismiss={closeCtxMenu} />
       )}
 
       {/* The app's shared menu (same look as every other right-click menu). */}

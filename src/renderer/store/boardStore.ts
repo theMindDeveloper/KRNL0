@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { dockMotherIn, motherSizeOf, resizeMotherIn, swapMothersIn, underOf, type DockSide } from '../../shared/motherLayout';
 import { pushItemsOffWindows } from '../../shared/pushAside';
 import { placeClear, type PlaceNode } from '../../shared/spawnPlace';
-import { placeNew, type ABoard, type ANode, type Place } from '../../shared/arrange';
+import { placeNew, tidyBoard, type ABoard, type ANode, type Place } from '../../shared/arrange';
 import { arrangeScene } from './arrange';
 import { isStationHidden } from '../components/Station/stationVisibility';
 import { presetOf, presetRows, swapInRows, withPreset } from '../../shared/stationLayouts';
@@ -175,6 +175,8 @@ interface BoardStore {
   setClockSeconds: (mode: 'tick' | 'sweep') => void;
   /** Move several nodes at once — one undo step (the grid tidy). */
   moveNodes: (moves: ReadonlyArray<{ id: string; x: number; y: number }>) => void;
+  /** Decision 86 — lay out again: these frames, or the whole open board. One undo step. */
+  tidyCanvas: (frames?: readonly string[]) => void;
   setLayoutGeometry: (geom: Board['layoutGeometry']) => void;
   // Decision 33 — free-content canvases. add/rename/delete are undoable;
   // switching is navigation (no history). All persist via saveBoard.
@@ -656,6 +658,15 @@ export const useBoardStore = create<BoardStore>((set) => ({
       const board = { ...s.board, nodes: s.board.nodes.map((n) => { const m = by.get(n.id); return m ? withPositionOn(n, active, m) : n; }) };
       void saveBoard(board);
       return { ...pushHistory(s), board };
+    }),
+
+  tidyCanvas: (frames) =>
+    set((s) => {
+      if (!s.board) return s;
+      const { board } = tidyBoard(s.board as unknown as ABoard, { ...arrangeScene(s.board), ...(frames ? { frames } : {}) });
+      if (board === (s.board as unknown)) return s;
+      void saveBoard(board as unknown as Board);
+      return { ...pushHistory(s), board: board as unknown as Board };
     }),
 
   setUiMode: (mode) => {
