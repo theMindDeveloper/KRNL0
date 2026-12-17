@@ -43,8 +43,9 @@ export interface GhostSpec {
   refId?: string;
   refKind?: 'task' | 'event';
   /**
-   * The block itself is lifted and follows the pointer (a block moved on the
-   * Calendar): this is only the landing mark, an outline where it will land.
+   * A block moved on the Calendar: a dashed outline with its name and times
+   * where it would land. Its faded original and this are all that is drawn
+   * (owner, 2026-12-17: the card at the pointer on top of both was too much).
    */
   landing?: boolean;
 }
@@ -224,7 +225,7 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
       const along = ax.timeStart(dayBox) + (g.startMin / 60) * rh;
       const across = ax.laneStart(dayBox) + lead + 2;
       const { width: w, height: h } = ax.box(
-        Math.max(18, ((Math.min(1440, g.endMin) - g.startMin) / 60) * rh - 3),
+        Math.max(ax.rows ? 4 : 18, ((Math.min(1440, g.endMin) - g.startMin) / 60) * rh - 3),
         Math.max(12, ax.laneSize(dayBox) - lead - 4),
       );
       const x = ax.rows ? along : across;
@@ -238,14 +239,13 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
       el.style.height = `${h}px`;
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       el.style.setProperty('--ghost-tone', g.tone);
-      // The landing mark (the block itself follows the pointer): an outline, no text.
+      // The landing mark of a block moved here: a dashed outline.
       const landing = !!g.landing;
       if ((el.dataset['landing'] === '1') !== landing) {
         if (landing) el.dataset['landing'] = '1'; else delete el.dataset['landing'];
         el.style.borderStyle = landing ? 'dashed' : 'solid';
         el.style.background = landing ? LANDING_BG : String(GHOST_STYLE.background);
         el.style.boxShadow = landing ? 'none' : String(GHOST_STYLE.boxShadow);
-        for (const c of [nameRef.current, timesRef.current, markRef.current]) if (c) c.style.visibility = landing ? 'hidden' : '';
       }
       if (shown) el.style.visibility = g.ruleOnly || g.boxless ? 'hidden' : 'visible';
       // Only when they change (a data-testid change re-checked the whole page's style).
@@ -424,99 +424,7 @@ export function moveCarry(x: number, y: number, overCalendar: boolean): void {
   paintBox();
 }
 
-// ── The block lifted at the pointer ──────────────────────────────────────────
-// Owner, 2026-12-13: moving a block from day to day felt laggy, because what
-// the eye followed was the snapped ghost, which jumps a step (5–30 minutes,
-// a whole day column) at a time. The block itself now follows the pointer
-// 1:1, every frame, at the spot it was grabbed by; the ghost stays as the
-// landing mark. One element on the page (outside every window, like the
-// package), moved by transform only; nothing in React changes while it moves.
-
-/** Where (screen px) the ghost of the carried block is drawn when it is picked up, and the canvas zoom. */
-export interface LiftBox { left: number; top: number; width: number; height: number; zoom: number }
-
-let liftEl: HTMLDivElement | null = null;
-let liftAt: { left: number; top: number; x0: number; y0: number; zoom: number } | null = null;
-let liftTimes = '';
-
-function liftNode(): HTMLDivElement | null {
-  if (typeof document === 'undefined' || !document.body) return null;
-  if (!liftEl || !liftEl.isConnected) {
-    liftEl = document.createElement('div');
-    liftEl.className = 'krnl-carry-lift';
-    liftEl.setAttribute('aria-hidden', 'true');
-    liftEl.setAttribute('data-testid', 'carry-lift');
-    Object.assign(liftEl.style, LIFT_STYLE);
-    liftEl.innerHTML = '<span class="cal-drop-ghost-mark"></span><div class="cal-drop-ghost-name"></div><div class="cal-drop-ghost-times"></div>';
-    // Its text nodes and marks are there before the first drag (see writeText).
-    const [m, n, t] = Array.from(liftEl.children) as HTMLElement[];
-    showMark(m, undefined);
-    holdText(n);
-    holdText(t);
-    document.body.appendChild(liftEl);
-  }
-  return liftEl;
-}
-
-/** Lifts the block (at `box`, picked up at x0/y0). Returns whether it is shown. */
-export function startLift(box: LiftBox, x0: number, y0: number, tone: string, name: string, mark?: 'list' | 'repeat' | 'event'): boolean {
-  const el = liftNode();
-  if (!el || !(box.width > 0) || !(box.height > 0)) return false;
-  const z = box.zoom > 0 ? box.zoom : 1;
-  const w = box.width / z;
-  const h = box.height / z;
-  el.style.width = `${w}px`;
-  el.style.height = `${h}px`;
-  el.style.setProperty('--ghost-tone', tone);
-  const [m, n, t] = Array.from(el.children) as HTMLElement[];
-  if (m) { showMark(m, mark); m.style.display = mark && w >= 60 ? '' : 'none'; }
-  if (n) { writeText(n, name); n.style.setProperty('-webkit-line-clamp', String(Math.max(1, Math.floor((h - 6 - (h >= 34 ? 13 : 0)) / 15)))); }
-  if (t) t.style.display = h >= 34 || !name ? '' : 'none';
-  liftAt = { left: box.left, top: box.top, x0, y0, zoom: z };
-  liftTimes = '';
-  el.style.visibility = 'hidden';
-  return true;
-}
-
-/** Moves the lifted block with the pointer (and shows the times it would land at). */
-export function moveLift(x: number, y: number, times: string): void {
-  const el = liftEl;
-  const at = liftAt;
-  if (!el || !at) return;
-  el.style.transform = `translate3d(${at.left + x - at.x0}px, ${at.top + y - at.y0}px, 0) scale(${at.zoom})`;
-  if (times !== liftTimes) {
-    liftTimes = times;
-    // Into its text node (a new text node re-checked the whole page's style).
-    writeText(el.children[2] as HTMLElement | undefined, times);
-  }
-  el.style.visibility = 'visible';
-}
-
-/** Off the hours (the package shows instead): the lifted block is not drawn. */
-export function hideLift(): void {
-  if (liftEl && liftAt) liftEl.style.visibility = 'hidden';
-}
-
-/** Let go or given up: the lifted block is gone (the ghost stands where it landed). */
-export function endLift(): void {
-  liftAt = null;
-  if (liftEl) liftEl.style.visibility = 'hidden';
-}
-
 const LANDING_BG = 'color-mix(in srgb, var(--ghost-tone, var(--acid)) 10%, transparent)';
-
-const LIFT_STYLE: Partial<CSSStyleDeclaration> = {
-  position: 'fixed', left: '0px', top: '0px', zIndex: '2147482999', pointerEvents: 'none', boxSizing: 'border-box',
-  visibility: 'hidden', transformOrigin: '0 0', borderRadius: '6px', padding: '3px 7px', overflow: 'hidden',
-  border: '1.5px solid var(--ghost-tone, var(--acid))',
-  background: 'color-mix(in srgb, var(--ghost-tone, var(--acid)) 22%, var(--paper))',
-  boxShadow: '0 14px 28px -10px rgba(0,0,0,0.6)',
-  fontFamily: 'var(--font-read, var(--font-sans))', fontSize: '12.5px', fontWeight: '600', color: 'var(--ink)', lineHeight: '15px',
-};
-
-// In the page before the first drag, like the package (adding an element to
-// the page while a drag starts re-checked the whole page's style).
-liftNode();
 
 /**
  * Starts carrying (Decision 63: only the drag engine calls this). The

@@ -169,16 +169,14 @@ describe.each(['columns', 'rows'] as const)('the week in %s', (d) => {
     expect(peeked[1]!.querySelector('.sb')!.classList.contains('sb--lying')).toBe(d === 'rows');
   });
 
-  it('the menu has both directions in clear words, the one shown ticked (Easy too)', async () => {
+  it('the menu has one switch for the direction: a click changes it (Easy too)', async () => {
     useBoardStore.setState({ board: { ...(richBoard() as object), uiMode: 'easy' } as never });
     const menuRef: { current: ((x: number, y: number) => void) | null } = { current: null };
     render(<WeekView state={stateOf(d)} config={config} onCommand={onCommand} menuRef={menuRef} />);
     act(() => menuRef.current!(10, 10));
-    const rows = screen.getByTestId('calendar-menu-direction-rows');
-    const columns = screen.getByTestId('calendar-menu-direction-columns');
-    expect(columns.textContent).toContain('Days side by side');
-    expect(rows.textContent).toContain('Days under each other');
-    act(() => { fireEvent.click(d === 'rows' ? columns : rows); });
+    const item = screen.getByTestId('calendar-menu-direction');
+    expect(item.textContent).toContain('Days under each other');
+    act(() => { fireEvent.click(item); });
     expect(onCommand).toHaveBeenCalledWith('calendar.setDirection', { direction: d === 'rows' ? 'columns' : 'rows' });
   });
 });
@@ -194,6 +192,14 @@ describe('a narrow single day, side by side', () => {
 });
 
 describe('only in rows', () => {
+  it('a short plan is as long as its time, its name beside it; a habit is its tick only', async () => {
+    await show('rows');
+    const tiny = screen.getByTestId('task-block-t8');
+    expect(tiny.querySelector('.cal-beside')!.textContent).toContain('Tiny');
+    expect(parseFloat(tiny.style.width)).toBeLessThanOrEqual(0.5 * VIEW_HOUR);
+    expect(screen.getByTestId('habit-block-h1-2026-05-13').dataset['iconOnly']).toBe('true');
+  });
+
   it('no name is turned, cut to a letter or left out, and overlapping plans lie in lanes of their own', async () => {
     await show('rows');
     expect(document.querySelector('.cal-letter')).toBeNull();

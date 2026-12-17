@@ -16,7 +16,7 @@
 // everything else here is shared.
 
 import { holdToDraw } from './holdToDraw';
-import { calendarGhost, endCarry, endLift, ghostTimes, hideLift, moveCarry, moveLift, setCalendarGhost, startCarry, startLift, type CarryShow, type GhostSpec, type LiftBox } from './DropGhost';
+import { calendarGhost, endCarry, ghostTimes, moveCarry, setCalendarGhost, startCarry, type CarryShow, type GhostSpec } from './DropGhost';
 import { afterPaint } from '../../../utils/afterPaint';
 
 export type DragKind = 'task' | 'event' | 'habit';
@@ -82,12 +82,6 @@ export interface CalendarSurface {
   measure?(): void;
   /** The drag is over: drop those measurements. */
   release?(): void;
-  /**
-   * Where the ghost of a block at `origin` is drawn on screen (from the
-   * measurements, no layout read): the lifted block starts there and keeps
-   * that offset to the pointer (`at`: where it was picked up). Null: not shown here (no lift).
-   */
-  liftBox?(origin: DragOrigin, at?: { x: number; y: number }): LiftBox | null;
   /**
    * Called with the pointer on every frame of a carry: where the view shows
    * only part of the day and the pointer is at its edge, it scrolls on a step.
@@ -268,8 +262,6 @@ interface Active {
   /** What the surfaces were last told (they are told only on a change). */
   hoverKey?: string | undefined;
   previewKey?: string | undefined;
-  /** The block lifted at the pointer (moved on the Calendar). */
-  lift?: boolean;
 }
 
 let active: Active | null = null;
@@ -384,15 +376,8 @@ const ours = () => calendarGhost()?.testId === 'calendar-drag-ghost';
 const hoverKey = (slot: Slot | null): string =>
   !slot ? '' : 'min' in slot ? 'hours' : 'anyTime' in slot ? `any:${slot.anyTime}` : `month:${slot.monthDay}`;
 
-/**
- * Owner, 2026-12-13 ("moving it from a day to another day is really
- * laggy"): a block moved on the Calendar is lifted and follows the pointer
- * 1:1, every frame, at the spot it was grabbed by; the snapped ghost stays
- * where it will land (the landing mark, with its time line). Snapping never
- * holds the hand back, and the drop still lands exactly on the mark. Not for
- * a habit (its boxes move themselves) or an edge pulled (the block stretches).
- */
-const lifts = (a: Active): boolean => a.mode === 'move' && !!a.origin && a.item.kind !== 'habit' && !!a.lift;
+/** A block moved on the Calendar: its ghost is the landing mark (not a habit, whose boxes move, or a pulled edge). */
+const lands = (a: Active): boolean => a.mode === 'move' && !!a.origin && a.item.kind !== 'habit';
 
 function paint(): void {
   const a = active;
@@ -408,19 +393,16 @@ function paint(): void {
   if (s && hk !== a.hoverKey) { a.hoverKey = hk; s.hover?.(slot); }
   if (s && slot && 'min' in slot) {
     const t = targetAt(a, s, slot);
-    const lifted = lifts(a);
     const g = ghostFor(a.item, t, a.mode);
-    setCalendarGhost(lifted ? { ...g, landing: true } : g);
+    setCalendarGhost(lands(a) ? { ...g, landing: true } : g);
     const pk = `${t.day}|${t.startMin}|${t.endMin}`;
     if (pk !== a.previewKey) { a.previewKey = pk; s.preview?.(a.item, t, s === a.home ? a.origin : null, a.mode); }
-    if (lifted) moveLift(a.x, a.y, g.times); else hideLift();
     moveCarry(a.x, a.y, true);
     // (A scroll marks the measurements as old: the next frame takes them again.)
     if (s.glide?.(a.x, a.y)) schedulePaint();
   } else {
     if (ours()) setCalendarGhost(null);
     if (s && a.previewKey !== '') { a.previewKey = ''; s.preview?.(a.item, null, a.origin); }
-    hideLift();
     moveCarry(a.x, a.y, false);
   }
 }
@@ -444,9 +426,6 @@ function begin(a: Active): void {
       try { window.getSelection()?.removeAllRanges(); } catch { /* none */ }
     }
   }
-  // The lifted block: where its ghost is drawn now, read from the measurements just taken.
-  const box = a.mode === 'move' && a.origin && a.item.kind !== 'habit' ? a.home?.liftBox?.(a.origin, { x: a.x0, y: a.y0 }) ?? null : null;
-  a.lift = !!box && startLift(box, a.x0, a.y0, a.item.tone, a.item.name, ghostFor(a.item, a.origin!, 'move').mark);
   a.home?.setCarried?.(a.item.id, a.mode);
   startCarry(a.item.tone, a.show);
   a.onStart?.();
@@ -458,7 +437,6 @@ function finishVisuals(a: Active, keep: boolean): void {
     if (!a.external) { letPointerGo(a); document.body.style.userSelect = ''; }
   }
   releaseGeometry();
-  if (a.lift) { endLift(); a.lift = false; }
   if (a.raf) { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(a.raf); a.raf = 0; }
   a.over?.hover?.(null);
   a.onEnd?.();

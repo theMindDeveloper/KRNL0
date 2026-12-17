@@ -30,10 +30,8 @@ const BESIDE_MAX = 150;
 const BESIDE_ONE = 96;
 /** px: a block this long always keeps its name (it may take as many lines as there are). */
 const LONG_PX = 120;
-/** px: what the flag of a short block (its name beside it, on its colour) keeps at both sides of the name. */
-export const FLAG_PAD = 5;
-/** px: free after a flag. */
-const FLAG_GAP = 3;
+/** px between a block and the name beside it, and after that name. */
+export const NAME_GAP = 4;
 /** px: the thinnest a lane gets: one line of a name. */
 const MIN_LANE = 17;
 
@@ -53,7 +51,7 @@ export function wrappedLines(name: string, widthPx: number): number {
 export function besideNamePx(name: string): number {
   const text = name.trim();
   const one = Math.ceil(text.length * LETTER_PX) + 3;
-  if (one <= BESIDE_ONE) return Math.max(16, one);
+  if (one <= BESIDE_ONE) return Math.max(34, one);
   for (let w = 56; w < BESIDE_MAX; w += 8) if (wrappedLines(text, w) <= NAME_LINES) return w;
   return BESIDE_MAX;
 }
@@ -89,7 +87,7 @@ export function rowReach(startMin: number, endMin: number, hourPx: number, name:
   const lines = wrappedLines(name, px - 3 - NAME_SIDE);
   if (px >= LONG_PX || lines <= most) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines, most) + BLOCK_INSET };
   const width = besideNamePx(name);
-  const extra = ((width + 2 * FLAG_PAD + FLAG_GAP) / hourPx) * 60;
+  const extra = ((width + 2 * NAME_GAP) / hourPx) * 60;
   const thick = thickFor(wrappedLines(name, width));
   if (endMin + extra <= 1440) return { from: startMin, to: endMin + extra, name: 'after', thick };
   return { from: Math.max(0, startMin - extra), to: endMin, name: 'before', thick };
@@ -125,39 +123,20 @@ export function stacksOf(things: readonly Stacked[], pills: ReadonlyArray<{ from
 export const HABIT_PX = 22;
 export const HABIT_STRIP = 24;
 
-export interface HabitSpot { id: string; startMin: number; /** px its pill takes with the name. */ namePx: number }
-export interface PlacedHabit { lane: number; named: boolean }
-
 /**
- * The day of a week that says a habit's name. Its time is the same on every
- * day, so its ticks lie under each other and one name is enough: today's, else
- * the next day it is on, else the last one before.
+ * Habits stand on their time on the day's bottom line, over the plans: their
+ * ticks only (the name is in the tooltip), so a habit lies at the same place in
+ * every day. Two at (nearly) the same time stand above each other.
  */
-export function namingDay(days: readonly string[], isOn: (day: string) => boolean, today: string): string | undefined {
-  const on = days.filter(isOn);
-  return on.find((d) => d >= today) ?? on[on.length - 1];
-}
-
-/**
- * Habits stand on their time on the day's bottom line, over the plans. One
- * shows its name where the next leaves room (`namePx` Infinity: never); two at
- * (nearly) the same time stand above each other.
- */
-export function placeHabits(habits: readonly HabitSpot[], hourPx: number): { spots: Map<string, PlacedHabit>; lanes: number } {
-  const at = (h: HabitSpot): number => (h.startMin / 60) * hourPx;
-  const sorted = [...habits].sort((a, b) => a.startMin - b.startMin || a.id.localeCompare(b.id));
-  const rows: HabitSpot[][] = [];
-  const spots = new Map<string, PlacedHabit>();
-  for (const h of sorted) {
-    let lane = rows.findIndex((r) => at(h) - at(r[r.length - 1]!) >= HABIT_PX + 2);
-    if (lane === -1) { lane = rows.length; rows.push([]); }
-    rows[lane]!.push(h);
-    spots.set(h.id, { lane, named: false });
+export function placeHabits(habits: ReadonlyArray<{ id: string; startMin: number }>, hourPx: number): { lane: Map<string, number>; lanes: number } {
+  const ends: number[] = [];
+  const lane = new Map<string, number>();
+  for (const h of [...habits].sort((a, b) => a.startMin - b.startMin || a.id.localeCompare(b.id))) {
+    const at = (h.startMin / 60) * hourPx;
+    let n = ends.findIndex((end) => at >= end);
+    if (n === -1) { n = ends.length; ends.push(0); }
+    ends[n] = at + HABIT_PX + 2;
+    lane.set(h.id, n);
   }
-  for (const r of rows) r.forEach((h, i) => {
-    const next = r[i + 1];
-    const room = (next ? at(next) : 24 * hourPx + HABIT_PX / 2) - at(h);
-    if (h.namePx + 4 <= room) spots.get(h.id)!.named = true;
-  });
-  return { spots, lanes: rows.length };
+  return { lane, lanes: ends.length };
 }

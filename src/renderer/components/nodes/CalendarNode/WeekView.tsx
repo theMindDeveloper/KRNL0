@@ -83,7 +83,7 @@ import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
-import { FLAG_PAD, HABIT_PX, HABIT_STRIP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, insideLines, namingDay, placeHabits, rowReach, smallTimeFits, stacksOf, type PlacedHabit, type Reach, type Stack } from './rowsLayout';
+import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, insideLines, placeHabits, rowReach, smallTimeFits, stacksOf, type Reach, type Stack } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
 import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
@@ -329,8 +329,8 @@ const EDGE_REST_MS = 260;
 const DAYS_SLIVER = 40;
 /** Rows: the least room a day keeps for plans, empty or not. */
 const MIN_ROW_PLANS = 22;
-/** Rows: the shortest a plan is drawn (its name stands beside it). */
-const ROW_MIN_BLOCK = 8;
+/** Rows: the shortest a plan is drawn: its real time, only never too thin to see (its name stands beside it). */
+const ROW_MIN_BLOCK = 4;
 const MIN_BLOCK_PX = 14; // px — a planned block is never thinner than one text line
 /** Every drag on the hours (move, resize, add) snaps to this many minutes (owner, 2026-11-24). */
 export const DRAG_STEP_MIN = 5;
@@ -368,14 +368,13 @@ function SmallTime({ from, to, color }: { from: string; to: string; color?: stri
   return <span className="cal-smalltime" style={{ color }}>{from}–<wbr />{to}</span>;
 }
 
-/** Rows: the name of a block too short to hold it, whole and upright, on a flag in the block's colour that flies from it (part of the block: it is pressed and dragged by it too). */
-function BesideName({ place, name, thickPx, testId, done = false, color }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string }) {
+/** Rows: the name of a block too short to hold it, whole and upright beside it (the block keeps its real length; it is pressed and dragged by its name too). */
+function BesideName({ place, name, thickPx, testId, done = false, color, time }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string; time?: ReactNode }) {
+  const width = besideNamePx(name);
   return (
-    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} data-side={place} style={{ width: besideNamePx(name) + 2 * FLAG_PAD, padding: `0 ${FLAG_PAD}px`, ...nameClamp(thickPx, 0), color }}>{name}</span>
+    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} style={{ [place === 'before' ? 'right' : 'left']: `calc(100% + ${NAME_GAP}px)`, width, ...nameClamp(thickPx, 0), textAlign: place === 'before' ? 'right' : undefined, color }}>{name}{smallTimeFits(name, width + 8, thickPx) && time}</span>
   );
 }
-/** Rows: the corners of a block with a flag: square where the flag is fixed to it. */
-const poleCorners = (place: Reach['name'], px: number): string => (place === 'after' ? `${px}px 0 ${px}px ${px}px` : `0 ${px}px ${px}px ${px}px`);
 
 function CalIcon({ name, size = 11 }: { name: keyof typeof CAL_ICONS; size?: number }) {
   return (
@@ -782,7 +781,6 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     hover: (slot) => surfaceImpl.current?.hover?.(slot),
     measure: () => { geom.current = readGeomNow.current(); },
     release: () => { geom.current = null; edgeSince.current = null; },
-    liftBox: (origin, at) => surfaceImpl.current?.liftBox?.(origin, at) ?? null,
     glide: (x, y) => surfaceImpl.current?.glide?.(x, y) ?? false,
   }), []);
   useEffect(() => registerCalendarSurface(surface), [surface]);
@@ -1591,24 +1589,6 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       axis.setScrollPos(el, before + way * 9);
       return axis.scrollPos(el) !== before;
     },
-    // Owner, 2026-12-13 — the lifted block starts where its ghost would be
-    // drawn (CalendarGhostLayer's box: the plan area, 2 px in, 3 px gap below),
-    // in screen px from the measurements taken at the drag's start.
-    liftBox: (origin, at) => {
-      const g = geom.current;
-      const col = g?.cols.find((c) => c.day === origin.day);
-      if (!g || !col || !(g.hourPx > 0)) return null;
-      const zoom = g.hourCss > 0 ? g.hourPx / g.hourCss : 1;
-      const rail = Math.max(0, railPxFor(origin.day)) * zoom;
-      const day = boxRect(col.box);
-      const along = axis.timeStart(day) + ((origin.startMin - hourRange.start * 60) / 60) * g.hourPx;
-      const first = axis.laneStart(day) + rail + 2 * zoom;
-      const length = Math.max(18 * zoom, ((Math.min(1440, origin.endMin) - origin.startMin) / 60) * g.hourPx - 3 * zoom);
-      if (!axis.rows) return { left: first, top: along, width: Math.max(12 * zoom, axis.laneSize(day) - rail - 4 * zoom), height: length, zoom };
-      // Rows: as thick as its day, like a block alone there; never too narrow
-      // for its name and times (the landing mark shows the true length).
-      return { left: along, top: first, width: Math.max(96 * zoom, length), height: Math.max(12 * zoom, axis.laneSize(day) - rail - 4 * zoom), zoom };
-    },
     // An edge pulled: the block is not stepped back (it stretches itself).
     setCarried: (id, mode) => { setCarriedId(mode && mode !== 'move' ? null : id); if (id) setTaskPopup(null); },
     preview: (item, target, origin, mode) => {
@@ -2298,13 +2278,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   function habitsOn(dayYMD: string): ScheduledHabit[] {
     return layers.habits ? scheduledHabits.filter((h) => habitScheduledOnDow(h.schedule, ymdToIsoDow(dayYMD))) : [];
   }
-  /** A habit's tick, its name, and the count of a "3/8" one. */
-  const habitNamePx = (h: ScheduledHabit): number => 34 + h.name.length * 6.2 + (h.amount ? 30 : 0);
-  function habitSpots(dayYMD: string): { spots: Map<string, PlacedHabit>; lanes: number } {
+  function habitSpots(dayYMD: string): { lane: Map<string, number>; lanes: number } {
     return placeHabits(habitsOn(dayYMD).map((h) => {
       const [hh, mm] = h.schedule.timeOfDay.split(':').map(Number);
-      const named = singleDay || namingDay(weekDays, (d) => habitScheduledOnDow(h.schedule, ymdToIsoDow(d)), toYMD(new Date())) === dayYMD;
-      return { id: h.id, startMin: (hh ?? 0) * 60 + (mm ?? 0), namePx: named ? habitNamePx(h) : Infinity };
+      return { id: h.id, startMin: (hh ?? 0) * 60 + (mm ?? 0) };
     }), rowHeight);
   }
   function habitStripOf(dayYMD: string): number {
@@ -2320,12 +2297,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const seen = stacksSeen.get(dayYMD);
     if (seen) return seen;
     const lanes = dayLanes(dayYMD);
-    const { spots } = habitSpots(dayYMD);
     const min = (px: number): number => (px / rowHeight) * 60;
     const pills = habitsOn(dayYMD).map((h) => {
       const [hh, mm] = h.schedule.timeOfDay.split(':').map(Number);
       const at = (hh ?? 0) * 60 + (mm ?? 0) - min(HABIT_PX / 2);
-      return { from: at, to: at + min(spots.get(h.id)?.named ? habitNamePx(h) : HABIT_PX) };
+      return { from: at, to: at + min(HABIT_PX) };
     });
     const out = stacksOf(dayReaches(dayYMD).map((x) => ({ from: x.at.from, to: x.at.to, lanes: lanes.get(x.id)?.lanes ?? 1 })), pills, dayLanePx(dayYMD) - railPxFor(dayYMD), habitStripOf(dayYMD));
     stacksSeen.set(dayYMD, out);
@@ -2651,7 +2627,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // Soft full outline in the task colour (no left accent strip).
             border: `1px solid color-mix(in srgb, ${taskTone} ${task.timeOpen || isDone ? 35 : isMissed ? 48 : 55}%, transparent)`,
             ...(task.timeOpen ? axis.endBorder('transparent') : {}),
-            borderRadius: detail === 'beside' ? poleCorners(namePlace, 5) : borderRadius,
+            borderRadius: detail === 'beside' ? Math.min(6, Math.max(2, widthPx / 2)) : borderRadius,
             cursor: isContinuation ? 'pointer' : 'grab',
             // (A name beside a short block lies outside its box.)
             overflow: detail === 'beside' ? 'visible' : 'hidden',
@@ -2742,7 +2718,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           )}
           {/* Label — only what fits (see `detail`). Everything else is in the
               hover title and the click popup. */}
-          {detail === 'beside' && <BesideName place={namePlace} name={task.text} thickPx={lanePx} testId={`task-beside-${task.id}`} done={isDone} />}
+          {detail === 'beside' && <BesideName place={namePlace} name={task.text} thickPx={lanePx} testId={`task-beside-${task.id}`} done={isDone} time={task.timeOpen ? undefined : <SmallTime from={fmtMinOfDay(blockStartMin)} to={fmtMinOfDay(blockEndMin)} />} />}
           {detail === 'wrap' && (
             <span data-testid={`task-wrap-${task.id}`} className="cal-wrap" style={axis.rows ? nameClamp(blockH) : { maxHeight: wrapLines * WRAP_LINE_PX }}>{task.text}</span>
           )}
@@ -3108,11 +3084,11 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           style={{
             position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes, min: startMin }),
             ...axis.time(rh(startMin / 60), rhMax(5, (endMin - startMin) / 60, -BLOCK_GAP)),
-            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: place === 'inside' ? 6 : poleCorners(place, 5), overflow: place === 'inside' ? 'hidden' : 'visible',
+            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: place === 'inside' ? 6 : 4, overflow: place === 'inside' ? 'hidden' : 'visible',
             border: `1px solid ${look.border}`, background: look.bg,
           }}
         >
-          {place !== 'inside' ? <BesideName place={place} name={ev.title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-linked-beside-${ev.id}`} color={look.text} />
+          {place !== 'inside' ? <BesideName place={place} name={ev.title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-linked-beside-${ev.id}`} color={look.text} time={<SmallTime from={ev.start.slice(11, 16)} to={ev.end.slice(11, 16)} color={look.meta} />} />
           : slim ? <span className="cal-wrap cal-wrap--in" style={{ color: look.text, ...nameClamp(blockH) }}>{ev.title}{smallTimeFits(ev.title, laneW - BLOCK_GAP, blockH) && <SmallTime from={ev.start.slice(11, 16)} to={ev.end.slice(11, 16)} color={look.meta} />}</span>
           : lines.titleLines === 0 ? (blockH >= 9 && textW >= 10 && (
             <span style={{ position: 'absolute', left: 4, right: 3, top: 0, bottom: 0, display: 'flex', alignItems: 'center', minWidth: 0, fontFamily: 'var(--font-read, var(--font-sans))', fontSize: blockH >= 13 ? 10.5 : 9, fontWeight: 600, lineHeight: 1, color: look.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -3234,7 +3210,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           title={`${h.name} · ${time} · repeating event${occ.moved ? ' (moved this time)' : ''}${occ.skipped ? ' · skipped this time' : ''} · click for options`}
           style={{
             position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes, min: occ.startMin }), ...axis.time(rh(occ.startMin / 60), rhMax(5, (occ.endMin - occ.startMin) / 60, -BLOCK_GAP)),
-            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: nameAt === 'inside' ? 6 : poleCorners(nameAt, 5), overflow: nameAt === 'inside' ? 'hidden' : 'visible', ['--tone' as string]: col,
+            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: nameAt === 'inside' ? 6 : 4, overflow: nameAt === 'inside' ? 'hidden' : 'visible', ['--tone' as string]: col,
             ...(occ.skipped
               ? { border: `1px dashed color-mix(in srgb, ${col} 55%, transparent)`, background: 'transparent' }
               : { border: `1px solid color-mix(in srgb, ${col} 30%, transparent)`, background: `color-mix(in srgb, ${col} 13%, var(--paper))` }),
@@ -3248,7 +3224,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           )}
           {/* Decision 61 — a short event in a small Calendar still says what it is:
               one small line of its name (it read nothing before). */}
-          {nameAt !== 'inside' && <BesideName place={nameAt} name={title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-routine-title-${h.id}`} color={`color-mix(in srgb, ${col} 22%, var(--ink))`} />}
+          {nameAt !== 'inside' && <BesideName place={nameAt} name={title} thickPx={laneOfBox(laneW, blockH)} testId={`calendar-routine-title-${h.id}`} color={`color-mix(in srgb, ${col} 22%, var(--ink))`} time={occ.spill ? undefined : <SmallTime from={fmtMinOfDay(occ.fullStart)} to={fmtMinOfDay(occ.fullEnd)} />} />}
           {slim && <span data-testid={`calendar-routine-title-${h.id}`} className="cal-wrap cal-wrap--in" style={{ color: `color-mix(in srgb, ${col} 22%, var(--ink))`, opacity: occ.skipped ? 0.75 : 1, ...nameClamp(blockH) }}>{title}{!occ.spill && smallTimeFits(title, laneW - BLOCK_GAP, blockH) && <SmallTime from={fmtMinOfDay(occ.fullStart)} to={fmtMinOfDay(occ.fullEnd)} />}</span>}
           {!sideways && !slim && nameAt === 'inside' && lines.titleLines === 0 && blockH >= 9 && textW >= 10 && (
             <span
@@ -3405,7 +3381,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const isFuture = dayYMD > toYMD(new Date());
     // A narrow day column shows each habit as a round icon (name in the tooltip).
     const colPxH = colPxNow;
-    const placed = axis.rows ? habitSpots(dayYMD).spots : null;
+    const placed = axis.rows ? habitSpots(dayYMD).lane : null;
 
     for (const habit of scheduledHabits) {
       if (!habitScheduledOnDow(habit.schedule, isoDow)) continue;
@@ -3418,9 +3394,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       if (habitHour < hourRange.start || habitHour > hourRange.end) continue;
 
       const hoursFromStart = habitHour - hourRange.start + habitMin / 60;
-      // Rows: on its time on the day's bottom line; one day of the week says its name, where the next one leaves room.
+      // Rows: its tick on its time on the day's bottom line (owner, 2026-12-17: "keep habits icons only").
       const spot = placed?.get(habit.id);
-      const iconOnly = spot ? !spot.named : colPxH < 96;
+      // A week shows ticks only, either way: a name there lay over the plans. A single day side by side has room for it.
+      const iconOnly = axis.rows || !singleDay || colPxH < 96;
       const done = habit.log.includes(dayYMD);
       const colour = `var(--pick-${habit.color})`;
       const titleSuffix = habit.schedule.durationMin ? ` (${habit.schedule.durationMin} min)` : '';
@@ -3433,7 +3410,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           data-habit-id={habit.id}
           data-habit-done={done ? 'true' : undefined}
           aria-disabled={isFuture || undefined}
-          title={`${habit.name} · ${habit.schedule.timeOfDay}${titleSuffix} — ${isFuture ? 'not yet: tick it on the day' : done ? 'done · click to undo' : 'click to tick it'}`}
+          title={`${habit.name} · ${habit.schedule.timeOfDay}${titleSuffix}${habit.amount ? ` · ${countOn({ amount: habit.amount, ...(habit.counts ? { counts: habit.counts } : {}), log: [...habit.log] }, dayYMD)}/${habit.amount.target}` : ''} — ${isFuture ? 'not yet: tick it on the day' : done ? 'done · click to undo' : 'click to tick it'}`}
           aria-label={`${habit.name} at ${habit.schedule.timeOfDay}${isFuture ? ', not yet' : done ? ', done' : ''}`}
           // Decision 59 — a double-click on a habit is two ticks, never "add a plan here".
           onDoubleClick={(e) => e.stopPropagation()}
@@ -3463,8 +3440,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // the name centred beside it (line-height 1, so the text sits in the
             // middle whatever the font). Quieter once ticked.
             position: 'absolute',
-            ...(spot
-              ? { left: rh(hoursFromStart, -HABIT_PX / 2), bottom: 2 + spot.lane * HABIT_STRIP }
+            ...(spot !== undefined
+              ? { left: rh(hoursFromStart, -HABIT_PX / 2), bottom: 2 + spot * HABIT_STRIP }
               : { top: rh(hoursFromStart, -11), right: 4, left: 'auto', maxWidth: singleDay ? 180 : 'calc(100% - 10px)' }),
             height: HABIT_PX,
             padding: iconOnly ? 2 : '0 10px 0 4px',
@@ -4258,13 +4235,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
               onSelect: () => onOtherCalendars(calMenu.x, calMenu.y),
             } as ContextMenuItem] : []),
             // F95 — which way the days lie (Easy too).
-            ...([['columns', 'Days side by side'], ['rows', 'Days under each other']] as const).map(([d, label], i): ContextMenuItem => ({
-              label,
-              icon: axis.direction === d ? <MenuIcon name="check" /> : <span />,
-              testId: `calendar-menu-direction-${d}`,
-              ...(i === 0 ? { divider: true } : {}),
-              onSelect: () => { if (axis.direction !== d) onCommand('calendar.setDirection', { direction: d }); },
-            })),
+            {
+              label: 'Days under each other',
+              icon: axis.rows ? <MenuIcon name="check" /> : <span />,
+              testId: 'calendar-menu-direction',
+              divider: true,
+              onSelect: () => onCommand('calendar.setDirection', { direction: axis.rows ? 'columns' : 'rows' }),
+            },
             // easy-mode D22 — the layer switches and zoom are Advanced.
             ...(easy ? [] : ([
               ['recorded', 'Recorded time'],

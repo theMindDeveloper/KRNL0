@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besideNamePx, insideLines, namingDay, placeHabits, rowReach, stacksOf, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
+import { besideNamePx, insideLines, placeHabits, rowReach, stacksOf, wrappedLines, ROW_MIN_HOUR } from '../rowsLayout';
 import { dragStepFor } from '../calendarDrag';
 import { sleepFitRows } from '../sleepFit';
 
@@ -41,14 +41,6 @@ describe('rows: the foot of a day', () => {
     expect(stacksOf(stack, [{ from: 600, to: 650 }], 70, 24)).toEqual([{ from: 540, to: 640, keep: 24 }]);
     expect(stacksOf(stack, [{ from: 700, to: 720 }], 70, 24)[0]!.keep).toBe(0);
   });
-  it('one day of the week says a habit\'s name: today, else the next, else the last before', () => {
-    const days = ['1', '2', '3', '4'];
-    expect(namingDay(days, () => true, '3')).toBe('3');
-    expect(namingDay(days, (d) => d === '1' || d === '4', '2')).toBe('4');
-    expect(namingDay(days, (d) => d === '1', '3')).toBe('1');
-    expect(namingDay(days, () => true, '0')).toBe('1');
-    expect(namingDay(days, () => false, '2')).toBeUndefined();
-  });
 });
 
 describe('rows: a tall day', () => {
@@ -62,22 +54,16 @@ describe('rows: a tall day', () => {
 });
 
 describe('rows: habits', () => {
-  const at = (id: string, startMin: number, namePx = 90) => ({ id, startMin, namePx });
-  it('shows a name where the next habit leaves room, the tick alone where not', () => {
-    const { spots, lanes } = placeHabits([at('a', 420), at('b', 480), at('c', 900)], 52);
+  const at = (id: string, startMin: number) => ({ id, startMin });
+  it('stand on one line, each at its time', () => {
+    const { lane, lanes } = placeHabits([at('a', 420), at('b', 480), at('c', 900)], 52);
     expect(lanes).toBe(1);
-    expect(spots.get('a')!.named).toBe(false);
-    expect(spots.get('b')!.named).toBe(true);
-    expect(spots.get('c')!.named).toBe(true);
+    expect([...lane.values()]).toEqual([0, 0, 0]);
   });
   it('two at the same time stand above each other, never on top of each other', () => {
-    const { spots, lanes } = placeHabits([at('a', 420), at('b', 420), at('c', 430)], 52);
+    const { lane, lanes } = placeHabits([at('a', 420), at('b', 420), at('c', 430)], 52);
     expect(lanes).toBe(3);
-    expect(new Set([...spots.values()].map((s) => s.lane)).size).toBe(3);
-  });
-  it('the last one keeps inside the day', () => {
-    expect(placeHabits([at('a', 1430)], 52).spots.get('a')!.named).toBe(false);
-    expect(HABIT_PX).toBeGreaterThan(0);
+    expect(new Set(lane.values()).size).toBe(3);
   });
 });
 
