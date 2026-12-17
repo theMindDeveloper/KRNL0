@@ -181,7 +181,11 @@
 /* iPad Today: Timer and Plans on the left, Calendar and Habits on the right. */
 .m-today-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; }
 .m-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-@media (max-width: 899px) { .m-today-grid { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); } .m-cal-split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) { .m-today-grid { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); }
+  /* Upright there is room for one column: the Calendar keeps most of the height, the Clock gets the rest. */
+  .m-cal-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); } }
+/* Too low for both: the Calendar has the page (the Clock is on Today). */
+@media (max-width: 899px) and (max-height: 859px) { .m-cal-split { grid-template-rows: minmax(0, 1fr); } .m-cal-split > .m-grow + .m-grow { display: none; } }
 
 /* ── Phone tab bar: a material layer at the bottom ──────────────────────── */
 .m-shell--phone { flex-direction: column; }

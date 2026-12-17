@@ -205,19 +205,37 @@ describe('only in rows', () => {
     expect(new Set(lanes.map((b) => b.style.top)).size).toBe(3);
   });
 
-  it('places a block by left and width, across the day by top and bottom', async () => {
+  it('places a block by left and width, across the day by its lane (never thicker than 76 px)', async () => {
     await show('rows');
     const b = screen.getByTestId('task-block-t2').style;
     expect(b.left).toBe(`${15 * VIEW_HOUR}px`);
     expect(b.width).toBe(`${1.5 * VIEW_HOUR - 3}px`);
     expect(b.top).toContain('calc(');
-    expect(b.bottom).toContain('calc(');
-    expect(b.height).toBe('');
+    expect(b.height).toContain('76px');
+    expect(b.bottom).toBe('');
   });
 
   it('a day with many plans beside each other is thicker', async () => {
     await show('rows');
     expect(parseFloat(column('2026-05-13').style.minHeight)).toBeGreaterThan(parseFloat(column('2026-05-17').style.minHeight));
+  });
+
+  it('in a tall day a lone plan is one lane at the top; the ground under it is empty time', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    await show('rows', { anchorDate: '2026-05-11' }, true);
+    const p = { clientX: 14.5 * VIEW_HOUR, clientY: 30 };
+    // On the event (14:00–15:30, the top lane), then far below it at the same time.
+    const rect = { left: 0, top: 0, right: 24 * VIEW_HOUR, bottom: 600, width: 24 * VIEW_HOUR, height: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    vi.spyOn(column('2026-05-11'), 'getBoundingClientRect').mockReturnValue(rect);
+    fireEvent.contextMenu(column('2026-05-11'), p);
+    expect(document.body.textContent).toContain('Skip this one');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    cleanup();
+    await show('rows', { anchorDate: '2026-05-11' }, true);
+    vi.spyOn(column('2026-05-11'), 'getBoundingClientRect').mockReturnValue(rect);
+    fireEvent.contextMenu(column('2026-05-11'), { ...p, clientY: 400 });
+    expect(document.body.textContent).not.toContain('Skip this one');
+    expect(document.body.textContent).toContain('New here');
   });
 
   it('a single day keeps its hours (no list in a narrow window)', async () => {
