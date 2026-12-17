@@ -155,4 +155,18 @@ describe('Your layout tour (Decisions 54-60)', () => {
     expect(free(b([], 'canvas'), b([]))).toBe(true);
     expect(free(b([], 'station'), b([]))).toBe(false);
   });
+
+  it('the Calendar lines name the edges and strips where they are, whichever way its days lie', () => {
+    const cal = tourById('calendar')!;
+    for (const mode of ['easy', 'advanced'] as const) {
+      const columns = stepsFor(cal, mode, 'pomo').map((s) => s.text).join(' ');
+      const rows = stepsFor(cal, mode, 'pomo', 'rows').map((s) => s.text).join(' ');
+      expect(columns).toContain('bottom edge');
+      expect(rows).toContain('right edge');
+      expect(rows).not.toMatch(/bottom edge|at the left of each day|under the day names/);
+      expect(stepsFor(cal, mode, 'pomo', 'rows')).toHaveLength(stepsFor(cal, mode, 'pomo').length);
+    }
+    // What is spoken there (once recorded) is as true as what is shown.
+    for (const t of TOURS) for (const s of t.steps) if (s.days === 'rows') expect(s.say).not.toMatch(/bottom edge|at the left of|under the day names/);
+  });
 });
