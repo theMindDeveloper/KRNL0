@@ -331,7 +331,7 @@ function dragBoard(): Json {
 function notesBoard(): Json {
   const b = richBoard();
   b['layoutMode'] = 'canvas';
-  b['viewport'] = { x: 880, y: 40, zoom: 0.6 };
+  b['viewport'] = { x: 790, y: -120, zoom: 0.5 };
   const nodes = (b['nodes'] as Json[]).filter((n) => n['id'] !== 'lane-run');
   const habit = nodes.find((n) => n['id'] === 'mother-habit')!;
   const once = (id: string, name: string, color: string, days: number, time: string, durationMin: number): Json => {

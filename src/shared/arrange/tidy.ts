@@ -1,7 +1,7 @@
 // Tidy: lay out again what is there. The only thing that moves cards a person
 // placed, and only what it was asked for.
 
-import { BAR_FREE, BAR_MIN_W, ROW_GAP } from './constants';
+import { BAR_FREE, BAR_MIN_W, ROW_GAP, WINDOW_GAP } from './constants';
 import { near, readingOrder } from './geometry';
 import { clearBelow, type Draft } from './draft';
 import { groupsOf, shelvesOf } from './flow';
@@ -68,9 +68,11 @@ export function tidyAll(d: Draft, words: TidyWords): void {
   const orders = new Map(frames.map((f) => [f, cardsIn(d, f, words.dateOf)]));
   const first = frames[0] ? inside(d, frames[0], orders.get(frames[0])!, BAR_MIN_W, BAR_FREE) : null;
   const h = first ? first.top + first.cards.h : 0;
-  // Bars that already stand under each other keep their left edge and their top.
+  // Bars that already stand under each other keep their left edge, and come up
+  // to the windows when nothing is in between any more.
+  const under = was ? d.windows.map((w) => w.box).filter((b) => near({ x: was.x, y: b.y, w: BAR_MIN_W, h: 1 }, b)) : [];
   const area = was && was.frames.length > 1
-    ? { x: was.x, y: d.box(was.frames[0]!).y }
+    ? { x: was.x, y: under.length ? Math.max(...under.map((b) => b.y + b.h)) + WINDOW_GAP : d.box(was.frames[0]!).y }
     : areaFor(d, BAR_MIN_W, h, obstacles);
   placeBars(d, frames, { ...area, w: BAR_MIN_W }, (f) => orders.get(f)!, moving);
   for (const f of frames) moving.delete(f);
