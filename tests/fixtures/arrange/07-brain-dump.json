@@ -1,0 +1,82 @@
+{
+  "id": "07-brain-dump",
+  "says": "Ok so I have to finish statistics sheets 4 and 5, buy milk, the physics lab report but I need the measurements first, call the landlord, dentist Tuesday at 9, and read something every evening.",
+  "thinking": "Two topics with two things each. Milk, landlord and dentist are single things: no frame, no events row for one date. Reading is a habit.",
+  "run": "plan",
+  "commands": [
+    "krnl arrange show",
+    "krnl todo add \"Buy milk\"",
+    "krnl todo add \"Call the landlord\"",
+    "krnl event add \"Dentist\" --on 2026-12-22 --at 09:00",
+    "krnl habit add \"Reading\"",
+    "krnl habit schedule Reading --daily",
+    "krnl arrange plan -",
+    "krnl arrange check"
+  ],
+  "start": {
+    "tasks": [
+      {
+        "text": "Buy milk",
+        "at": [0, 0]
+      },
+      {
+        "text": "Call the landlord",
+        "at": [300, 0]
+      }
+    ],
+    "events": [
+      { "name": "Dentist", "on": "2026-12-22", "time": "09:00", "min": 60 }
+    ],
+    "habits": ["Reading"]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Statistics",
+        "color": "teal",
+        "tasks": [
+          { "text": "Statistics sheet 4" },
+          { "text": "Statistics sheet 5" }
+        ]
+      },
+      {
+        "title": "Physics lab",
+        "color": "rust",
+        "tasks": [
+          { "text": "Take the measurements" },
+          {
+            "text": "Write the lab report",
+            "after": ["Take the measurements"]
+          }
+        ]
+      }
+    ],
+    "habits": ["Reading"]
+  },
+  "expect": {
+    "frames": ["Statistics", "Physics lab"],
+    "notFrames": ["Errands", "Health", "Events", "Shopping"],
+    "inFrame": {
+      "Statistics": ["Statistics sheet 4", "Statistics sheet 5"],
+      "Physics lab": ["Take the measurements", "Write the lab report"]
+    },
+    "loose": ["Buy milk", "Call the landlord"],
+    "leftToRight": [
+      ["Take the measurements", "Write the lab report"]
+    ],
+    "wired": [
+      ["Take the measurements", "Write the lab report"]
+    ],
+    "notWired": [
+      ["Statistics sheet 4", "Statistics sheet 5"]
+    ],
+    "sameColumn": [
+      ["Statistics sheet 4", "Statistics sheet 5"]
+    ],
+    "bars": ["Statistics", "Physics lab"],
+    "underHabits": ["Reading"],
+    "unmoved": ["Buy milk", "Call the landlord"],
+    "newTasks": 4
+  },
+  "reply": "Sorted. Statistics and the physics lab have their own place, reading is a habit, the dentist is on Tuesday at 9, and milk and the landlord are on your list."
+}

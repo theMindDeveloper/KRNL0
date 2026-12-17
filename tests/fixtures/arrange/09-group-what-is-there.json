@@ -1,0 +1,53 @@
+{
+  "id": "09-group-what-is-there",
+  "says": "Put those three thesis tasks in a frame.",
+  "thinking": "They exist: refs, no new tasks, no order nobody asked for. The shopping stays outside.",
+  "run": "plan",
+  "commands": ["krnl task list --json", "krnl arrange plan -", "krnl arrange check"],
+  "start": {
+    "tasks": [
+      {
+        "text": "Find sources",
+        "at": [0, 0]
+      },
+      {
+        "text": "Write the outline",
+        "at": [500, 40]
+      },
+      {
+        "text": "Email the supervisor",
+        "at": [1100, 260]
+      },
+      {
+        "text": "Buy milk",
+        "at": [2400, 0]
+      }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Thesis",
+        "tasks": [
+          { "ref": "Find sources" },
+          { "ref": "Write the outline" },
+          { "ref": "Email the supervisor" }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Thesis"],
+    "inFrame": {
+      "Thesis": ["Find sources", "Write the outline", "Email the supervisor"]
+    },
+    "loose": ["Buy milk"],
+    "unmoved": ["Buy milk"],
+    "notWired": [
+      ["Find sources", "Write the outline"],
+      ["Write the outline", "Email the supervisor"]
+    ],
+    "newTasks": 0
+  },
+  "reply": "Your three thesis tasks are together now."
+}

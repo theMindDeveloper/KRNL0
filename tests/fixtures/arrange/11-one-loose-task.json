@@ -1,0 +1,13 @@
+{
+  "id": "11-one-loose-task",
+  "says": "Remind me to call mom.",
+  "thinking": "One loose task. No frame, no plan, no arrange.",
+  "run": "none",
+  "commands": ["krnl todo add \"Call mom\""],
+  "start": {},
+  "expect": {
+    "frames": [],
+    "notFrames": ["Family", "Calls", "Reminders"]
+  },
+  "reply": "Added 'call mom' to your list."
+}

@@ -1,0 +1,45 @@
+{
+  "id": "06-events-row",
+  "says": "The KAS semester project is on December 20 at 10, the sprint review on January 19 at 2 for an hour, and the statistics exam is on my list already, February 12 at 9. I want to see them in a row.",
+  "thinking": "Three things that happen on a day: one row, by date, whatever the order they were said in. Two are new events, the exam is a to-do with a day and time: the row takes both. A date is not a dependency: no wires.",
+  "run": "plan",
+  "commands": [
+    "krnl todo list --json",
+    "krnl event add \"KAS semester project\" --on 2026-12-20 --at 10:00",
+    "krnl event add \"Sprint review\" --on 2027-01-19 --at 14:00 --for 60",
+    "krnl arrange plan -",
+    "krnl arrange check"
+  ],
+  "start": {
+    "events": [
+      { "name": "KAS semester project", "on": "2026-12-20", "time": "10:00", "min": 60 },
+      { "name": "Sprint review", "on": "2027-01-19", "time": "14:00", "min": 60 }
+    ],
+    "tasks": [
+      {
+        "text": "Statistics exam",
+        "at": [600, 0],
+        "when": "2027-02-12T09:00"
+      }
+    ]
+  },
+  "plan": {
+    "events": {
+      "title": "Events",
+      "refs": ["Statistics exam", "KAS semester project", "Sprint review"]
+    }
+  },
+  "expect": {
+    "frames": ["Events"],
+    "inFrame": {
+      "Events": ["KAS semester project", "Sprint review", "Statistics exam"]
+    },
+    "row": ["KAS semester project", "Sprint review", "Statistics exam"],
+    "notWired": [
+      ["KAS semester project", "Sprint review"],
+      ["Sprint review", "Statistics exam"]
+    ],
+    "newTasks": 0
+  },
+  "reply": "Your three dates are in a row now, the semester project on Sunday comes first."
+}

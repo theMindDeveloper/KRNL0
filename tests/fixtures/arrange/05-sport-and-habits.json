@@ -1,0 +1,47 @@
+{
+  "id": "05-sport-and-habits",
+  "says": "I want to do weight training three times a week and run every Sunday. And I need new running shoes and have to sign up for the half marathon.",
+  "thinking": "Training and running repeat and get ticked: habits, under the Habits window, not in the Sport frame. Shoes and sign-up are done once, no order.",
+  "run": "plan",
+  "commands": [
+    "krnl habit list --json",
+    "krnl habit add \"Weight training\"",
+    "krnl habit target \"Weight training\" 3",
+    "krnl habit add \"Running\"",
+    "krnl habit schedule Running --weekly --days 7",
+    "krnl arrange plan -",
+    "krnl arrange check"
+  ],
+  "start": {
+    "habits": ["Weight training", "Running"]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Sport",
+        "color": "moss",
+        "tasks": [
+          { "text": "Buy running shoes" },
+          { "text": "Sign up for the half marathon" }
+        ]
+      }
+    ],
+    "habits": ["Weight training", "Running"]
+  },
+  "expect": {
+    "frames": ["Sport"],
+    "notFrames": ["Habits"],
+    "inFrame": {
+      "Sport": ["Buy running shoes", "Sign up for the half marathon"]
+    },
+    "notWired": [
+      ["Buy running shoes", "Sign up for the half marathon"]
+    ],
+    "sameColumn": [
+      ["Buy running shoes", "Sign up for the half marathon"]
+    ],
+    "underHabits": ["Weight training", "Running"],
+    "newTasks": 2
+  },
+  "reply": "Weight training and running are habits now, and the shoes and the sign-up are under Sport."
+}
