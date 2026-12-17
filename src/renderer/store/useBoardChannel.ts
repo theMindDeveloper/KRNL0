@@ -8,6 +8,9 @@ import { useBoardStore } from './boardStore';
 import { emit } from './eventLog';
 import type { Board } from '../../shared/types';
 
+/** Sent just before a board changed from outside is taken over. */
+export const BOARD_RELOAD_EVENT = 'krnl:board-reload';
+
 export function useBoardChannel(): void {
   const reloadBoard = useBoardStore((s) => s.reloadBoard);
 
@@ -18,6 +21,8 @@ export function useBoardChannel(): void {
       void bridge.boardLoad()
         .then((data) => {
           if (data) {
+            // The canvas lets moved cards glide (a tidy or a plan from the CLI or an assistant).
+            window.dispatchEvent(new Event(BOARD_RELOAD_EVENT));
             reloadBoard(data as Board);
             emit('board.loaded', 'board reloaded from disk', { severity: 'info' });
           }

@@ -18,7 +18,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     group: 'task',
     summary: 'Manage TaskNodes linked to the mother TodoNode',
     subcommands: [
-      { name: 'add', usage: 'task add "<text>" [--todo <todoId>] [--duration <min>]', summary: 'Create a task + linked TodoItem' },
+      { name: 'add', usage: 'task add "<text>" [--todo <todoId>] [--duration <min>] [--frame <frame>]', summary: 'Create a task + linked TodoItem; --frame puts its card in the next free place of that frame (its name or id)' },
       { name: 'edit', usage: 'task edit <id> "<text>"', summary: 'Update task text' },
       { name: 'toggle', usage: 'task toggle <id> [--at <YYYY-MM-DDTHH:MM>]', summary: 'Toggle done/undone (mirrors to TodoItem); --at says when it was really done' },
       { name: 'archive', usage: 'task archive <id> [--undo]', summary: 'Take a done card off the board and Done today now (Analytics keeps it); --undo brings it back' },
@@ -144,6 +144,24 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'resize', usage: 'image resize <id> --w N --h N', summary: 'Resize an image node' },
       { name: 'alt', usage: 'image alt <id> "<text>"', summary: 'Describe what the picture shows (screen readers)' },
       { name: 'clear', usage: 'image clear <id>', summary: 'Remove image asset from node' },
+    ],
+  },
+  {
+    group: 'arrange',
+    summary: 'Cards, frames and steps in their places: you say what belongs together and what comes after what, KRNL0 decides where it goes',
+    subcommands: [
+      { name: 'show', usage: 'arrange show [--board <ref>] [--json]', summary: 'The board in words: frames and what is in them, steps by column, loose cards, habit cards, free room, problems' },
+      { name: 'plan', usage: "arrange plan '<json>' | --file <path> | - [--dry] [--board <ref>] [--json]", summary: `Make a whole structure at once; what already exists (same name) is used, not made twice. "-" reads the JSON from stdin. --dry only says what would happen. Example:
+      krnl arrange plan - <<'END'
+      { "topics": [ { "title": "Math", "color": "cyan", "note": "Exam on 12 February", "tasks": [
+          { "text": "Read chapter 1", "min": 45, "kind": "Study" },
+          { "text": "Read chapter 2", "min": 45 },
+          { "text": "Summarise both", "min": 30, "after": ["Read chapter 1", "Read chapter 2"], "when": "2026-12-19T14:00" } ] } ],
+        "events": { "title": "Events", "refs": ["Project talk"] }, "habits": ["Reading"] }
+      END` },
+      { name: 'put', usage: 'arrange put <ref>... --frame <frame> [--board <ref>] [--json]', summary: 'Put cards that exist into the next free places of a frame, which grows when it must' },
+      { name: 'tidy', usage: 'arrange tidy [<frame>...] [--all] [--topics] [--dry] [--board <ref>] [--json]', summary: 'Lay out again what is there: the named frames, or the whole board. --topics also makes a frame for each kind of task with two or more loose ones. One undo brings it back' },
+      { name: 'check', usage: 'arrange check [--board <ref>] [--json]', summary: 'Only what is wrong with the layout, each with the command that fixes it. Exit 0 when nothing is' },
     ],
   },
   {

@@ -139,7 +139,9 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
           }
 
           if (result.message) {
-            const kind = result.ok ? 'stdout' : 'stderr';
+            // `arrange check` fails when it finds something, but what it found is its answer, not an error.
+            const answer = (result.data as { answer?: unknown } | undefined)?.answer === true;
+            const kind = result.ok || answer ? 'stdout' : 'stderr';
             writeFrame(socket, { v: 1, id: reqId, kind, data: result.message });
           }
           writeFrame(socket, { v: 1, id: reqId, kind: 'exit', code: exitCodeOf(result) });

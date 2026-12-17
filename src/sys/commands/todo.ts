@@ -6,6 +6,7 @@ import { parseDue, dueLabel } from '../../shared/due';
 // Operates on the first todo mother node in board.json.
 
 import { randomUUID } from 'crypto';
+import { placeOn } from '../place';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import { todoDrop, todoUndrop, todoSetDue, todoSetOnDay,
@@ -76,6 +77,10 @@ export async function todoAdd(
   if (!pair) {
     return { ok: false, message: 'No todo mother node found in board.' };
   }
+  // Its card goes where the arrange engine puts a new one (Decision 86).
+  const card = board.nodes.find((n) => n.id === pair.taskNodeId)!;
+  board.nodes = board.nodes.filter((n) => n !== card);
+  const room = placeOn(board, card, { loose: true });
   // Decision 40 — a day without a time is its When (any time); "by fri" its Deadline.
   if ((q.day && !q.time) || q.deadline) {
     const mother = board.nodes.find((n) => n.kind === 'todo' && n.isMother === true);
@@ -96,7 +101,7 @@ export async function todoAdd(
   if (q.deadline) when += ` · deadline ${q.deadline}`;
   return {
     ok: true,
-    message: `Added todo: "${q.text}"${tag ? ` [${tag}]` : ''}${when}${q.durationMin ? ` · ${q.durationMin} min` : ''}${q.hint ? ` · added as typed: ${q.hint}` : ''} (task: ${pair.taskNodeId.slice(0, 13)}…)`,
+    message: `Added todo: "${q.text}"${tag ? ` [${tag}]` : ''}${when}${q.durationMin ? ` · ${q.durationMin} min` : ''}${q.hint ? ` · added as typed: ${q.hint}` : ''} (task: ${pair.taskNodeId.slice(0, 13)}…).${room}`,
     data: { id: pair.todoItemId, todoItemId: pair.todoItemId, taskNodeId: pair.taskNodeId, ...(q.day ? { day: q.day } : {}), ...(q.time ? { time: q.time } : {}), ...(q.durationMin ? { durationMin: q.durationMin } : {}) },
   };
 }
