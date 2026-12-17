@@ -477,8 +477,10 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-rows__name { left: 0; width: var(--names); }
 .cal-rows__any { left: var(--names); width: var(--any); border-right: 1px solid var(--k-cal-grid, color-mix(in srgb, var(--ink) 11%, transparent)); }
 .cal-rows__title { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; }
-/* A name beside its short block (rows): whole and upright, part of the block. */
-.cal-wrap.cal-beside { position: absolute; top: 0; pointer-events: auto; overflow-wrap: break-word; }
+/* Rows: a plan too short for its name is a pole as long as its time, with the
+   name on a flag in its colour. One thing, not a sliver and a loose word. */
+.cal-wrap.cal-beside { position: absolute; top: -1px; left: 100%; box-sizing: border-box; pointer-events: auto; overflow-wrap: break-word; border-radius: 0 5px 5px 0; border-block: 2px solid transparent; background: inherit; }
+.cal-wrap.cal-beside[data-side="before"] { left: auto; right: 100%; text-align: right; border-radius: 5px 0 0 5px; }
 .cal-event > .cal-beside { pointer-events: none; }
 .cal-smalltime { display: block; margin: 0 2px; flex-shrink: 0; position: relative; z-index: 1; font: 500 10px/13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); pointer-events: none; }
 .cal-wrap > .cal-smalltime { margin: 0; }

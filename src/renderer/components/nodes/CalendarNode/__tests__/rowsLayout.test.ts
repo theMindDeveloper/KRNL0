@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besideNamePx, insideLines, laneThick, placeHabits, rowReach, rowRoom, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
+import { besideNamePx, insideLines, namingDay, placeHabits, rowReach, stacksOf, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
 import { dragStepFor } from '../calendarDrag';
 import { sleepFitRows } from '../sleepFit';
 
@@ -29,27 +29,32 @@ describe('rows: names', () => {
   });
 });
 
-describe('rows: the height of a day', () => {
-  it('a tall day uses what its lanes need, from the top; the rest is calm ground', () => {
-    expect(rowRoom(600, 8, 24, 1, 76)).toEqual({ rail: 8, lanes: 76, strip: 24, free: 492 });
-    expect(rowRoom(600, 8, 24, 5, 76)).toMatchObject({ lanes: 380, free: 188 });
-    // Nothing planned: the room of one lane, so a night still has its place.
-    expect(rowRoom(600, 8, 24, 0, 76).lanes).toBe(76);
+describe('rows: the foot of a day', () => {
+  const at = (from: number, to: number, lanes = 1) => ({ from, to, lanes });
+  it('plans reach the day\'s line; a habit lies over them, as in a column', () => {
+    expect(stacksOf([at(540, 600), at(700, 760)], [{ from: 550, to: 600 }], 70, 24).map((g) => g.keep)).toEqual([0, 0]);
+    // Two lanes with room for a name and a habit.
+    expect(stacksOf([at(540, 600, 2), at(550, 620, 2)], [{ from: 550, to: 600 }], 120, 24)[0]!.keep).toBe(0);
   });
-  it('a usual row is used whole', () => {
-    expect(rowRoom(84, 8, 24, 2, 76)).toEqual({ rail: 8, lanes: 52, strip: 24, free: 0 });
+  it('only a stack of thin lanes keeps its foot free, and only where a habit is', () => {
+    const stack = [at(540, 600, 3), at(550, 620, 3), at(560, 640, 3)];
+    expect(stacksOf(stack, [{ from: 600, to: 650 }], 70, 24)).toEqual([{ from: 540, to: 640, keep: 24 }]);
+    expect(stacksOf(stack, [{ from: 700, to: 720 }], 70, 24)[0]!.keep).toBe(0);
   });
-  it('lanes share the room, none past the thickest', () => {
-    expect(laneThick(52, 2, 76)).toBe(26);
-    // Beside a crowd elsewhere that day, a lone plan is still one lane.
-    expect(laneThick(380, 1, 76)).toBe(76);
+  it('one day of the week says a habit\'s name: today, else the next, else the last before', () => {
+    const days = ['1', '2', '3', '4'];
+    expect(namingDay(days, () => true, '3')).toBe('3');
+    expect(namingDay(days, (d) => d === '1' || d === '4', '2')).toBe('4');
+    expect(namingDay(days, (d) => d === '1', '3')).toBe('1');
+    expect(namingDay(days, () => true, '0')).toBe('1');
+    expect(namingDay(days, () => false, '2')).toBeUndefined();
   });
 });
 
 describe('rows: a tall day', () => {
   it('lets a name take more lines inside its block, so it does not stand beside an empty one', () => {
     expect(insideLines(60)).toBe(2);
-    expect(insideLines(150)).toBe(3);
+    expect(insideLines(96)).toBe(3);
     const name = 'Outline thesis chapter 3';
     expect(rowReach(570, 660, 52, name).name).toBe('after');
     expect(rowReach(570, 660, 52, name, 3).name).toBe('inside');

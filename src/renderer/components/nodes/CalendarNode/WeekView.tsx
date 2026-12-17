@@ -83,7 +83,7 @@ import { HabitIcon, habitIconId } from '../HabitNode/HabitIcon';
 import { RemindPicker } from '../../ui/RemindPicker';
 import { EventCard, type EventDraft } from './EventCard';
 import { screenScale } from './screenScale';
-import { HABIT_PX, HABIT_STRIP, NAME_GAP, ROW_ANY_W, NAME_LINE, ROW_MAX_LANE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, laneThick, insideLines, placeHabits, rowReach, rowRoom, smallTimeFits, type PlacedHabit, type Reach, type RowRoom } from './rowsLayout';
+import { FLAG_PAD, HABIT_PX, HABIT_STRIP, ROW_ANY_W, NAME_LINE, ROW_MIN_HOUR, ROW_NAMES_W, ROW_PAD, ROW_SCALE_H, besideNamePx, insideLines, namingDay, placeHabits, rowReach, smallTimeFits, stacksOf, type PlacedHabit, type Reach, type Stack } from './rowsLayout';
 import { RowsGrid } from './RowsGrid';
 import { sleepFitColumns, sleepFitRows } from './sleepFit';
 import { axisOf, blockEdgeAt, boxRect, dayPointAt, inBox, slotInDays, type Box, type DayPoint, type ScreenPoint, type ScreenRect } from './calendarAxis';
@@ -368,12 +368,14 @@ function SmallTime({ from, to, color }: { from: string; to: string; color?: stri
   return <span className="cal-smalltime" style={{ color }}>{from}–<wbr />{to}</span>;
 }
 
-/** Rows: the name of a block too short to hold it, whole and upright beside it (part of the block: it is pressed and dragged by it too). */
+/** Rows: the name of a block too short to hold it, whole and upright, on a flag in the block's colour that flies from it (part of the block: it is pressed and dragged by it too). */
 function BesideName({ place, name, thickPx, testId, done = false, color }: { place: Reach['name']; name: string; thickPx: number; testId: string; done?: boolean; color?: string }) {
   return (
-    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} style={{ [place === 'before' ? 'right' : 'left']: `calc(100% + ${NAME_GAP}px)`, width: besideNamePx(name), ...nameClamp(thickPx, 0), textAlign: place === 'before' ? 'right' : undefined, color }}>{name}</span>
+    <span data-testid={testId} className="cal-wrap cal-beside" data-done={done ? 'true' : undefined} data-side={place} style={{ width: besideNamePx(name) + 2 * FLAG_PAD, padding: `0 ${FLAG_PAD}px`, ...nameClamp(thickPx, 0), color }}>{name}</span>
   );
 }
+/** Rows: the corners of a block with a flag: square where the flag is fixed to it. */
+const poleCorners = (place: Reach['name'], px: number): string => (place === 'after' ? `${px}px 0 ${px}px ${px}px` : `0 ${px}px ${px}px ${px}px`);
 
 function CalIcon({ name, size = 11 }: { name: keyof typeof CAL_ICONS; size?: number }) {
   return (
@@ -1121,7 +1123,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // Rows: how thick each day is drawn (they share the window, and a day with
   // many plans beside each other is thicker). Only text fitting reads it.
   const [rowPx, setRowPx] = useState<ReadonlyMap<string, number>>(new Map());
-  const nameLines = insideLines(Math.min(...(rowPx.size ? rowPx.values() : [0])) - HABIT_STRIP);
+  // By what the days have on average: a day that grows for its names can never
+  // take the lines back from the others and start over.
+  const nameLines = insideLines((rowPx.size ? [...rowPx.values()].reduce((a, b) => a + b, 0) / rowPx.size : 0) - HABIT_STRIP);
   /**
    * Decision 60 — ONE lane plan per day for plans and repeating events
    * (routineLanes.sharedLanes): a plan and an event at the same time sit side
@@ -1159,20 +1163,12 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // Never past half a step: in a small Calendar another block's edge must not pull a plan off the half hour.
   const edgeRangeAt = (hourScreenPx: number): number => (hourScreenPx > 0 ? Math.min(15, (SNAP_EDGE_PX * 60) / hourScreenPx, dragStepFor(hourScreenPx) / 2) : 0);
   const inLane = (r: { lane: number; lanes: number }, frac: number): boolean => frac >= r.lane / r.lanes && frac < (r.lane + 1) / r.lanes;
-  /** Whether a place across the day (0..1) is in a thing's lane. Rows: lanes have a thickest size and stand at the top. */
-  const onLane = (dayYMD: string, r: { lane: number; lanes: number }, frac: number): boolean => {
+  /** Whether a place across the day (0..1) is in a thing's lane (`min`: a minute it is on, which says what its stack keeps free). */
+  const onLane = (dayYMD: string, r: { lane: number; lanes: number }, frac: number, min: number): boolean => {
     if (!axis.rows) return inLane(r, frac);
-    const room = roomOf(dayYMD);
-    const thick = laneThick(room.lanes, r.lanes, maxLane);
-    const at = frac * dayLanePx(dayYMD) - room.rail;
+    const at = frac * dayLanePx(dayYMD) - railPxFor(dayYMD);
+    const thick = lanesPx(dayYMD, min) / r.lanes;
     return at >= r.lane * thick && at < (r.lane + 1) * thick;
-  };
-  /** Rows: on the calm ground under a day's lanes nothing is drawn, so nothing is hit there. */
-  const onGround = (dayYMD: string, lanePx: number): boolean => {
-    if (!axis.rows) return false;
-    const room = roomOf(dayYMD);
-    const from = room.rail + room.lanes + (singleDay ? room.strip : 0);
-    return room.free > 0 && lanePx > from && lanePx < from + room.free;
   };
   const linkedOnDay = (dayYMD: string) => {
     const hits = linkedByDay.timed.get(dayYMD) ?? [];
@@ -1183,7 +1179,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   /** The event of another calendar under a click (exact: only in its own lane). */
   const linkedAt = (dayYMD: string, minute: number, xFrac: number, exact: boolean) => {
     const under = linkedOnDay(dayYMD).filter((r) => { const at = linkedReach(r); return minute >= at.from && minute < at.to; });
-    const hit = under.find((r) => onLane(dayYMD, r, xFrac));
+    const hit = under.find((r) => onLane(dayYMD, r, xFrac, r.startMin));
     return hit ?? (exact ? null : under[0] ?? null);
   };
   const routinesOnDay = (dayYMD: string): Array<{ h: Habit; occ: RoutineSpan; lane: number; lanes: number }> => {
@@ -1196,13 +1192,13 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   };
   /** The routine under a click: by time, then by lane (xFrac = 0..1 across the day). */
   const routineAt = (dayYMD: string, minute: number, xFrac = 0): { h: Habit; occ: RoutineOccurrence } | null => {
-    if (!layers.routines || onGround(dayYMD, xFrac * dayLanePx(dayYMD))) return null;
+    if (!layers.routines) return null;
     const under = routinesOnDay(dayYMD).filter((r) => {
       // Rows: the name beside a short event answers for it too.
       const at = axis.rows ? routineReach(r) : { from: r.occ.startMin, to: r.occ.endMin };
       return minute >= at.from && minute < at.to;
     });
-    const hit = under.find((r) => onLane(dayYMD, r, xFrac)) ?? under[0];
+    const hit = under.find((r) => onLane(dayYMD, r, xFrac, r.occ.startMin)) ?? under[0];
     return hit ? { h: hit.h, occ: hit.occ } : null;
   };
   const [routineMove, setRoutineMove] = useState<{ id: string; name: string; date: string; value: string; x: number; y: number } | null>(null);
@@ -1218,7 +1214,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   // them must still land), so the day column finds the event under the press.
   const RT_EDGE_PX = 6;
   /** The night or nap under a place on a day. */
-  const sleptAt = (dayYMD: string, p: DayPoint): SleepSpan | null => (layers.sleep && !onGround(dayYMD, p.lanePx) ? sleepAt(sleep.spans, dayYMD, p.minute) : null);
+  const sleptAt = (dayYMD: string, p: DayPoint): SleepSpan | null => (layers.sleep ? sleepAt(sleep.spans, dayYMD, p.minute) : null);
   /** The minute and lane under the pointer, on the day it is over (`currentTarget`). */
   const pointOn = (e: ScreenPoint & { currentTarget: HTMLElement }): DayPoint =>
     dayPointAt(axis, e.currentTarget.getBoundingClientRect(), screenScale(e.currentTarget), rowHeight, e);
@@ -1609,12 +1605,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const first = axis.laneStart(day) + rail + 2 * zoom;
       const length = Math.max(18 * zoom, ((Math.min(1440, origin.endMin) - origin.startMin) / 60) * g.hourPx - 3 * zoom);
       if (!axis.rows) return { left: first, top: along, width: Math.max(12 * zoom, axis.laneSize(day) - rail - 4 * zoom), height: length, zoom };
-      // Rows: one lane thick, at the lane it was picked up in; never too narrow
+      // Rows: as thick as its day, like a block alone there; never too narrow
       // for its name and times (the landing mark shows the true length).
-      const room = roomOf(origin.day);
-      const lane = laneThick(room.lanes, 1, maxLane) * zoom;
-      const nth = at ? Math.max(0, Math.min(Math.ceil((room.lanes * zoom) / lane) - 1, Math.floor((axis.laneOf({ clientX: at.x, clientY: at.y }) - first) / lane))) : 0;
-      return { left: along, top: first + nth * lane, width: Math.max(96 * zoom, length), height: Math.max(12 * zoom, lane - 4 * zoom), zoom };
+      return { left: along, top: first, width: Math.max(96 * zoom, length), height: Math.max(12 * zoom, axis.laneSize(day) - rail - 4 * zoom), zoom };
     },
     // An edge pulled: the block is not stepped back (it stretches itself).
     setCarried: (id, mode) => { setCarriedId(mode && mode !== 'move' ? null : id); if (id) setTaskPopup(null); },
@@ -2133,7 +2126,6 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const { minute, lanePx } = pointOn(e);
 
     const items: LayerItem[] = [];
-    if (onGround(dayYMD, lanePx)) return items;
     // Task slices covering this minute — and, when they clash, every plan of
     // that clash (all that overlap them, directly or through another), so a
     // short plan beside the click (a "TS" chip) is listed too, in time order.
@@ -2302,15 +2294,17 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     return () => ro.disconnect();
   }, [axis, weekDays]);
 
-  /** One day's habits on its own time line; rows give them a strip under the plans. */
+  /** One day's habits on its own time line; in rows they stand on the day's bottom line, over the plans. */
   function habitsOn(dayYMD: string): ScheduledHabit[] {
     return layers.habits ? scheduledHabits.filter((h) => habitScheduledOnDow(h.schedule, ymdToIsoDow(dayYMD))) : [];
   }
+  /** A habit's tick, its name, and the count of a "3/8" one. */
+  const habitNamePx = (h: ScheduledHabit): number => 34 + h.name.length * 6.2 + (h.amount ? 30 : 0);
   function habitSpots(dayYMD: string): { spots: Map<string, PlacedHabit>; lanes: number } {
     return placeHabits(habitsOn(dayYMD).map((h) => {
       const [hh, mm] = h.schedule.timeOfDay.split(':').map(Number);
-      // Its tick, its name, and the count of a "3/8" habit.
-      return { id: h.id, startMin: (hh ?? 0) * 60 + (mm ?? 0), namePx: 34 + h.name.length * 6.2 + (h.amount ? 30 : 0) };
+      const named = singleDay || namingDay(weekDays, (d) => habitScheduledOnDow(h.schedule, ymdToIsoDow(d)), toYMD(new Date())) === dayYMD;
+      return { id: h.id, startMin: (hh ?? 0) * 60 + (mm ?? 0), namePx: named ? habitNamePx(h) : Infinity };
     }), rowHeight);
   }
   function habitStripOf(dayYMD: string): number {
@@ -2320,15 +2314,27 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   function dayLanePx(dayYMD: string): number {
     return axis.rows ? rowPx.get(dayYMD) || 80 : colPxNow;
   }
-  /** Rows: the thickest a lane gets here. */
-  const maxLane = ROW_MAX_LANE[!singleDay ? 'week' : onPhone ? 'phoneDay' : 'day'];
-  const laneCount = (dayYMD: string): number => Math.max(1, ...[...dayLanes(dayYMD).values()].map((l) => l.lanes));
-  /** Rows: how a day's height is used (rowsLayout.ts). */
-  function roomOf(dayYMD: string): RowRoom {
-    return rowRoom(dayLanePx(dayYMD), railPxFor(dayYMD), habitStripOf(dayYMD), laneCount(dayYMD), maxLane);
+  /** Rows: a day's stacks, and what each keeps free at the day's bottom for a habit (rowsLayout.ts). One render asks often. */
+  const stacksSeen = new Map<string, Stack[]>();
+  function stacksOn(dayYMD: string): Stack[] {
+    const seen = stacksSeen.get(dayYMD);
+    if (seen) return seen;
+    const lanes = dayLanes(dayYMD);
+    const { spots } = habitSpots(dayYMD);
+    const min = (px: number): number => (px / rowHeight) * 60;
+    const pills = habitsOn(dayYMD).map((h) => {
+      const [hh, mm] = h.schedule.timeOfDay.split(':').map(Number);
+      const at = (hh ?? 0) * 60 + (mm ?? 0) - min(HABIT_PX / 2);
+      return { from: at, to: at + min(spots.get(h.id)?.named ? habitNamePx(h) : HABIT_PX) };
+    });
+    const out = stacksOf(dayReaches(dayYMD).map((x) => ({ from: x.at.from, to: x.at.to, lanes: lanes.get(x.id)?.lanes ?? 1 })), pills, dayLanePx(dayYMD) - railPxFor(dayYMD), habitStripOf(dayYMD));
+    stacksSeen.set(dayYMD, out);
+    return out;
   }
-  /** Rows: what lies between a day's lanes and its other side where one thing is drawn over it (the ghost): one lane stays. */
-  const ghostTail = (dayYMD: string): number => { const room = roomOf(dayYMD); return dayLanePx(dayYMD) - room.rail - laneThick(room.lanes, 1, maxLane); };
+  /** Rows: what is kept free at the day's bottom under what is there at a minute. */
+  const keepAt = (dayYMD: string, min: number | undefined): number => (min === undefined ? 0 : stacksOn(dayYMD).find((g) => min >= g.from && min < g.to)?.keep ?? 0);
+  /** Rows: what the lanes at a minute take together (px). */
+  const lanesPx = (dayYMD: string, min: number): number => Math.max(0, dayLanePx(dayYMD) - railPxFor(dayYMD) - keepAt(dayYMD, min));
   /** Rows: the least height that keeps every lane readable. */
   function dayMinPx(dayYMD: string): number {
     const lanes = dayLanes(dayYMD);
@@ -2338,39 +2344,35 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   /**
    * Where a thing lies across its day, as CSS: in columns a share of the width
    * past the recorded line (`from`..`to` of 0..1, less the gaps at its sides);
-   * in rows its lane, never thicker than `maxLane`, counted from the top.
+   * in rows the same share of the height, less what its stack keeps for a
+   * habit (`min`: a minute it is on).
    */
-  function laneCss(dayYMD: string, at: { lane: number; lanes: number; span?: number }, gap: { start: number; end: number }): React.CSSProperties {
+  function laneCss(dayYMD: string, at: { lane: number; lanes: number; span?: number; min?: number }, gap: { start: number; end: number }): React.CSSProperties {
     const rail = `${railPxFor(dayYMD)}px`;
     const { lane, lanes, span = 1 } = at;
-    if (!axis.rows) {
+    const keep = axis.rows ? keepAt(dayYMD, at.min) : 0;
+    if (!keep) {
       const room = `(100% - ${rail})`;
       return axis.lane(`calc(${rail} + ${room} * ${lane / lanes} + ${gap.start}px)`, `calc(${room} * ${(lanes - lane - span) / lanes} + ${gap.end}px)`);
     }
-    const one = `min((100% - ${rail} - ${habitStripOf(dayYMD)}px) / ${lanes}, ${maxLane}px)`;
-    const thick = span === 1 ? one : `min((100% - ${rail} - ${habitStripOf(dayYMD)}px) * ${span / lanes}, ${maxLane}px)`;
-    return axis.laneSized(`calc(${rail} + ${one} * ${lane} + ${gap.start}px)`, `calc(${thick} - ${gap.start + gap.end}px)`);
+    const room = `(100% - ${rail} - ${keep}px)`;
+    return axis.lane(`calc(${rail} + ${room} * ${lane / lanes} + ${gap.start}px)`, `calc(${keep}px + ${room} * ${(lanes - lane - span) / lanes} + ${gap.end}px)`);
   }
   /** An event's: as `laneCss`, by its width in columns. */
-  function eventLaneCss(dayYMD: string, at: { lane: number; lanes: number }): React.CSSProperties {
+  function eventLaneCss(dayYMD: string, at: { lane: number; lanes: number; min: number }): React.CSSProperties {
     if (axis.rows) return laneCss(dayYMD, at, { start: 2, end: 2 });
     const rail = `${railPxFor(dayYMD)}px`;
     return axis.laneSized(`calc(${rail} + (100% - ${rail}) * ${at.lane / at.lanes} + 2px)`, `calc((100% - ${rail}) / ${at.lanes} - 4px)`);
   }
-  /** Rows, as CSS: from the top of a day to the end of its lanes. */
-  function lanesEndCss(dayYMD: string): string {
-    const rail = railPxFor(dayYMD);
-    return `${rail}px + min(100% - ${rail + habitStripOf(dayYMD)}px, ${laneCount(dayYMD) * maxLane}px)`;
-  }
   /** How thick a thing is drawn across its day (px), from its share of the lanes. */
-  function drawnLanePx(dayYMD: string, lanes: number, span = 1): number {
+  function drawnLanePx(dayYMD: string, lanes: number, span: number, min: number): number {
     if (!axis.rows) return ((dayLanePx(dayYMD) - railPxFor(dayYMD)) * span) / lanes;
-    return Math.min((roomOf(dayYMD).lanes * span) / lanes, maxLane);
+    return (lanesPx(dayYMD, min) * span) / lanes;
   }
   /** A block as it is drawn (px), from how long it lasts and its share of the day. */
-  function drawnBox(dayYMD: string, minutes: number, lanes: number): { width: number; height: number } {
+  function drawnBox(dayYMD: string, minutes: number, lanes: number, min: number): { width: number; height: number } {
     // (Rows: the text stands across the day, so the room kept between lanes comes off here.)
-    return axis.box((minutes / 60) * rowHeight, drawnLanePx(dayYMD, lanes) - (axis.rows ? 2 : 0));
+    return axis.box((minutes / 60) * rowHeight, drawnLanePx(dayYMD, lanes, 1, min) - (axis.rows ? 2 : 0));
   }
 
   /** Of a drawn box, the side that lies across the day. */
@@ -2545,7 +2547,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       const wash = [24, 38, 13][shades.get(task.id) ?? 0]!;
       // How much text fits: measured column width × this block's lanes.
       // Unmeasured (tests / first paint) counts as roomy.
-      const lanePx = drawnLanePx(dayYMD, colCount, span) - 3;
+      const lanePx = drawnLanePx(dayYMD, colCount, span, effStartMin) - 3;
       // The gap to the next block is at the end of its time: `blockH` takes it
       // off a column's height below, a row's width has it off here.
       const { width: widthPx, height: heightPx } = axis.rows
@@ -2636,7 +2638,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // The tracked-time rail keeps the left edge; plans fill the rest.
             // Letter bars sit 1 px apart on each side (a 2 px gap) so narrow
             // lanes keep their width; named blocks keep the roomier inset.
-            ...laneCss(dayYMD, { lane: colIndex, lanes: colCount, span }, detail === 'letter' ? { start: 1, end: 1 } : { start: 2, end: 3 }),
+            ...laneCss(dayYMD, { lane: colIndex, lanes: colCount, span, min: effStartMin }, detail === 'letter' ? { start: 1, end: 1 } : { start: 2, end: 3 }),
             // Its colour, for themes that draw blocks their own way (themes-2026.css).
             ['--tone' as string]: taskTone,
             // Calm by default: a tinted card with a solid colour edge. Done
@@ -2649,7 +2651,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // Soft full outline in the task colour (no left accent strip).
             border: `1px solid color-mix(in srgb, ${taskTone} ${task.timeOpen || isDone ? 35 : isMissed ? 48 : 55}%, transparent)`,
             ...(task.timeOpen ? axis.endBorder('transparent') : {}),
-            borderRadius,
+            borderRadius: detail === 'beside' ? poleCorners(namePlace, 5) : borderRadius,
             cursor: isContinuation ? 'pointer' : 'grab',
             // (A name beside a short block lies outside its box.)
             overflow: detail === 'beside' ? 'visible' : 'hidden',
@@ -3087,7 +3089,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (!hits.length) return null;
     return hits.map(({ link, ev, startMin, endMin, lane, lanes }) => {
       const look = linkedLook(link.color);
-      const { width: laneW, height: boxH } = drawnBox(dayYMD, endMin - startMin, lanes);
+      const { width: laneW, height: boxH } = drawnBox(dayYMD, endMin - startMin, lanes, startMin);
       const blockH = Math.max(5, Math.max(6, boxH) - 2);
       const place = linkedReach({ ev, startMin, endMin }).name;
       const slim = axis.rows && place === 'inside' && smallName(ev.title, laneW - BLOCK_GAP, blockH);
@@ -3104,9 +3106,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           aria-label={`${ev.title}, from ${link.name}, ${time}`}
           title={`${ev.title} · ${time} · from ${link.name} · click for details`}
           style={{
-            position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes }),
+            position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes, min: startMin }),
             ...axis.time(rh(startMin / 60), rhMax(5, (endMin - startMin) / 60, -BLOCK_GAP)),
-            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: 6, overflow: place === 'inside' ? 'hidden' : 'visible',
+            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: place === 'inside' ? 6 : poleCorners(place, 5), overflow: place === 'inside' ? 'hidden' : 'visible',
             border: `1px solid ${look.border}`, background: look.bg,
           }}
         >
@@ -3201,7 +3203,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const out: ReactNode[] = [];
     for (const { h, occ, lane, lanes } of routinesOnDay(dayYMD)) {
       const col = `var(--pick-${h.color})`;
-      const { width: laneW, height: boxH } = drawnBox(dayYMD, occ.endMin - occ.startMin, lanes);
+      const { width: laneW, height: boxH } = drawnBox(dayYMD, occ.endMin - occ.startMin, lanes, occ.startMin);
       const lead = 6;
       const blockH = Math.max(5, Math.max(6, boxH) - 2);
       const nameAt = routineReach({ h, occ }).name;
@@ -3231,8 +3233,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           aria-label={`${h.name}, repeating event, ${time}${occ.skipped ? ', skipped this time' : ''}`}
           title={`${h.name} · ${time} · repeating event${occ.moved ? ' (moved this time)' : ''}${occ.skipped ? ' · skipped this time' : ''} · click for options`}
           style={{
-            position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes }), ...axis.time(rh(occ.startMin / 60), rhMax(5, (occ.endMin - occ.startMin) / 60, -BLOCK_GAP)),
-            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: 6, overflow: nameAt === 'inside' ? 'hidden' : 'visible', ['--tone' as string]: col,
+            position: 'absolute', ...eventLaneCss(dayYMD, { lane, lanes, min: occ.startMin }), ...axis.time(rh(occ.startMin / 60), rhMax(5, (occ.endMin - occ.startMin) / 60, -BLOCK_GAP)),
+            zIndex: 0, pointerEvents: 'none', boxSizing: 'border-box', borderRadius: nameAt === 'inside' ? 6 : poleCorners(nameAt, 5), overflow: nameAt === 'inside' ? 'hidden' : 'visible', ['--tone' as string]: col,
             ...(occ.skipped
               ? { border: `1px dashed color-mix(in srgb, ${col} 55%, transparent)`, background: 'transparent' }
               : { border: `1px solid color-mix(in srgb, ${col} 30%, transparent)`, background: `color-mix(in srgb, ${col} 13%, var(--paper))` }),
@@ -3416,7 +3418,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       if (habitHour < hourRange.start || habitHour > hourRange.end) continue;
 
       const hoursFromStart = habitHour - hourRange.start + habitMin / 60;
-      // Rows: on its time in the strip under the plans, with its name where the next one leaves room.
+      // Rows: on its time on the day's bottom line; one day of the week says its name, where the next one leaves room.
       const spot = placed?.get(habit.id);
       const iconOnly = spot ? !spot.named : colPxH < 96;
       const done = habit.log.includes(dayYMD);
@@ -3462,7 +3464,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // middle whatever the font). Quieter once ticked.
             position: 'absolute',
             ...(spot
-              ? { left: rh(hoursFromStart, -HABIT_PX / 2), ...(singleDay ? { top: `calc(${lanesEndCss(dayYMD)} + ${1 + spot.lane * HABIT_STRIP}px)` } : { bottom: 1 + spot.lane * HABIT_STRIP }) }
+              ? { left: rh(hoursFromStart, -HABIT_PX / 2), bottom: 2 + spot.lane * HABIT_STRIP }
               : { top: rh(hoursFromStart, -11), right: 4, left: 'auto', maxWidth: singleDay ? 180 : 'calc(100% - 10px)' }),
             height: HABIT_PX,
             padding: iconOnly ? 2 : '0 10px 0 4px',
@@ -3821,7 +3823,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           </div>
         )}
         hours={renderDayHours}
-        overlay={<CalendarGhostLayer axis={axis} rowHeight={rowHeight} rowCount={rowCount} planLeft={railPxFor} planTail={ghostTail} />}
+        overlay={<CalendarGhostLayer axis={axis} rowHeight={rowHeight} rowCount={rowCount} planLeft={railPxFor} />}
       />
     );
   }

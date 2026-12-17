@@ -1,6 +1,6 @@
 // What only the Calendar's rows need (days under each other, F95-F104): how
-// wide an hour is, where a short block's name goes, and how habits share the
-// strip at the bottom of a day. Pure.
+// wide an hour is, where a short block's name goes, and how habits stand
+// on a day's bottom line. Pure.
 
 /** px: the narrowest hour in rows. An hour still holds a short name, and the 5-minute step still works; a window too narrow for 24 of them scrolls. */
 export const ROW_MIN_HOUR = 52;
@@ -30,8 +30,10 @@ const BESIDE_MAX = 150;
 const BESIDE_ONE = 96;
 /** px: a block this long always keeps its name (it may take as many lines as there are). */
 const LONG_PX = 120;
-/** px between a block and the name beside it. */
-export const NAME_GAP = 4;
+/** px: what the flag of a short block (its name beside it, on its colour) keeps at both sides of the name. */
+export const FLAG_PAD = 5;
+/** px: free after a flag. */
+const FLAG_GAP = 3;
 /** px: the thinnest a lane gets: one line of a name. */
 const MIN_LANE = 17;
 
@@ -76,60 +78,50 @@ export interface Reach {
 
 /** px: what a block leaves free of its lane at both sides. */
 const BLOCK_INSET = 4;
-const thickFor = (lines: number): number => Math.max(MIN_LANE, Math.min(NAME_LINES, lines) * NAME_LINE + NAME_ENDS);
+const thickFor = (lines: number, most = NAME_LINES): number => Math.max(MIN_LANE, Math.min(most, lines) * NAME_LINE + NAME_ENDS);
 
-/** Lines a name may take inside its block in days this high: more in a tall day, so that three lanes of them still fit. */
-export const insideLines = (roomPx: number): number => Math.max(NAME_LINES, Math.min(4, Math.floor((roomPx / 3 - NAME_ENDS - BLOCK_INSET) / NAME_LINE)));
+/** Lines a name may take inside its block in days this high: more in a tall day, with room for two lanes of them. */
+export const insideLines = (roomPx: number): number => Math.max(NAME_LINES, Math.min(4, Math.floor((roomPx / 2 - NAME_ENDS - BLOCK_INSET) / NAME_LINE)));
 
 /** A block from startMin to endMin. A name beside it goes after it; at the very end of the day, before it. `most`: lines it may take inside (insideLines). */
 export function rowReach(startMin: number, endMin: number, hourPx: number, name: string, most = NAME_LINES): Reach {
   const px = ((endMin - startMin) / 60) * hourPx;
   const lines = wrappedLines(name, px - 3 - NAME_SIDE);
-  if (px >= LONG_PX || lines <= most) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines) + BLOCK_INSET };
+  if (px >= LONG_PX || lines <= most) return { from: startMin, to: endMin, name: 'inside', thick: thickFor(lines, most) + BLOCK_INSET };
   const width = besideNamePx(name);
-  const extra = ((width + NAME_GAP) / hourPx) * 60;
+  const extra = ((width + 2 * FLAG_PAD + FLAG_GAP) / hourPx) * 60;
   const thick = thickFor(wrappedLines(name, width));
   if (endMin + extra <= 1440) return { from: startMin, to: endMin + extra, name: 'after', thick };
   return { from: Math.max(0, startMin - extra), to: endMin, name: 'before', thick };
 }
 
-// ── Lanes ────────────────────────────────────────────────────────────────────
+// ── Stacks ───────────────────────────────────────────────────────────────────
+// As in a column, plans fill their day from side to side and habits lie over
+// them, on the day's bottom line. Only a stack of thin lanes keeps its foot
+// free for a habit: there one would cover a whole name.
 
-/**
- * px: the thickest a lane gets. In a week a plan uses the height its day has
- * (the cap is for a very tall window only); a single day fills the whole
- * window, where a lone plan would be a slab: there it is a block.
- */
-export const ROW_MAX_LANE = { week: 240, day: 76, phoneDay: 64 } as const;
+/** px: a lane this thick has room for its name and a habit under it. */
+const LANE_WITH_HABIT = 46;
 
-/**
- * How a day's height is used, from the top: the recorded line (`rail`), the
- * lanes, and the habits' strip: in a week on the day's bottom edge, so it
- * lies at one height in every day; in a single day right under the lanes.
- * What is left over is calm ground. All px.
- */
-export interface RowRoom {
-  rail: number;
-  /** What all lanes take together. */
-  lanes: number;
-  /** The habits' strip. */
-  strip: number;
-  /** Nothing is drawn here. */
-  free: number;
+export interface Stacked { /** Minutes it takes up with its name. */ from: number; to: number; lanes: number }
+export interface Stack { from: number; to: number; /** px kept free at the day's bottom under it. */ keep: number }
+
+/** The groups of things that overlap on a day, with what each keeps free under it. `pills`: where habits are, in minutes. */
+export function stacksOf(things: readonly Stacked[], pills: ReadonlyArray<{ from: number; to: number }>, roomPx: number, stripPx: number): Stack[] {
+  const groups: Array<{ from: number; to: number; lanes: number }> = [];
+  for (const t of [...things].sort((x, y) => x.from - y.from || x.to - y.to)) {
+    const last = groups[groups.length - 1];
+    if (last && t.from < last.to) { last.to = Math.max(last.to, t.to); last.lanes = Math.max(last.lanes, t.lanes); } else groups.push({ ...t });
+  }
+  return groups.map(({ from, to, lanes }) => ({
+    from, to,
+    keep: lanes > 1 && roomPx / lanes < LANE_WITH_HABIT && pills.some((p) => p.from < to && p.to > from) ? stripPx : 0,
+  }));
 }
-
-export function rowRoom(dayPx: number, rail: number, strip: number, lanes: number, maxLane: number): RowRoom {
-  const room = Math.max(0, dayPx - rail - strip);
-  const used = Math.min(room, Math.max(1, lanes) * maxLane);
-  return { rail, lanes: used, strip, free: room - used };
-}
-
-/** One lane of `lanes` beside each other: they share the room, none past the thickest. */
-export const laneThick = (roomPx: number, lanes: number, maxLane: number): number => Math.min(roomPx / Math.max(1, lanes), maxLane);
 
 // ── Habits ───────────────────────────────────────────────────────────────────
 
-/** px: a habit's pill, and the strip it stands in. */
+/** px: a habit, and the line of them it stands in. */
 export const HABIT_PX = 22;
 export const HABIT_STRIP = 24;
 
@@ -137,9 +129,19 @@ export interface HabitSpot { id: string; startMin: number; /** px its pill takes
 export interface PlacedHabit { lane: number; named: boolean }
 
 /**
- * Habits stand on their time in a strip of their own under the plans. One
- * shows its name where the next leaves room; two at (nearly) the same time
- * stand above each other.
+ * The day of a week that says a habit's name. Its time is the same on every
+ * day, so its ticks lie under each other and one name is enough: today's, else
+ * the next day it is on, else the last one before.
+ */
+export function namingDay(days: readonly string[], isOn: (day: string) => boolean, today: string): string | undefined {
+  const on = days.filter(isOn);
+  return on.find((d) => d >= today) ?? on[on.length - 1];
+}
+
+/**
+ * Habits stand on their time on the day's bottom line, over the plans. One
+ * shows its name where the next leaves room (`namePx` Infinity: never); two at
+ * (nearly) the same time stand above each other.
  */
 export function placeHabits(habits: readonly HabitSpot[], hourPx: number): { spots: Map<string, PlacedHabit>; lanes: number } {
   const at = (h: HabitSpot): number => (h.startMin / 60) * hourPx;

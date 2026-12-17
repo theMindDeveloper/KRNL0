@@ -137,7 +137,7 @@ export const ghostTimes = (startMin: number, endMin: number): string => `${hm(st
  * With it, a line across the hours to the ghost's edge and the exact time in
  * the hour column (the start, or the end while a bottom edge is pulled).
  */
-export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLeft, planTail }: {
+export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLeft }: {
   /** Which way the hours lie. */
   axis?: CalendarAxis;
   rowHeight: number;
@@ -145,8 +145,6 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
   rowCount: number;
   /** Where the plan area starts in a day (px from its first side: the left of a column, the top of a row). */
   planLeft: (day: string) => number;
-  /** How far before the day's other side it ends (rows: the habits' strip). */
-  planTail?: (day: string) => number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLDivElement>(null);
@@ -154,8 +152,8 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
   const markRef = useRef<HTMLSpanElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLSpanElement>(null);
-  const geo = useRef({ axis, rowHeight, rowCount, planLeft, planTail });
-  geo.current = { axis, rowHeight, rowCount, planLeft, planTail };
+  const geo = useRef({ axis, rowHeight, rowCount, planLeft });
+  geo.current = { axis, rowHeight, rowCount, planLeft };
   const applyRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
@@ -217,7 +215,7 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
         }
         return;
       }
-      const { axis: ax, rowHeight: jsRh, rowCount: rows, planLeft: pl, planTail: pt } = geo.current;
+      const { axis: ax, rowHeight: jsRh, rowCount: rows, planLeft: pl } = geo.current;
       const dayBox = { left: col.x, top: col.y, width: col.w, height: col.h };
       // One hour as the browser drew it (the days follow the window by CSS).
       const rh = ax.timeSize(dayBox) > 0 && rows > 0 ? ax.timeSize(dayBox) / rows : jsRh;
@@ -227,7 +225,7 @@ export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLe
       const across = ax.laneStart(dayBox) + lead + 2;
       const { width: w, height: h } = ax.box(
         Math.max(18, ((Math.min(1440, g.endMin) - g.startMin) / 60) * rh - 3),
-        Math.max(12, ax.laneSize(dayBox) - lead - (pt?.(g.day) ?? 0) - 4),
+        Math.max(12, ax.laneSize(dayBox) - lead - 4),
       );
       const x = ax.rows ? along : across;
       const y = ax.rows ? across : along;
