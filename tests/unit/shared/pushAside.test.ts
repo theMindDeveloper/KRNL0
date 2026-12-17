@@ -40,7 +40,7 @@ describe('pushItemsOffWindows', () => {
   });
 
   it('moves a chain at the default task spacing as one, though only part of it is covered', () => {
-    // Steps of 300 across and 260 down (sys/layout.ts); the Calendar ends at x = 0.
+    // Steps of 300 across and 260 down (how tasks were spawned before the arrange engine); the Calendar ends at x = 0.
     const chain = [card('a', -300, 580), card('b', 0, 580), card('c', 300, 580), card('d', 300, 840)];
     const nodes = [mother('calendar', -1400), ...chain];
     const out = pushItemsOffWindows({ nodes }, shown);

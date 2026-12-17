@@ -15,8 +15,9 @@ import { isEverywhere, nodesOn, withPositionOn, DEFAULT_CANVAS_ID, type CanvasMe
 import { boxOf, drawnMotherBoxes, MIN_GAP, PLACE_GAP, type Box, type PlaceNode } from './spawnPlace';
 
 /** Items closer than this belong to the same arrangement and move together
- *  (above the widest default spacing between spawned tasks, 120). */
-export const LINK_GAP = 130;
+ *  (above the widest spacing tasks were ever spawned with: 140 between two rows
+ *  on boards from before the arrange engine). */
+export const LINK_GAP = 150;
 
 type Item = PlaceNode & { position: { x: number; y: number }; canvasId?: string; shownOn?: Record<string, { x: number; y: number }> };
 

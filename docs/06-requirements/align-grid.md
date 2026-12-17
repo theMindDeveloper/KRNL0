@@ -6,7 +6,7 @@
 
 | # | Requirement |
 |---|---|
-| F1 | With **Align to grid** on, anything you drop on the canvas (notes, sticky notes, shapes, images, task, habit and event cards) settles with its top-left corner on the nearest grid point. The grid is **80 px** and invisible: a task card takes three columns and two rows, so cards side by side keep an even 20 px gap and rows 40 px. The last few pixels glide (260 ms; none with reduced motion). |
+| F1 | With **Align to grid** on, anything you drop on the canvas (notes, sticky notes, shapes, images, task, habit and event cards) settles with its top-left corner on the nearest grid point. The grid is invisible, with a step of its own in each direction (80 px across, 70 px down), so cards keep **the same 20 px gap** beside and under each other (amended 2026-12-17, owner; one step of 80 left 20 across and 40 down). The last few pixels glide (260 ms; none with reduced motion). |
 | F2 | If that spot would put it on top of something, it goes to the **nearest free** grid spot instead (8 px clear on every side). Things moving in the same drag don't count; a frame is never "in the way" (dropping into a frame still works). |
 | F3 | Turning it on tidies the canvas **once**: windows, frames and what is in frames stay; every other card, note and image settles on its nearest free spot, in reading order (top band first, then left to right). One undo step. Loading a board never moves anything. |
 | F4 | Settings → General → Canvas → **Align to grid** (a switch, **off by default**); `krnl settings grid [off\|cards\|all]` shows or sets it (`on` = `cards`). |

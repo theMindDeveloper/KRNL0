@@ -32,7 +32,8 @@ The same from a Todo row, a board card and a Calendar block's card.
 | Days & time… | hint: its days and time |
 | Rest today | hint "keeps streak" |
 | Rename | |
-| More | Color, Icon, Add note, Card on canvas |
+| First menu | Days & time, Rename, Icon (owner, 2026-12-17) |
+| More | Color, Add note, Card on canvas |
 | Archive | hint "keeps history" |
 | Delete | |
 

@@ -324,7 +324,7 @@ export function healthWindowSet(ctx: WindowCtx, args: readonly string[]): SysRes
   const rangeRaw = flag('range');
   const range = rangeRaw !== undefined ? Number(rangeRaw) : undefined;
   const stage = flag('stage');
-  if (view !== undefined && !['now', 'today', 'patterns', 'coach'].includes(view)) return { ok: false, message: '--view must be now, today, patterns or coach' };
+  if (view !== undefined && !['now', 'today', 'sleep', 'patterns', 'coach'].includes(view)) return { ok: false, message: '--view must be now, today, sleep, patterns or coach' };
   if (range !== undefined && ![14, 30, 90].includes(range)) return { ok: false, message: '--range must be 14, 30 or 90' };
   if (stage !== undefined && !['lime', 'dark'].includes(stage)) return { ok: false, message: '--stage must be lime or dark' };
   if (view === undefined && range === undefined && stage === undefined) return { ok: false, message: 'health window needs --view, --range or --stage' };

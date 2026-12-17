@@ -23,7 +23,7 @@ A habit lives inside the mother HabitNode. Each habit:
   log: string[]               // ['2026-05-17', ...] — sparse YYYY-MM-DD checkins, sorted desc, unique
   archived: boolean           // archived habits hidden from grid
   color: HabitColor           // acid | rust | cyan | plum | spine | ink | amber | rose | teal | lilac | sand | moss
-  icon?: string               // single grapheme (glyph or emoji)
+  icon?: string               // an icon's name (krnl habit icons)
   schedule?: HabitSchedule    // ADR 0002 — absence = unscheduled
   note?: string               // free-form
 }
@@ -54,8 +54,8 @@ krnl habit rename meditation "morning sit"
 
 # Visual
 krnl habit color meditation cyan           # acid|rust|cyan|plum|spine|ink|amber|rose|teal|lilac|sand|moss
-krnl habit icon meditation 🧘              # single grapheme
-krnl habit icon meditation --clear         # falls back to round-robin glyph
+krnl habit icon meditation yoga            # by its name or by what it is for; krnl habit icons teeth finds one
+krnl habit icon meditation --clear         # back to an automatic one
 
 # Notes
 krnl habit note meditation "breath count, 10 min minimum"
@@ -77,8 +77,8 @@ krnl habit archive meditation              # hide from grid
 krnl habit remove meditation               # hard-delete
 
 # Canvas surface
-krnl habit pin meditation                  # spawn a habit.lane node (renderer-required)
-krnl habit unpin meditation                # remove the lane node
+krnl habit pin meditation                  # its card, under the Habits window (window open)
+krnl habit unpin meditation                # take the card away
 krnl habit view week|month|year            # change the displayed grid range
 ```
 
@@ -109,24 +109,22 @@ krnl habit view week|month|year            # change the displayed grid range
 
 ---
 
-## Pin = lane (UI gesture mirror)
-
-The UI's right-click "Pin as lane" on a habit creates a `habit.lane` child node on the canvas. This is the CLI peer:
+## A habit's card on the canvas
 
 ```bash
-krnl habit pin meditation                  # creates habit.lane node, requires renderer
-krnl habit unpin meditation                # removes the lane node
+krnl habit pin meditation                  # its card, under the Habits window
+krnl habit unpin meditation                # take the card away; the habit stays
 ```
 
-Both exit 2 if no renderer is attached — the spawn logic lives in `commandDispatch.ts` and is single-sourced there. Don't try to fake it via file writes.
+Both exit 2 without an open window. Several at once: `"habits": ["Meditation", "Reading"]` in a `krnl arrange plan` ([`canvas-layout.md`](canvas-layout.md)). Habit cards have their place in one column; they don't need a frame.
 
-Once a lane exists, you can wire it to tasks with `krnl edge add` (visual only — won't auto-fire today; see `skills/wire-edge.md`).
+A line from a task to a habit's card is only a line: it ticks nothing (see `skills/wire-edge.md`).
 
 ---
 
 ## Drag-drop habit → calendar (UI gesture)
 
-The UI lets the user drag a habit onto the calendar and choose "every day / same weekday / weekdays only" + duration + time of day. The CLI equivalent is a `habit schedule` call with the appropriate kind. There is **no single `krnl habit drop-into-calendar` command** — emulate the dialog by picking the right schedule kind:
+The UI lets the user drag a habit onto the calendar and choose "every day / same weekday / weekdays only" + duration + time of day. The CLI equivalent is a `habit schedule` call with the appropriate kind. Pick the schedule kind that says what the user said:
 
 | User says                                       | Command                                                            |
 | ----------------------------------------------- | ------------------------------------------------------------------ |
@@ -144,7 +142,7 @@ The UI lets the user drag a habit onto the calendar and choose "every day / same
 - **Names are case-insensitive for matching but preserved on write.** `krnl habit rename meditation "Morning Sit"` stores the capitalized form; future refs `morning sit` still match.
 - **Removing a scheduled habit** clears the schedule too (cascade). If the user wants to keep history but stop tracking, prefer `archive`.
 - **Color names are fixed.** Custom hex colors are not supported. The 12-palette is the universe.
-- **Icon must be a single grapheme.** Emoji is fine. Multi-character strings are stored but render messily — discourage.
+- **Icons have names** (barbell, tooth, piano-keys, …; `krnl habit icons [words]` finds them among 380). A habit without one gets the icon its name suggests, so set one only to change it. No emoji.
 - **Empty / whitespace `note`** clears the note (`habitSetNote` semantics). To set a literal whitespace note, you can't.
 
 ---
@@ -154,7 +152,7 @@ The UI lets the user drag a habit onto the calendar and choose "every day / same
 - "Renamed to 'morning sit'."
 - "Cyan color, meditation glyph set."
 - "Scheduled meditation for 7am Mon/Wed/Fri, 15 minutes each."
-- "Meditation lane pinned."
+- "Meditation is on your canvas now."
 - "Archived running — still in history but hidden from the grid."
 - "I see 'meditation' and 'meditate' — which one?"
 

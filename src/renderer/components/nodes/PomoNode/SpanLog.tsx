@@ -9,6 +9,7 @@ import type { TagDef } from '../../../../shared/tags/classify';
 import { tagDisplay } from '../../../../shared/tags/classify';
 import { CategoryIcon } from './CategoryIcon';
 import { spanTone } from '../../../store/spanTags';
+import { useTaskColors } from '../../../store/taskColors';
 
 export interface SpanLogProps {
   history: readonly PomoSessionRecord[];
@@ -31,6 +32,7 @@ function fmtDur(ms: number): string {
 }
 
 export function SpanLog({ history, library, taskName, onDelete, onName }: SpanLogProps) {
+  useTaskColors();
   const plain = !onName;
   const [dayOffset, setDayOffset] = useState(0);
   // Calendar days back from today (a daylight-saving day is 23 or 25 hours).

@@ -421,7 +421,9 @@ export function TourHost(): JSX.Element | null {
       const timer = mode === 'easy' || pomoCfg?.mode === 'observe' ? 'stopwatch' : 'pomo';
       setTimer(timer);
       ownLayout.current = t.restoreLayout && b ? (b.layoutMode ?? 'canvas') : null;
-      setTour({ ...t, steps: stepsFor(t, mode, timer) });
+      // Days under each other: the Calendar's edges and strips are elsewhere.
+      const days = (b?.nodes.find((n) => n.kind === 'calendar' && n.isMother)?.state as { direction?: 'columns' | 'rows' } | undefined)?.direction;
+      setTour({ ...t, steps: stepsFor(t, mode, timer, days) });
       tourStartIds.current = new Set(idsOnBoard(useBoardStore.getState().board));
       setI(0);
       setPracticeEnd(null);

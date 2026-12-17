@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useBoardStore } from '../../store/boardStore';
 import { useEasyMode } from '../../store/uiMode';
 import { toneVarForTask } from '../../utils/taskColor';
+import { useTaskColors } from '../../store/taskColors';
 import { makeCommandHandler } from '../Canvas/commandDispatch';
 import { isObserve } from '../nodes/PomoNode/derive';
 import type { PomoConfig } from '../nodes/PomoNode/types';
@@ -47,6 +48,7 @@ function meta(it: AgendaItem): string {
 }
 
 export function DayList({ onOpenCalendar }: { onOpenCalendar: () => void }) {
+  useTaskColors();
   const { agenda, nowMin } = useDayAgenda();
   const easy = useEasyMode();
   const pomo = useBoardStore((s) => s.board?.nodes.find((n) => n.isMother && n.kind === 'pomo') ?? null);

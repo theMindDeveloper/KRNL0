@@ -98,6 +98,36 @@ describe('sys text', () => {
     });
   });
 
+  it('text format styles some words or all, keeps the words plain, and refuses what it does not know', async () => {
+    const { SysFacade } = await import('../../../src/sys/SysFacade');
+    const facade = new SysFacade();
+    const id = ((await facade.run(['text', 'add', '--text', 'call Anna, then Anna again'])).data as { id: string }).id;
+    const state = () => (readBoard().nodes[0] as Record<string, unknown>)['state'] as Record<string, unknown>;
+    expect((await facade.run(['text', 'format', id, '--words', 'Anna', '--bold', '--color', 'rust'])).data).toMatchObject({ places: 2 });
+    expect(state()).toMatchObject({ text: 'call Anna, then Anna again', marks: [{ from: 5, to: 9, b: true, color: 'rust' }, { from: 16, to: 20, b: true, color: 'rust' }] });
+    expect((await facade.run(['text', 'set', id, '--text', 'please call Anna, then Anna again'])).ok).toBe(true);
+    expect((state()['marks'] as Array<{ from: number }>).map((m) => m.from)).toEqual([12, 23]);
+    expect((await facade.run(['text', 'format', id, '--words', 'please', '--font', 'serif'])).ok).toBe(true);
+    expect(state()['marks']).toContainEqual({ from: 0, to: 6, font: 'serif' });
+    expect((await facade.run(['text', 'format', id, '--align', 'center', '--clear'])).ok).toBe(true);
+    expect(state()).toEqual({ text: 'please call Anna, then Anna again', align: 'center' });
+    for (const bad of [['--color', 'url(x)'], ['--size', '9999'], ['--font', 'comic'], ['--words', 'Bob', '--bold'], []]) {
+      expect((await facade.run(['text', 'format', id, ...bad])).ok).toBe(false);
+    }
+  });
+
+  it('edge add refuses a text and a sticky note, and takes shapes', async () => {
+    const { SysFacade } = await import('../../../src/sys/SysFacade');
+    const facade = new SysFacade();
+    const a = ((await facade.run(['text', 'add', '--shape', 'rect', '--text', 'box'])).data as { id: string }).id;
+    const b = ((await facade.run(['text', 'add', '--sticky', '--text', 'loose'])).data as { id: string }).id;
+    expect((await facade.run(['edge', 'add', '--from', `${a}:link`, '--to', `${b}:link`])).ok).toBe(false);
+    expect((await facade.run(['text', 'look', b, '--note'])).ok).toBe(true);
+    expect((await facade.run(['edge', 'add', '--from', `${a}:link`, '--to', `${b}:link`])).ok).toBe(false);
+    expect((await facade.run(['text', 'look', b, '--shape', 'ellipse'])).ok).toBe(true);
+    expect((await facade.run(['edge', 'add', '--from', `${a}:link`, '--to', `${b}:link`])).ok).toBe(true);
+  });
+
   it('text rotate turns a sticky note and 0 straightens it', async () => {
     const { SysFacade } = await import('../../../src/sys/SysFacade');
     const facade = new SysFacade();

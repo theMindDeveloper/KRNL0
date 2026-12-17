@@ -32,10 +32,11 @@ import type { SyncPort } from '../shared/sync/port';
 import * as syncCmd from './commands/sync';
 import * as backupCmd from './commands/backup';
 import * as viewsCmd from './commands/views';
-import { textAdd, textSet, textResize, textLook, textRotate } from './commands/text';
+import { textAdd, textFormatCli, textSet, textResize, textLook, textRotate } from './commands/text';
 import { drawList, drawClear, drawDelete, drawStroke } from './commands/draw';
 import { canvasList, canvasAdd, canvasSwitch, canvasRename, canvasDelete } from './commands/canvas';
 import { boardList, boardNew, boardSwitch, boardRename, boardDelete, cardShow, cardHide } from './commands/boards';
+import { arrangeCheck, arrangePlan, arrangePut, arrangePicture, arrangeShow, arrangeTidy, type ToPng } from './commands/arrange';
 import { mediaAdd, mediaList, mediaResize, mediaPage } from './commands/media';
 import { pomoStart, pomoStop, pomoStatus, pomoBreak, pomoExtend, pomoConfig, pomoPause, pomoResume, pomoDiscard, pomoTag, pomoRetag, pomoDeleteSegmentCmd, pomoSegments, pomoEditSegmentCmd, pomoAddSegmentCmd, pomoRenameNameCmd } from './commands/pomo';
 import {
@@ -117,6 +118,8 @@ export interface SysFacadeDeps {
    * KRNL0 window's own calls (sys:run) set this: the window shows everything.
    */
   showGoogleData?: boolean;
+  /** Draws an SVG as a PNG (main only; without it `arrange picture` writes the SVG). */
+  toPng?: ToPng;
   /** Decision 37: the floating pocket timer (main only; absent in tests / headless). */
   pocket?: PocketPort;
   /** Decision 38: launch info and app prefs (main only; absent in tests / headless). */
@@ -141,6 +144,8 @@ const TIME_READS = new Set(['pomo status', 'pomo segments', 'pomo config', 'task
 function changesTime(command: SysCommand): boolean {
   // `time rename` renames recorded spans: the log must hear it (Analytics reads the log).
   if (command.kind === 'time') return command.sub === 'rename';
+  // A plan makes tasks and gives them times.
+  if (command.kind === 'arrange') return command.sub === 'plan' && !command.dry;
   if (command.kind !== 'pomo' && command.kind !== 'task' && command.kind !== 'todo') return false;
   return !TIME_READS.has(`${command.kind} ${command.sub}`);
 }
@@ -170,6 +175,7 @@ export class SysFacade {
       ...(deps?.onBoardChanged ? { onBoardChanged: deps.onBoardChanged } : {}),
       ...(deps?.cliDispatch ? { cliDispatch: deps.cliDispatch } : {}),
       ...(deps?.viewSize ? { viewSize: deps.viewSize } : {}),
+      ...(deps?.toPng ? { toPng: deps.toPng } : {}),
       ...(deps?.updater ? { updater: deps.updater } : {}),
       ...(deps?.sync ? { sync: deps.sync } : {}),
       // Decision 73: outside the window, the Google calendar names a sign-in lists are noted (and hidden).
@@ -321,7 +327,8 @@ export class SysFacade {
 
     if (command.kind === 'help') {
       if (command.group && command.sub) {
-        const text = generateSubHelp(command.group, command.sub);
+        // (`event` is the other name of `routine`.)
+        const text = generateSubHelp(command.group === 'event' ? 'routine' : command.group, command.sub);
         return text
           ? { ok: true, message: text }
           : { ok: false, message: `Unknown subcommand: ${command.group} ${command.sub}` };
@@ -674,6 +681,19 @@ export class SysFacade {
       }
     }
 
+    // ── Decision 86 — the arrange engine ────────────────────────────────────
+    if (command.kind === 'arrange') {
+      const aCtx = { boardPath: this.deps.boardPath, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) };
+      switch (command.sub) {
+        case 'show':  return arrangeShow(aCtx, command.board, command.positions, command.json);
+        case 'picture': return arrangePicture({ ...aCtx, ...(this.deps.toPng ? { toPng: this.deps.toPng } : {}) }, command.frame, command.board, command.json);
+        case 'check': return arrangeCheck(aCtx, command.board, command.json);
+        case 'plan':  return arrangePlan(aCtx, command.plan, command.file, command.dry, command.board, command.json);
+        case 'put':   return arrangePut(aCtx, command.refs, command.frame, command.out, command.board, command.json);
+        case 'tidy':  return arrangeTidy(aCtx, command.frames, { all: command.all, topics: command.topics, dry: command.dry, json: command.json, board: command.board });
+      }
+    }
+
     // ── Decision 29 — frame CRUD ────────────────────────────────────────────
     if (command.kind === 'frame') {
       const fCtx: FrameCtx = {
@@ -960,6 +980,7 @@ export class SysFacade {
         // Decision 29 — new habit subcommands
         case 'rename':     return habit.cliRename(ctx, command.ref, command.newName);
         case 'icon':       return habit.cliIcon(ctx, command.ref, command.icon, command.clear);
+        case 'icons':      return habit.cliIcons(command.words);
         case 'note':       return habit.cliNote(ctx, command.ref, command.text, command.clear);
         case 'schedule':   return habit.cliSchedule(ctx, command.ref, command.scheduleKind, command.days, command.at, command.durationMin, command.invalidDays);
         case 'unschedule': return habit.cliUnschedule(ctx, command.ref);
@@ -1030,7 +1051,7 @@ export class SysFacade {
       };
       switch (command.sub) {
         case 'list':    return task.taskList(ctx, command.todoId, command.json);
-        case 'add':     return task.taskAdd(ctx, command.todoId, command.text, command.durationMin);
+        case 'add':     return task.taskAdd(ctx, command.todoId, command.text, command.durationMin, command.frame);
         case 'edit':    return task.taskEdit(ctx, command.id, command.text);
         case 'toggle':  return task.taskToggle(ctx, command.id, command.at);
         case 'archive': return task.taskArchive(ctx, command.id, command.undo);
@@ -1073,6 +1094,13 @@ export class SysFacade {
         return calCmd.calZoom(
           { ...ctx, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) },
           command.zoom,
+        );
+      }
+      if (command.sub === 'direction') {
+        return calCmd.calDirection(
+          { ...ctx, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) },
+          command.direction,
+          command.json,
         );
       }
       if (command.sub === 'lineup') {
@@ -1219,6 +1247,7 @@ export class SysFacade {
         case 'resize': return textResize(command.id, command.w, command.h);
         case 'look':   return textLook(command.id, command.look);
         case 'rotate': return textRotate(command.id, command.deg);
+        case 'format': return textFormatCli(command.id, command.args);
       }
     }
 

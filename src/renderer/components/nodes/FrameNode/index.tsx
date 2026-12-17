@@ -10,7 +10,8 @@
  *     contains its center and rewrites `state.childIds` accordingly.
  *
  * Visual (owner, 2026-12-03): just a 1 px outline in var(--frame-edge), no
- * fill, shadow or highlight (it was a glassy box).
+ * fill, shadow or highlight (it was a glassy box). A colour is the user's own
+ * pick (owner, 2026-12-17).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -18,24 +19,28 @@ import { NodeResizeControl } from '@xyflow/react';
 import type { NodeProps } from '../types';
 import { useCornerProximity } from '../../../hooks/useCornerProximity';
 import { useShiftHeld } from '../../../hooks/useShiftHeld';
+import { FRAME_RENAME_EVENT } from './renameEvent';
 import {
   type FrameState,
   type FrameConfig,
   type FrameTint,
   defaultFrameConfig,
+  isFrameTint,
 } from './types';
 
-// Frame chrome should fade into the background — no tinted glows, no colored
-// fills. Edge uses a theme-aware CSS var so it stays visible against either
-// the warm cream paper (light) or the near-black canvas (dark). `tag` is
-// the only remaining color cue (small label dot + accent on resize handles).
-const TINT_RGBA: Record<FrameTint, { edge: string; tag: string }> = {
-  cyan:    { edge: 'var(--frame-edge)', tag: 'var(--cyan)' },
-  spine:   { edge: 'var(--frame-edge)', tag: 'var(--spine-hot)' },
-  rust:    { edge: 'var(--frame-edge)', tag: 'var(--rust)' },
-  plum:    { edge: 'var(--frame-edge)', tag: 'var(--purple)' },
-  neutral: { edge: 'var(--frame-edge)', tag: 'var(--ink-3)' },
-};
+// Without a colour a frame fades into the background: a theme-aware hairline.
+// With one (right-click, owner 2026-12-17) its outline, its name and a faint
+// wash inside take that colour, so two frames can be told apart zoomed out.
+function tintOf(tint: FrameTint | undefined): { edge: string; bg: string; tag: string; name: string } {
+  if (!tint || tint === 'neutral' || !isFrameTint(tint)) return { edge: 'var(--frame-edge)', bg: 'var(--frame-bg)', tag: 'var(--ink-3)', name: 'var(--ink-3)' };
+  const c = `var(--pick-${tint})`;
+  return {
+    edge: `color-mix(in srgb, ${c} 78%, transparent)`,
+    bg: `color-mix(in srgb, ${c} 7%, transparent)`,
+    tag: c,
+    name: `color-mix(in srgb, ${c} 62%, var(--ink))`,
+  };
+}
 
 export function FrameNode({
   node,
@@ -44,7 +49,7 @@ export function FrameNode({
 }: NodeProps<FrameState, FrameConfig>) {
   const state = node.state as FrameState;
   const config = (node.config as FrameConfig) ?? defaultFrameConfig();
-  const tint = TINT_RGBA[config.tint ?? 'neutral'];
+  const tint = tintOf(config.tint);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(state.label ?? '');
@@ -63,6 +68,12 @@ export function FrameNode({
       inputRef.current.select();
     }
   }, [editing]);
+
+  useEffect(() => {
+    const onRename = (e: Event): void => { if ((e as CustomEvent<{ nodeId: string }>).detail?.nodeId === node.id) setEditing(true); };
+    window.addEventListener(FRAME_RENAME_EVENT, onRename);
+    return () => window.removeEventListener(FRAME_RENAME_EVENT, onRename);
+  }, [node.id]);
 
   const commit = () => {
     if (cancelledRef.current) return;
@@ -102,11 +113,7 @@ export function FrameNode({
         position: 'relative',
         boxSizing: 'border-box',
         borderRadius: 12,
-        // Quiet background + theme-aware edge. Background uses var(--frame-bg)
-        // so the interior reads against either paper or canvas dark; border
-        // uses var(--frame-edge) for the same reason. Box-shadow gives the
-        // frame a soft lift so it floats above the cream paper in light mode.
-        background: 'var(--frame-bg)',
+        background: tint.bg,
         border: `1px solid ${tint.edge}`,
         boxShadow: 'var(--frame-shadow)',
         overflow: 'visible',
@@ -173,7 +180,7 @@ export function FrameNode({
           fontSize: 11,
           letterSpacing: '0.14em',
           textTransform: 'uppercase',
-          color: 'var(--ink-3)',
+          color: tint.name,
           userSelect: 'none',
           pointerEvents: 'auto',
         }}
@@ -185,7 +192,7 @@ export function FrameNode({
             height: 5,
             borderRadius: '50%',
             background: tint.tag,
-            opacity: 0.7,
+            opacity: config.tint && config.tint !== 'neutral' ? 1 : 0.7,
           }}
         />
         {editing ? (

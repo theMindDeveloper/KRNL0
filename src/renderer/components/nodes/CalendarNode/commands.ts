@@ -34,11 +34,18 @@ export const calendarSetZoom = (
   return { ...state, zoom };
 };
 
+// calendar.setDirection — how the day and week views lie (calendarAxis.ts).
+// Anything but the two words keeps it as it is.
+export const calendarSetDirection = (
+  state: CalendarState,
+  args: { direction?: unknown },
+): CalendarState => (args.direction === 'columns' || args.direction === 'rows' ? { ...state, direction: args.direction } : state);
+
 // calendar.setLayers — show or hide the recorded rail / habit pills.
 // Only booleans are taken; anything else keeps the current value.
 export const calendarSetLayers = (
   state: CalendarState,
-  args: { recorded?: unknown; habits?: unknown; routines?: unknown; linked?: unknown; linkedNote?: unknown },
+  args: { recorded?: unknown; habits?: unknown; routines?: unknown; linked?: unknown; linkedNote?: unknown; sleep?: unknown; sleepStages?: unknown; sleepStagesWeek?: unknown },
 ): CalendarState => {
   const cur = calendarLayersOf(state);
   const next = {
@@ -47,6 +54,10 @@ export const calendarSetLayers = (
     routines: typeof args.routines === 'boolean' ? args.routines : cur.routines,
     linked: typeof args.linked === 'boolean' ? args.linked : cur.linked,
     linkedNote: typeof args.linkedNote === 'boolean' ? args.linkedNote : cur.linkedNote,
+    sleep: typeof args.sleep === 'boolean' ? args.sleep : cur.sleep,
+    // (Stages on every night are stages shown.)
+    sleepStages: typeof args.sleepStages === 'boolean' ? args.sleepStages : args.sleepStagesWeek === true || cur.sleepStages,
+    sleepStagesWeek: typeof args.sleepStagesWeek === 'boolean' ? args.sleepStagesWeek : cur.sleepStagesWeek,
   };
   return { ...state, layers: next };
 };

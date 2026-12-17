@@ -14,6 +14,7 @@ import './styles/window-frame.css';
 import './styles/arrange.css';
 import './styles/themes-2026.css';
 import './styles/launch.css';
+import './styles/popups.css';
 import '@xterm/xterm/css/xterm.css';
 import { installDockThemes } from './styles/dock-themes';
 import { accentTokens, installAccentSync, loadAccent, onAccentChange } from './themes/accent';

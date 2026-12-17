@@ -10,7 +10,7 @@ import { tmpdir } from 'os';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { BLOCK_COLORS, isBlockColor } from '../../../src/shared/blockColors';
 import { HABIT_COLORS } from '../../../src/renderer/components/nodes/HabitNode/types';
-import { setTaskColorAssignments, setTaskColorOverrides, taskColorOverride, toneVarForTask } from '../../../src/renderer/utils/taskColor';
+import { setTaskTones, taskColorOverride, toneVarForTask } from '../../../src/renderer/utils/taskColor';
 import { taskColorOverridesOf } from '../../../src/renderer/store/taskColors';
 import { ContextMenu } from '../../../src/renderer/components/ContextMenu';
 import { colourMenuItem, taskMenuItems } from '../../../src/renderer/components/ContextMenu/scheduleMenus';
@@ -45,17 +45,20 @@ describe('the palette', () => {
   });
 });
 
-describe("a task's own colour wins over its automatic one", () => {
-  afterEach(() => setTaskColorOverrides(new Map()));
+describe("a task's own colour, else its kind's, else an automatic one", () => {
+  afterEach(() => setTaskTones({ own: new Map(), kinds: new Map(), auto: new Map() }));
 
-  it('toneVarForTask uses the chosen colour, and the automatic slot once it is cleared', () => {
-    setTaskColorAssignments(new Map([['t1', 3]]));
+  it('toneVarForTask follows that order', () => {
+    expect(toneVarForTask('t1')).toBe('var(--task-none)');
+    setTaskTones({ auto: new Map([['t1', 3]]) });
     expect(toneVarForTask('t1')).toBe('var(--task-4)');
-    setTaskColorOverrides(new Map([['t1', 'rose']]));
+    setTaskTones({ kinds: new Map([['t1', { id: 'study', label: 'Study', color: '#8a7bff' }]]) });
+    expect(toneVarForTask('t1')).toBe('#8a7bff');
+    setTaskTones({ own: new Map([['t1', 'rose']]) });
     expect(toneVarForTask('t1')).toBe('var(--pick-rose)');
     expect(taskColorOverride('t1')).toBe('rose');
-    setTaskColorOverrides(new Map());
-    expect(toneVarForTask('t1')).toBe('var(--task-4)');
+    setTaskTones({ own: new Map() });
+    expect(toneVarForTask('t1')).toBe('#8a7bff');
     expect(taskColorOverride('t1')).toBeNull();
   });
 

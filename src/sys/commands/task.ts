@@ -40,8 +40,9 @@ import {
   uniquePrefixes,
 } from '../../shared/dispatch/resolveRef';
 import type { AnyNode as SharedAnyNode, AnyEdge } from '../../shared/dispatch/types';
-import { TASK_STEP_X, TASK_STEP_Y, MOTHER_OFFSET_Y } from '../layout';
-import { placeClear } from '../../shared/spawnPlace';
+import { arrangeOpts, placeOn } from '../place';
+import { arrangeChain, findFrame, type ABoard } from '../../shared/arrange';
+import { activeCanvasOf } from '../../shared/canvas';
 import { unscheduleOne } from '../../renderer/store/chainSchedule';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
@@ -67,6 +68,9 @@ function loadBoard(ctx: TaskCtx): BoardShape {
   if (!Array.isArray(b['edges'])) b['edges'] = [];
   return b as BoardShape;
 }
+
+/** The board the window has open: a new wire is drawn on it (Decision 80). */
+const openBoard = (board: BoardShape): string => activeCanvasOf(board as Parameters<typeof activeCanvasOf>[0]);
 
 function saveBoard(ctx: TaskCtx, board: BoardShape): void {
   saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
@@ -134,9 +138,13 @@ export async function taskAdd(
   todoId: string | undefined,
   text: string | undefined,
   durationMin = 20,
+  /** Into this frame (its name or id), at its next free place. */
+  frameRef?: string,
 ): Promise<SysResult> {
   if (!text) return { ok: false, message: 'task add requires a <text>' };
   const board = loadBoard(ctx);
+  const frame = frameRef === undefined ? null : findFrame(board as unknown as ABoard, frameRef);
+  if (frame && 'error' in frame) return { ok: false, message: frame.error };
 
   // Resolve the parent TodoNode. `--todo <ref>` accepts:
   //   - a TodoNode id / id-prefix
@@ -185,10 +193,6 @@ export async function taskAdd(
   });
   const seq = siblings.length + 1;
 
-  const todoMotherNode = todoMother as AnyNode & { position?: { x: number; y: number } };
-  const baseX = todoMotherNode.position?.x ?? 0;
-  const baseY = todoMotherNode.position?.y ?? 0;
-
   const taskId = `task-${randomUUID()}`;
   const taskState: TaskState = {
     text: text.trim(),
@@ -214,49 +218,24 @@ export async function taskAdd(
     taskNodeId: taskId,
   });
 
-  // Spawn rule: place new task next to the most recently added sibling.
-  // If no siblings yet, drop the first task below the parent mother
-  // (mother row ≈ 540 tall; MOTHER_OFFSET_Y leaves a clear gap so the
-  // first task doesn't clip the dock).
-  //
-  // For sibling tasks, step one TASK_STEP_X to the right (TASK_W + GAP_X).
-  // The previous 252px step produced only a ~32px visible gap which
-  // looked cramped in AI-generated pipelines and made framing messy
-  // (user feedback 2026-05-17).
-  let spawnPos: { x: number; y: number };
-  if (siblings.length === 0) {
-    spawnPos = { x: baseX, y: baseY + MOTHER_OFFSET_Y };
-  } else {
-    const last = siblings
-      .slice()
-      .sort((a, b) =>
-        (a.state as TaskState).createdAt.localeCompare((b.state as TaskState).createdAt),
-      )
-      .at(-1)!;
-    const lastNode = last as AnyNode & { position?: { x: number; y: number } };
-    const lx = lastNode.position?.x ?? baseX;
-    const ly = lastNode.position?.y ?? baseY + MOTHER_OFFSET_Y;
-    spawnPos = { x: lx + TASK_STEP_X, y: ly };
-  }
-
   const taskNode: AnyNode = {
     id: taskId,
     kind: 'todo.task',
     isMother: false,
-    position: spawnPos,
+    position: { x: 0, y: 0 }, // the arrange engine places it below
     state: taskState,
     config: { showDuration: true },
   };
 
   updateNode(board, todoMother.id, { ...todoMother, state: linkedTodoState });
-  board.nodes = [...board.nodes, placeClear(board.nodes, taskNode)];
+  const room = placeOn(board, taskNode, frame ? { frame: frame.id } : { loose: true });
   // No chain edge: adding a task never chains it (todo-node F25). Chain by
   // hand with `task chain` / `task addNext`.
 
   saveBoard(ctx, board);
   return {
     ok: true,
-    message: `Added task "${text}" (id: ${taskId.slice(0, 13)}…)`,
+    message: `Added task "${text}" (id: ${taskId.slice(0, 13)}…).${room}`,
     data: { id: taskId, itemId: addedItem.id },
   };
 }
@@ -448,15 +427,13 @@ export async function taskSubtask(
     id: childId,
     kind: 'todo.task',
     isMother: false,
-    position: {
-      x: (parentNode.position?.x ?? 0) + (seq - 1) * TASK_STEP_X,
-      y: (parentNode.position?.y ?? 0) + 200,
-    },
+    position: { x: 0, y: 0 },
     state: childState,
     config: { showDuration: true },
   };
 
-  board.nodes = [...board.nodes, placeClear(board.nodes, childNode)];
+  // A step of its parent: the next column, under its other steps.
+  const room = placeOn(board, childNode, { after: [parentTaskId] });
   board.edges = [
     ...board.edges,
     {
@@ -464,13 +441,14 @@ export async function taskSubtask(
       from: { nodeId: parentTaskId, event: 'task.next' },
       to: { nodeId: childId, command: 'task.activate' },
       enabled: true,
+      canvasId: openBoard(board),
     },
   ];
 
   saveBoard(ctx, board);
   return {
     ok: true,
-    message: `Subtask "${text}" added under task ${parentTaskId.slice(0, 8)}….`,
+    message: `Subtask "${text}" added under task ${parentTaskId.slice(0, 8)}….${room}`,
     data: { id: childId },
   };
 }
@@ -545,54 +523,23 @@ export async function taskSibling(
     id: newNodeId,
     kind: 'todo.task',
     isMother: false,
-    // Parallel fork: position below source, not beside it.
-    // TASK_STEP_Y = TASK_H (140) + TASK_GAP_Y (120) = 260.
-    position: {
-      x: sourceNode.position?.x ?? 0,
-      y: (sourceNode.position?.y ?? 0) + TASK_STEP_Y,
-    },
+    position: { x: 0, y: 0 },
     state: newTaskState,
     config: { showDuration: true },
   };
 
-  // Bug 2: Walk downstream chain from taskId at the same layer,
-  // collecting all reachable targets. Add fork edges from newNode to each.
-  // Do NOT remove any existing edges (purely additive parallel fork).
-  type RawEdge = {
-    id: string;
-    from: { nodeId: string; event: string };
-    to: { nodeId: string; command: string };
-    enabled: boolean;
-  };
-  const edgesArr = board.edges as RawEdge[];
-  const downstreamTargets: string[] = [];
-  const visited = new Set<string>();
-  let current: string | undefined = taskId;
-  const cap = board.nodes.length + 1;
-  let steps = 0;
-  while (current !== undefined && steps < cap) {
-    steps++;
-    const nextEdge = edgesArr.find(
-      (e) => e.from.nodeId === current && e.from.event === 'task.next',
-    );
-    if (!nextEdge) break;
-    const nextId = nextEdge.to.nodeId;
-    if (visited.has(nextId)) break; // cycle guard
-    const nextNode = findTaskNode(board, nextId);
-    if (!nextNode) break;
-    const nextTs = nextNode.state as TaskState;
-    if (nextTs.layer !== sourceTs.layer) break;
-    visited.add(nextId);
-    downstreamTargets.push(nextId);
-    current = nextId;
-  }
-
-  const forkEdges: RawEdge[] = downstreamTargets.map((targetId) => ({
-    id: `edge-${randomUUID()}`,
-    from: { nodeId: newNodeId, event: 'task.next' },
-    to: { nodeId: targetId, command: 'task.activate' },
-    enabled: true,
-  }));
+  // A twin (ADR 0004 §2, as in the app): it waits for what the source waits
+  // for, and what waits for the source waits for it too. Only the direct
+  // wires: one to every later step of the chain ran behind the cards between.
+  const edgesArr = board.edges;
+  const canvasId = openBoard(board);
+  const wire = (from: string, to: string): AnyEdge => ({
+    id: `edge-${randomUUID()}`, from: { nodeId: from, event: 'task.next' }, to: { nodeId: to, command: 'task.activate' }, enabled: true, canvasId,
+  });
+  const forkEdges: AnyEdge[] = edgesArr.filter((e) => e.from.event === 'task.next').flatMap((e) => [
+    ...(e.to.nodeId === taskId ? [wire(e.from.nodeId, newNodeId)] : []),
+    ...(e.from.nodeId === taskId ? [wire(newNodeId, e.to.nodeId)] : []),
+  ]);
 
   // Bug 3: Append a new TodoItem to the parent TodoNode (bidirectional link).
   const todoNode = (board.nodes as AnyNode[]).find(
@@ -613,8 +560,8 @@ export async function taskSibling(
 
   // Decision 63: drawn only; the parallel task gets the source's start as its own time.
   const srcStart = selectSchedule(board as unknown as Board).placements.get(taskId)?.startISO ?? '';
-  board.nodes = [...board.nodes, placeClear(board.nodes, newNode)];
   board.edges = [...edgesArr, ...forkEdges];
+  const room = placeOn(board, newNode, { beside: taskId });
   if (/T\d{2}:\d{2}/.test(srcStart)) writeSchedule(board, newNodeId, srcStart.slice(0, 16));
 
   // Renumber siblings (same parentTodoId + parentTaskId) by createdAt
@@ -623,7 +570,7 @@ export async function taskSibling(
   saveBoard(ctx, board);
   return {
     ok: true,
-    message: `Sibling task inserted after "${taskId.slice(0, 8)}…" (id: ${newNodeId.slice(0, 13)}…).`,
+    message: `Sibling task inserted after "${taskId.slice(0, 8)}…" (id: ${newNodeId.slice(0, 13)}…).${room}`,
     data: { id: newNodeId },
   };
 }
@@ -686,15 +633,19 @@ export async function taskChain(ctx: TaskCtx, refs: string[]): Promise<SysResult
         from: { nodeId: fromId, event: 'task.next' },
         to: { nodeId: toId, command: 'task.activate' },
         enabled: true,
+        canvasId: openBoard(board),
       },
     ];
     added++;
   }
+  // Steps that do not read left to right yet are laid out as steps.
+  const laid = arrangeChain(board as unknown as ABoard, ids, arrangeOpts(board));
+  board.nodes = laid.board.nodes as unknown as AnyNode[];
   saveBoard(ctx, board);
   return {
     ok: true,
-    message: `Connected ${ids.length} tasks (${added} new line${added === 1 ? '' : 's'}; drawn only, their times stay).`,
-    data: { count: ids.length, edgesAdded: added },
+    message: `Connected ${ids.length} tasks (${added} new line${added === 1 ? '' : 's'}; drawn only, their times stay).${laid.moved.length ? ' Laid out as steps, left to right.' : ''}`,
+    data: { count: ids.length, edgesAdded: added, moved: laid.moved },
   };
 }
 
@@ -838,7 +789,7 @@ function writeSchedule(board: ReturnType<typeof loadBoard>, taskId: string, sche
 /**
  * `krnl task addNext <sourceRef> "<text>" [--duration <min>]`
  * Creates a sequential successor: same parentTaskId as source, same layer,
- * positioned beside source (x + TASK_STEP_X), with task.next → task.activate edge
+ * in the next column (the arrange engine), with task.next → task.activate edge
  * from source to the new node. Also creates a TodoItem on the parent TodoNode.
  */
 export async function taskAddNext(
@@ -911,10 +862,7 @@ export async function taskAddNext(
     id: newNodeId,
     kind: 'todo.task',
     isMother: false,
-    position: {
-      x: (sourceNode.position?.x ?? 0) + TASK_STEP_X,
-      y: sourceNode.position?.y ?? 0,
-    },
+    position: { x: 0, y: 0 },
     state: newTaskState,
     config: { showDuration: true },
   };
@@ -929,7 +877,7 @@ export async function taskAddNext(
   // Decision 63: the connection is only drawn; the new task gets its own time
   // where the source ends (when the source is on the Calendar).
   const srcEnd = selectSchedule(board as unknown as Board).placements.get(sourceNode.id)?.endISO ?? '';
-  board.nodes = [...board.nodes, placeClear(board.nodes, newNode)];
+  const room = placeOn(board, newNode, { after: [sourceNode.id] });
   if (/T\d{2}:\d{2}/.test(srcEnd)) writeSchedule(board, newNodeId, srcEnd.slice(0, 16));
 
   // Wire task.next → task.activate from source to new node (drawn only).
@@ -940,13 +888,14 @@ export async function taskAddNext(
       from: { nodeId: sourceNode.id, event: 'task.next' },
       to: { nodeId: newNodeId, command: 'task.activate' },
       enabled: true,
+      canvasId: openBoard(board),
     },
   ];
 
   saveBoard(ctx, board);
   return {
     ok: true,
-    message: `Next task "${text}" added after "${sourceNode.id.slice(0, 8)}…" (id: ${newNodeId.slice(0, 13)}…).`,
+    message: `Next task "${text}" added after "${sourceNode.id.slice(0, 8)}…" (id: ${newNodeId.slice(0, 13)}…).${room}`,
     data: { id: newNodeId, itemId: addedItem.id },
   };
 }

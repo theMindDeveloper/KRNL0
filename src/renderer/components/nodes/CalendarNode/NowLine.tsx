@@ -138,3 +138,21 @@ export function NowLine({
     </div>
   );
 }
+
+/**
+ * The now line where the days lie under each other: the part of it on one day
+ * (they are not all as thick, so each draws its own). Today's is solid with
+ * the dot, on the recorded line when there is one; the others a faint trace.
+ */
+export function NowTick({ at, nowMin, today, dotY }: { at: number | string; nowMin: number; today: boolean; dotY: number }) {
+  const line = 'var(--k-now, #ef4444)';
+  return (
+    <div data-testid={today ? 'now-line' : 'now-line-bar'} data-now-min={nowMin} style={{ position: 'absolute', left: at, top: 0, bottom: 0, width: 0, pointerEvents: 'none', zIndex: 5 }}>
+      <div
+        data-testid={today ? 'now-line-today' : undefined}
+        style={{ position: 'absolute', top: 0, bottom: 0, left: -0.5, width: today ? 2 : 1, background: today ? line : `color-mix(in srgb, ${line} 38%, transparent)` }}
+      />
+      {today && <div data-testid="now-line-dot" style={{ position: 'absolute', left: -3.5, top: dotY - 4, width: 8, height: 8, borderRadius: '50%', background: line }} />}
+    </div>
+  );
+}

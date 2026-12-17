@@ -141,9 +141,13 @@ describe('krnl health', () => {
     expect(healthWindowData(boardPath, { date: addDaysYMD(today, 3), rangeDays: 14 }).day.date).toBe(today);
     expect(healthWindowData(boardPath, { date: today, rangeDays: 14 }).report.days.length).toBe(14);
     // the running timer is scored as Now
-    const live = healthWindowData(boardPath, { date: today, rangeDays: 14, live: { start: Date.now() - 30 * 60_000, label: 'Exam practice', tag: 'study', taskId: null } });
+    const now = Date.now();
+    // It starts after the last session in the log (F70), and the demo may have one in this half hour.
+    const ends = healthWindowData(boardPath, { date: today, rangeDays: 14 }).report.sessions.map((x) => Date.parse(x.end)).filter((t) => t <= now);
+    const from = Math.max(now - 30 * 60_000, ...ends);
+    const live = healthWindowData(boardPath, { date: today, rangeDays: 14, live: { start: now - 30 * 60_000, label: 'Exam practice', tag: 'study', taskId: null } });
     expect(live.meaning.live?.name).toBe('Exam practice');
-    expect(live.meaning.live?.elapsed).toBe(30);
+    expect(Math.abs(live.meaning.live!.elapsed - (now - from) / 60_000)).toBeLessThanOrEqual(1);
   });
 
   it('F13: sessions, one session by id prefix, day, tags, nights, insights', async () => {

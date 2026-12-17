@@ -4,10 +4,13 @@
  * The classifier's best guesses for this item's text are listed first, then
  * the rest of the library. Typing filters; Enter picks the first match, or
  * creates a new custom tag when nothing matches. "Auto" hands the item back
- * to the classifier. Dismisses on click-outside or ESC, like ContextMenu.
+ * to the classifier. A kind gives its tasks their colour (Decision 85), so its
+ * dot opens the colours for it. Dismisses on click-outside or ESC.
  */
 
 import { LineGlyph } from '../../ui/LineGlyph';
+import { BLOCK_COLORS } from '../../../../shared/blockColors';
+import { fixedTagColor } from '../../../../shared/tags/classify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { TodoItem, TodoState } from './types';
@@ -15,7 +18,8 @@ import { tagExamples, todoTagLibrary } from './commands';
 import { scoreTags } from '../../../../shared/tags/classify';
 import type { TagDef } from '../../../../shared/tags/classify';
 import { Z } from '../../ui/layers';
-import { ROW, SURFACE, floatingSurface, popRadiusSm } from '../../ui/surface';
+import { floatingSurface, popRadiusSm } from '../../ui/surface';
+import './tagPicker.css';
 import { useFollowAnchor } from '../../ui/followAnchor';
 
 export interface TagPickerProps {
@@ -25,16 +29,19 @@ export interface TagPickerProps {
   state: TodoState;
   /** Tag id or new label; null = back to auto. */
   onPick: (tag: string | null) => void;
+  /** A kind's new colour (a palette id; null = a built-in's own). */
+  onColor: (tag: string, color: string | null) => void;
   onDismiss: () => void;
 }
 
 const SUGGESTION_COUNT = 3;
 
-export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerProps) {
+export function TagPicker({ x, y, item, state, onPick, onColor, onDismiss }: TagPickerProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Stays on its task while the canvas pans and zooms (ui/followAnchor.ts).
   useFollowAnchor(ref, true, { onGone: onDismiss });
   const [query, setQuery] = useState('');
+  const [colouring, setColouring] = useState<string | null>(null);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -72,45 +79,33 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
     onDismiss();
   };
 
-  const row = (t: TagDef, hint?: string) => (
-    <button
-      key={t.id}
-      type="button"
-      data-testid={`tag-option-${t.id}`}
-      onClick={() => pick(t.id)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        width: '100%',
-        padding: '5px 10px',
-        background: item.tag === t.id ? SURFACE.fill : 'transparent',
-        border: 'none',
-        cursor: 'pointer',
-        fontFamily: 'var(--font-sans)',
-        fontSize: 12,
-        color: 'var(--ink)',
-        textAlign: 'left',
-      }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = ROW.hover; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = item.tag === t.id ? SURFACE.fill : 'transparent'; }}
-    >
-      <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
-      <span style={{ flex: 1 }}>{t.label}</span>
-      {item.tag === t.id && <span style={{ fontSize: 11, color: 'var(--acid-ink, var(--acid))', display: 'inline-flex' }}><LineGlyph name="check" size={11} /></span>}
-      {hint && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-4)', letterSpacing: '0.06em' }}>{hint}</span>}
-    </button>
-  );
+  const row = (t: TagDef) => {
+    const color = fixedTagColor(t.color);
+    const at = /^var\(--pick-(\w+)\)$/.exec(color)?.[1] ?? null;
+    return (
+      <div key={t.id} className="tp-kind" data-on={item.tag === t.id || undefined}>
+        <div className="tp-row">
+          <button type="button" className="tp-dot" data-testid={`tag-color-${t.id}`} aria-expanded={colouring === t.id} aria-label={`Colour of ${t.label}`} title={`Colour of every ${t.label} task`}
+            onClick={() => setColouring((c) => (c === t.id ? null : t.id))}><i style={{ background: color }} /></button>
+          <button type="button" className="tp-name" data-testid={`tag-option-${t.id}`} onClick={() => pick(t.id)}>
+            <span>{t.label}</span>
+            {item.tag === t.id && <LineGlyph name="check" size={12} />}
+          </button>
+        </div>
+        {colouring === t.id && (
+          <div className="tp-colours" role="group" aria-label={`Colour of every ${t.label} task`}>
+            {BLOCK_COLORS.map((c) => <button key={c.id} type="button" title={c.label} aria-label={c.label} aria-pressed={at === c.id} data-testid={`tag-color-${t.id}-${c.id}`} style={{ background: `var(--pick-${c.id})` }} onClick={() => onColor(t.id, c.id)} />)}
+          </div>
+        )}
+      </div>
+    );
+  };
 
-  const sectionLabel = (text: string) => (
-    <div style={{ padding: '6px 10px 2px', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-4)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-      {text}
-    </div>
-  );
+  const sectionLabel = (text: string) => <div className="tp-label">{text}</div>;
 
   // Keep the popover on-screen: flip up/left when it would overflow.
-  const W = 210;
-  const H = 320;
+  const W = 248;
+  const H = 380;
   const left = typeof window !== 'undefined' ? Math.min(x, window.innerWidth - W - 8) : x;
   const top = typeof window !== 'undefined' && y + H > window.innerHeight ? Math.max(8, y - H) : y;
 
@@ -135,10 +130,12 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
     >
       <input
         autoFocus
+        className="tp-find"
         data-testid="tag-picker-input"
         value={query}
-        placeholder="Find or create a tag…"
-        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Find or make a kind"
+        aria-label="Find or make a kind"
+        onChange={(e) => { setQuery(e.target.value); setColouring(null); }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
           e.stopPropagation();
@@ -146,66 +143,16 @@ export function TagPicker({ x, y, item, state, onPick, onDismiss }: TagPickerPro
           if (q && !exact && query.trim()) pick(query.trim());
           else if (first) pick(first.id);
         }}
-        style={{
-          border: 'none',
-          borderBottom: `1px solid ${ROW.rule}`,
-          outline: 'none',
-          background: 'transparent',
-          padding: '8px 10px',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          color: 'var(--ink)',
-          caretColor: 'var(--acid)',
-        }}
       />
-      <div style={{ overflowY: 'auto', paddingBottom: 4 }}>
-        {shownSuggested.length > 0 && sectionLabel('Suggested')}
-        {shownSuggested.map((t, i) => row(t, i === 0 ? 'BEST' : undefined))}
-        {shownRest.length > 0 && sectionLabel('All tags')}
-        {shownRest.map((t) => row(t))}
-        {q && !exact && (
-          <button
-            type="button"
-            data-testid="tag-picker-create"
-            onClick={() => pick(query.trim())}
-            style={{
-              display: 'block',
-              width: '100%',
-              padding: '6px 10px',
-              background: 'transparent',
-              border: 'none',
-              borderTop: `1px dashed ${ROW.rule}`,
-              cursor: 'pointer',
-              fontFamily: 'var(--font-sans)',
-              fontSize: 12,
-              color: 'var(--ink-2, var(--ink))',
-              textAlign: 'left',
-            }}
-          >
-            + Create “{query.trim()}”
-          </button>
-        )}
-        <button
-          type="button"
-          data-testid="tag-option-auto"
-          onClick={() => pick(null)}
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '6px 10px',
-            background: 'transparent',
-            border: 'none',
-            borderTop: `1px solid ${ROW.rule}`,
-            cursor: 'pointer',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            color: 'var(--ink-4)',
-            textAlign: 'left',
-            letterSpacing: '0.04em',
-          }}
-        >
-          ↺ AUTO{item.tagSource === 'auto' || item.tag === undefined ? ' (current)' : ''}
-        </button>
+      <div className="tp-list">
+        {shownSuggested.length > 0 && sectionLabel('Best for this task')}
+        {shownSuggested.map(row)}
+        {shownSuggested.length > 0 && shownRest.length > 0 && sectionLabel('All kinds')}
+        {shownRest.map(row)}
+      </div>
+      <div className="tp-foot">
+        {q && !exact && <button type="button" data-testid="tag-picker-create" onClick={() => pick(query.trim())}>Make “{query.trim()}”</button>}
+        <button type="button" data-testid="tag-option-auto" onClick={() => pick(null)}>Choose for me{item.tagSource === 'auto' || item.tag === undefined ? ' (on)' : ''}</button>
       </div>
     </div>
   );

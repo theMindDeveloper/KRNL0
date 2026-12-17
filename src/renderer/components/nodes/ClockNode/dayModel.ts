@@ -10,7 +10,7 @@ import type { TaskState, TaskKind } from '../TaskNode/types';
 import type { Habit, HabitSchedule, IsoDow } from '../HabitNode/types';
 import { hasTimeOfDay, isRoutine, routineOccurrence, routineSpansOn } from '../HabitNode/types';
 import type { TagDef } from '../../../../shared/tags/classify';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { neighbourShades, shadeOf, toneVarForTask } from '../../../utils/taskColor';
 import { spanTone } from '../../../store/spanTags';
 import { wallHoursFromDayStart } from './wallHours';
 import type { GhostSpec } from '../CalendarNode/DropGhost';
@@ -273,6 +273,9 @@ export function planForDay(
   }
 
   out.sort((a, b) => a.start - b.start);
+  // Two plans of one kind side by side: the later one in another shade of it.
+  const shades = neighbourShades(out.map((t) => ({ id: t.id, start: t.realStart, end: t.realEnd, tone: t.colorVar })), 1 / 6);
+  for (const t of out) if (t.source === 'task') t.colorVar = shadeOf(t.colorVar, shades.get(t.id) ?? 0);
   return out;
 }
 

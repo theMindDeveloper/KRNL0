@@ -5,13 +5,17 @@
  *   sys text set  <id> --text "..."
  *   sys text resize <id> --w N --h N
  *   sys text rotate <id> <degrees>
+ *   sys text format <id> [--words "..."] [--bold on|off] … [--color c] [--size N] [--align a] [--clear]
  */
 
 import { mutateBoard, readBoardFile } from '../../main/boardIo';
 import type { SysResult } from '../SysFacade';
 import { placeClearLoose } from '../../shared/spawnPlace';
-import { textSetLook, textSetRotation } from '../../renderer/components/nodes/TextNode/commands';
+import { textFormat, textSetAlign, textSetLook, textSetRotation, textSetText } from '../../renderer/components/nodes/TextNode/commands';
 import { LOOK_KINDS, type TextLook, type TextState } from '../../renderer/components/nodes/TextNode/types';
+import { CLEAR_PATCH, isTextAlign, TEXT_ALIGNS, TEXT_COLORS, type StylePatch } from '../../renderer/components/nodes/TextNode/marks';
+import { isTextFont, TEXT_FONTS } from '../../renderer/components/nodes/TextNode/fonts';
+import { isBlockColor } from '../../shared/blockColors';
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import type { BoardShape } from '../../shared/dispatch/types';
 
@@ -99,7 +103,8 @@ export function textSet(
     for (const n of board.nodes) {
       if (target !== null && n['id'] === target && n['kind'] === 'text') {
         const state = (n['state'] as Record<string, unknown> | undefined) ?? {};
-        n['state'] = { ...state, text };
+        // The formatting stays with the words it was on.
+        n['state'] = textSetText({ text: '', ...state } as TextState, { text });
         found = true;
         break;
       }
@@ -166,6 +171,71 @@ export function textResize(
   return found
     ? { ok: true, message: `text node ${id} resized to ${w}×${h}` }
     : { ok: false, message: `text node ${id} not found` };
+}
+
+/**
+ * `text format <id>` — the right-click text editor from the CLI. Formats the
+ * whole text, or every place `--words "..."` stands in it. A bare `--bold`
+ * means on; `none` takes a colour, a highlight or a size away.
+ */
+export function textFormatCli(id: string | undefined, args: readonly string[]): SysResult {
+  if (!id) return { ok: false, message: 'text format requires <id>' };
+  const has = (n: string): boolean => args.includes(`--${n}`);
+  const val = (n: string): string | undefined => {
+    const v = args[args.indexOf(`--${n}`) + 1];
+    return has(n) && v !== undefined && !v.startsWith('--') ? v : undefined;
+  };
+  const patch: StylePatch = has('clear') ? { ...CLEAR_PATCH } : {};
+  for (const [name, k] of [['bold', 'b'], ['italic', 'i'], ['underline', 'u'], ['strike', 's']] as const) {
+    if (!has(name)) continue;
+    const v = val(name) ?? 'on';
+    if (v !== 'on' && v !== 'off') return { ok: false, message: `text format --${name} takes on or off` };
+    patch[k] = v === 'on';
+  }
+  for (const [name, k] of [['color', 'color'], ['highlight', 'hl']] as const) {
+    if (!has(name)) continue;
+    const v = val(name);
+    if (v !== 'none' && !isBlockColor(v)) return { ok: false, message: `text format --${name} takes one of ${TEXT_COLORS.map((c) => c.id).join(', ')}, none` };
+    patch[k] = v === 'none' ? null : v;
+  }
+  if (has('font')) {
+    const v = val('font');
+    if (v !== 'none' && !isTextFont(v)) return { ok: false, message: `text format --font takes one of ${TEXT_FONTS.map((f) => f.id).join(', ')}, none` };
+    patch.font = v === 'none' ? null : v;
+  }
+  if (has('size')) {
+    const v = val('size');
+    const n = Number(v);
+    if (v !== 'none' && !(n >= 8 && n <= 200)) return { ok: false, message: 'text format --size takes 8 to 200, or none' };
+    patch.size = v === 'none' ? null : n;
+  }
+  const align = val('align');
+  if (has('align') && !isTextAlign(align)) return { ok: false, message: `text format --align takes ${TEXT_ALIGNS.join(', ')}` };
+  if (!Object.keys(patch).length && !align) return { ok: false, message: 'text format: say what to change: --bold, --italic, --underline, --strike, --color, --highlight, --font, --size, --align or --clear' };
+  const words = val('words');
+  let found: string | null = null;
+  let places = 0;
+  mutateBoard((board) => {
+    const target = refIn(board, id, 'text');
+    const n = target !== null ? board.nodes.find((x) => x['id'] === target && x['kind'] === 'text') : undefined;
+    if (!n) return;
+    found = target;
+    let state = (n['state'] as TextState | undefined) ?? { text: '' };
+    const text = state.text ?? '';
+    if (Object.keys(patch).length) {
+      if (words) {
+        for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + words.length)) {
+          state = textFormat(state, { patch, from: at, to: at + words.length });
+          places++;
+        }
+      } else { state = textFormat(state, { patch }); places = 1; }
+    }
+    if (isTextAlign(align)) { state = textSetAlign(state, { align }); places ||= 1; }
+    if (places) n['state'] = state;
+  });
+  if (!found) return { ok: false, message: `text node ${id} not found` };
+  if (!places) return { ok: false, message: `text format: "${words}" is not in that text` };
+  return { ok: true, message: `text node ${id}: formatted${words ? ` "${words}"${places > 1 ? ` in ${places} places` : ''}` : ''}`, data: { id: found, places } };
 }
 
 /** `text rotate <id> <degrees>` — turn a note (0 straightens it). */

@@ -9,6 +9,7 @@
 // the daily filter field's case, and daytime HRV from a Fitbit Air.
 
 import type { HrSample, HrvSample, StepsInterval } from './minutes';
+import { encodeStages } from './stages';
 import type { DailyHealth, HealthScopeKey, PairedDevice, SleepNight } from './types';
 
 export const HEALTH_API = 'https://health.googleapis.com/v4';
@@ -155,6 +156,12 @@ export function parseDaily(kind: keyof typeof DAILY_TYPES, dp: unknown): [string
 
 /** A sleep session → [the civil date it ends on, the night]. Main sleep only. */
 export function parseSleep(dp: unknown, ymdOf: (ms: number) => string): [string, SleepNight] | null {
+  const r = parseAnySleep(dp, ymdOf);
+  return r && r.main ? [r.date, r.night] : null;
+}
+
+/** Any sleep session, with whether Google calls it the night's main one (F88: the others are naps). */
+export function parseAnySleep(dp: unknown, ymdOf: (ms: number) => string): { date: string; night: SleepNight; main: boolean; stages: string | null } | null {
   const s = obj(pick(obj(dp), 'sleep'));
   const iv = obj(pick(s, 'interval'));
   // F79: Google's own civil end date (the wearer's clock when the night ended) files the night, when it is there
@@ -164,10 +171,13 @@ export function parseSleep(dp: unknown, ymdOf: (ms: number) => string): [string,
   const end = timeOf(pick(iv, 'endTime', 'end_time'));
   if (start === undefined || end === undefined || end <= start) return null;
   const meta = obj(pick(s, 'metadata'));
-  if (pick(meta, 'main') === false) return null;
+  // Google's field is `mainSleep`, and it leaves out a false one: what is not called a nap may be the
+  // night (the sync takes the day's longest).
+  const main = pick(meta, 'mainSleep', 'main_sleep', 'main') !== false && pick(meta, 'nap') !== true;
   const sum = obj(pick(s, 'summary'));
   const inBed = num(pick(sum, 'minutesInSleepPeriod')) ?? Math.round((end - start) / 60_000);
-  const asleep = num(pick(sum, 'minutesAsleep'));
+  // A short nap can come without a summary: its length then.
+  const asleep = num(pick(sum, 'minutesAsleep')) ?? (main ? undefined : inBed);
   const awake = num(pick(sum, 'minutesAwake')) ?? (asleep !== undefined ? inBed - asleep : undefined);
   if (asleep === undefined) return null;
   const stages = Array.isArray(pick(sum, 'stagesSummary')) ? (pick(sum, 'stagesSummary') as unknown[]) : [];
@@ -189,7 +199,11 @@ export function parseSleep(dp: unknown, ymdOf: (ms: number) => string): [string,
   if (wc !== undefined) night.wakeCount = wc;
   const fall = num(pick(sum, 'minutesToFallAsleep'));
   if (fall !== undefined) night.minutesToFallAsleep = fall;
-  return [civilDay ?? ymdOf(end), night];
+  // F89: every stage with its start and end
+  const segs = (Array.isArray(pick(s, 'stages')) ? (pick(s, 'stages') as unknown[]) : []).map(obj)
+    .map((x) => ({ start: timeOf(pick(x, 'startTime', 'start_time')) ?? NaN, end: timeOf(pick(x, 'endTime', 'end_time')) ?? NaN, type: str(pick(x, 'type')) ?? '' }))
+    .filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end));
+  return { date: civilDay ?? ymdOf(end), night, main, stages: encodeStages(segs, start, end) };
 }
 
 export function parseDevice(x: unknown): PairedDevice | null {

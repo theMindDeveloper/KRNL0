@@ -37,7 +37,7 @@ export type SysCommand =
   | { kind: 'todo'; sub: 'check'; id: string | undefined }
   | { kind: 'todo'; sub: 'add'; text: string | undefined; tag: string | undefined }
   | { kind: 'task'; sub: 'list'; todoId: string | undefined; json: boolean }
-  | { kind: 'task'; sub: 'add'; todoId: string | undefined; text: string | undefined; durationMin: number | undefined }
+  | { kind: 'task'; sub: 'add'; todoId: string | undefined; text: string | undefined; durationMin: number | undefined; frame?: string }
   | { kind: 'task'; sub: 'edit'; id: string | undefined; text: string | undefined }
   | { kind: 'task'; sub: 'toggle'; id: string | undefined; at?: string }
   | { kind: 'task'; sub: 'archive'; id: string | undefined; undo: boolean }
@@ -63,6 +63,7 @@ export type SysCommand =
   | { kind: 'clock'; sub: 'now' }
   | { kind: 'clock'; sub: 'week'; arg: string | undefined }
   | { kind: 'cal'; sub: 'zoom'; zoom: number | undefined }
+  | { kind: 'cal'; sub: 'direction'; direction: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'search'; query: string; json: boolean }
   | { kind: 'cal'; sub: 'goto'; query: string }
   | { kind: 'cal'; sub: 'layers'; layer: string | undefined; on: string | undefined; json: boolean }
@@ -153,6 +154,7 @@ export type SysCommand =
   | { kind: 'text'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
   | { kind: 'text'; sub: 'look'; id: string | undefined; look: { kind: string; color?: string } | undefined }
   | { kind: 'text'; sub: 'rotate'; id: string | undefined; deg: number | undefined }
+  | { kind: 'text'; sub: 'format'; id: string | undefined; args: string[] }
   | { kind: 'image'; sub: 'add'; path: string | undefined; at: { x: number; y: number } | undefined; near: string | undefined }
   | { kind: 'image'; sub: 'replace'; id: string | undefined; path: string | undefined }
   | { kind: 'image'; sub: 'resize'; id: string | undefined; w: number | undefined; h: number | undefined }
@@ -198,6 +200,7 @@ export type SysCommand =
   | { kind: 'task'; sub: 'note'; ref: string | undefined; text: string | undefined; clear: boolean }
   | { kind: 'habit'; sub: 'rename'; ref: string | undefined; newName: string | undefined }
   | { kind: 'habit'; sub: 'icon'; ref: string | undefined; icon: string | undefined; clear: boolean }
+  | { kind: 'habit'; sub: 'icons'; words: string }
   | { kind: 'habit'; sub: 'note'; ref: string | undefined; text: string | undefined; clear: boolean }
   | {
       kind: 'habit';
@@ -238,6 +241,12 @@ export type SysCommand =
       tint: string | undefined;
       near: string | undefined;
     }
+  | { kind: 'arrange'; sub: 'check'; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'show'; positions: boolean; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'picture'; frame: string | undefined; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'plan'; plan: string | undefined; file: string | undefined; dry: boolean; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'tidy'; frames: string[]; all: boolean; topics: boolean; dry: boolean; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'put'; refs: string[]; frame: string | undefined; out: boolean; board: string | undefined; json: boolean }
   | { kind: 'frame'; sub: 'label'; ref: string | undefined; label: string | undefined }
   | { kind: 'frame'; sub: 'resize'; ref: string | undefined; w: number | undefined; h: number | undefined }
   | { kind: 'frame'; sub: 'tint'; ref: string | undefined; tint: string | undefined }
@@ -311,6 +320,8 @@ const BOOLEAN_FLAGS = new Set([
   'sticky', 'off', 'yes', 'link', 'bypass',
   // health setup --find / --prompt, health connect --wait
   'find', 'wait', 'prompt',
+  // arrange plan --dry, arrange tidy --topics
+  'dry', 'topics',
 ]);
 
 /**
@@ -630,7 +641,7 @@ export class SysParser {
           action: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined,
           label: rest[1] !== undefined && !rest[1].startsWith('--') ? rest[1] : undefined,
           keywords: flag(rest, 'keywords'),
-          color: flag(rest, 'color'),
+          color: flag(rest, 'color') ?? (rest[0] === 'color' ? rest[2] : undefined),
           json: hasFlag(rest, 'json'),
         };
       }
@@ -665,6 +676,7 @@ export class SysParser {
           todoId: flag(rest, 'todo'),
           text: rest[0],
           durationMin: positiveNum(durRaw, '--duration'),
+          ...(hasFlag(rest, 'frame') ? { frame: flag(rest, 'frame') ?? '' } : {}),
         };
       }
       if (sub === 'edit') {
@@ -766,6 +778,7 @@ export class SysParser {
       if (sub === 'export') return { kind: 'cal', sub: 'export', out: flag(rest, 'out') };
       if (sub === 'import') return { kind: 'cal', sub: 'import', file: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined, dryRun: hasFlag(rest, 'dry-run'), json: hasFlag(rest, 'json') };
       if (sub === 'lineup') return { kind: 'cal', sub: 'lineup', refs: rest.filter((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
+      if (sub === 'direction') return { kind: 'cal', sub: 'direction', direction: rest.find((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
       if (sub === 'layers') return { kind: 'cal', sub: 'layers', layer: rest.find((r) => !r.startsWith('--')), on: rest.filter((r) => !r.startsWith('--'))[1], json: hasFlag(rest, 'json') };
       if (sub === 'search') return { kind: 'cal', sub: 'search', query: rest.filter((r) => !r.startsWith('--')).join(' '), json: hasFlag(rest, 'json') };
       if (sub === 'goto') return { kind: 'cal', sub: 'goto', query: rest.filter((r) => !r.startsWith('--')).join(' ') };
@@ -828,6 +841,9 @@ export class SysParser {
       // Decision 29 — new habit subcommands
       if (sub === 'rename') {
         return { kind: 'habit', sub: 'rename', ref: rest[0], newName: rest[1] };
+      }
+      if (sub === 'icons') {
+        return { kind: 'habit', sub: 'icons', words: rest.filter((w) => !w.startsWith('--')).join(' ') };
       }
       if (sub === 'icon') {
         return { kind: 'habit', sub: 'icon', ref: rest[0], icon: rest[1], clear: hasFlag(rest, 'clear') };
@@ -1021,6 +1037,8 @@ export class SysParser {
           h: numFlag(rest, 'h'),
         };
       }
+      // Flags parsed in commands/text.ts.
+      if (sub === 'format') return { kind: 'text', sub: 'format', id: rest[0], args: rest.slice(1) };
       if (sub === 'rotate') {
         const raw = rest[1] ?? flag(rest, 'deg');
         return { kind: 'text', sub: 'rotate', id: rest[0], deg: raw === undefined || raw === '' ? undefined : Number(raw) };
@@ -1139,6 +1157,20 @@ export class SysParser {
       if (sub === 'show' || sub === undefined) {
         return { kind: 'theme', sub: 'show', json: hasFlag(rest, 'json') };
       }
+    }
+
+    // Decision 86 — cards placed by the arrange engine (commands/arrange.ts).
+    if (cmd === 'arrange') {
+      const json = hasFlag(rest, 'json');
+      const board = flag(rest, 'board');
+      const words = rest.slice(0, rest.findIndex((w) => w.startsWith('--') && w.length > 2) < 0 ? rest.length : rest.findIndex((w) => w.startsWith('--') && w.length > 2));
+      if (sub === undefined || sub === 'show') return { kind: 'arrange', sub: 'show', positions: hasFlag(rest, 'positions'), board, json };
+      if (sub === 'picture') return { kind: 'arrange', sub: 'picture', frame: flag(rest, 'frame'), board, json };
+      if (sub === 'check') return { kind: 'arrange', sub: 'check', board, json };
+      if (sub === 'plan') return { kind: 'arrange', sub: 'plan', plan: words.length ? words.join(' ') : undefined, file: flag(rest, 'file'), dry: hasFlag(rest, 'dry'), board, json };
+      if (sub === 'tidy') return { kind: 'arrange', sub: 'tidy', frames: words, all: hasFlag(rest, 'all'), topics: hasFlag(rest, 'topics'), dry: hasFlag(rest, 'dry'), board, json };
+      if (sub === 'put') return { kind: 'arrange', sub: 'put', refs: words, frame: flag(rest, 'frame'), out: hasFlag(rest, 'out'), board, json };
+      return { kind: 'invalid', message: `Unknown subcommand: arrange ${sub}. Try: arrange show | picture | plan | tidy | check | put` };
     }
 
     // Decision 29 — frame CRUD

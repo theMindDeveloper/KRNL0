@@ -232,14 +232,6 @@ export function lastRoutineDate(h: Habit, day: string): string | null {
   return null;
 }
 
-// Built-in icon ids (drawn as theme-aware SVGs by HabitNode/HabitIcon.tsx —
-// no emoji). Old glyph/emoji values still render via its legacy map.
-export const HABIT_ICONS: readonly string[] = [
-  'pen', 'trend', 'target', 'code', 'meditate', 'run', 'book', 'water',
-  'sleep', 'food', 'brain', 'strength', 'coffee', 'goal', 'plant', 'music',
-  'clean', 'write', 'sun', 'moon', 'heart', 'walk', 'study', 'phone',
-];
-
 export interface HabitState {
   habits: Habit[];
 }

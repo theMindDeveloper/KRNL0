@@ -4,6 +4,7 @@
 //   Request:  { v: 1, token: string, id: string, argv: string[] }
 //   Response: { v: 1, id: string, kind: 'stdout'|'stderr'|'exit', data?: string, code?: number }
 
+import { svgToPng } from '../svgPicture';
 import * as net from 'net';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -119,6 +120,7 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
             hasOpenRenderer: () => getMainWindow() !== null,
             onBoardChanged: notifyBoardChanged,
             viewSize: windowViewSize,
+            toPng: svgToPng,
             ...(dispatch ? { cliDispatch: dispatch } : {}),
             ...(updater ? { updater } : {}),
             ...(sync ? { sync } : {}),
@@ -139,7 +141,9 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
           }
 
           if (result.message) {
-            const kind = result.ok ? 'stdout' : 'stderr';
+            // `arrange check` fails when it finds something, but what it found is its answer, not an error.
+            const answer = (result.data as { answer?: unknown } | undefined)?.answer === true;
+            const kind = result.ok || answer ? 'stdout' : 'stderr';
             writeFrame(socket, { v: 1, id: reqId, kind, data: result.message });
           }
           writeFrame(socket, { v: 1, id: reqId, kind: 'exit', code: exitCodeOf(result) });

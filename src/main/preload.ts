@@ -98,6 +98,8 @@ contextBridge.exposeInMainWorld('krnl', {
     return () => { ipcRenderer.removeListener('health:confirmRequested', h); };
   },
   healthData: (date: string, rangeDays: number, live?: unknown): Promise<unknown> => ipcRenderer.invoke('health:data', date, rangeDays, live ?? null),
+  /** health-biometrics F88: the nights and naps on the Calendar between two local days. */
+  healthSleep: (from: string, to: string): Promise<unknown> => ipcRenderer.invoke('health:sleep', from, to),
   // Decision 75: the study coach's answer for the Health window (answers go through sysRun: `krnl coach …`).
   coachGet: (moment: string, live?: unknown): Promise<unknown> => ipcRenderer.invoke('coach:get', moment, live ?? null),
   healthConnect: (mode: 'shared' | 'own'): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke('health:connect', mode),

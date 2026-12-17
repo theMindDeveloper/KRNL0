@@ -3405,3 +3405,30 @@ Requirements: health-biometrics F63-F69.
 4. **`krnl` falls back to the file** when it is not in KRNL0's Terminal, and ignores a file whose app is no longer running. The privacy rules are unchanged: an assistant still has to be allowed once before it reads health data (Decision 76), and Google account and calendar names never reach it (Decision 73).
 
 **Consequences.** Any program running as this person on this computer can use KRNL0 while it is open and the switch is on, as it could already read the board file. Turning the switch off removes the file; a tool that copied the token keeps it until KRNL0 quits. Terminal-finish TNF2 is narrowed accordingly.
+
+## Decision 85 — A task's colour is its kind's (2026-12-17)
+
+**Context.** Every task had one of 18 automatic colours, the same on the Clock, Calendar and Todo, so a task could be followed but its colour said nothing. Its kind (Study, Chores) had a second colour, shown as a second dot, and cards on the canvas had none. The owner asked what would be smartest for the user, and chose one rule for everywhere.
+
+**Decision.**
+1. **One rule** (`utils/taskColor.ts`): the colour given to the task, else its kind's, else an automatic one of its own (twelve, `--task-1..12`, no two alike until all are used). Every surface asks `toneVarForTask(id)`; `store/taskColors.ts` works the colours out from the board and `useTaskColors()` draws a component again when one changes.
+2. **The kind is the one the Todo row has,** else the one its words say: what the list would give it. The colours do not wait for the Todo list to be drawn (on a phone's Canvas it may never be).
+3. **A kind's colour can be changed**, built-in or not, and all its tasks follow. A built-in's new colour is an entry with its id in `tagLibrary`; no migration, and an older KRNL0 ignores it.
+4. **Side by side, shades.** Two plans of one kind next to each other differ in shade, never in colour.
+5. **No kind is not no colour.** For a few hours a task without a kind was grey. The owner: "you can't even see it on the calendar, and most newbies will just create tasks with no category". A first week must look alive, so these tasks keep a colour of their own; the Todo row shows it as a ring instead of a dot, which says a kind is still to be picked. Missed plans keep more of their colour for the same reason.
+6. Health's own colours for four kinds are gone.
+
+**Consequences.** The Calendar shows what a week is made of. Tasks of one kind are told apart by name and shade, so a student gives each course a kind of its own. Colours given by hand are kept.
+
+## Decision 86 — You say what belongs together, the engine says where it goes (2026-12-17)
+
+**Context.** Cards were placed one at a time by whoever made them: a fixed step to the right or down in six places (252, 300, 240, 260, 160, 1300 px), each with its own idea of what is free. An assistant had to give coordinates and had no way to know what the board looked like. The owner: it "adds nodes without actually having a spatial recognition about how to visualize them ... the AI knows where to draw the nodes and the engine draws them in a way that makes sense".
+
+**Decision.**
+1. **One pure engine** (`src/shared/arrange/`) places everything, in the app and in `krnl`, from the same boxes (`spawnPlace.boxOf`, now the cards' real size). Nobody gives coordinates. Requirements: docs/06-requirements/canvas-arrange.md.
+2. **Topics are bars** under the windows: frames with one left edge and one width, room left at the right. **Steps are columns**: the longest way through the wires gives the column, the middle of their neighbours orders the cards in it, and each column is centred on what it waits for. A long wire gets a lane and the cards in its way give way, measured on the very curve that is drawn.
+3. **Adding never disturbs.** Nothing inside a frame changes its place. A frame that grows down sends what is below it down, whole, by as much as that takes (`room.ts`). Only a tidy sets cards again, only where asked, as one undo step, and a second tidy moves nothing.
+4. **An assistant talks in structure**: `krnl arrange show` is the board in words, `plan` makes a whole structure in one write and can be run twice, `check` names each problem with the command that fixes it.
+5. **Boards stay plain data.** Frames, cards and wires as before, no schema change. A frame's `childIds` are right as soon as the CLI has written.
+
+**Consequences.** New cards land elsewhere than before (a step is 300 to the right; a parallel one 160 below). `task parallel` in the CLI now draws the source's direct wires only, as the app always did (it wired the twin to every later step, and those wires ran behind cards). In a tangle the lanes are a best effort: a wire may still pass a card, and `check` says so. A step added to the app's canvas by hand (drop, right-click) keeps the place it was given.

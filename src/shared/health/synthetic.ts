@@ -94,6 +94,39 @@ export function makeDemo(input: DemoInput): DemoData {
     };
   }
 
+  // F89: the night's stages, adding up to the minutes above: cycles of about 90 minutes,
+  // deep sleep early in the night, REM late (its own dice too).
+  const sr = rng((input.seed ?? 7) + 202);
+  for (const d of Object.values(daily)) {
+    const s = d.sleep;
+    if (!s) continue;
+    const share = (w: readonly number[], total: number): number[] => { const x = w.map((v) => v * (0.75 + 0.5 * sr())); const sum = x.reduce((a, b) => a + b, 0); return x.map((v) => Math.round((v / sum) * total)); };
+    const deep = share([0.36, 0.3, 0.2, 0.1, 0.04], s.deepMin ?? 0);
+    const rem = share([0.06, 0.15, 0.22, 0.27, 0.3], s.remMin ?? 0);
+    const light = share([0.2, 0.2, 0.2, 0.2, 0.2], s.lightMin ?? 0);
+    const awake = share([0.4, 0.1, 0.15, 0.15, 0.2], s.minutesAwake);
+    let seq = '';
+    const add = (stage: string, min: number): void => { if (min > 0) seq += `${stage}${min}`; };
+    deep.forEach((dp, i) => {
+      add('a', awake[i]!);
+      const l1 = Math.round(light[i]! * (0.35 + 0.2 * sr()));
+      add('l', l1); add('d', dp);
+      const l2 = Math.round((light[i]! - l1) * 0.8);
+      add('l', l2); add('r', rem[i]!); add('l', light[i]! - l1 - l2);
+    });
+    d.stages = { start: s.start, seq };
+  }
+
+  // F88: a nap on some afternoons (its own dice, so the rest of a seed's data stays as it was).
+  const nr = rng((input.seed ?? 7) + 101);
+  for (const d of Object.keys(daily)) {
+    if (nr() > 0.45) continue;
+    const start = dayStart(d) + Math.round(13.4 * 60 + nr() * 130) * MINUTE_MS;
+    const len = Math.round(22 + nr() * 40);
+    if (start + len * MINUTE_MS > now) continue;
+    daily[d]!.naps = [{ start: new Date(start).toISOString(), end: new Date(start + len * MINUTE_MS).toISOString(), minutesAsleep: Math.round(len * 0.9) }];
+  }
+
   // Sessions: real ones, plus made-up ones on days with none.
   const real = input.spans.filter((s) => s.kind === 'work');
   const spans: WorkSpan[] = [];

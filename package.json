@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:shared": "electron-vite dev",
+    "dev:web": "vite --config vite.webdev.config.ts",
     "seed:preview": "vite-node scripts/seed-observe-preview.ts",
     "build": "electron-vite build",
     "build:web": "vite build --config vite.web.config.ts && vite build --config vite.views.config.ts && vite build --config vite.health.config.ts",

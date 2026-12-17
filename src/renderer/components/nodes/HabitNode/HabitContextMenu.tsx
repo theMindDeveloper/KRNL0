@@ -12,7 +12,8 @@ import { createPortal } from 'react-dom';
 import { MenuIcon, type MenuIconName } from '../../ui/menuIcons';
 import type { Habit, HabitColor } from './types';
 import { HABIT_COLORS } from './types';
-import { HabitIcon, HABIT_ICON_IDS, habitIconId } from './HabitIcon';
+import { HabitIcon, iconOfHabit } from './HabitIcon';
+import { HabitIconPicker } from './HabitIconPicker';
 import { Z } from '../../ui/layers';
 import { ROW, SURFACE, ctlRadius, menuSurface } from '../../ui/surface';
 import { useFollowAnchor } from '../../ui/followAnchor';
@@ -41,6 +42,7 @@ interface Props {
 }
 
 const MENU_WIDTH = 232;
+const PICKER_WIDTH = 416;
 
 export function HabitContextMenu({
   habit,
@@ -66,7 +68,7 @@ export function HabitContextMenu({
   const cancelledRef = useRef(false);
   const [draft, setDraft] = useState(habit.name);
   const [pickerOpen, setPickerOpen] = useState<'color' | 'icon' | 'note' | null>(null);
-  // menus.md — colour, icon, note and the canvas card are used rarely: behind More.
+  // menus.md — colour, note and the canvas card are used rarely: behind More.
   const [more, setMore] = useState(false);
   // Inline note draft — window.prompt() is blocked in Electron renderer.
   const [noteDraft, setNoteDraft] = useState(habit.note ?? '');
@@ -99,7 +101,7 @@ export function HabitContextMenu({
   // Estimate menu height for viewport clamp; cheap upper bound.
   const estHeight =
     pickerOpen === 'icon'
-      ? 280
+      ? 356
       : pickerOpen === 'color'
         ? 200
         : pickerOpen === 'note'
@@ -109,7 +111,8 @@ export function HabitContextMenu({
   // (root cause of nested-panel text blur).
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const clampedX = Math.round(Math.min(Math.max(0, anchor.x), Math.max(0, vw - MENU_WIDTH)));
+  const width = pickerOpen === 'icon' ? Math.min(PICKER_WIDTH, vw - 16) : MENU_WIDTH;
+  const clampedX = Math.round(Math.min(Math.max(0, anchor.x), Math.max(0, vw - width - (pickerOpen === 'icon' ? 8 : 0))));
   // The real height once drawn (routine items and pickers make it taller than
   // any fixed guess): a menu opened low on the screen moves up to fit.
   const [measured, setMeasured] = useState(0);
@@ -137,7 +140,10 @@ export function HabitContextMenu({
         position: 'fixed',
         left: clampedX,
         top: clampedY,
-        width: MENU_WIDTH,
+        width,
+        ['--hip-tone' as string]: `var(--pick-${habit.color ?? 'acid'})`,
+        // (On a light panel a bright colour needs some ink to be read.)
+        ['--hip-ink' as string]: `color-mix(in oklab, var(--pick-${habit.color ?? 'acid'}) 78%, var(--ink))`,
         maxHeight: vh - 16,
         overflowY: 'auto',
         boxSizing: 'border-box',
@@ -147,6 +153,10 @@ export function HabitContextMenu({
         fontFamily: 'var(--font-sans)',
       }}
     >
+      {pickerOpen === 'icon' && (
+        <HabitIconPicker habit={habit} onBack={() => setPickerOpen(null)} onPick={(icon) => { onSetIcon(icon); onClose(); }} />
+      )}
+      {pickerOpen !== 'icon' && (<>
       {/* Header: icon + name (or rename input) */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 8px' }}>
         <span
@@ -159,7 +169,7 @@ export function HabitContextMenu({
             color: `var(--pick-${habit.color ?? 'acid'})`,
           }}
         >
-          <HabitIcon icon={habit.icon} size={13} fallback="●" />
+          <HabitIcon icon={iconOfHabit(habit, 0)} size={14} />
         </span>
         {renaming ? (
           <input
@@ -225,6 +235,14 @@ export function HabitContextMenu({
           setPickerOpen(null);
         }}
       />
+      {/* Owner, 2026-12-17: the icon is in the first menu, not behind More. */}
+      <MenuItem
+        label="Icon"
+        icon="icon"
+        testId="habit-menu-icon"
+        trailing={<span aria-hidden style={{ display: 'inline-flex', color: `var(--pick-${habit.color ?? 'acid'})` }}><HabitIcon icon={iconOfHabit(habit, 0)} size={15} /></span>}
+        onClick={() => setPickerOpen('icon')}
+      />
       <MenuItem
         label={more ? 'Less' : 'More'}
         icon="more"
@@ -284,92 +302,6 @@ export function HabitContextMenu({
               />
             );
           })}
-        </div>
-      )}
-
-      <MenuItem
-        label="Icon"
-        icon="icon"
-        trailing={
-          <span
-            aria-hidden
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 13,
-              color: 'var(--ink-3)',
-              minWidth: 14,
-              textAlign: 'center',
-            }}
-          >
-            <HabitIcon icon={habit.icon} size={13} fallback="●" />
-          </span>
-        }
-        onClick={() => setPickerOpen(pickerOpen === 'icon' ? null : 'icon')}
-      />
-      {pickerOpen === 'icon' && (
-        <div
-          data-icon-grid
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(8, 1fr)',
-            gap: 4,
-            padding: '4px 6px 8px',
-          }}
-        >
-          {HABIT_ICON_IDS.map((g) => {
-            const selected = g === habitIconId(habit.icon);
-            return (
-              <button
-                key={g}
-                type="button"
-                aria-label={`icon ${g}`}
-                data-icon={g}
-                onClick={() => {
-                  onSetIcon(g);
-                  setPickerOpen(null);
-                }}
-                style={{
-                  width: 22,
-                  height: 22,
-                  display: 'grid',
-                  placeItems: 'center',
-                  borderRadius: 3,
-                  background: selected ? SURFACE.sel : 'transparent',
-                  border: '1px solid transparent',
-                  cursor: 'pointer',
-                  color: selected ? 'var(--ink)' : 'var(--ink-2)',
-                  lineHeight: 1,
-                  padding: 0,
-                }}
-              >
-                <HabitIcon icon={g} size={14} />
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            aria-label="clear icon"
-            data-icon=""
-            onClick={() => {
-              onSetIcon('');
-              setPickerOpen(null);
-            }}
-            title="clear icon"
-            style={{
-              gridColumn: 'span 8',
-              padding: '4px',
-              marginTop: 4,
-              background: SURFACE.fill,
-              border: 'none',
-              borderRadius: ctlRadius(6),
-              color: 'var(--ink-3)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            clear
-          </button>
         </div>
       )}
 
@@ -523,6 +455,7 @@ export function HabitContextMenu({
           onClose();
         }}
       />
+      </>)}
     </div>
   );
 

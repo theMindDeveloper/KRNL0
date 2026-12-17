@@ -5,6 +5,8 @@
 // #197). Only today's ring carries a "now" tick, refreshed by the Clock's
 // existing 30-second tick. Clicking a day opens it in the normal Clock.
 
+import { sleepPiecesOn, type SleepSpan } from '../../../../shared/health/sleepSpans';
+import { StageDial } from '../../ui/SleepGraph';
 import type { TagDef } from '../../../../shared/tags/classify';
 import { TickingSecondHand } from './SecondHand';
 import type { RealitySegment } from '../../../store/pomoReality';
@@ -158,7 +160,7 @@ function MiniHand({ kind, back, len, width }: { kind: 'line' | 'sword' | 'block'
   return <line x1={CX - back} y1={CY} x2={CX + len} y2={CY} stroke={color} strokeWidth={kind === 'block' ? width * 2 : width} strokeLinecap={kind === 'block' ? 'butt' : 'round'} />;
 }
 
-function MiniClock({ day, size, live, skin }: { day: WeekDayModel; size: number; live: boolean; skin: ClockSkin }): JSX.Element {
+function MiniClock({ day, sleep, stages, size, live, skin }: { day: WeekDayModel; sleep: readonly SleepSpan[]; stages: boolean; size: number; live: boolean; skin: ClockSkin }): JSX.Element {
   const now = new Date();
   const hourAng = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
   const minAng = now.getMinutes() * 6 + now.getSeconds() * 0.1;
@@ -168,6 +170,22 @@ function MiniClock({ day, size, live, skin }: { day: WeekDayModel; size: number;
       <title>{`${day.label} — inner: morning (0–12) · outer ring: afternoon (12–24)`}</title>
       <ClockBezel kind={skin.bezel} outerR={R_FACE + 2} />
       <circle cx={CX} cy={CY} r={R_FACE} fill="var(--k-clock-face, var(--node-bg))" stroke="var(--k-clock-tick-minor, var(--paper-3))" strokeWidth={0.8} />
+      {/* health-biometrics F88 — nights and naps, the same two places, under the work */}
+      {sleepPiecesOn(sleep, day.ymd).flatMap((p) => {
+        const s = p.startMin / 60;
+        const e = p.endMin / 60;
+        const cls = `clock-sleep`;
+        return [
+          ...(s < 12 ? [<g key={`${p.key}-am`} className={cls}>
+            <path d={sectorPath(s, Math.min(12, e), R_AM)} />
+            {stages && p.stages && <StageDial seq={p.stages} from={p.offFrom} to={p.offFrom + Math.round((Math.min(12, e) - s) * 60)} startH={s} r={R_AM} inner={R_AM - 18} soft={8} />}
+          </g>] : []),
+          ...(e > 12 ? [<g key={`${p.key}-pm`} className={cls}>
+            <path d={ringSector(Math.max(12, s) - 12, e - 12, R_PM_IN, R_PM_OUT)} />
+            {stages && p.stages && <StageDial seq={p.stages} from={p.offTo - Math.round((e - Math.max(12, s)) * 60)} to={p.offTo} startH={Math.max(12, s)} r={R_PM_OUT} inner={R_PM_IN} soft={8} />}
+          </g>] : []),
+        ];
+      })}
       {/* recorded work — morning inside, afternoon in the ring */}
       {day.spans.flatMap((sp) => {
         const parts: JSX.Element[] = [];
@@ -213,9 +231,15 @@ interface Props {
   /** Day hours of "now" (only drawn on today's ring). */
   nowH: number;
   onPick: (ymd: string) => void;
+  /** Nights and naps of these days (none when the switch is off). */
+  sleep?: readonly SleepSpan[];
+  /** Their stages in colour (F89). */
+  stages?: boolean;
 }
 
-export function ClockWeek({ week, nowH: _nowH, onPick }: Props): JSX.Element {
+const NONE: readonly SleepSpan[] = [];
+
+export function ClockWeek({ week, nowH: _nowH, onPick, sleep = NONE, stages = false }: Props): JSX.Element {
   // The same frame style as the main dial (bezel, hands, colours).
   const skin = useFrameTheme().manifest.components.clock;
   const weekTotal = week.reduce((s, d) => s + d.focusMin, 0);
@@ -260,7 +284,7 @@ export function ClockWeek({ week, nowH: _nowH, onPick }: Props): JSX.Element {
             <span style={{ fontSize: grid.ring > 120 ? 11.5 : 10.5, letterSpacing: '0.04em', color: d.isToday ? 'var(--ink)' : 'var(--ink-2)', fontWeight: d.isToday ? 600 : 400, whiteSpace: 'nowrap' }}>
               {d.isToday ? 'Today' : d.label}
             </span>
-            <MiniClock day={d} size={grid.ring} live={d.isToday} skin={skin} />
+            <MiniClock day={d} sleep={sleep} stages={stages} size={grid.ring} live={d.isToday} skin={skin} />
             <span
               title={d.top ? `${d.top.name} · ${fmtMinutes(d.top.min)}` : undefined}
               style={{ fontSize: 11, color: d.top ? 'var(--ink-2)' : 'var(--ink-4)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: 5 }}

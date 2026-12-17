@@ -5006,3 +5006,55 @@ Typecheck clean; related tests pass.
 - `tests/unit/sys/routines.test.ts` pins its clock to 2026-12-01: it skipped a day that is now in the past and failed after 2026-12-07.
 
 Typecheck clean; all tests pass.
+
+---
+
+## [2026-12-17] — Text, frames, sleep on the Calendar, phone and iPad polish
+
+**Type:** Feature / Bug Fix  
+**Branch:** `TMD/ui-improvements-bugs-d867e7`  
+**Files changed:** `src/renderer/components/nodes/TextNode/` (marks.ts, RichText.tsx, TextMenu.tsx, textEditor.ts), `FrameNode/`, `CalendarNode/WeekView.tsx`, `ClockNode/`, `src/renderer/hooks/useSleep.ts`, `PomoNode/DoingPicker.tsx`, `Canvas/` (rfAdapters.tsx, CanvasFlow.tsx), `Mobile/`, `src/shared/health/` (sleepSpans.ts, google.ts, syncCore.ts), `src/sys/commands/`, `src/web/dev/`, `vite.webdev.config.ts`  
+**Summary:**
+- **Text** is just text in the app's font, with a small right-click editor (text-node F7, F12, F13). The words stay a plain string; formatting is data beside them. `krnl text format`.
+- **Sticky notes** have no connections (F8) and a new turn key (F14). **Frames** take a colour.
+- **Sleep and naps** from the watch on the Calendar's day and week and on the Clock's face (health-biometrics F88); the sync keeps naps now. **Sleep stages** (F89) as one band at the night's edge on both, wider the deeper the sleep, with a switch (in a week only on the night you point at, unless you want them all), and as a four-lane chart on the night's card. Health has a **Sleep view** tied to study and work, whose cards open (F91).
+- **New kind** was there but cut off under the fifth row of the kind list; it now stands under the list, always in sight.
+- **Popups redesigned:** text and frames are edited in one bar beside the thing, with your own words (or small frames) as the preview, and text has fonts (text-node F13, F15); every right-click menu says what it is about; a night or a nap opens its own card, with its own right-click menu (health-biometrics F90). Plain text has no connections either. A right-click on a note or a shape is about the thing itself (what it is, its colour), while writing about its words (text-node F16); the bar on double-click is gone.
+- **Health opens at once:** its last answer is kept, the first one is got while the app is idle, and a newer one is asked for only after the window is drawn.
+- **Phone and iPad** (phone-web F3d): Settings icons, the Clock card's header, the date, the iPad's header. **Clock:** rings only for the half you see, right outside the face, and the day's ring right outside them (the spare room of the other half stays outside).
+- **`npm run dev:web`**: the web app (phone, iPad, desktop by width) on a sample board, reachable from a phone on the same network.
+- **One colour per task** (Decision 85, block-colour F2, F4, F6, F7): its own, else its kind's, else an automatic one, on cards, Calendar, Clock, Todo, pickers and minimap. Kinds can be recoloured, built-in ones too; cards on the canvas are redrawn, quiet, with their colour on the circle and the kind's name; a Todo row has one dot.
+- **The Session timer uses the Stopwatch's picker** (pomo-node F25): any name, a task, or a new name and kind, instead of open tasks only.
+- **Dropdowns** (`ui/AppSelect.tsx`): a long list squeezed its rows to fit 240 px (the timer's tasks); rows keep their height now, the list scrolls, and nine or more get a find field.
+- Google approved the calendar sign-in (calendar-sync.md); no code change.
+
+## [2026-12-17] — Days under each other, cards that find their place, an assistant that plans by meaning
+
+**Type:** Feature (Decision 86)
+**Branch:** `TMD/ui-improvements-bugs-d867e7` (parts `TMD/calendar-sideways-part`, `TMD/canvas-arrange-part`, `TMD/ai-canvas-part`)
+
+**Summary**
+- **Calendar in two directions** (F95 to F106). One view over `CalendarNode/calendarAxis.ts`; rows have their own name fitting, habit strip and lying sleep stages, and a lane is at most 76 px thick (64 on a phone). Side by side is unchanged: old and new compared with no differences. `krnl cal direction [columns|rows]`. The iPad held upright gives the Calendar two thirds of the Week page. Six lines of the Calendar tour have a version for rows, silent until recorded.
+- **Arrange engine** (`src/shared/arrange`, `docs/06-requirements/canvas-arrange.md`). Every automatic task, habit and event card is placed by it, in the app and in `krnl`. `krnl arrange show | plan | put | tidy | check`, `task add --frame`, "Tidy up" on a frame and "Tidy" on the canvas (one undo). `krnl task parallel` copies only the direct wires, as the app does.
+- **Assistant.** `claude/CLAUDE.md` teaches the canvas as a picture and plans by meaning, never coordinates; new `claude/skills/canvas-layout.md` and `claude/AGENTS.md`. 12 evaluation cases run against the engine (`tests/fixtures/arrange`).
+- **Sleep** is quiet on the Calendar, the stages on demand; naps look like nights.
+
+**Open:** a guided tour for both features, the six voice lines, a try in the desktop app.
+
+## [2026-12-17] — Adding time, habit icons, calmer defaults, an assistant that looks at the canvas
+
+**Type:** Feature / Bug Fix
+**Branch:** `TMD/ui-improvements-bugs-d867e7`
+**Files changed:** `CalendarNode/`, `ClockNode/`, `HabitNode/`, `Canvas/alignGrid.ts`, `src/shared/arrange/`, `src/shared/habitIcons.ts`, `src/main/svgPicture.ts`, `src/sys/commands/arrange.ts`, `src/web/ids.ts`, `claude/`
+
+**Summary:**
+- **One rule for adding time** on the Calendar and the Clock: never on sleep; the recorded line runs from waking up to now. The Clock's middle no longer overlaps.
+- **Calendar blocks** have their true length; the time and length show only where there is room. Moving one shows the faded original and a dashed outline. What is being added is never covered by its card.
+- **Habit icons:** 383 with a search, in the first menu, before the name on habit cards.
+- **Defaults:** hours slept on, sleep stages off, days side by side.
+- **Arrange:** many parallel steps stand as a block; `arrange picture` (an image of the board), `arrange show --positions`, `arrange put --out`. Six trial requests found and fixed three placement mistakes.
+- **Align to grid** keeps the same 20 px gap in both directions.
+- The web app works over plain http in a home network (`crypto.randomUUID` is missing there).
+- Checked in the desktop app: every new saved field set through `krnl`, then a restart; nothing lost.
+
+**Open:** a guided tour for days under each other and for Tidy up, and the six voice lines. The owner decided 0.22.0 ships without its own "What's new" slides.

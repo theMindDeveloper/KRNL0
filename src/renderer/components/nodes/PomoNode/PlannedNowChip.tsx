@@ -9,6 +9,7 @@ import { useBoardStore } from '../../../store/boardStore';
 import { plannedTaskAt } from '../../../store/plannedNow';
 import { blockedByOtherBoard } from '../../../store/boardsInfo';
 import { toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import { LineGlyph } from '../../ui/LineGlyph';
 
 export function PlannedNowChip({ state, easy, onCommand }: {
@@ -16,6 +17,7 @@ export function PlannedNowChip({ state, easy, onCommand }: {
   easy: boolean;
   onCommand: (command: string, args?: Record<string, unknown>) => void;
 }): JSX.Element | null {
+  useTaskColors();
   const board = useBoardStore((s) => s.board);
   // Re-check once a minute: blocks start and end while the Pomo sits idle.
   const [nowMs, setNowMs] = useState(() => Date.now());

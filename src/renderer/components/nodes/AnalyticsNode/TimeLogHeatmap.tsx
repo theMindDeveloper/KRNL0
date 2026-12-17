@@ -14,7 +14,7 @@ import { foldTimeLog, type TimeLogEntry, type TimeLogFold } from '../../../../sh
 import { queryTimeLog } from '../../../store/timeLog';
 import { useBoardStore } from '../../../store/boardStore';
 import { boardTagLibrary } from '../../../store/spanTags';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { knownTaskTone, toneVarForTask } from '../../../utils/taskColor';
 import { CategoryIcon } from '../PomoNode/CategoryIcon';
 import { createPortal } from 'react-dom';
 import { DoingList } from '../PomoNode/DoingPicker';
@@ -109,7 +109,7 @@ export function TimeLogHeatmap({ width, height }: { width: number; height: numbe
   const maxCell = Math.max(30, ...shown.flatMap((t) => Object.values(t.byDay)));
   const today = ymd(new Date());
   const tagInfo = (id: string) => library.find((t) => t.id === id);
-  const rowColor = (t: TimeLogFold['tasks'][number]): string => (t.taskId ? toneVarForTask(t.taskId) : tagInfo(t.tag ?? '')?.color ?? 'var(--k-an-ink-3, var(--ink-3))');
+  const rowColor = (t: TimeLogFold['tasks'][number]): string => ((t.taskId ? knownTaskTone(t.taskId) : null) ?? tagInfo(t.tag ?? '')?.color ?? (t.taskId ? toneVarForTask(t.taskId) : 'var(--k-an-ink-3, var(--ink-3))'));
   const rowTag = (t: TimeLogFold['tasks'][number]): string | null => (t.taskId ? tagOfTask.get(t.taskId) ?? t.tag : t.tag);
   // By tag: each row's own tag (a task's Todo tag, else the span's category).
   const byTag = new Map<string, number>();

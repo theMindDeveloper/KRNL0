@@ -11,6 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { createPortal } from 'react-dom';
 import { useFollowAnchor } from '../../ui/followAnchor';
 import { useOneOverlay } from '../../ui/oneOverlay';
+import { fmtLength } from '../../ui/WhenPopover';
 import { Z } from '../../ui/layers';
 import { Switch } from '../../ui/Switch';
 import { MenuIcon, type MenuIconName } from '../../ui/menuIcons';
@@ -641,7 +642,7 @@ export function linkedWhen(ev: LinkedEvent): string {
   }
   const sameDay = ev.start.slice(0, 10) === ev.end.slice(0, 10);
   return sameDay
-    ? `${dayLabel(ev.start.slice(0, 10))} · ${ev.start.slice(11, 16)}–${ev.end.slice(11, 16)}`
+    ? `${dayLabel(ev.start.slice(0, 10))} · ${ev.start.slice(11, 16)}–${ev.end.slice(11, 16)} · ${fmtLength(Math.max(1, Math.round((Date.parse(ev.end) - Date.parse(ev.start)) / 60_000)))}`
     : `${dayLabel(ev.start.slice(0, 10))} ${ev.start.slice(11, 16)} – ${dayLabel(ev.end.slice(0, 10))} ${ev.end.slice(11, 16)}`;
 }
 

@@ -47,7 +47,8 @@ export function boardFacts(board: Pick<Board, 'nodes'> & { drawings?: ReadonlyAr
 /** In every mode and on the phone (boards.md F1). `compact` (the phone's top,
  *  phone-web F3c): the board is one round button with its colour dot; its list
  *  opens under it, kept on the screen. */
-export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
+/** `alignEnd`: it stands at the right of its line (the iPad), so its list opens leftwards. */
+export function BoardSwitcher({ compact = false, alignEnd = false }: { compact?: boolean; alignEnd?: boolean } = {}) {
   const canvases = useBoardStore(useShallow((s) => s.board?.canvases ?? FALLBACK));
   const activeId = useBoardStore((s) => (s.board ? activeCanvasOf(s.board) : DEFAULT_CANVAS_ID));
   const facts = useBoardStore(useShallow((s) => boardFacts(s.board, (s.board?.canvases ?? FALLBACK).map((c) => c.id))));
@@ -146,7 +147,7 @@ export function BoardSwitcher({ compact = false }: { compact?: boolean } = {}) {
           role="menu"
           data-testid="board-menu"
           className="kw-card"
-          style={{ ...cardBox, width: compact ? 'min(320px, calc(100vw - 24px))' : 320, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', ...(compact ? { right: 0 } : { left: 0 }), zIndex: Z.popover }}
+          style={{ ...cardBox, width: compact ? 'min(320px, calc(100vw - 24px))' : 320, padding: 8, gap: 2, position: 'absolute', top: 'calc(100% + 8px)', ...(compact || alignEnd ? { right: 0 } : { left: 0 }), zIndex: Z.popover }}
         >
           {canvases.map((b) => (
             renaming === b.id ? (

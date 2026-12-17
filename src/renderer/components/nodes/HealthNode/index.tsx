@@ -30,7 +30,7 @@ import { AirStill } from './AirStill';
 import { AirHead, lightOf, type AirLight, type AirStatus } from './AirHead';
 import { HIcon, tagIcon, type HealthIconName } from './icons';
 import { ChartPane, DayRibbon, HeartChart, LiveChart, type MinRange, SleepBars, TagRows, UsualChart, WeekMap, WorkChart, cap, stepColor, stepIx } from './V4Charts';
-import { cardDetail, type CardId } from './CardDetail';
+import { cardDetail, type CardId, type Detail } from './CardDetail';
 import { useHealthData, healthReady, onHealthReady } from './useHealthData';
 import { playSwitch, snapOf, type FlipSnap } from './viewMotion';
 import { breakOf, pausedOf, useLiveSession } from './useLiveSession';
@@ -51,21 +51,23 @@ import { readServerHealthStatus, type ServerHealthStatus } from '../../../../sha
 import { SetupIntro, SetupWizard, SYNC_STEP, plainError, type SetupState } from './HealthSetup';
 import { type ConfirmRequest, consumeConfirmRequest, consumeConsentRequest, onConfirmRequest, onConsentRequest } from '../../../store/healthMother';
 import { defaultHealthState, viewOf, type HealthConfig, type HealthNodeState, type HealthView } from './types';
+import { SleepView } from './SleepView';
 import './health.css';
 
 /** Its height on the Free canvas: as tall as Analytics, the two together as tall as the Calendar (motherLayout.ts). */
 export const HEALTH_CANVAS_HEIGHT = 690;
 
-const TAG_COLORS: Record<string, string> = { study: 'var(--hw-t-study)', writing: 'var(--hw-t-writing)', code: 'var(--hw-t-code)', reading: 'var(--hw-t-reading)' };
 const agoMin = (iso?: string): number | null => (iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : null);
 const agoText = (m: number | null): string => (m === null ? 'not synced yet' : m < 1 ? 'updated just now' : m < 60 ? `updated ${m} min ago` : m < 1440 ? `updated ${Math.round(m / 60)} h ago` : `updated ${Math.round(m / 1440)} d ago`);
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 type Overlay = null | 'device' | 'session' | 'ai' | 'confirm';
 /** Each view's icon, shown in place of its name when the window is narrow. */
-const VIEW_ICON: Record<HealthView, HealthIconName> = { now: 'activity', today: 'sun', patterns: 'layers', coach: 'bulb' };
-type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null };
-type Open = { kind: 'card'; id: CardId; color: string } | { kind: 'breathe' };
+const VIEW_ICON: Record<HealthView, HealthIconName> = { now: 'activity', today: 'sun', sleep: 'moon', patterns: 'layers', coach: 'bulb' };
+type CardSpec = { id: CardId; color: string; icon: HealthIconName; label: string; value: string; pic: JSX.Element | null; detail?: Build };
+/** The Sleep view's cards bring their own details (SleepDetail.tsx). */
+type Build = (height: number) => Detail;
+type Open = { kind: 'card'; id: CardId; color: string; detail?: Build | undefined } | { kind: 'breathe' };
 type Box = { left: number; top: number; width: number; height: number };
 /** What is open over the body, where it sits and the card's box it grows from. */
 type OpenOver = Open & { box: Box; from: string };
@@ -76,7 +78,7 @@ const meter = (load: number | null): JSX.Element => <span className="hw-pic" ari
 const fill = (f: number): JSX.Element => <span className="hw-fill" aria-hidden><i style={{ width: `${Math.round(Math.max(0, Math.min(1, f)) * 100)}%` }} /></span>;
 
 /** The views, left to right, as the tabs show them. */
-const VIEW_ORDER: readonly HealthView[] = ['now', 'today', 'patterns', 'coach'];
+const VIEW_ORDER: readonly HealthView[] = ['now', 'today', 'sleep', 'patterns', 'coach'];
 
 export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, HealthConfig>): JSX.Element {
   // every choice here (view, day, range, stage) shows at once; the board catches up after (quickState.ts)
@@ -139,7 +141,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   const liveLoad = useLiveLoad(baseline);
   const board = useBoardStore((s) => s.board);
   const library = useMemo(() => boardTagLibrary(board), [board]);
-  const color = useCallback((tag: string | null): string => (tag && TAG_COLORS[tag]) || spanTagColor(library, tag) || 'var(--ink-3)', [library]);
+  const color = useCallback((tag: string | null): string => spanTagColor(library, tag) || 'var(--ink-3)', [library]);
   const api = window.krnl;
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -343,7 +345,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
   };
 
   // ── header (window-frame.md): the watch, the name, the views ──
-  const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['patterns', 'Patterns'], ['coach', 'Coach']];
+  const views: Array<[HealthView, string]> = [['now', 'Now'], ['today', 'Today'], ['sleep', 'Sleep'], ['patterns', 'Patterns'], ['coach', 'Coach']];
   const header = (
     <div className="krnl-node-header kw-head hw-head">
       {/* window-frame.md: the icon and the name, as every window starts (the watch is the device key at the right) */}
@@ -379,7 +381,7 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
       <div className="hw-cards kw-stats" data-testid="health-stats">
         {cards.map((c, i) => (
           <button key={c.id} type="button" className="hw-card4 kw-stat nodrag" data-card={c.id} style={{ ['--c' as string]: fills[i] }} aria-haspopup="dialog" aria-label={`${c.label}: ${c.value}. Open the details`}
-            onClick={(e) => { stop(e); const cur = overStore.get(); if (cur?.kind === 'card' && cur.id === c.id && !closing.current) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]! }, e.currentTarget); }} onMouseDown={stop}>
+            onClick={(e) => { stop(e); const cur = overStore.get(); if (cur?.kind === 'card' && cur.id === c.id && !closing.current) closeOver(); else openOver({ kind: 'card', id: c.id, color: fills[i]!, detail: c.detail }, e.currentTarget); }} onMouseDown={stop}>
             {c.pic ? <span className="kw-stat__c">{c.pic}</span> : null}
             <span className="kw-stat__ic" aria-hidden><HIcon name={c.icon} size={24} /></span><span className="kw-stat__l">{statLabel(c.label)}</span>
             <StatValue>{c.value}</StatValue>
@@ -425,6 +427,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
     );
   } else if (!data || !m) {
     body = <div className="hw-body" ref={bodyRef} />;
+  } else if (view === 'sleep') {
+    body = <SleepView date={date} setDate={setDate} days={data.report.days} bodyRef={bodyRef} cardRow={cardRow} />;
   } else if (view === 'now') {
     // every number checked: never NaN on screen (an older main process may not send a field yet)
     const lv = liveNow ? { ...safeLive(liveNow), stretch: stretchNow, breakIn: breakInNow } : null;
@@ -592,12 +596,12 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         </section>
       );
     }
-    const d = cardDetail(open.id, m.live ? { ...m, live: { ...safeLive(m.live), stretch: stretchNow, breakIn: breakInNow } } : m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
+    const d = open.detail ? open.detail(open.box.height) : cardDetail(open.id, m.live ? { ...m, live: { ...safeLive(m.live), stretch: stretchNow, breakIn: breakInNow } } : m, { short, view, onBreathe: () => openOver({ kind: 'breathe' }, openFrom.current) });
     if (!d) return null;
     return (
       <section ref={overRef} className="hw-xo" style={{ ...style, ['--c' as string]: open.color }} role="dialog" aria-label={d.title} onMouseDown={stop}>
         <div className="hw-xh"><HIcon name={d.icon} size={22} /><h2>{d.title}<small>{d.sub}</small></h2>{closeBtn}</div>
-        <div className="hw-xb">{d.body}</div>
+        <div className={`hw-xb${open.detail ? ' hw-xb--sleep' : ''}`}>{d.body}</div>
       </section>
     );
   };
@@ -708,8 +712,8 @@ export function HealthWindow({ node, onCommand }: NodeProps<HealthNodeState, Hea
         <div className="kw-range kw-toolbar hw-toolbar">
           <div ref={tabsRef} className="kw-tabs nodrag" role="tablist" aria-label="Views" data-testid="health-views">
             {views.map(([v, label]) => (
-              <button key={v} type="button" role="tab" aria-selected={view === v} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} data-view={v} onClick={(e) => { stop(e); if (v !== view) { movePill(e.currentTarget); switchView(v); } }} onMouseDown={stop}>
-                {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}{label}
+              <button key={v} type="button" role="tab" aria-selected={view === v} title={label} aria-label={v === 'now' && liveIn ? `${label}, a session is running` : label} data-view={v} onClick={(e) => { stop(e); if (v !== view) { movePill(e.currentTarget); switchView(v); } }} onMouseDown={stop}>
+                {v === 'now' && liveIn ? <span className="hw-livedot" aria-hidden /> : null}<span className="hw-tab-ic" aria-hidden><HIcon name={VIEW_ICON[v]} size={16} /></span><span className="hw-tab-w">{label}</span>
               </button>
             ))}
           </div>

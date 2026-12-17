@@ -34,6 +34,30 @@ export function lengthLabel(min: number): string {
   return h && m ? `${h}h ${String(m).padStart(2, '0')}` : h ? `${h}h` : `${m} min`;
 }
 
+export interface Area { left: number; top: number; right: number; bottom: number }
+/**
+ * Where the card opens: beside what is being added, never on it (owner,
+ * 2026-12-17: "it's annoying"). `avoid` goes from best to least: the whole dial
+ * or day, else at least the drawn time itself.
+ */
+export function addCardSpot(avoid: readonly Area[], past: boolean, view = { w: window.innerWidth, h: window.innerHeight }): { x: number; y: number } {
+  const h = past ? 296 : 226;
+  const GAP = 10;
+  const EDGE = 8;
+  const within = (v: number, size: number, max: number): number => Math.max(EDGE, Math.min(v, max - size - EDGE));
+  for (const a of avoid) {
+    const y = within((a.top + a.bottom) / 2 - h / 2, h, view.h);
+    if (view.w - a.right >= CARD_W + GAP + EDGE) return { x: a.right + GAP, y };
+    if (a.left >= CARD_W + GAP + EDGE) return { x: a.left - CARD_W - GAP, y };
+    const x = within((a.left + a.right) / 2 - CARD_W / 2, CARD_W, view.w);
+    if (view.h - a.bottom >= h + GAP + EDGE) return { x, y: a.bottom + GAP };
+    if (a.top >= h + GAP + EDGE) return { x, y: a.top - h - GAP };
+  }
+  // No side has room (a small phone): the end of the screen farther from it.
+  const last = avoid[avoid.length - 1]!;
+  return { x: within((last.left + last.right) / 2 - CARD_W / 2, CARD_W, view.w), y: (last.top + last.bottom) / 2 > view.h / 2 ? EDGE : view.h - h - EDGE };
+}
+
 export interface DragAddCardProps {
   /** Screen spot for the card's top-left (beside the box). */
   x: number;
@@ -98,7 +122,7 @@ export function DragAddCard({ x, y, day, startMin, endMin, past, onAddEvent, onA
     { k: 'repeat', label: 'Repeats', icon: 'repeat' },
   ];
   const left = Math.max(8, Math.min(x, window.innerWidth - CARD_W - 8));
-  const top = Math.max(8, Math.min(y, window.innerHeight - (past ? 260 : 220)));
+  const top = Math.max(8, Math.min(y, window.innerHeight - (past ? 304 : 234)));
   // Stays beside the box it was dragged out of while the canvas pans and zooms (ui/followAnchor.ts).
   const cardRef = useRef<HTMLDivElement>(null);
   useFollowAnchor(cardRef, true, { at: { x, y }, loose: true, onGone: onClose });

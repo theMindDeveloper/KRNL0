@@ -12,8 +12,11 @@ import {
 import {
   defaultFrameState,
   defaultFrameConfig,
+  FRAME_TINTS,
+  isFrameTint,
 } from '../../renderer/components/nodes/FrameNode/types';
 import type { FrameState, FrameConfig, FrameTint } from '../../renderer/components/nodes/FrameNode/types';
+import { boxOf } from '../../shared/spawnPlace';
 import { FRAME_PADDING, FRAME_MIN_W, FRAME_MIN_H } from '../layout';
 
 export interface FrameCtx {
@@ -23,11 +26,7 @@ export interface FrameCtx {
   viewSize?: () => { width: number; height: number } | null;
 }
 
-const VALID_TINTS: readonly FrameTint[] = ['cyan', 'spine', 'rust', 'plum', 'neutral'];
-
-function isFrameTint(v: unknown): v is FrameTint {
-  return typeof v === 'string' && (VALID_TINTS as readonly string[]).includes(v);
-}
+const VALID_TINTS = FRAME_TINTS;
 
 interface AnyNode {
   id: string;
@@ -141,32 +140,7 @@ function resolveSourceGeometry(
   }
   if (!src) return null;
 
-  const pos = src.position ?? { x: 0, y: 0 };
-  const state = src.state as Record<string, unknown> | null | undefined;
-
-  // Read width/height from state (TextNode, ImageNode) or use kind-based defaults
-  let w = 0;
-  let h = 0;
-  if (state) {
-    w = typeof state['width'] === 'number' ? state['width'] : 0;
-    h = typeof state['height'] === 'number' ? state['height'] : 0;
-  }
-  if (w === 0 || h === 0) {
-    // Kind-based dimension defaults (visual approximations)
-    switch (src.kind) {
-      case 'text':     w = w || 200; h = h || 80; break;
-      case 'image':    w = w || 240; h = h || 180; break;
-      case 'frame':    {
-        const fs = state as Partial<FrameState> | null;
-        w = w || (fs?.width ?? 360);
-        h = h || (fs?.height ?? 240);
-        break;
-      }
-      case 'todo.task': w = 220; h = 140; break;
-      default:         w = w || 280; h = h || 200; break;
-    }
-  }
-  return { x: pos.x, y: pos.y, w, h };
+  return boxOf(src);
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────

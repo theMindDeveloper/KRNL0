@@ -1,0 +1,64 @@
+{
+  "id": "02-exam-chapters",
+  "says": "For the software engineering exam I need to read chapters 1 to 4, then write a summary, then do the old exam. The exam is on February 12 at 9, two hours.",
+  "thinking": "The chapters have no order among them, the summary needs all four, the old exam needs the summary. The exam is one event: the Calendar shows it, the topic's note names it, and one date needs no row.",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl event add \"Software engineering exam\" --on 2027-02-12 --at 09:00 --for 120", "krnl arrange plan -", "krnl arrange check"],
+  "start": {
+    "events": [
+      { "name": "Software engineering exam", "on": "2027-02-12", "time": "09:00", "min": 120 }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Software engineering",
+        "note": "Exam on 12 February, 9:00",
+        "tasks": [
+          { "text": "Read SE chapter 1" },
+          { "text": "Read SE chapter 2" },
+          { "text": "Read SE chapter 3" },
+          { "text": "Read SE chapter 4" },
+          {
+            "text": "Write the SE summary",
+            "after": ["Read SE chapter 1", "Read SE chapter 2", "Read SE chapter 3", "Read SE chapter 4"]
+          },
+          {
+            "text": "Do the old SE exam",
+            "after": ["Write the SE summary"]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Software engineering"],
+    "notFrames": ["Events"],
+    "inFrame": {
+      "Software engineering": ["Read SE chapter 1", "Read SE chapter 2", "Read SE chapter 3", "Read SE chapter 4", "Write the SE summary", "Do the old SE exam"]
+    },
+    "sameColumn": [
+      ["Read SE chapter 1", "Read SE chapter 2", "Read SE chapter 3", "Read SE chapter 4"]
+    ],
+    "leftToRight": [
+      ["Read SE chapter 1", "Write the SE summary"],
+      ["Read SE chapter 2", "Write the SE summary"],
+      ["Read SE chapter 3", "Write the SE summary"],
+      ["Read SE chapter 4", "Write the SE summary"],
+      ["Write the SE summary", "Do the old SE exam"]
+    ],
+    "centredOn": {
+      "Write the SE summary": ["Read SE chapter 1", "Read SE chapter 2", "Read SE chapter 3", "Read SE chapter 4"]
+    },
+    "wired": [
+      ["Read SE chapter 1", "Write the SE summary"],
+      ["Read SE chapter 2", "Write the SE summary"],
+      ["Read SE chapter 3", "Write the SE summary"],
+      ["Read SE chapter 4", "Write the SE summary"],
+      ["Write the SE summary", "Do the old SE exam"]
+    ],
+    "notes": { "Software engineering": "Exam on 12 February, 9:00" },
+    "newTasks": 6
+  },
+  "reply": "Your exam plan is in software engineering: four chapters in any order, then the summary, then the old exam. Want me to spread them over the days before February 12?"
+}

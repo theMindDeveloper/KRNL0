@@ -42,7 +42,8 @@ async function main(): Promise<void> {
     // The timer's name and its steps differ between them.
     for (const [mode, timer] of [['easy', 'stopwatch'], ['advanced', 'stopwatch'], ['advanced', 'pomo']] as const) {
       if (tour.onlyIn && tour.onlyIn !== mode) continue;
-      for (const step of stepsFor(tour, mode, timer)) {
+      // (The Calendar's lines differ with the way its days lie.)
+      for (const step of [...stepsFor(tour, mode, timer), ...stepsFor(tour, mode, timer, 'rows')]) {
         const text = spokenText(step.text, mode, step.say, timer);
         if (seen.has(text)) continue;
         seen.add(text);

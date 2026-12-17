@@ -1,0 +1,85 @@
+{
+  "id": "04-clean-up",
+  "says": "Clean up my canvas, it's a mess.",
+  "thinking": "They ask, so cards may move. Two frames that cross, cards on cards, a summary left of what it waits for. No new frames: nobody asked for groups. The note keeps its place.",
+  "run": "tidy",
+  "commands": ["krnl arrange show", "krnl arrange tidy --all --dry", "krnl arrange tidy --all", "krnl arrange check"],
+  "start": {
+    "frames": [
+      {
+        "title": "Software engineering",
+        "at": [0, 0],
+        "size": [760, 360],
+        "tasks": [
+          {
+            "text": "Read SE chapter 1",
+            "at": [260, 60]
+          },
+          {
+            "text": "Read SE chapter 2",
+            "at": [330, 120]
+          },
+          {
+            "text": "Write the SE summary",
+            "at": [-60, 180],
+            "after": ["Read SE chapter 1", "Read SE chapter 2"]
+          }
+        ]
+      },
+      {
+        "title": "Programming",
+        "at": [600, 240],
+        "size": [500, 360],
+        "tasks": [
+          {
+            "text": "Exercise sheet 1",
+            "at": [820, 300]
+          },
+          {
+            "text": "Exercise sheet 2",
+            "at": [860, 380]
+          }
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "text": "Buy milk",
+        "at": [1300, 100]
+      },
+      {
+        "text": "Call the landlord",
+        "at": [1360, 140]
+      }
+    ],
+    "notes": [
+      {
+        "text": "Ask about the lab keys",
+        "at": [3200, 0]
+      }
+    ]
+  },
+  "tidy": {},
+  "expect": {
+    "frames": ["Software engineering", "Programming"],
+    "inFrame": {
+      "Software engineering": ["Read SE chapter 1", "Read SE chapter 2", "Write the SE summary"],
+      "Programming": ["Exercise sheet 1", "Exercise sheet 2"]
+    },
+    "loose": ["Buy milk", "Call the landlord"],
+    "sameColumn": [
+      ["Read SE chapter 1", "Read SE chapter 2"]
+    ],
+    "leftToRight": [
+      ["Read SE chapter 1", "Write the SE summary"],
+      ["Read SE chapter 2", "Write the SE summary"]
+    ],
+    "centredOn": {
+      "Write the SE summary": ["Read SE chapter 1", "Read SE chapter 2"]
+    },
+    "bars": ["Software engineering", "Programming"],
+    "unmoved": ["Ask about the lab keys"],
+    "newTasks": 0
+  },
+  "reply": "Tidied up: your two modules stand under each other, and the summary comes after its chapters."
+}

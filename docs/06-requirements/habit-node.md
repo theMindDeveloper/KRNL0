@@ -25,6 +25,7 @@
 | F15 | Month view renders a single full-width row of cells covering the current calendar month; year view renders a 53-column × 7-row grid (GitHub-style) anchored so today is the rightmost-column cell |
 | F16 | View selection persists across reloads via `node.config.view`; per-habit color persists via `habit.color`; both written through `commandDispatch` → `boardSave` (no fake state) |
 | F17 | `sys habit add\|done\|streak\|color\|remove\|view\|list` operate on the mother habit node; CLI mutations route through the same pure handlers used by the renderer, and broadcast `board:reload` when a renderer is open |
+| F18 | **Icons** (owner, 2026-12-17). 383 line icons (Phosphor, MIT) in ten groups, in the first right-click menu. The picker shows what fits the habit's name, a search by what an icon is for ("teeth", "piano") and the groups, in one fixed panel that never scrolls. A habit without an icon gets the one its name suggests. Old names and signs keep working. `krnl habit icon <id> <name or what it is for>`, `krnl habit icons [words]`. Data: `src/shared/habitIcons.ts`; drawings: `scripts/gen-habit-icons.mjs`. |
 
 ---
 

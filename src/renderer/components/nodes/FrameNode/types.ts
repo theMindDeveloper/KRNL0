@@ -3,7 +3,12 @@
 // bounds at rest. Mutated on child drag end + frame resize end. Persisted to
 // board.json so the grouping survives reloads.
 
-export type FrameTint = 'cyan' | 'spine' | 'rust' | 'plum' | 'neutral';
+import { BLOCK_COLORS, isBlockColor } from '../../../../shared/blockColors';
+
+/** A colour id of the app's palette (blockColors.ts), or 'neutral' (no colour). */
+export type FrameTint = string;
+export const FRAME_TINTS: readonly FrameTint[] = [...BLOCK_COLORS.map((c) => c.id), 'neutral'];
+export const isFrameTint = (v: unknown): v is FrameTint => v === 'neutral' || isBlockColor(v);
 
 export interface FrameState {
   label: string;

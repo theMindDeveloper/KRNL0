@@ -573,10 +573,13 @@ async function runHealthInner(ctx: HealthCtx, sub: string | undefined, args: rea
     case 'nights': {
       const rc = rangeFor(ctx, args, 14);
       if (typeof rc === 'string') return bad(rc);
-      const { report } = load(ctx, rc.range.from, rc.range.to);
-      const rows = report.days.map((d) => d.readiness);
+      const { report, store } = load(ctx, rc.range.from, rc.range.to);
+      // F88: naps beside each night (readiness goes by the night alone)
+      const daily = store.readDaily().days;
+      const napMin = (date: string): number => (daily[date]?.naps ?? []).reduce((a, n) => a + n.minutesAsleep, 0);
+      const rows = report.days.map((d) => ({ ...d.readiness, napMinutes: napMin(d.date) }));
       if (json) return envOut(ctx, 'nights', args, rc.range, { rows }, report.demo, ['a night belongs to the day it ends on'], ['krnl health explain readiness']);
-      return { ok: true, message: rows.map(readinessLine).join('\n'), data: rows.length };
+      return { ok: true, message: rows.map((r) => `${readinessLine(r)}${r.napMinutes ? ` · naps ${r.napMinutes} min` : ''}`).join('\n'), data: rows.length };
     }
 
     case 'explain':

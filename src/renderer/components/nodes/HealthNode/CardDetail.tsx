@@ -7,13 +7,13 @@ import { effortOf, hhmm, hoursText, type HealthMeaning } from '../../../../share
 import { HIcon, type HealthIconName } from './icons';
 import { InkColumns, InkLine, cap } from './V4Charts';
 
-export type CardId = 'effort' | 'blocks' | 'climb' | 'focused' | 'ready' | 'effortday' | 'best' | 'bestweek' | 'tags' | 'sleep';
+export type CardId = 'effort' | 'blocks' | 'climb' | 'focused' | 'ready' | 'effortday' | 'best' | 'bestweek' | 'tags' | 'sleep' | 'slnight' | 'slweek' | 'slbed' | 'sltonight';
 
 export interface Detail { icon: HealthIconName; title: string; sub: string; body: ReactNode }
 
 const SHADES = ['rgba(18,17,13,.14)', 'rgba(18,17,13,.32)', 'rgba(18,17,13,.55)', 'rgba(18,17,13,.85)'];
 
-function Blk({ icon, title, p2, p3, children }: { icon: HealthIconName; title: string; p2?: boolean; p3?: boolean; children: ReactNode }): JSX.Element {
+export function Blk({ icon, title, p2, p3, children }: { icon: HealthIconName; title: string; p2?: boolean; p3?: boolean; children: ReactNode }): JSX.Element {
   return <div className={`hw-blk${p2 ? ' hw-p2' : ''}${p3 ? ' hw-p3' : ''}`}><h3><HIcon name={icon} size={14} />{title}</h3>{children}</div>;
 }
 function Seg({ parts, unit = 'time' }: { parts: Array<[string, number, string]>; unit?: 'time' | 'count' }): JSX.Element {
@@ -35,7 +35,7 @@ function Seg({ parts, unit = 'time' }: { parts: Array<[string, number, string]>;
  * step aside. Measured again when the card changes size.
  */
 const DENSEST = 5;
-function Rows({ rows, scale, mark }: { rows: Array<[string, number, string]>; scale: number; mark?: number | null }): JSX.Element {
+export function Rows({ rows, scale, mark }: { rows: Array<[string, number, string]>; scale: number; mark?: number | null }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const [d, setD] = useState(0);
   useLayoutEffect(() => {
@@ -79,7 +79,7 @@ function Act({ icon, title, sub, p3, children }: { icon: HealthIconName; title: 
   return <div className={`hw-act${p3 ? ' hw-p3' : ''}`}><span className="hw-ai"><HIcon name={icon} size={15} /></span><span><b>{title}</b><small>{sub}</small></span>{children}</div>;
 }
 
-export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; onBreathe: () => void; view: 'now' | 'today' | 'patterns' | 'coach' }): Detail | null {
+export function cardDetail(id: CardId, m: HealthMeaning, ctx: { short: boolean; onBreathe: () => void; view: 'now' | 'today' | 'sleep' | 'patterns' | 'coach' }): Detail | null {
   const ch = (h: number): number => (ctx.short ? Math.round(h * 0.72) : h);
   const live = m.live;
   const brk = m.breakAfter; // a real break by this many minutes in a row: time on task (research A1)

@@ -1,4 +1,4 @@
-import type { FrameState, FrameConfig, FrameTint } from './types';
+import { isFrameTint, type FrameState, type FrameConfig, type FrameTint } from './types';
 
 export function frameSetLabel(s: FrameState, args: { label: string }): FrameState {
   return { ...s, label: args.label };
@@ -26,5 +26,5 @@ export function frameSetTint(
   c: FrameConfig,
   args: { tint: FrameTint },
 ): FrameConfig {
-  return { ...c, tint: args.tint };
+  return isFrameTint(args.tint) ? { ...c, tint: args.tint } : c;
 }

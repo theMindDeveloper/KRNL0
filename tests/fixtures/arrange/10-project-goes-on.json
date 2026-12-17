@@ -1,0 +1,72 @@
+{
+  "id": "10-project-goes-on",
+  "says": "Project Alpha needs a launch after the tests, and the press text can be written while we test.",
+  "thinking": "The build is what both the tests and the text wait for, so they share a column. The launch comes after the tests; nobody said it waits for the text.",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl arrange plan -", "krnl arrange check"],
+  "start": {
+    "frames": [
+      {
+        "title": "Project Alpha",
+        "at": [0, 0],
+        "size": [2000, 300],
+        "tasks": [
+          {
+            "text": "Alpha design",
+            "at": [40, 60]
+          },
+          {
+            "text": "Alpha build",
+            "at": [340, 60],
+            "after": ["Alpha design"]
+          },
+          {
+            "text": "Alpha tests",
+            "at": [640, 60],
+            "after": ["Alpha build"]
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Project Alpha",
+        "tasks": [
+          {
+            "text": "Alpha press text",
+            "after": ["Alpha build"]
+          },
+          {
+            "text": "Alpha launch",
+            "after": ["Alpha tests"]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Project Alpha"],
+    "inFrame": {
+      "Project Alpha": ["Alpha design", "Alpha build", "Alpha tests", "Alpha press text", "Alpha launch"]
+    },
+    "leftToRight": [
+      ["Alpha build", "Alpha press text"],
+      ["Alpha tests", "Alpha launch"]
+    ],
+    "sameColumn": [
+      ["Alpha tests", "Alpha press text"]
+    ],
+    "wired": [
+      ["Alpha build", "Alpha press text"],
+      ["Alpha tests", "Alpha launch"]
+    ],
+    "notWired": [
+      ["Alpha press text", "Alpha launch"],
+      ["Alpha tests", "Alpha press text"]
+    ],
+    "newTasks": 2
+  },
+  "reply": "The press text can start with the tests, and the launch comes after them."
+}

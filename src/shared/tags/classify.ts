@@ -96,7 +96,9 @@ export function mergeTagLibrary(custom: readonly TagDef[] | undefined): readonly
   const hit = mergedCache.get(custom);
   if (hit) return hit;
   const ids = new Set(BUILTIN_TAGS.map((t) => t.id));
-  const merged = [...BUILTIN_TAGS, ...custom.filter((t) => !ids.has(t.id))];
+  // A built-in in the custom list is only a new colour for it.
+  const recoloured = new Map(custom.filter((t) => ids.has(t.id)).map((t) => [t.id, t.color]));
+  const merged = [...BUILTIN_TAGS.map((t) => (recoloured.has(t.id) ? { ...t, color: recoloured.get(t.id)! } : t)), ...custom.filter((t) => !ids.has(t.id))];
   mergedCache.set(custom, merged);
   return merged;
 }

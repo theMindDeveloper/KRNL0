@@ -6,10 +6,9 @@
  *  - the drag told the Calendar its hover and preview on every frame, and a
  *    state setter called with the value it already had still re-drew the
  *    whole week (about one full WeekView render per pointer move);
- *  - what the eye followed was the snapped ghost, which jumps a step (and a
- *    whole day column) at a time. The block is now lifted and follows the
- *    pointer 1:1; the snapped ghost is the landing mark, and the drop lands
- *    exactly on it.
+ *  - every step of the ghost rewrote elements of the page.
+ * Owner, 2026-12-17: no card at the pointer either ("just keep the low
+ * opacity one of where it was and the snapping one of where it would be").
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
@@ -36,11 +35,6 @@ function task(id: string, scheduledFor: string, plannedMin: number) {
 const seed = (nodes: unknown[]) => useBoardStore.setState({ board: { version: 1, schemaVersion: 2, savedAt: '', viewport: { x: 0, y: 0, zoom: 1 }, nodes: nodes as never, edges: [], layoutMode: 'canvas' } });
 const move = (x: number, y: number) => window.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y }));
 const blockEl = () => document.querySelector<HTMLElement>('[data-testid="task-block-t-a"]')!;
-const liftEl = () => document.querySelector<HTMLElement>('[data-testid="carry-lift"]');
-const liftAt = (): [number, number] => {
-  const m = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(liftEl()?.style.transform ?? '');
-  return m ? [Number(m[1]), Number(m[2])] : [NaN, NaN];
-};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -79,7 +73,7 @@ describe('a step of a drag changes characters, never elements or test ids', () =
   // Owner, 2026-12-13 ("still very, very laggy"): measured in the app, each
   // replaced text, added <svg> or changed data-testid made Chromium re-check
   // the page's :has() rules over the whole board (about 50 ms each), and the
-  // ghost, its time line and the lifted block did that on every step.
+  // ghost and its time line did that on every step.
   it('moving across slots and days adds or removes no node and changes no test id', async () => {
     seed([task('t-a', '2026-05-14T10:00', 60)]);
     render(<WeekView state={state} config={config} onCommand={() => undefined} />);
@@ -88,7 +82,7 @@ describe('a step of a drag changes characters, never elements or test ids', () =
       fireEvent.pointerDown(blockEl(), { button: 0, clientX: 350, clientY: 10.25 * HOUR_PX });
       move(356, 10.3 * HOUR_PX);
       await act(async () => { await nextFrame(); });
-      expect(liftEl()?.style.visibility).toBe('visible');
+      expect(calendarGhost()?.landing).toBe(true);
       const nodes: MutationRecord[] = [];
       const ids: MutationRecord[] = [];
       const texts: MutationRecord[] = [];
@@ -118,30 +112,8 @@ describe('a step of a drag changes characters, never elements or test ids', () =
   });
 });
 
-describe('the block follows the pointer; the snap is the landing mark', () => {
-  it('lifted at the spot it was grabbed by, it moves exactly with the pointer; the ghost is the landing mark', async () => {
-    seed([task('t-a', '2026-05-14T10:00', 60)]);
-    render(<WeekView state={state} config={config} onCommand={() => undefined} />);
-    const restore = mockCalendarLayout();
-    try {
-      fireEvent.pointerDown(blockEl(), { button: 0, clientX: 350, clientY: 10.25 * HOUR_PX });
-      move(356, 10.3 * HOUR_PX);
-      await act(async () => { await nextFrame(); });
-      expect(liftEl()?.style.visibility).toBe('visible');
-      const [x1, y1] = liftAt();
-      // A few pixels: the snapped ghost has not moved, the lifted block has.
-      move(359.5, 10.3 * HOUR_PX + 1.5);
-      await act(async () => { await nextFrame(); });
-      const [x2, y2] = liftAt();
-      expect(x2 - x1).toBeCloseTo(3.5, 5);
-      expect(y2 - y1).toBeCloseTo(1.5, 5);
-      expect(calendarGhost()).toMatchObject({ day: '2026-05-14', landing: true });
-      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-      expect(liftEl()?.style.visibility).toBe('hidden');
-    } finally { restore(); }
-  });
-
-  it('let go: it lands exactly where the landing mark showed, and the lifted block is gone', async () => {
+describe('a block moved: its faded original and the outline where it lands, nothing else', () => {
+  it('the outline steps from slot to slot with its name and times; no card follows the pointer', async () => {
     seed([task('t-a', '2026-05-14T10:00', 60)]);
     const onCommand = vi.fn();
     render(<WeekView state={state} config={config} onCommand={onCommand} />);
@@ -151,15 +123,19 @@ describe('the block follows the pointer; the snap is the landing mark', () => {
       move(150, 12.4 * HOUR_PX);
       await act(async () => { await nextFrame(); });
       const shown = calendarGhost() as GhostSpec;
-      expect(shown.landing).toBe(true);
+      expect(shown).toMatchObject({ landing: true, name: 't-a' });
+      expect(document.querySelector('[data-testid="carry-lift"]')).toBeNull();
+      const mark = document.querySelector<HTMLElement>('.cal-drop-ghost')!;
+      expect(mark.style.borderStyle).toBe('dashed');
+      expect(mark.textContent).toContain(shown.times);
+      expect(blockEl().classList.contains('is-carried')).toBe(true);
       await act(async () => { await release(150, 12.4 * HOUR_PX); });
       const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
       expect(onCommand).toHaveBeenCalledWith('calendar.schedule', expect.objectContaining({ taskId: 't-a', scheduledFor: `${shown.day}T${hm(shown.startMin)}` }));
-      expect(liftEl()?.style.visibility).toBe('hidden');
     } finally { restore(); }
   });
 
-  it('an edge pulled is not lifted (the block stretches itself)', async () => {
+  it('an edge pulled has no outline (the block stretches itself)', async () => {
     seed([task('t-a', '2026-05-14T10:00', 60)]);
     render(<WeekView state={state} config={config} onCommand={() => undefined} />);
     const restore = mockCalendarLayout();
@@ -168,7 +144,6 @@ describe('the block follows the pointer; the snap is the landing mark', () => {
       fireEvent.pointerDown(blockEl(), { button: 0, clientX: 350, clientY: 439 });
       move(350, 12 * HOUR_PX);
       await act(async () => { await nextFrame(); });
-      expect(liftEl()?.style.visibility ?? 'hidden').toBe('hidden');
       expect(calendarGhost()?.landing).toBeUndefined();
       act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     } finally { restore(); }

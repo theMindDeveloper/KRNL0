@@ -9,14 +9,20 @@
 | # | Requirement |
 |---|---|
 | F1 | TextNode renders `state.text` inside a body element with class `.text-body`. When `state.text === ''`, the body shows a placeholder `"write..."` in `var(--ink-4)` |
-| F2 | A single click only selects the node (and lets it be dragged). Double-clicking the body (or Enter / F2 on the selected node) switches it into edit mode: a `<textarea>` replaces the body div, autofocuses, and places the caret at the end of the existing text, and the style bar (note / sticky / shapes / colours) shows above it. Edit mode ends on a click elsewhere, Escape, another selection, or the start of a drag. The same rule holds for every canvas item with a toolbar (`src/renderer/store/editMode.ts`): never a toolbar on plain selection |
+| F2 | A single click only selects the node (and lets it be dragged). Double-clicking the body (or Enter / F2 on the selected node) switches it into edit mode: an editor (a contenteditable, F12) replaces the body, autofocuses, and places the caret at the end of the existing text, and the style bar (note / sticky / shapes / colours) shows above it. Edit mode ends on a click elsewhere, Escape, another selection, or the start of a drag. The same rule holds for every canvas item with a toolbar (`src/renderer/store/editMode.ts`): never a toolbar on plain selection |
 | F3 | While editing, typing updates a local `draft` value. After 400 ms of no keystrokes OR on `blur`, the component dispatches `text.setText` with `{ text: draft }` |
 | F4 | Pressing `Escape` while editing restores the pre-edit text and exits edit mode. If the 400 ms autosave already wrote part of the edit, Escape dispatches one `text.setText` with the pre-edit text; otherwise it dispatches nothing |
 | F5 | A `<NodeResizer>` is rendered with `isVisible={selected}`, `minWidth=180`, `minHeight=80`, `maxWidth=800`, `maxHeight=2000`. On `onResizeEnd`, dispatch `text.setSize` with `{ width, height }` (rounded integers) |
 | F6 | When `state.width` / `state.height` are absent, the node renders with default width 260 px and min-height 120 px |
-| F7 | Visual style matches LifeOS `.node.text`: transparent background, 1px dashed `var(--paper-3)` border at rest, solid border + `--shadow-1` on hover, body uses `var(--font-serif)` at 18 px with `letter-spacing: -0.005em` and `line-height: 1.35` |
-| F8 | React Flow `<Handle type="target" position="left">` and `<Handle type="source" position="right">` are rendered with `isConnectable={true}` so the node accepts visual connections to/from other non-mother nodes |
+| F7 | **Text is just text** (owner, 2026-12-17; it was a dashed card in a serif face): no background, no border, the app's own font (`--font-read`, so a font picked in Settings applies) at 18 px, as tall as its words. A thin line shows its box only on hover, while selected and while writing. Sticky notes and shapes keep their look |
+| F8 | Shapes have a connection dot on each side (`isConnectable={true}`). **Plain text and sticky notes have none** (owner, 2026-12-17): no dots, a wire dropped on one is refused, and `krnl edge add` refuses it too. A wire a text or a sticky note already had is kept in the board but not drawn; it is back when it becomes a shape |
 | F9 | `sys text add [--text "..."] [--at x,y]` creates a TextNode and persists it to `board.json`; `sys text set <id> --text "..."` mutates `state.text`; `sys text resize <id> --w N --h N` mutates size |
+
+| F12 | **Formatting lies beside the words.** `state.text` stays the plain text; `state.marks` holds ranges that never overlap (`from`, `to`, bold, italic, underline, strikethrough, size, colour, highlight; colours are ids of the app's palette) and `state.align` the alignment. Marks are data, never HTML: everything read goes through `cleanMarks` (`TextNode/marks.ts`). `krnl text set` keeps the formatting of the words that stayed. Enter and pasting go in as plain text; Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+Z / Ctrl+Y work while writing |
+| F13 | **A small text editor on right-click** (which right-click: F16; owner, 2026-12-17: "like Google Docs but small and on right click"; redesigned the same day): one bar beside the text (`ui/CanvasBar.tsx`), never on it, with font, size, bold, italic, underline, strikethrough, colour, highlight, alignment, back to plain, delete. **Your own words are the preview**: the font list is written in them, the colours and highlights are put on their first letters. What a key opens grows away from the text, or goes past it when there is no room. A frame's right-click uses the same bar, its colours drawn as small frames. It formats the selected words while you write, else the whole text, or every text picked. On a phone a long press opens it, with 40 px keys on two rows. CLI: `krnl text format <id> [--words "..."] [--bold on\|off] [--italic on\|off] [--underline on\|off] [--strike on\|off] [--color c\|none] [--highlight c\|none] [--font f\|none] [--size N\|none] [--align left\|center\|right] [--clear]` |
+| F15 | **Fonts** (owner, 2026-12-17): the app's own, Rounded, Serif, Handwritten, Typewriter, Pixel, Stencil (`TextNode/fonts.ts`), for a whole text or some words. They come with the app and load the first time they are shown |
+| F14 | **The sticky note's turn key** is a round key on a short stem over the note, in the app's popup surface. It stays upright, fills with the accent under the pointer, shows the degrees while it turns and lands on straight and on quarter turns within 3 degrees (Shift: 15-degree steps; arrow keys: 5; double-click: straight) |
+| F16 | **Right-click is the thing, writing is its words** (owner, 2026-12-17: "right clicking the component itself should show you the settings of the component"). A right-click on a sticky note or a shape opens its own bar (`LookMenu.tsx`): just text, sticky note, rectangle, ellipse or diamond, and its colour, each drawn as the thing itself, Aa (its words) and delete; it changes every text picked. While you write in it (double-click, then select some or all of it), a right-click opens the text editor (F13). Plain text is only words, so it opens on those. Each bar has a key to the other (`ItemMenu.tsx`). A double-click shows no bar any more. CLI: `krnl text look` |
 
 ---
 
@@ -81,14 +87,12 @@ Feature: TextNode editable, resizable, connectable note
 
   Scenario: F2 — Double-click enters edit mode; a click only selects
     When the user clicks the ".text-body"
-    Then the node is selected and no style bar and no <textarea> are shown
+    Then the node is selected and no bar and no <textarea> are shown
     When the user double-clicks the ".text-body"
     Then a <textarea> is rendered in its place
     And the textarea has focus
     And the caret is at the end of the existing text
-    And the style bar is shown above the node
-    When the user starts dragging the node
-    Then the style bar is hidden
+    And no bar is shown
 
   Scenario: F3 — Debounced autosave
     Given the node is in edit mode with draft ""
@@ -124,6 +128,17 @@ Feature: TextNode editable, resizable, connectable note
     Then the root border style is "dashed"
     When the user hovers
     Then the root border style is "solid"
+
+  Scenario: F8 — A sticky note has no connections
+    Given a sticky note and a shape
+    When I drag a wire from the shape onto the sticky note
+    Then no wire is made
+
+  Scenario: F13 — Format some words
+    Given I am writing in a text and selected one word
+    When I right-click it and pick bold and a colour
+    Then only that word is bold and coloured
+    And the text is the same for `krnl` and for an older KRNL0
 
   Scenario: F8 — Handles are connectable
     When the component renders

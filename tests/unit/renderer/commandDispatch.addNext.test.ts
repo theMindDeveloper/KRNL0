@@ -182,7 +182,7 @@ describe('task.addNext — creates a sibling-level sequential successor', () => 
     expect((newTask.state as TaskState).todoItemId).toBe(items[1]!.id);
   });
 
-  it('positions the new task one card width to the right of source (same y)', () => {
+  it('positions the new task in the next column, level with the source', () => {
     useBoardStore.getState().setBoard(makeBoardWithSource());
     const handler = makeCommandHandler('task-source');
     handler('task.addNext', { text: 'after', durationMin: 30 });
@@ -191,7 +191,7 @@ describe('task.addNext — creates a sibling-level sequential successor', () => 
     const newTask = board.nodes.find(
       (n) => n.kind === 'todo.task' && n.id !== 'task-source',
     )!;
-    expect(newTask.position.x).toBe(300 + 252);
+    expect(newTask.position.x).toBe(300 + 300);
     expect(newTask.position.y).toBe(420);
   });
 

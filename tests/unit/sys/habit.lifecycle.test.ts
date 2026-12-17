@@ -91,7 +91,12 @@ describe('habit icon', () => {
     const habit = getHabit();
     const res = await cliIcon(ctx, habit.id, '🏃', false);
     expect(res.ok).toBe(true);
-    expect(getHabit().icon).toBe('🏃');
+    expect(getHabit().icon).toBe('person-simple-run');
+    // By its name, or by what it is for.
+    await cliIcon(ctx, habit.id, 'barbell', false);
+    expect(getHabit().icon).toBe('barbell');
+    await cliIcon(ctx, habit.id, 'teeth', false);
+    expect(getHabit().icon).toBe('tooth');
   });
 
   it('clears an icon with --clear', async () => {

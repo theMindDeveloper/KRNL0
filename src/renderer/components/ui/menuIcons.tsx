@@ -39,6 +39,7 @@ const P: Record<string, ReactNode> = {
   minus: <path d="M5 12h14" />,
   list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   canvas: <><rect x="3" y="3" width="18" height="18" rx="2.5" /><path d="M8 3v18M3 9h5" /></>,
+  tidy: <><rect x="3" y="4" width="18" height="6.5" rx="1.5" /><rect x="3" y="13.5" width="18" height="6.5" rx="1.5" /><path d="M6.5 7.2h4M6.5 16.7h7" /></>,
   // menus.md — the rare things of a menu sit behind "More".
   more: <g strokeWidth="2.6"><path d="M5 12h.01M12 12h.01M19 12h.01" /></g>,
   back: <path d="M15 6l-6 6 6 6" />,

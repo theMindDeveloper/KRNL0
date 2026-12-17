@@ -6,6 +6,7 @@ import { parseDue, dueLabel } from '../../shared/due';
 // Operates on the first todo mother node in board.json.
 
 import { randomUUID } from 'crypto';
+import { placeOn } from '../place';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import { todoDrop, todoUndrop, todoSetDue, todoSetOnDay,
@@ -16,6 +17,7 @@ import { todoDrop, todoUndrop, todoSetDue, todoSetOnDay,
   todoSetItemTag,
   todoAddTag,
   todoRemoveTag,
+  todoSetTagColor,
   todoArchiveDone,
   todoClearArchived,
 } from '../../renderer/components/nodes/TodoNode/commands';
@@ -24,6 +26,7 @@ import { defaultTodoConfig } from '../../renderer/components/nodes/TodoNode/type
 import { createTodoTaskPair } from '../../shared/dispatch/todo';
 import { taskToggleMirror, syncCompletion, deleteTaskCascade } from '../../shared/dispatch/task';
 import { findTag, tagDisplay } from '../../shared/tags/classify';
+import { BLOCK_COLORS, isBlockColor } from '../../shared/blockColors';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import { resolveTodoItemRef, resolutionError } from '../../shared/dispatch/resolveRef';
 import type { BoardShape } from '../../shared/dispatch/types';
@@ -74,6 +77,10 @@ export async function todoAdd(
   if (!pair) {
     return { ok: false, message: 'No todo mother node found in board.' };
   }
+  // Its card goes where the arrange engine puts a new one (Decision 86).
+  const card = board.nodes.find((n) => n.id === pair.taskNodeId)!;
+  board.nodes = board.nodes.filter((n) => n !== card);
+  const room = placeOn(board, card, { loose: true });
   // Decision 40 — a day without a time is its When (any time); "by fri" its Deadline.
   if ((q.day && !q.time) || q.deadline) {
     const mother = board.nodes.find((n) => n.kind === 'todo' && n.isMother === true);
@@ -94,7 +101,7 @@ export async function todoAdd(
   if (q.deadline) when += ` · deadline ${q.deadline}`;
   return {
     ok: true,
-    message: `Added todo: "${q.text}"${tag ? ` [${tag}]` : ''}${when}${q.durationMin ? ` · ${q.durationMin} min` : ''}${q.hint ? ` · added as typed: ${q.hint}` : ''} (task: ${pair.taskNodeId.slice(0, 13)}…)`,
+    message: `Added todo: "${q.text}"${tag ? ` [${tag}]` : ''}${when}${q.durationMin ? ` · ${q.durationMin} min` : ''}${q.hint ? ` · added as typed: ${q.hint}` : ''} (task: ${pair.taskNodeId.slice(0, 13)}…).${room}`,
     data: { id: pair.todoItemId, todoItemId: pair.todoItemId, taskNodeId: pair.taskNodeId, ...(q.day ? { day: q.day } : {}), ...(q.time ? { time: q.time } : {}), ...(q.durationMin ? { durationMin: q.durationMin } : {}) },
   };
 }
@@ -348,6 +355,22 @@ export async function todoTags(
     const added = m.after.tagLibrary?.[m.after.tagLibrary.length - 1];
     return { ok: true, message: `Added tag "${added?.label}" (id: ${added?.id}).`, data: added };
   }
+  if (action === 'color') {
+    const names = BLOCK_COLORS.map((c) => c.id).join(', ');
+    if (!opts.label || !opts.color) return { ok: false, message: `todo tags color requires <tag> <colour|auto>. Colours: ${names}` };
+    const auto = opts.color === 'auto';
+    if (!auto && !isBlockColor(opts.color)) return { ok: false, message: `todo tags color: "${opts.color}" is not a colour. Colours: ${names}, or auto` };
+    let found: { id: string; label: string; builtin?: boolean } | undefined;
+    const m = mutateTodo(ctx, (s) => {
+      found = findTag(todoTagLibrary(s), opts.label!);
+      return found ? todoSetTagColor(s, { id: found.id, color: auto ? null : opts.color! }) : s;
+    });
+    if (!m.ok) return m;
+    if (!found) return { ok: false, message: `No tag "${opts.label}" (see: todo tags).` };
+    if (auto && !found.builtin) return { ok: false, message: `"${found.label}" is your own tag and has no automatic colour. Colours: ${names}` };
+    if (m.after !== m.before) saveBoard(ctx, m.board);
+    return { ok: true, message: auto ? `${found.label} has its own colour again.` : `${found.label} is ${opts.color}, and so is every task of that kind without a colour of its own.`, data: { id: found.id, color: auto ? null : opts.color } };
+  }
   if (action === 'remove') {
     if (!opts.label) return { ok: false, message: 'todo tags remove requires a <tag id>' };
     const m = mutateTodo(ctx, (s) => {
@@ -359,7 +382,7 @@ export async function todoTags(
     saveBoard(ctx, m.board);
     return { ok: true, message: `Removed tag "${opts.label}".` };
   }
-  if (action !== 'list') return { ok: false, message: `Unknown todo tags action "${action}" (list|add|remove)` };
+  if (action !== 'list') return { ok: false, message: `Unknown todo tags action "${action}" (list|add|color|remove)` };
 
   const board = loadBoard(ctx);
   const mother = findTodoMother(board);

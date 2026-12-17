@@ -121,6 +121,6 @@ export async function serverSync(input: ServerSyncInput): Promise<ServerSyncResu
   }
   // The server keeps no account, consent or device ids beyond what the status carries.
   const keep: Obj = {};
-  for (const k of ['minutesThrough', 'dailyThrough', 'lastSyncAt', 'lastSyncError', 'refetchDays', 'devices'] as const) if (state[k] !== undefined) keep[k] = state[k];
+  for (const k of ['minutesThrough', 'dailyThrough', 'lastSyncAt', 'lastSyncError', 'refetchDays', 'devices', 'sleepDetailRead'] as const) if (state[k] !== undefined) keep[k] = state[k];
   return { ok: r.ok, message: r.message, needsSignIn: !r.ok && 'reason' in r && r.reason === 'signIn', writes, state: keep };
 }

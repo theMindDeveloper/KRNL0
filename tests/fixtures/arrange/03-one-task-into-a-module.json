@@ -1,0 +1,64 @@
+{
+  "id": "03-one-task-into-a-module",
+  "says": "Add exercise sheet 4 to programming.",
+  "thinking": "One task and its frame is there: task add --frame. No second frame, nothing else moves. (The plan below says the same to the engine.)",
+  "run": "plan",
+  "commands": ["krnl arrange show", "krnl task add \"Exercise sheet 4\" --frame \"Programming\"", "krnl arrange check"],
+  "start": {
+    "frames": [
+      {
+        "title": "Programming",
+        "at": [0, 0],
+        "size": [1800, 640],
+        "tasks": [
+          {
+            "text": "Exercise sheet 1",
+            "at": [40, 60]
+          },
+          {
+            "text": "Exercise sheet 2",
+            "at": [40, 240]
+          },
+          {
+            "text": "Exercise sheet 3",
+            "at": [40, 420]
+          }
+        ]
+      },
+      {
+        "title": "Statistics",
+        "at": [0, 900],
+        "size": [1800, 300],
+        "tasks": [
+          {
+            "text": "Statistics sheet 1",
+            "at": [40, 960]
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "topics": [
+      {
+        "title": "Programming",
+        "tasks": [
+          { "text": "Exercise sheet 4" }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "frames": ["Programming", "Statistics"],
+    "inFrame": {
+      "Programming": ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3", "Exercise sheet 4"],
+      "Statistics": ["Statistics sheet 1"]
+    },
+    "unmoved": ["Exercise sheet 1", "Exercise sheet 2", "Exercise sheet 3"],
+    "notWired": [
+      ["Exercise sheet 3", "Exercise sheet 4"]
+    ],
+    "newTasks": 1
+  },
+  "reply": "Exercise sheet 4 is in programming."
+}

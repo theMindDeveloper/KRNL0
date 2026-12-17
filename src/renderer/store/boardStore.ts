@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { dockMotherIn, motherSizeOf, resizeMotherIn, swapMothersIn, underOf, type DockSide } from '../../shared/motherLayout';
 import { pushItemsOffWindows } from '../../shared/pushAside';
 import { placeClear, type PlaceNode } from '../../shared/spawnPlace';
+import { placeNew, tidyBoard, type ABoard, type ANode, type Place } from '../../shared/arrange';
+import { arrangeScene } from './arrange';
 import { isStationHidden } from '../components/Station/stationVisibility';
 import { presetOf, presetRows, swapInRows, withPreset } from '../../shared/stationLayouts';
 import { saveBoard, setLiveViewportSource } from './eventLog';
@@ -117,9 +119,10 @@ interface BoardStore {
   /**
    * Add a free node. `clear`: the app picked the place, so the node moves to
    * the nearest spot off every window and card (spawnPlace.ts). A place the
-   * user picked (drop, paste) is kept as it is.
+   * user picked (drop, paste) is kept as it is. `place`: the arrange engine
+   * puts it where it belongs (after a step, beside one, loose: Decision 86).
    */
-  addNode: (node: Node, opts?: { clear?: boolean }) => void;
+  addNode: (node: Node, opts?: { clear?: boolean; place?: Place }) => void;
   removeNode: (id: string) => void;
   addEdge: (edge: Edge) => void;
   removeEdge: (id: string) => void;
@@ -172,6 +175,8 @@ interface BoardStore {
   setClockSeconds: (mode: 'tick' | 'sweep') => void;
   /** Move several nodes at once — one undo step (the grid tidy). */
   moveNodes: (moves: ReadonlyArray<{ id: string; x: number; y: number }>) => void;
+  /** Decision 86 — lay out again: these frames, or the whole open board. One undo step. */
+  tidyCanvas: (frames?: readonly string[]) => void;
   setLayoutGeometry: (geom: Board['layoutGeometry']) => void;
   // Decision 33 — free-content canvases. add/rename/delete are undoable;
   // switching is navigation (no history). All persist via saveBoard.
@@ -325,6 +330,10 @@ export const useBoardStore = create<BoardStore>((set) => ({
       // A new card's home is the open board (Decision 80); a copied card
       // brings no spots on other boards.
       const { shownOn: _drop, ...fresh } = node; void _drop;
+      if (opts?.place) {
+        const { board } = placeNew(s.board as unknown as ABoard, fresh as unknown as ANode, opts.place, arrangeScene(s.board));
+        return { ...pushHistory(s), board: board as unknown as Board };
+      }
       const onCanvas = isEverywhere(node) ? node : { ...fresh, canvasId: activeCanvasOf(s.board) };
       const placed = opts?.clear ? placeClear(nodesOn(s.board.nodes, activeCanvasOf(s.board)), onCanvas, isStationHidden as (n: PlaceNode) => boolean) : onCanvas;
       return {
@@ -651,6 +660,15 @@ export const useBoardStore = create<BoardStore>((set) => ({
       return { ...pushHistory(s), board };
     }),
 
+  tidyCanvas: (frames) =>
+    set((s) => {
+      if (!s.board) return s;
+      const { board } = tidyBoard(s.board as unknown as ABoard, { ...arrangeScene(s.board), ...(frames ? { frames } : {}) });
+      if (board === (s.board as unknown)) return s;
+      void saveBoard(board as unknown as Board);
+      return { ...pushHistory(s), board: board as unknown as Board };
+    }),
+
   setUiMode: (mode) => {
     // Easy is retired (2026-11-25): nothing switches a board into it again.
     if (mode === 'easy') return;
@@ -840,8 +858,8 @@ export const useBoardStore = create<BoardStore>((set) => ({
       const newNode: Node = {
         id: newNodeId,
         kind: 'todo.task',
-        // Bug 2: position parallel to source (Y offset), not inserted in the chain
-        position: { x: positionOn(sourceNode, activeCanvasOf(s.board)).x, y: positionOn(sourceNode, activeCanvasOf(s.board)).y + 240 },
+        // Placed below, in the source's column (Decision 86).
+        position: { x: 0, y: 0 },
         isMother: false,
         state: newTaskState,
         config: { showDuration: true },
@@ -918,7 +936,7 @@ export const useBoardStore = create<BoardStore>((set) => ({
         renumberMap.set(sib.id, idx + 1);
       });
 
-      const finalNodes = allNodesWithNew.map((n) => {
+      const numbered = allNodesWithNew.map((n) => {
         const newSeq = renumberMap.get(n.id);
         if (newSeq === undefined) return n;
         return {
@@ -927,16 +945,12 @@ export const useBoardStore = create<BoardStore>((set) => ({
         };
       });
 
-      return {
-        ...pushHistory(s),
-        board: {
-          ...s.board,
-          nodes: finalNodes,
-          // Additive: keep all existing edges, append the new fork edges
-          // (drawn on the open board, Decision 80).
-          edges: [...s.board.edges, ...newEdges.map((e) => ({ ...e, canvasId: e.canvasId ?? activeCanvasOf(s.board!) }))],
-        },
-      };
+      // Additive: keep all existing edges, append the new fork edges
+      // (drawn on the open board, Decision 80).
+      const edges = [...s.board.edges, ...newEdges.map((e) => ({ ...e, canvasId: e.canvasId ?? activeCanvasOf(s.board!) }))];
+      const twin = numbered.find((n) => n.id === newNodeId)!;
+      const { board } = placeNew({ ...s.board, nodes: numbered.filter((n) => n !== twin), edges } as unknown as ABoard, twin as unknown as ANode, { beside: taskNodeId }, arrangeScene(s.board));
+      return { ...pushHistory(s), board: board as unknown as Board };
     });
 
     const updated = useBoardStore.getState().board;

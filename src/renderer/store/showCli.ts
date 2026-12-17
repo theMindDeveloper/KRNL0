@@ -150,7 +150,22 @@ export function showEventOnCalendar(habitId: string, date: string | null, note?:
 /** Scrolls the Calendar's hours so the element sits in the upper part of the view (no outer element is scrolled). */
 function scrollHoursTo(el: HTMLElement): void {
   const grid = el.closest<HTMLElement>('[data-testid="calendar-grid-body"]');
-  if (!grid || grid.scrollHeight <= grid.clientHeight + 1) return;
+  if (!grid) return;
+  // Days under each other: the hours scroll to the side, past the days' names.
+  if (grid.dataset['calDir'] === 'rows') {
+    const day = el.closest<HTMLElement>('[data-cal-day]');
+    if (!day) return;
+    // In a low window the days scroll too: its own comes up under the scale of hours.
+    const top = grid.querySelector<HTMLElement>('[data-testid="calendar-gutter"]')?.offsetHeight ?? 0;
+    if (grid.scrollHeight > grid.clientHeight + 1) grid.scrollTop = Math.max(0, day.offsetTop - top);
+    const lead = day.offsetLeft;
+    const dr = day.getBoundingClientRect();
+    const zoom = day.offsetWidth > 0 && dr.width > 0 ? dr.width / day.offsetWidth : 1;
+    const at = (el.getBoundingClientRect().left - dr.left) / zoom;
+    grid.scrollLeft = Math.max(0, at - (grid.clientWidth - lead) / 4);
+    return;
+  }
+  if (grid.scrollHeight <= grid.clientHeight + 1) return;
   const gr = grid.getBoundingClientRect();
   const br = el.getBoundingClientRect();
   // Screen sizes are scaled by the canvas zoom; scrolling is in layout pixels.

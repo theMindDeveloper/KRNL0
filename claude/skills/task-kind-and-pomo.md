@@ -1,140 +1,57 @@
-# Skill: Task kind (focus vs event) + Pomo configuration
+# Skill: Plans and the timer
 
 Use this when the user says something like:
-- "Make that block a pomodoro" / "Make that a meeting"
-- "Switch it to focus mode" / "Switch it to event mode"
-- "Change my pomo to 50/10/20"
-- "Show me what's running on the pomo"
-- "Why is my 2pm task showing as a meeting instead of a pomodoro?"
+- "Start the timer on this" / "I'm working on the spec now"
+- "Change my pomodoro to 50/10"
+- "I want a stopwatch, not pomodoros"
+- "Make that a meeting" / "Make that a pomodoro"
 
 ---
 
-## Mental model — locked by Decision 28
+## How it works
 
-Every TaskNode has a `kind` discriminator: `'focus' | 'event'`.
+- **A task is one block of time.** It has a length and, if planned, a day and time. There are no kinds of task to switch between: `krnl task kind` only takes `event`, which every task is already, and the old "focus" kind is refused. Don't use it.
+- **The timer is a window of its own.** It records what you do, and can be told which task that is. Starting, stopping or changing it never changes a task's plan.
+- **It works one of two ways, for the whole board:** Observe (a stopwatch) or Pomodoro (sessions and breaks).
 
-- **`focus`** is the default. The task is pomodoro-compatible. When activated (double-click on canvas, or `krnl task pomo <id>`) it loads into the **mother PomoNode** and the canvas runs the pomodoro cycle: work → short break → work → short break → … → long break (every Nth session). The cycle parameters live on the PomoNode, **not on the task**.
-- **`event`** is a single solid block of time. No breaks, no pomo split. Used for meetings, appointments, and any "this is one continuous chunk" use case. The calendar renders these as solid blocks.
+| The user wants | Command |
+|---|---|
+| A stopwatch | `krnl pomo config --mode observe` |
+| Sessions and breaks | `krnl pomo config --mode pomodoro` |
+| Other lengths | `krnl pomo config --session 50 --short 10 --long 20 --every 4` |
+| Another face | `krnl pomo config --face lcd` |
+| To see the settings | `krnl pomo config` |
+| A longer or shorter task | `krnl task duration <ref> 90` |
 
-### Why "focus" and not "pomo"?
-
-A `focus` task is the *intent* to do focused work on that thing; the pomo is the *device* that drives the focused work. One mother PomoNode runs the cycles for whichever `focus` task is currently active. Per-task per-pomo configuration is intentionally foreclosed (Decision 28 §1) — there is one shared cadence per board.
-
-### Per-task vs board-wide
-
-| Setting              | Scope     | Command                                                |
-| -------------------- | --------- | ------------------------------------------------------ |
-| Kind (focus/event)   | per task  | `krnl task kind <ref> <focus\|event>`                  |
-| Task budget (mins)   | per task  | `krnl task duration <ref> <minutes>` (writes `plannedMin`) |
-| Work session length  | board-wide | `krnl pomo config --session 25`                       |
-| Short break length   | board-wide | `krnl pomo config --short 5`                          |
-| Long break length    | board-wide | `krnl pomo config --long 15`                          |
-| Long-break frequency | board-wide | `krnl pomo config --every 4`                          |
-| Timer face           | board-wide | `krnl pomo config --face vapor\|lcd\|blocks\|ascii`   |
+Session and break lengths are one setting for the board, not one for each task.
 
 ---
 
-## Common operations
-
-### Read the current kind of a task
+## Work on a task
 
 ```bash
-krnl task list --json                       # shows kind alongside text + duration
-krnl node read <ref> --json                 # full state including .kind
+krnl task list --json                       # find it
+krnl task pomo <ref>                        # the timer records for this task, and starts if it is idle
+krnl pomo status                            # see that it runs
+krnl pomo stop                              # done: the time is recorded
 ```
 
-### Toggle a task
-
-```bash
-krnl task kind <ref> focus                  # → pomodoro task
-krnl task kind <ref> event                  # → single-block task
-```
-
-### Inspect / change pomo cadence
-
-```bash
-krnl pomo config                            # no flags → prints current config (when implemented)
-krnl pomo config --session 50 --short 10 --long 20 --every 4
-krnl pomo config --face lcd
-```
-
-`pomo config` mutates the mother PomoNode's config object. It's headless-capable but takes effect on the live canvas if the renderer is attached.
-
-### Activate a focus task
-
-```bash
-krnl task pomo <ref>                        # equivalent to double-clicking in UI
-krnl pomo status                            # confirm it loaded
-```
+The timer runs already and only the task is missing: `krnl pomo tag <ref>`. `krnl pomo start` alone names no task. Something that is no task: `krnl pomo label "Reading papers"`.
 
 ---
 
-## The risky case — `focus → event` on the active pomo
+## "Make that a meeting" / "Make that a pomodoro"
 
-If the user wants to convert their current focus task into a meeting block, the pomo timer is already running on that task. There are two paths:
+Neither is a switch on the task. Do what they mean:
 
-1. **Renderer attached (app open):** the CLI dispatches `pomoCancel` first, then writes the new kind. The cycle stops cleanly.
-2. **Renderer detached (headless):** the CLI **refuses** with exit 1: `"cannot toggle kind on active pomo task — open the app or stop pomo first"`. Do NOT try to bypass this — it would corrupt the FSM.
-
-So the right sequence when you're not sure:
-
-```bash
-krnl pomo status                            # if "running" and activeTaskId matches your target ref:
-krnl pomo stop                              # then
-krnl task kind <ref> event
-```
-
-Or just open the app and let the renderer handle it.
-
----
-
-## Double-click semantics (what the UI does that the CLI mirrors)
-
-Double-clicking a TaskNode on the canvas is `task.loadIntoPomo` followed by `pomo.start`. The CLI equivalent is:
-
-```bash
-krnl task pomo <ref>
-```
-
-This writes `pomo.state.activeTaskId = <task-id>` and starts the work cycle. The PomoNode renders the visualization (whichever `face` is selected). When the user finishes a session, the timer auto-advances to a break, then back to work, etc. The cycle parameters come from `PomoConfig`.
-
----
-
-## When to flip kind
-
-| User intent                                   | Right kind |
-| --------------------------------------------- | ---------- |
-| "I want to deep-work on this for an hour"     | `focus`    |
-| "This is a meeting at 2pm"                    | `event`    |
-| "Block out time for the dentist"              | `event`    |
-| "30 minutes of writing"                       | `focus`    |
-| "Lunch with Sam"                              | `event`    |
-| "Pomo session on the spec"                    | `focus`    |
-| "Single block, no breaks"                     | `event`    |
-
-When in doubt: if the user wants breaks → `focus`. If they want one continuous block → `event`.
-
----
-
-## Anti-patterns
-
-- ❌ Setting per-task pomo durations. Not supported — they're board-wide.
-- ❌ Trying to toggle kind while pomo is running, in headless mode. The command will refuse.
-- ❌ Promising the user "your event task will still get pomo breaks." It won't — events are explicitly the no-breaks kind.
-- ❌ Using `krnl pomo start` and expecting it to activate a specific task. It doesn't — use `krnl task pomo <ref>`.
-
-## Right patterns
-
-- ✅ Default new tasks to `focus`; only flip to `event` when the user explicitly says "meeting", "appointment", "block", etc.
-- ✅ Check `pomo status` before toggling kind on what might be the active task.
-- ✅ Tune `pomo config` once for the user's whole board, not per task.
-- ✅ Use `task duration` for per-task budget overrides; use `pomo config --session` for the work-period length.
+- **"This is a meeting at 2":** the task keeps its block, give it the time: `krnl task schedule <ref> --at 2026-12-18T14:00 --duration 60`. Something new that just happens is an event: `krnl event add "Team meeting" --on 2026-12-18 --at 14:00 --for 60`.
+- **"I want pomodoros for this":** set the timer to Pomodoro and start it on the task: `krnl pomo config --mode pomodoro`, then `krnl task pomo <ref>`. The whole board's timer works this way from then on, so say so.
 
 ---
 
 ## Reply templates
 
-- "Switched to event — single block, no pomo split."
-- "Set to focus — it'll run pomodoro cycles from the mother config."
-- "Pomo updated: 50/10/20, long break every 4."
-- "Can't toggle kind — the pomo is running on that task. Want me to stop it first?"
+- "The timer is running on the spec."
+- "Sessions are 50 minutes now, with 10-minute breaks."
+- "It's a stopwatch now. Start it when you're ready."
+- "The meeting is on your calendar at 2."

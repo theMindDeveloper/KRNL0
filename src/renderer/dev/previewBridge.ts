@@ -9,6 +9,7 @@
 // the week/day views always have something to show.
 
 import { pulseOf } from '../../shared/health/pulse';
+import { answerSleep } from '../../shared/health/sleepSpans';
 import { makeDemo } from '../../shared/health/synthetic';
 import { buildHealthReport } from '../../shared/health/engine';
 import { buildDayDetail } from '../../shared/health/dayDetail';
@@ -17,11 +18,20 @@ import type { LiveSpanInput } from '../../shared/health/window';
 import { coachOf, type CoachMoment } from '../../shared/coach';
 import { demoCoachInput } from '../../shared/coach/demo';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
+import { applyPlan, parsePlan, tidyBoard, type ABoard } from '../../shared/arrange';
 import { LiveHr, type LiveStore } from '../../main/health/liveHr';
 import { FakeRadio, FAKE_DEVICE } from '../../main/health/fakeRadio';
 import type { HealthState } from '../../shared/health/types';
 
 type Json = Record<string, unknown>;
+/** The demo minutes and nights, made once for a range and a quarter of an hour: making them takes most of a second, reading them does not. */
+const demos = new Map<string, ReturnType<typeof makeDemo>>();
+function demoFrom(from: string, to: string, now: number): ReturnType<typeof makeDemo> {
+  const key = `${from}|${to}|${Math.floor(now / 900_000)}`;
+  let d = demos.get(key);
+  if (!d) { demos.clear(); d = makeDemo({ from, to, spans: [], now }); demos.set(key, d); }
+  return d;
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -158,7 +168,7 @@ function stressBoard(): Json {
     span('r3', at(10, 40), at(10, 55), 'break', null, ''),
     span('r4', at(10, 55), at(11, 45), 'work', 't-read-a', 'Read chapter A'),
     span('r5', at(14, 0), at(14, 25), 'work', null, ''),
-  ];
+  ].filter((x) => Date.parse(String(x['endedAt'])) <= Date.now());
 
   // Finished tasks + a deleted one in the completion ledger, so the analytics
   // "Plan vs actual" view has something to compare.
@@ -315,7 +325,44 @@ function dragBoard(): Json {
   return b;
 }
 
-const FIXTURES: Record<string, () => Json> = { stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard, drag: dragBoard };
+/** `?fixture=notes` — the rich board set by the arrange engine (canvas-arrange.md):
+ *  a bar per topic, steps in columns, events by date, habits under Habits; and
+ *  text, sticky notes and a shape a person put beside them. */
+function notesBoard(): Json {
+  const b = richBoard();
+  b['layoutMode'] = 'canvas';
+  b['viewport'] = { x: 790, y: -120, zoom: 0.5 };
+  const nodes = (b['nodes'] as Json[]).filter((n) => n['id'] !== 'lane-run');
+  const habit = nodes.find((n) => n['id'] === 'mother-habit')!;
+  const once = (id: string, name: string, color: string, days: number, time: string, durationMin: number): Json => {
+    const on = ymd(at(0, 0, days));
+    return { id, name, color, kind: 'routine', createdAt: at(0, 0, -20).toISOString(), log: [], archived: false, startsOn: on, endsOn: on, schedule: { kind: 'daily', timeOfDay: time, durationMin } };
+  };
+  habit['state'] = { habits: [...((habit['state'] as Json)['habits'] as Json[]), once('ev-kickoff', 'Project kick-off', 'lilac', 4, '10:00', 90), once('ev-talk', 'Semester project talk', 'cyan', 2, '14:00', 60), once('ev-exam', 'GenAI exam', 'rust', 9, '09:00', 120)] };
+  const add = (id: string, x: number, y: number, state: Json): void => { nodes.push({ id, kind: 'text', position: { x, y }, isMother: false, state, config: {} }); };
+  add('tx-title', 300, 1470, { text: 'Exam week plan', width: 320, height: 48, marks: [{ from: 0, to: 14, b: true, size: 28 }] });
+  add('tx-body', 300, 1530, { text: 'Two topics a day, the hard one first.\nCall Anna about the lab.', width: 300, height: 62, marks: [{ from: 18, to: 36, color: 'rust', b: true }, { from: 38, to: 47, hl: 'amber' }] });
+  add('st-blue', 680, 1470, { text: 'Buy a new notebook\nand pens', look: { kind: 'sticky', color: '#a8e6ff' }, width: 210, height: 170, rotation: -5 });
+  add('sh-1', 940, 1480, { text: 'Idea', look: { kind: 'ellipse', color: '#b9f5a8' }, width: 180, height: 110 });
+  add('st-yellow', 1160, 1470, { text: 'Ask about the grant', look: { kind: 'sticky', color: '#ffe28a' }, width: 200, height: 160 });
+
+  const plan = parsePlan({
+    topics: [
+      { title: 'GenAI', color: 'lilac', note: 'Exam in nine days', tasks: [{ text: 'Watch lecture 4', min: 60 }, { text: 'Do exercise sheet 4', min: 45, after: ['Watch lecture 4'] }] },
+      { title: 'Math', color: 'cyan', tasks: ['t-study', 't-read-b', 't-read-a', 't-read-c', 't-sum'].map((ref) => ({ ref })) },
+      { title: 'Thesis', color: 'rose', tasks: [{ ref: 't-slip-thesis' }, { ref: 't-slip-draft' }, { text: 'Send it to Anna', min: 10, after: ['t-slip-draft'] }] },
+      { title: 'KRNL0' },
+    ],
+    events: { title: 'Events', refs: ['Project kick-off', 'Semester project talk', 'GenAI exam'] },
+    habits: ['Morning run', 'Read 20 pages', 'Drink water'],
+  });
+  if (!plan.ok) throw new Error(plan.errors.join('; '));
+  const made = applyPlan({ ...b, nodes } as unknown as ABoard, plan.plan);
+  if (!made.ok) throw new Error(made.errors.join('; '));
+  return tidyBoard(made.board).board as unknown as Json;
+}
+
+const FIXTURES: Record<string, () => Json> = { notes: notesBoard, stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard, drag: dragBoard };
 
 // Demo health data through the real engine (shared/health), for render checks.
 /** The guided setup's preview state (when the key appears, when Connect finished). */
@@ -365,7 +412,9 @@ function previewHealth(date: string, rangeDays: number, off: boolean, live?: Liv
   const now = Date.now();
   const today = localYMD(new Date(now));
   const from = addDaysYMD(today, -(Math.max(14, rangeDays) - 1));
-  const demo = makeDemo({ from: addDaysYMD(from, -29), to: today, spans: [], now });
+  // A copy of the list: `?busy=1` changes it below.
+  const made = demoFrom(addDaysYMD(from, -31), today, now);
+  const demo = { ...made, spans: [...made.spans] };
   const daily = { v: 1 as const, days: demo.daily };
   // `?busy=1`: a full day today, eight sessions with long names (render checks of lists and cards)
   if (new URLSearchParams(location.search).get('busy') === '1') {
@@ -509,6 +558,11 @@ export function installPreviewBridge(): void {
     clipboardWriteText: noop,
     sysRun: async (argv: string[]) => (argv[0] === 'coach' ? { ok: true, message: `Preview: krnl ${argv.join(' ')}` } : { ok: false, message: 'preview mode — no krnl' }),
     // Decision 76 — the Health window on demo data (`?health=off` shows the not-connected state).
+    healthSleep: async (from: string, to: string) => {
+      if (new URLSearchParams(location.search).get('health') === 'off') return { spans: [], any: false };
+      const today = localYMD(new Date());
+      return answerSleep(() => demoFrom(addDaysYMD(today, -60), today, Date.now()).daily, from, to);
+    },
     healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),
     // Decision 75: the coach on example data (`?coach=nudge|idea|rating|exp|none` picks the Now box's state).
     coachGet: async (moment: string, live?: unknown) => previewCoach(moment, live as { start: number; label: string; tag: string | null } | null | undefined),

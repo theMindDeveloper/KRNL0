@@ -7,7 +7,7 @@ import type { SysResult } from '../SysFacade';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { ScheduledTaskPlacement } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
-import { routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
+import { isOneTimeEvent, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { AnyNode as SharedAnyNode } from '../../shared/dispatch/types';
 import { isValidYMD, localYMD } from '../../shared/ymd';
@@ -15,7 +15,7 @@ import { searchCalendar, hitWhen } from '../../renderer/components/nodes/Calenda
 import { resolveNodeRef } from '../../shared/dispatch/resolveRef';
 import { lineUp } from '../../renderer/components/nodes/CalendarNode/lineUp';
 import { taskSchedule } from './task';
-import { calendarSetLayers, calendarSetZoom } from '../../renderer/components/nodes/CalendarNode/commands';
+import { calendarSetDirection, calendarSetLayers, calendarSetZoom } from '../../renderer/components/nodes/CalendarNode/commands';
 import { calendarLayersOf } from '../../renderer/components/nodes/CalendarNode/types';
 import { CAL_ZOOM_MAX, CAL_ZOOM_MIN, granularityFor, type CalendarState } from '../../renderer/components/nodes/CalendarNode/types';
 
@@ -166,10 +166,30 @@ export function calZoom(ctx: CalCtx & { onBoardChanged?: () => void }, zoom: num
   return { ok: true, message: `calendar zoom ${zoom} (${granularityFor(zoom)}-minute grid)`, data: { zoom } };
 }
 
+/** `krnl cal direction [columns|rows]` — days side by side, or under each other (day and week views); alone, says which. */
+export function calDirection(ctx: CalCtx & { onBoardChanged?: () => void }, direction: string | undefined, json = false): SysResult {
+  if (direction !== undefined && direction !== 'columns' && direction !== 'rows') {
+    return { ok: false, message: 'cal direction <columns|rows> (columns: days side by side · rows: days under each other)' };
+  }
+  const board = loadBoard(ctx);
+  if (!board) return { ok: false, message: 'No board found' };
+  const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
+  if (!cal) return { ok: false, message: 'No calendar on the board' };
+  const say = (d: 'columns' | 'rows'): SysResult => {
+    const data = { direction: d };
+    return { ok: true, message: json ? JSON.stringify(data) : `calendar direction ${d} (${d === 'rows' ? 'days under each other' : 'days side by side'})`, data };
+  };
+  if (direction === undefined) return say((cal.state as CalendarState).direction === 'rows' ? 'rows' : 'columns');
+  cal.state = calendarSetDirection(cal.state as CalendarState, { direction });
+  saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
+  ctx.onBoardChanged?.();
+  return say(direction);
+}
+
 /**
  * krnl cal layers                     → show both layers' state
- * krnl cal layers recorded|habits|routines|linked|note on|off
- * (`note`: the "Nothing from Google Calendar this week" line.)
+ * krnl cal layers recorded|habits|routines|linked|note|sleep|stages|week-stages on|off
+ * (`week-stages`: the sleep stages on every night of a week, not only on the day you look at. `note`: the "Nothing from Google Calendar this week" line.)
  * The recorded rail and the habit pills over the plan (calendar F-layers).
  */
 export function calLayers(
@@ -183,11 +203,11 @@ export function calLayers(
   const cal = board.nodes.find((n) => n.kind === 'calendar' && n.isMother);
   if (!cal) return { ok: false, message: 'No calendar on the board' };
   const cur = calendarLayersOf(cal.state as CalendarState);
-  const show = (l: typeof cur): string => `recorded ${l.recorded ? 'on' : 'off'} · habits ${l.habits ? 'on' : 'off'} · routines ${l.routines ? 'on' : 'off'} · linked ${l.linked ? 'on' : 'off'} · note ${l.linkedNote ? 'on' : 'off'}`;
+  const show = (l: typeof cur): string => `recorded ${l.recorded ? 'on' : 'off'} · habits ${l.habits ? 'on' : 'off'} · routines ${l.routines ? 'on' : 'off'} · linked ${l.linked ? 'on' : 'off'} · note ${l.linkedNote ? 'on' : 'off'} · sleep ${l.sleep ? 'on' : 'off'} · stages ${l.sleepStages ? 'on' : 'off'} · week-stages ${l.sleepStagesWeek ? 'on' : 'off'}`;
   if (layer === undefined) return { ok: true, message: json ? JSON.stringify(cur) : show(cur), data: cur };
-  if (layer !== 'recorded' && layer !== 'habits' && layer !== 'routines' && layer !== 'linked' && layer !== 'note') return { ok: false, message: 'cal layers <recorded|habits|routines|linked|note> <on|off>' };
+  if (layer !== 'recorded' && layer !== 'habits' && layer !== 'routines' && layer !== 'linked' && layer !== 'note' && layer !== 'sleep' && layer !== 'stages' && layer !== 'week-stages') return { ok: false, message: 'cal layers <recorded|habits|routines|linked|note|sleep|stages|week-stages> <on|off>' };
   if (on !== 'on' && on !== 'off') return { ok: false, message: `cal layers ${layer} needs on or off` };
-  cal.state = calendarSetLayers(cal.state as CalendarState, { [layer === 'note' ? 'linkedNote' : layer]: on === 'on' });
+  cal.state = calendarSetLayers(cal.state as CalendarState, { [layer === 'note' ? 'linkedNote' : layer === 'stages' ? 'sleepStages' : layer === 'week-stages' ? 'sleepStagesWeek' : layer]: on === 'on' });
   saveBoardTo(ctx.boardPath, { ...board, savedAt: new Date().toISOString() });
   ctx.onBoardChanged?.();
   const next = calendarLayersOf(cal.state as CalendarState);
@@ -278,7 +298,7 @@ function eventLines(board: Board, from: string | undefined, to: string | undefin
       const occ = routineOccurrence(h, day);
       if (!occ || occ.skipped) continue;
       const len = h.schedule?.durationMin ?? 60;
-      out.push({ key: `${day}T${hm(occ.startMin)}`, line: `${day}  ${hm(occ.startMin)}-${hm(occ.startMin + len)}  [E]  ${h.id.slice(0, 8)}  ${h.name} (repeating event${occ.moved ? ', moved this time' : ''})` });
+      out.push({ key: `${day}T${hm(occ.startMin)}`, line: `${day}  ${hm(occ.startMin)}-${hm(occ.startMin + len)}  [E]  ${h.id.slice(0, 8)}  ${h.name} (${isOneTimeEvent(h) ? 'event' : `repeating event${occ.moved ? ', moved this time' : ''}`})` });
     }
   }
   return out;

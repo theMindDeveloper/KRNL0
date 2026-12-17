@@ -17,6 +17,8 @@ export interface ContextMenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** A second, quieter line under a header. */
+  sub?: string;
   /** Non-interactive caption row (e.g. "Focus · 09:10–09:35 · 25m"). */
   header?: boolean;
   /** A 14 px line icon before the label (MenuIcon). */
@@ -180,6 +182,7 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
     <div
       ref={menuRef}
       role="menu"
+      className="cm"
       data-testid="context-menu"
       style={{
         position: 'fixed',
@@ -187,9 +190,9 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
         top: pos.top,
         zIndex: Z.contextMenu,
         ...menuSurface(),
-        minWidth: 160,
-        fontFamily: 'var(--font-mono)',
-        fontSize: 12,
+        minWidth: 200,
+        fontFamily: 'var(--font-read, var(--font-sans))',
+        fontSize: 13,
         userSelect: 'none',
       }}
     >
@@ -198,7 +201,7 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
           type="button"
           data-testid="menu-back"
           onClick={() => setSub(null)}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: ROW.radius, marginBottom: 2, padding: '6px 14px 6px 10px', cursor: 'pointer', color: 'var(--ink-3)', fontFamily: 'inherit', fontSize: 11, letterSpacing: '0.04em' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderRadius: ROW.radius, marginBottom: 2, minHeight: 32, padding: '0 14px 0 10px', cursor: 'pointer', color: 'var(--ink-2)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
           {sub.label}
@@ -206,30 +209,21 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
       )}
       {shown.map((item, i) => item.swatches ? (
         <Fragment key={i}>
-          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: ROW.rule, margin: '4px 8px' }} />}
+          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: ROW.rule, margin: '6px 10px' }} />}
           <SwatchRow item={item} onDone={onDismiss} />
         </Fragment>
       ) : item.header ? (
         <div
           key={i}
           role="presentation"
-          style={{
-            padding: '5px 14px 6px',
-            fontSize: 11,
-            color: 'var(--ink-3)',
-            letterSpacing: '0.04em',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            maxWidth: 280,
-            marginBottom: 2,
-          }}
+          className="cm-head"
         >
-          {item.label}
+          <span>{item.label}</span>
+          {item.sub && <small>{item.sub}</small>}
         </div>
       ) : (
         <Fragment key={i}>
-          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: ROW.rule, margin: '4px 8px' }} />}
+          {item.divider && i > 0 && <div role="separator" style={{ height: 1, background: ROW.rule, margin: '6px 10px' }} />}
           <button
             type="button"
             disabled={item.disabled}
@@ -252,7 +246,8 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
               borderRadius: ROW.radius,
               margin: item.accent ? '2px 0 4px' : 0,
               fontWeight: item.accent ? 600 : undefined,
-              padding: hasIcons ? '6px 14px 6px 10px' : '6px 14px',
+              minHeight: 34,
+              padding: hasIcons ? '0 14px 0 10px' : '0 14px',
               cursor: item.disabled ? 'default' : 'pointer',
               color: item.disabled
                 ? 'var(--ink-4)'
@@ -274,12 +269,12 @@ export function ContextMenu({ x, y, items, onDismiss, anchor, align = 'start' }:
             }}
           >
             {hasIcons && (
-              <span aria-hidden style={{ width: 14, height: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: item.danger ? 'var(--rust)' : item.accent ? 'var(--acid-ink, var(--ink))' : 'var(--ink-3)' }}>
+              <span aria-hidden className="cm-icon" style={{ width: 16, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: item.danger ? 'var(--rust)' : item.accent ? 'var(--acid-ink, var(--ink))' : 'var(--ink-3)' }}>
                 {item.icon}
               </span>
             )}
             <span style={{ flex: 1 }}>{item.label}</span>
-            {item.hint && <span style={{ marginLeft: 16, fontSize: 11, fontWeight: 400, color: item.accent ? 'var(--ink-2)' : 'var(--ink-3)' }}>{item.hint}</span>}
+            {item.hint && <span style={{ marginLeft: 20, fontSize: 12, fontWeight: 400, fontVariantNumeric: 'tabular-nums', color: item.accent ? 'var(--ink-2)' : 'var(--ink-3)' }}>{item.hint}</span>}
             {item.dot && <span aria-hidden data-testid="menu-dot" style={{ marginLeft: 16, width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: item.dot, boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent)' }} />}
             {item.children && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ marginLeft: 12, color: 'var(--ink-3)' }}><path d="M9 6l6 6-6 6" /></svg>}
           </button>

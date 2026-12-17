@@ -12,8 +12,9 @@ import { useFinishedCards, waitingOnChain } from '../../../store/finishedCards';
 import { archiveDoneTask } from '../../../store/planActions';
 import { LineGlyph } from '../../ui/LineGlyph';
 import type { MouseEvent, ReactNode } from 'react';
-import { CARD_H, CardIcon, CardMetaRow, CardMeter, cardFrameStyle } from './CardParts';
-import { toneVarForTask } from '../../../utils/taskColor';
+import { CARD_H, CardIcon, CardMetaRow, CardHead, CardMeter, cardFrameStyle } from './CardParts';
+import { taskKindOf, toneVarForTask } from '../../../utils/taskColor';
+import { useTaskColors } from '../../../store/taskColors';
 import type { TaskState } from './types';
 
 type Loose = Record<string, unknown>;
@@ -70,6 +71,7 @@ export function DoneCard({ taskId, state, trackedSec, celebrate, onReopen, onCon
   const atLabel = at && !Number.isNaN(at.getTime())
     ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
     : '';
+  useTaskColors();
   const tone = toneVarForTask(taskId);
   // engagement.md F20 — would have left the board by now, but its steps are
   // not all done (Decision 63: connections hold nothing): say so, and name the step.
@@ -90,10 +92,10 @@ export function DoneCard({ taskId, state, trackedSec, celebrate, onReopen, onCon
       data-done-card="true"
       className={`done task-done-card${celebrate ? ' task-done-card--celebrate' : ''}`}
       onContextMenu={onContextMenu}
-      style={{ ...cardFrameStyle('done'), height: CARD_H }}
+      style={{ ...cardFrameStyle('done', tone), height: CARD_H }}
     >
       {/* Row 1: check · title · reopen — the same places as the open card */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+      <CardHead done>
         <span style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
           <button
             type="button"
@@ -112,40 +114,37 @@ export function DoneCard({ taskId, state, trackedSec, celebrate, onReopen, onCon
             </span>
           )}
         </span>
-        <span className="task-text" title={state.text} style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-sans)', fontSize: 13, lineHeight: '18px', color: 'var(--ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span className="task-text tc-title" title={state.text}>
           {state.text}
         </span>
         <button
           type="button"
-          className="nodrag task-card-action"
+          className="nodrag task-card-action tc-act"
           data-testid="done-card-archive"
           onClick={(e) => { e.stopPropagation(); archiveDoneTask(taskId); }}
           onMouseDown={(e) => e.stopPropagation()}
           title="Archive: off the board and Done today now (Analytics keeps it)"
           aria-label="Archive"
-          style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, border: 0, cursor: 'pointer', background: 'transparent', color: 'var(--ink-3)' }}
         >
           <CardIcon name="archive" size={13} />
         </button>
         <button
           type="button"
-          className="nodrag task-card-action"
+          className="nodrag task-card-action tc-act"
           onClick={(e) => { e.stopPropagation(); onReopen(); }}
           onMouseDown={(e) => e.stopPropagation()}
           title="Reopen"
           aria-label="Reopen"
-          style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, border: 0, cursor: 'pointer', background: 'transparent', color: 'var(--ink-3)' }}
         >
           <CardIcon name="undo" size={13} />
         </button>
-      </div>
+      </CardHead>
 
       {/* Row 2: tag · when it was finished */}
       {/* Easy hides tags (D8, #228). */}
       <div title={holderText ? `Stays on the board until "${holderText}" is done. Archive takes it off now.` : undefined} data-testid={holderText ? 'done-card-waiting' : undefined}>
         <CardMetaRow
-          tag={easy ? '' : state.tag ?? ''}
-          tone={tone}
+          tag={easy ? '' : taskKindOf(taskId)?.label ?? state.tag ?? ''}
           icon={holderText ? 'follows' : 'check'}
           when={holderText ? 'waits on its steps' : atLabel ? `Done ${atLabel}` : 'Done'}
           whenColor={holderText ? 'var(--ink-3)' : 'var(--acid-ink, var(--acid))'}

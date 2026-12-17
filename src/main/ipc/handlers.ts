@@ -1,3 +1,4 @@
+import { svgToPng } from '../svgPicture';
 import { app, BrowserWindow, ipcMain, clipboard } from 'electron';
 import { getMainWindow } from '../mainWindow';
 import { getPocket } from '../pocket';
@@ -216,6 +217,7 @@ export async function runSys(argv: string[]): Promise<{ ok: boolean; message: st
     onBoardChanged: notifyBoardChanged,
     onBoardSwitch: switchBoardAndReload,
     viewSize: windowViewSize,
+    toPng: svgToPng,
     ...(cliDispatchFn ? { cliDispatch: cliDispatchFn } : {}),
     ...(updater ? { updater } : {}),
     ...(pocket ? { pocket } : {}),

@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import type { BoardShape, AnyEdge } from '../../shared/dispatch/types';
+import { isLooseText } from '../../renderer/components/nodes/TextNode/types';
 import { resolveNodeRef, resolveEdgeRef, resolutionError, uniquePrefixes } from '../../shared/dispatch/resolveRef';
 
 export interface EdgeCtx {
@@ -55,6 +56,12 @@ export async function edgeAdd(
   if (!fromR.ok) return { ok: false, message: resolutionError('--from node', fromEp.ref, fromR) };
   const toR = resolveNodeRef(board, toEp.ref);
   if (!toR.ok) return { ok: false, message: resolutionError('--to node', toEp.ref, toR) };
+
+  // As on the canvas: plain text and sticky notes take no wires (text-node F8).
+  const byId = (id: string): unknown => board.nodes.find((n) => n.id === id);
+  if ([fromR.id, toR.id].some((id) => isLooseText(byId(id) as { kind?: unknown; state?: unknown }))) {
+    return { ok: false, message: 'Texts and sticky notes have no connections. Turn it into a shape first: text look <id> --shape rect' };
+  }
 
   const edge: AnyEdge = {
     id: `edge-${randomUUID()}`,
