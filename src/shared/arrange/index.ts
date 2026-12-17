@@ -6,12 +6,13 @@
 
 import { activeCanvasOf, normalizeCanvases } from '../canvas';
 import { BAR_MIN_W, BAR_ROW_H, FAR } from './constants';
-import { problemsOf, type Problem } from './check';
+import { boardFlagOf, problemsOf, type Problem } from './check';
 import { Draft, labelOfFrame, type ABoard, type ANode, type SceneOpts } from './draft';
 import { Facts } from './facts';
 import { groupsOf } from './flow';
 import { layChain, placeAfter, placeBeside, placeHabit, placeLoose, putIn } from './place';
 import { readDraft, type BoardRead } from './read';
+import { NO_ROOM, roomOf, type Room } from './roomWords';
 import { tidyAll, tidyFrames, type TidyWords } from './tidy';
 
 export { applyPlan, type PlanOpts, type PlanReport, type PlanResult } from './apply';
@@ -19,6 +20,7 @@ export { frameRef, type Problem, type ProblemKind } from './check';
 export { labelOfFrame, type ABoard, type ANode, type AEdge, type AStroke, type SceneOpts } from './draft';
 export { parsePlan, type Plan, type PlanTask, type PlanTopic } from './planFormat';
 export { boardWords, frameLines, problemLines, whenWords, type BoardRead, type ReadCard, type ReadFrame } from './read';
+export { roomWords, type Room } from './roomWords';
 export { layoutSteps } from './steps';
 export * from './constants';
 
@@ -26,7 +28,6 @@ export interface ArrangeOpts extends SceneOpts { now?: () => Date; uuid?: () => 
 
 const wordsOf = (d: Draft, facts: Facts): TidyWords => ({ dateOf: facts.dateOf, habits: facts.habitCards([...d.items.keys()]) });
 const boardName = (b: ABoard, id: string): string => b.canvases?.find((c) => c.id === id)?.name ?? 'Main';
-const flagFor = (b: ABoard, id: string): string => (id === activeCanvasOf(b) ? '' : ` --board "${boardName(b, id)}"`);
 
 function open(board: ABoard, opts: ArrangeOpts): { d: Draft; facts: Facts; board: ABoard } {
   const b = normalizeCanvases(board as never) as ABoard;
@@ -36,13 +37,13 @@ function open(board: ABoard, opts: ArrangeOpts): { d: Draft; facts: Facts; board
 /** What is wrong with the layout (F7). */
 export function checkBoard(board: ABoard, opts: ArrangeOpts = {}): Problem[] {
   const { d, facts, board: b } = open(board, opts);
-  return problemsOf(d, facts, flagFor(b, d.canvasId));
+  return problemsOf(d, facts, boardFlagOf(b, d.canvasId));
 }
 
 /** The board as an assistant can understand it (F4); `boardWords` says it in words. */
 export function readBoard(board: ABoard, opts: ArrangeOpts = {}): BoardRead {
   const { d, facts, board: b } = open(board, opts);
-  return readDraft(d, facts, boardName(b, d.canvasId), flagFor(b, d.canvasId));
+  return readDraft(d, facts, boardName(b, d.canvasId), boardFlagOf(b, d.canvasId));
 }
 
 export interface TidyOpts extends ArrangeOpts {
@@ -125,11 +126,11 @@ function withTopics(b: ABoard, d: Draft, facts: Facts, opts: TidyOpts): { board:
 }
 
 /** Cards that are on the board, into a frame (F8). */
-export function putInFrame(board: ABoard, frame: string, ids: readonly string[], opts: ArrangeOpts = {}): { board: ABoard; moved: string[] } {
-  const { d, board: b } = open(board, opts);
+export function putInFrame(board: ABoard, frame: string, ids: readonly string[], opts: ArrangeOpts = {}): { board: ABoard; moved: string[]; room: Room } {
+  const { d, facts, board: b } = open(board, opts);
   putIn(d, frame, ids);
   const out = d.commit();
-  return { board: out === b ? board : out, moved: d.moved() };
+  return { board: out === b ? board : out, moved: d.moved(), room: roomOf(d, facts, ids) };
 }
 
 /** Steps that have just been wired together (`task chain`). */
@@ -157,13 +158,13 @@ export type Place =
  * The board with one new card on it, in its place (F9). The card may carry any
  * position; wires to it may be there already or come after.
  */
-export function placeNew(board: ABoard, node: ANode, place: Place, opts: ArrangeOpts = {}): ABoard {
+export function placeNew(board: ABoard, node: ANode, place: Place, opts: ArrangeOpts = {}): { board: ABoard; room: Room } {
   const at = { ...node, position: { x: FAR, y: FAR } };
   const b = normalizeCanvases({ ...board, nodes: [...board.nodes, at] } as never) as ABoard;
   const canvasId = opts.canvasId ?? activeCanvasOf(b);
   const here = canvasId === activeCanvasOf(b) ? b : { ...b, nodes: b.nodes.map((n) => (n.id === node.id ? { ...n, canvasId } : n)) };
   const d = new Draft(here, { ...opts, canvasId });
-  if (!d.boxes.has(node.id)) return { ...board, nodes: [...board.nodes, node] };
+  if (!d.boxes.has(node.id)) return { board: { ...board, nodes: [...board.nodes, node] }, room: NO_ROOM };
   const facts = new Facts(here, opts.now?.());
   if ('after' in place) {
     for (const a of place.after) if (!d.wires.some(([x, y]) => x === a && y === node.id)) d.wires.push([a, node.id]);
@@ -173,10 +174,10 @@ export function placeNew(board: ABoard, node: ANode, place: Place, opts: Arrange
   else {
     const frame = frameFor(d, facts, node.id);
     if (frame) putIn(d, frame, [node.id]);
-    else if ('habit' in place && !facts.isEvent(node.id)) placeHabit(d, node.id);
+    else if ('habit' in place && !facts.isEvent(node.id)) placeHabit(d, node.id, facts.habitCards([...d.items.keys()]));
     else placeLoose(d, node.id);
   }
-  return d.commit();
+  return { board: d.commit(), room: roomOf(d, facts, [node.id]) };
 }
 
 /**

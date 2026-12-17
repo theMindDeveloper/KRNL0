@@ -11,6 +11,7 @@ import {
 import { boundsOf, centreIn, near, readingOrder, type Box, type Point } from './geometry';
 import { clearBelow, isClear, type Draft, type Obstacle } from './draft';
 import { flow, groupsOf, type Flow } from './flow';
+import { makeWay } from './room';
 
 export interface Stack { x: number; w: number; frames: string[] }
 
@@ -180,25 +181,23 @@ export function spotIn(taken: readonly Box[], want: Box, right: number, gap: num
 // ── Places ───────────────────────────────────────────────────────────────────
 
 /**
- * A frame after its size changed: it stays where it is when there is room, the
- * bars under it go down as far as they have to, and when something else is in
- * the way it goes down to the next place that holds it.
+ * A frame after its size changed: it stays where it is when only things below
+ * it are in the way (they make room, room.ts). When something beside it or a
+ * window is, it goes down, whole, to the next place that holds it.
  */
-export function settleFrame(d: Draft, frame: string, before: Stack | null): void {
+export function settleFrame(d: Draft, frame: string, was: Box): void {
   if (d.parent.has(frame)) return;
-  const follow = before?.frames.includes(frame)
-    ? before.frames.slice(before.frames.indexOf(frame) + 1)
-    : [];
-  const ignore = new Set<string>([frame, ...follow]);
+  const bottom = was.y + was.h;
   const b = d.box(frame);
-  d.shift(frame, 0, clearBelow(b, d.obstacles(ignore)) - b.y);
-  for (const f of follow) {
-    ignore.delete(f);
-    // Those under this one have not been looked at yet, so they are not in its way.
-    const rest = new Set([f, ...follow.slice(follow.indexOf(f) + 1)]);
-    const fb = d.box(f);
-    d.shift(f, 0, clearBelow(fb, d.obstacles(rest)) - fb.y);
-  }
+  d.shift(frame, 0, clearBelow(b, besides(d, frame, was)) - b.y);
+  makeWay(d, d.box(frame), bottom, new Set([frame]));
+}
+
+/** What a frame cannot push: the windows, and whatever is not below it. */
+export function besides(d: Draft, frame: string, was: Box): Obstacle[] {
+  const below = new Set([frame]);
+  for (const i of d.items.values()) if (!d.parent.has(i.id) && d.box(i.id).y >= was.y + was.h) below.add(i.id);
+  return d.obstacles(below);
 }
 
 /** Every bar as wide as the widest, when that pushes nothing. */

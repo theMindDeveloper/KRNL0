@@ -12,12 +12,13 @@ import { resolveHabitRef, resolveNodeRef } from '../dispatch/resolveRef';
 import { createTodoTaskPair } from '../dispatch/todo';
 import type { BoardShape } from '../dispatch/types';
 import { droppedTaskIds } from '../droppedPlans';
-import { areaFor, byDate, placeBars, placeHabits, shareWidth, stackOf } from './bars';
+import { areaFor, byDate, placeBars, shareWidth, stackOf } from './bars';
 import { BAR_GAP, BAR_MIN_W, BAR_ROW_H, FAR, FRAME_HEAD, FRAME_PAD, NOTE_W } from './constants';
 import { Draft, labelOfFrame, type ABoard, type AEdge, type ANode, type SceneOpts } from './draft';
 import { Facts } from './facts';
-import { layChain, putIn } from './place';
+import { placeHabit, putIn } from './place';
 import type { Plan, PlanTask } from './planFormat';
+import { roomOf, type Room } from './roomWords';
 import type { Wire } from './steps';
 
 export interface PlanOpts extends SceneOpts { uuid?: () => string; now?: () => Date }
@@ -30,6 +31,8 @@ export interface PlanReport {
   events: Array<{ id: string; name: string; made: boolean }>;
   habits: Array<{ id: string; name: string; made: boolean }>;
   notes: number;
+  /** What grew and what went down for it. */
+  room: Room;
   /** Did the board change at all? */
   changed: boolean;
 }
@@ -258,14 +261,9 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   for (const id of d.items.keys()) if (d.box(id).x >= FAR) pending.add(id);
   for (const id of pending) d.setParent(id, null);
 
-  const newHabits = habitIds.filter((id) => pending.has(id));
-  if (newHabits.length) {
-    const over = placeHabits(d, newHabits, pending);
-    for (const id of newHabits) if (!over.includes(id)) pending.delete(id);
-    if (over.length) {
-      const at = areaFor(d, BAR_MIN_W, BAR_ROW_H, d.obstacles(pending));
-      over.forEach((id, i) => { d.place(id, at.x + i * 260, at.y); pending.delete(id); });
-    }
+  for (const id of habitIds) {
+    if (!pending.delete(id)) continue;
+    placeHabit(d, id, facts.habitCards([...d.items.keys()].filter((x) => !pending.has(x))));
   }
   const noteAt = (j: { frame: string; note: string | null }): void => {
     if (!j.note) return;
@@ -275,13 +273,10 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   };
   // Frames that are there already take their new cards first: a bar that grows
   // moves the end of the list the new ones are put under.
-  const inPlan = new Set(steps.map((s) => s.id!));
   for (const j of jobs) {
     if (j.isNew) continue;
     if (j.note) putIn(d, j.frame, [j.note]);
-    putIn(d, j.frame, j.events ? byDate(j.ids, facts.dateOf) : j.ids, inPlan);
-    // Steps that were there and now wait for each other.
-    if (wires && !j.events) layChain(d, j.ids);
+    putIn(d, j.frame, j.events ? byDate(j.ids, facts.dateOf) : j.ids);
   }
   const fresh = jobs.filter((j) => j.isNew);
   if (fresh.length) {
@@ -298,6 +293,7 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
     placeBars(d, fresh.map((j) => j.frame), where, (f) => ids.get(f)!);
     if (stack) shareWidth(d, [...stack.frames, ...fresh.map((j) => j.frame)]);
   }
+  const room = roomOf(d, facts, [...steps.map((s) => s.id!), ...eventIds]);
   const before = board;
   board = d.commit();
   if (board !== before) changed = true;
@@ -306,7 +302,7 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
     ok: true,
     board: changed ? board : input,
     report: {
-      frames, tasks, wires, notes, changed,
+      frames, tasks, wires, notes, changed, room,
       events: eventCards.map((c, i) => ({ id: eventIds[i]!, name: c.name, made: !c.nodeId })),
       habits: habitCards.map((c, i) => ({ id: habitIds[i]!, name: c.name, made: !c.nodeId })),
     },

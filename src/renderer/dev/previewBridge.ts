@@ -18,6 +18,7 @@ import type { LiveSpanInput } from '../../shared/health/window';
 import { coachOf, type CoachMoment } from '../../shared/coach';
 import { demoCoachInput } from '../../shared/coach/demo';
 import { addDaysYMD, localYMD } from '../../shared/ymd';
+import { applyPlan, parsePlan, tidyBoard, type ABoard } from '../../shared/arrange';
 import { LiveHr, type LiveStore } from '../../main/health/liveHr';
 import { FakeRadio, FAKE_DEVICE } from '../../main/health/fakeRadio';
 import type { HealthState } from '../../shared/health/types';
@@ -324,19 +325,41 @@ function dragBoard(): Json {
   return b;
 }
 
-/** `?fixture=notes` — the rich board plus text, sticky notes, a shape and frames beside the cards. */
+/** `?fixture=notes` — the rich board set by the arrange engine (canvas-arrange.md):
+ *  a bar per topic, steps in columns, events by date, habits under Habits; and
+ *  text, sticky notes and a shape a person put beside them. */
 function notesBoard(): Json {
   const b = richBoard();
-  const nodes = b['nodes'] as Json[];
-  const add = (id: string, kind: string, x: number, y: number, state: Json, config: Json = {}): void => { nodes.push({ id, kind, position: { x, y }, isMother: false, state, config }); };
-  add('fr-week', 'frame', 400, 600, { label: 'This week', width: 620, height: 420, childIds: [] }, { tint: 'cyan' });
-  add('fr-later', 'frame', 1060, 600, { label: 'Later', width: 420, height: 420, childIds: [] }, { tint: 'neutral' });
-  add('tx-title', 'text', 430, 650, { text: 'Exam week plan', width: 320, height: 48, marks: [{ from: 0, to: 14, b: true, size: 28 }] });
-  add('tx-body', 'text', 430, 710, { text: 'Two topics a day, the hard one first.\nCall Anna about the lab.', width: 300, height: 62, marks: [{ from: 18, to: 36, color: 'rust', b: true }, { from: 38, to: 47, hl: 'amber' }] });
-  add('st-blue', 'text', 780, 650, { text: 'Buy a new notebook\nand pens', look: { kind: 'sticky', color: '#a8e6ff' }, width: 210, height: 170, rotation: -5 });
-  add('sh-1', 'text', 1100, 660, { text: 'Idea', look: { kind: 'ellipse', color: '#b9f5a8' }, width: 180, height: 110 });
-  add('st-yellow', 'text', 1100, 820, { text: 'Ask about the grant', look: { kind: 'sticky', color: '#ffe28a' }, width: 200, height: 160 });
-  return b;
+  b['layoutMode'] = 'canvas';
+  b['viewport'] = { x: 880, y: 40, zoom: 0.6 };
+  const nodes = (b['nodes'] as Json[]).filter((n) => n['id'] !== 'lane-run');
+  const habit = nodes.find((n) => n['id'] === 'mother-habit')!;
+  const once = (id: string, name: string, color: string, days: number, time: string, durationMin: number): Json => {
+    const on = ymd(at(0, 0, days));
+    return { id, name, color, kind: 'routine', createdAt: at(0, 0, -20).toISOString(), log: [], archived: false, startsOn: on, endsOn: on, schedule: { kind: 'daily', timeOfDay: time, durationMin } };
+  };
+  habit['state'] = { habits: [...((habit['state'] as Json)['habits'] as Json[]), once('ev-kickoff', 'Project kick-off', 'lilac', 4, '10:00', 90), once('ev-talk', 'Semester project talk', 'cyan', 2, '14:00', 60), once('ev-exam', 'GenAI exam', 'rust', 9, '09:00', 120)] };
+  const add = (id: string, x: number, y: number, state: Json): void => { nodes.push({ id, kind: 'text', position: { x, y }, isMother: false, state, config: {} }); };
+  add('tx-title', 300, 1470, { text: 'Exam week plan', width: 320, height: 48, marks: [{ from: 0, to: 14, b: true, size: 28 }] });
+  add('tx-body', 300, 1530, { text: 'Two topics a day, the hard one first.\nCall Anna about the lab.', width: 300, height: 62, marks: [{ from: 18, to: 36, color: 'rust', b: true }, { from: 38, to: 47, hl: 'amber' }] });
+  add('st-blue', 680, 1470, { text: 'Buy a new notebook\nand pens', look: { kind: 'sticky', color: '#a8e6ff' }, width: 210, height: 170, rotation: -5 });
+  add('sh-1', 940, 1480, { text: 'Idea', look: { kind: 'ellipse', color: '#b9f5a8' }, width: 180, height: 110 });
+  add('st-yellow', 1160, 1470, { text: 'Ask about the grant', look: { kind: 'sticky', color: '#ffe28a' }, width: 200, height: 160 });
+
+  const plan = parsePlan({
+    topics: [
+      { title: 'GenAI', color: 'lilac', note: 'Exam in nine days', tasks: [{ text: 'Watch lecture 4', min: 60 }, { text: 'Do exercise sheet 4', min: 45, after: ['Watch lecture 4'] }] },
+      { title: 'Math', color: 'cyan', tasks: ['t-study', 't-read-b', 't-read-a', 't-read-c', 't-sum'].map((ref) => ({ ref })) },
+      { title: 'Thesis', color: 'rose', tasks: [{ ref: 't-slip-thesis' }, { ref: 't-slip-draft' }, { text: 'Send it to Anna', min: 10, after: ['t-slip-draft'] }] },
+      { title: 'KRNL0' },
+    ],
+    events: { title: 'Events', refs: ['Project kick-off', 'Semester project talk', 'GenAI exam'] },
+    habits: ['Morning run', 'Read 20 pages', 'Drink water'],
+  });
+  if (!plan.ok) throw new Error(plan.errors.join('; '));
+  const made = applyPlan({ ...b, nodes } as unknown as ABoard, plan.plan);
+  if (!made.ok) throw new Error(made.errors.join('; '));
+  return tidyBoard(made.board).board as unknown as Json;
 }
 
 const FIXTURES: Record<string, () => Json> = { notes: notesBoard, stress: stressBoard, rich: richBoard, fresh: freshBoard, analytics: analyticsBoard, drag: dragBoard };

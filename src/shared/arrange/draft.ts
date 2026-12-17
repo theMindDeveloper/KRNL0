@@ -77,6 +77,9 @@ export class Draft {
   private readonly unseen = new Map<string, Box>();
   private readonly unseenIn = new Map<string, string>();
   private readonly start = new Map<string, Box>();
+  /** Frames that grew, and what went down to make room (frames and loose things). */
+  readonly grew = new Set<string>();
+  readonly wentDown = new Set<string>();
   /** Frames whose list of members is to be written again. */
   private readonly touched = new Set<string>();
 

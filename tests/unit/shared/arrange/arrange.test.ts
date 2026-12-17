@@ -1,6 +1,6 @@
 /** The arrange engine (docs/06-requirements/canvas-arrange.md). */
 import { describe, expect, it } from 'vitest';
-import { applyPlan, BAR_GAP, BAR_MIN_W, checkBoard, parsePlan, placeNew, readBoard, tidyBoard, type ABoard, type ANode } from '../../../../src/shared/arrange';
+import { applyPlan, BAR_GAP, BAR_MIN_W, checkBoard, parsePlan, placeNew, readBoard, roomWords, tidyBoard, type ABoard, type ANode } from '../../../../src/shared/arrange';
 import { layoutSteps, withoutCircles, type Wire } from '../../../../src/shared/arrange/steps';
 import { boxOf, drawnMotherBoxes } from '../../../../src/shared/spawnPlace';
 import { emptyBoard, event, frame, habit, lane, messyBoard, note, rng, task, wire } from './boards';
@@ -103,21 +103,32 @@ describe('a plan', () => {
     for (const x of b.nodes) expect(c.nodes.find((y) => y.id === x.id)!.position).toEqual(x.position);
     expect(checkBoard(c, opts)).toEqual([]);
   });
-  it('one more thing to wait for joins the column; the others stay and the step named in the plan is centred again', () => {
+  it('one more thing to wait for joins the column under the others, which stay, and so does the step that waits', () => {
     const b = run(emptyBoard(), { topics: [{ title: 'SE', tasks: [{ text: 'Ch 1' }, { text: 'Ch 2' }, { text: 'Summary', after: ['Ch 1', 'Ch 2'] }] }] });
     const c = run(b, { topics: [{ title: 'SE', tasks: [{ text: 'Ch 3' }, { ref: 'Summary', after: ['Ch 3'] }] }] });
-    for (const t of ['Ch 1', 'Ch 2']) expect(by(c, t)).toEqual(by(b, t));
+    for (const t of ['Ch 1', 'Ch 2', 'Summary']) expect(by(c, t)).toEqual(by(b, t));
     expect(by(c, 'Ch 3')).toMatchObject({ x: by(b, 'Ch 2').x, y: by(b, 'Ch 2').y + 160 });
-    expect(mid(by(c, 'Summary'))).toBe(mid(by(b, 'Ch 2')));
     expect(checkBoard(c, opts)).toEqual([]);
   });
-  it('a bar that grows sends the bars under it down, whole', () => {
+  it('a bar that grows down sends the bars under it down, whole, and says so', () => {
     const b = run(seed(), uni);
-    const c = run(b, { topics: [{ title: 'GenAI', tasks: ['One', 'Two', 'Three', 'Four'] }] });
+    const p = parsePlan({ topics: [{ title: 'Frontend', tasks: [{ text: 'Read chapter D', after: ['Study math'] }] }] });
+    if (!p.ok) throw new Error('parses');
+    const r = applyPlan(b, p.plan, opts);
+    if (!r.ok) throw new Error('applies');
+    const c = r.board;
     expect(checkBoard(c, opts)).toEqual([]);
-    const d = by(c, 'Frontend').y - by(b, 'Frontend').y;
-    expect(d).toBeGreaterThan(0);
-    expect(by(c, 'Study math').y - by(b, 'Study math').y).toBe(d);
+    expect(roomWords(r.report.room)).toBe('"Frontend" grew; "Project management", "KRNL0" and "Events" moved down to make room.');
+    expect(by(c, 'Read chapter D')).toMatchObject({ x: by(b, 'Read chapter C').x, y: by(b, 'Read chapter C').y + 160 });
+    expect(by(c, 'KRNL0').y - by(b, 'KRNL0').y).toBe(160);
+    expect(by(c, 'GenAI')).toEqual(by(b, 'GenAI'));
+  });
+  it('tasks with no order between them stand beside each other; with the free room used up they start a second row', () => {
+    const b = run(emptyBoard(), { topics: [{ title: 'Uni', tasks: ['One', 'Two', 'Three'] }, { title: 'Other' }] });
+    expect(new Set(['One', 'Two', 'Three'].map((t) => by(b, t).y)).size).toBe(1);
+    const c = run(b, { topics: [{ title: 'Uni', tasks: ['Four'] }] });
+    expect(by(c, 'Four')).toMatchObject({ x: by(b, 'One').x, y: by(b, 'One').y + 160 });
+    expect(checkBoard(c, opts)).toEqual([]);
   });
   it('two topics may each have a "Read chapter 1", and `after` means the one in its own topic', () => {
     const p = { topics: ['A', 'B'].map((title) => ({ title, tasks: [{ text: 'Read chapter 1' }, { text: `Notes ${title}`, after: ['Read chapter 1'] }] })) };
@@ -164,6 +175,38 @@ describe('a plan', () => {
     expect(b.nodes.find((x) => x.id === 'mine')!.position).toEqual({ x: -1300, y: 700 });
     expect(b.nodes.find((x) => x.id === 'own')!.position).toEqual({ x: -900, y: 1000 });
     expect(checkBoard(b, opts)).toEqual([]);
+  });
+});
+
+describe('adding never disturbs (rule 8)', () => {
+  it('nothing inside a frame changes its place, nothing moves sideways, and what is not below a frame that grew stays', () => {
+    for (let s = 1; s <= 120; s++) {
+      const r = rng(s);
+      const b = s % 3 ? tidyBoard(messyBoard(s, 24), opts).board : messyBoard(s, 24);
+      const frames = b.nodes.filter((x) => x.kind === 'frame');
+      const pick = <T,>(l: readonly T[]): T => l[Math.floor(r() * l.length)]!;
+      const topics = [...new Set(frames)].slice(0, 2).map((f) => ({
+        title: textOf(f),
+        tasks: [`New A ${f.id}`, `New B ${f.id}`].map((text) => ({ text, ...(r() < 0.7 ? { after: [`t${Math.floor(r() * 24)}`] } : {}) })),
+      }));
+      const p = parsePlan({ topics: [...topics, { title: 'Brand new', tasks: ['x', { text: 'y', after: ['x'] }] }], habits: [pick(['Gym', 'Read'])] });
+      if (!p.ok) throw new Error(p.errors.join());
+      const res = applyPlan(b, p.plan, opts);
+      if (!res.ok) throw new Error(res.errors.join());
+      const at = new Map(res.board.nodes.map((x) => [x.id, x]));
+      const home = new Map(frames.flatMap((f) => ((f.state as { childIds: string[] }).childIds).map((c) => [c, f] as const)));
+      const lowest = Math.min(...frames.filter((f) => boxOf(at.get(f.id)!).h > boxOf(f).h || boxOf(at.get(f.id)!).w > boxOf(f).w).map((f) => boxOf(f).y + boxOf(f).h));
+      for (const x of b.nodes) {
+        const y = at.get(x.id)!;
+        expect(y.position.x).toBe(x.position.x);
+        if (y.position.y !== x.position.y) {
+          expect(y.position.y).toBeGreaterThan(x.position.y);
+          expect(boxOf(home.get(x.id) && s % 3 ? home.get(x.id)! : x).y).toBeGreaterThanOrEqual(s % 3 ? lowest : -Infinity);
+        }
+        const f = home.get(x.id);
+        if (f && s % 3) expect(y.position.y - at.get(f.id)!.position.y).toBe(x.position.y - f.position.y);
+      }
+    }
   });
 });
 
@@ -227,7 +270,7 @@ describe('one new card at a time', () => {
         const from = ids[Math.floor(r() * ids.length)];
         const how = r();
         const place = !from || how < 0.3 ? { loose: true as const } : how < 0.8 ? { after: [from] } : { beside: from };
-        b = placeNew(b, fresh(id), place, opts);
+        b = placeNew(b, fresh(id), place, opts).board;
         if ('after' in place) b = { ...b, edges: [...b.edges, wire(from!, id)] };
         ids.push(id);
       }
@@ -236,7 +279,7 @@ describe('one new card at a time', () => {
   });
   it('a new user’s first tasks stand in rows of four under the windows', () => {
     let b = emptyBoard();
-    for (let i = 0; i < 6; i++) b = placeNew(b, fresh(`t${i}`), { loose: true }, opts);
+    for (let i = 0; i < 6; i++) b = placeNew(b, fresh(`t${i}`), { loose: true }, opts).board;
     const at = (i: number) => b.nodes.find((x) => x.id === `t${i}`)!.position;
     expect([0, 1, 2, 3].map((i) => at(i).y)).toEqual([600, 600, 600, 600]);
     expect(at(4)).toEqual({ x: at(0).x, y: at(0).y + 160 });
@@ -244,8 +287,8 @@ describe('one new card at a time', () => {
   it('joins the frame that is clearly its place', () => {
     let b = emptyBoard();
     b.nodes.push(frame('f', 'Study', -1400, 600, 1240, 192));
-    b = placeNew(b, fresh('x', 'Study algebra'), { loose: true }, opts);
-    b = placeNew(b, fresh('y', 'Zzz'), { loose: true }, opts);
+    b = placeNew(b, fresh('x', 'Study algebra'), { loose: true }, opts).board;
+    b = placeNew(b, fresh('y', 'Zzz'), { loose: true }, opts).board;
     expect((b.nodes.find((x) => x.id === 'f')!.state as { childIds: string[] }).childIds).toEqual(['x']);
   });
 });

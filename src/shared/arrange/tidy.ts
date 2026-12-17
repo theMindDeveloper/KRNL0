@@ -5,7 +5,7 @@ import { BAR_FREE, BAR_MIN_W, ROW_GAP } from './constants';
 import { near, readingOrder } from './geometry';
 import { clearBelow, type Draft } from './draft';
 import { groupsOf, shelvesOf } from './flow';
-import { areaFor, byDate, cardsIn, inside, placeBars, placeHabits, setFrame, settleFrame, shareWidth, stackOf } from './bars';
+import { areaFor, besides, byDate, cardsIn, inside, placeBars, placeHabits, setFrame, settleFrame, shareWidth, stackOf } from './bars';
 
 export interface TidyWords {
   /** The next date of an event's card; null for anything else. */
@@ -17,19 +17,19 @@ export interface TidyWords {
 /** The named frames only. Each stays where it is, unless it no longer fits there. */
 export function tidyFrames(d: Draft, frames: readonly string[], words: TidyWords): void {
   for (const f of readingOrder(frames, (id) => d.box(id))) {
-    const before = stackOf(d);
-    const inStack = before?.frames.includes(f) ? before : null;
+    const stack = stackOf(d);
+    const inStack = stack?.frames.includes(f) ? stack : null;
     const order = cardsIn(d, f, words.dateOf);
     const width = inStack ? inStack.w : BAR_MIN_W;
     const plan = inside(d, f, order, width, BAR_FREE);
     const least = Math.max(width, plan.needW);
     const roomy = Math.max(width, plan.needW + BAR_FREE);
-    const obstacles = d.obstacles(new Set([f, ...(inStack ? inStack.frames.slice(inStack.frames.indexOf(f)) : [])]));
+    const was = d.box(f);
+    const obstacles = besides(d, f, was);
     const h = plan.top + plan.cards.h;
-    const b = d.box(f);
-    const w = clearBelow({ ...b, w: roomy, h }, obstacles) <= clearBelow({ ...b, w: least, h }, obstacles) ? roomy : least;
+    const w = clearBelow({ ...was, w: roomy, h }, obstacles) <= clearBelow({ ...was, w: least, h }, obstacles) ? roomy : least;
     setFrame(d, f, order, w, plan);
-    settleFrame(d, f, before);
+    settleFrame(d, f, was);
     if (inStack) shareWidth(d, inStack.frames);
   }
 }

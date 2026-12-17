@@ -1,12 +1,18 @@
 // One new card (or a few) on a board that is already in order: the next fitting
-// place, around what is there. Nothing that is there moves, except that a frame
-// may grow (bars.ts settleFrame).
+// place, around what is there.
+//
+// Nothing inside a frame changes its place (rule 8: only a tidy does that). A
+// frame that has to grow grows, and what stands below it goes down, whole, by
+// as much as that takes (room.ts). Only when a window or something beside it is
+// in the way does the card stand outside, at the nearest free place; it still
+// belongs to the frame, `check` says so, and a tidy of that frame brings it in.
 
-import { BAR_MIN_W, CARD_GAP, CARD_H, CARD_W, CLEAR, FRAME_HEAD, FRAME_PAD, GROUP_GAP, ROW_GAP, STEP_GAP } from './constants';
+import { BAR_FREE, BAR_MIN_W, CARD_GAP, CARD_H, CARD_W, CLEAR, FRAME_HEAD, FRAME_PAD, GROUP_GAP, HABIT_GAP, ROW_GAP, STEP_GAP } from './constants';
 import { boundsOf, near, wireEnds, wireHits, type Box } from './geometry';
 import { clearBelow, isClear, type Draft } from './draft';
 import { groupsOf, isTall, type Group } from './flow';
-import { areaFor, cardsIn, inside, placeHabits, setFrame, settleFrame, shareWidth, stackOf } from './bars';
+import { areaFor, cardsIn, inside, placeHabits, setFrame, shareWidth, stackOf } from './bars';
+import { grownBy, makeWay } from './room';
 
 /** A step down or up in a column. */
 const ROW = CARD_H + ROW_GAP;
@@ -35,51 +41,55 @@ function coveredBy(d: Draft, id: string, box: Box, ignore: ReadonlySet<string>):
   return n;
 }
 
+const holdsWith = (d: Draft, frame: string, add: Box): Box | null => grownBy(d, frame, add, FRAME_PAD);
+
+/** Takes `ids`, already in their places, into the frame, which grows around them. */
+function takeIn(d: Draft, frame: string, ids: readonly string[]): void {
+  const stack = stackOf(d);
+  const was = d.box(frame);
+  const to = holdsWith(d, frame, boundsOf(ids.map((id) => d.box(id)))!);
+  for (const id of ids) d.setParent(id, frame);
+  if (!to || to === was) return;
+  d.size(frame, to.w, to.h);
+  d.grew.add(frame);
+  makeWay(d, to, was.y + was.h, new Set([frame]));
+  if (to.w > was.w && stack?.frames.includes(frame)) shareWidth(d, stack.frames);
+}
+
 /**
  * A card in the column at `x`, level with `y` when that is free, else the
- * nearest row under or above. It joins `frame` when given, which grows if it has to.
+ * nearest row under or above, else the next column. In `frame` when given.
  */
 function inColumn(d: Draft, id: string, x: number, y: number, frame: string | undefined, ignore: ReadonlySet<string>): void {
-  const b = d.box(id);
   const skip = new Set([...ignore, id]);
-  const f = frame ? d.box(frame) : null;
-  const others = f
-    ? d.members(frame!).filter((m) => !skip.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: 8 }))
+  const within = frame ? columnSpot(d, id, x, y, frame, skip) : null;
+  const at = within ?? columnSpot(d, id, x, y, undefined, skip)
+    ?? { ...d.box(id), x, y: clearBelow({ ...d.box(id), x, y }, d.obstacles(skip)) };
+  d.place(id, at.x, at.y);
+  if (within) takeIn(d, frame!, [id]);
+  else if (frame) d.setParent(id, frame);
+}
+
+function columnSpot(d: Draft, id: string, x: number, y: number, frame: string | undefined, skip: ReadonlySet<string>): Box | null {
+  const b = d.box(id);
+  const others = frame
+    ? d.members(frame).filter((m) => !skip.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: 8 }))
     : d.obstacles(skip);
-  let best: { box: Box; cost: number } | null = null;
-  for (let col = 0; col < 4 && !best; col++) {
+  const top = frame ? d.box(frame).y + FRAME_HEAD : -Infinity;
+  for (let col = 0; col < 4; col++) {
+    let best: { box: Box; cost: number } | null = null;
     for (let k = 0; k <= 16; k++) {
       for (const dir of k ? [1, -1] : [1]) {
         const box = { ...b, x: x + col * (CARD_W + STEP_GAP), y: y + dir * k * ROW };
-        if (f && box.y < f.y + FRAME_HEAD) continue;
-        if (!isClear(box, others)) continue;
+        if (box.y < top || !isClear(box, others) || (frame && !holdsWith(d, frame, box))) continue;
         // Down before up at the same distance; off the wires where it can be.
         const cost = k * ROW + (dir < 0 ? 1 : 0) + (onAWire(d, id, box) ? 500 : 0) + 300 * coveredBy(d, id, box, skip);
         if (!best || cost < best.cost) best = { box, cost };
       }
     }
+    if (best) return best.box;
   }
-  const at = best?.box ?? { ...b, x, y: clearBelow({ ...b, x, y }, others) };
-  d.place(id, at.x, at.y);
-  if (frame) fit(d, frame, id);
-}
-
-/** Takes `id` into the frame and lets the frame grow around it. */
-function fit(d: Draft, frame: string, id: string): void {
-  const before = stackOf(d);
-  d.setParent(id, frame);
-  grow(d, frame, before);
-}
-
-function grow(d: Draft, frame: string, before: ReturnType<typeof stackOf>): void {
-  const f = d.box(frame);
-  const all = boundsOf(d.members(frame).map((m) => d.box(m)))!;
-  const w = Math.max(f.w, all.x + all.w + FRAME_PAD - f.x);
-  const h = Math.max(f.h, all.y + all.h + FRAME_PAD - f.y);
-  if (w === f.w && h === f.h) return;
-  d.size(frame, w, h);
-  settleFrame(d, frame, before);
-  if (w > f.w && before?.frames.includes(frame)) shareWidth(d, before.frames);
+  return null;
 }
 
 /** After the steps it waits for: the next column, centred on them. */
@@ -127,141 +137,160 @@ export function placeLoose(d: Draft, id: string, ignore: ReadonlySet<string> = n
   d.place(id, start.x, clearBelow({ ...b, x: start.x, y: start.y }, obstacles));
 }
 
-/** A habit's card: next in the column under the Habits window. */
-export function placeHabit(d: Draft, id: string): void {
+/** A habit's card: next in the column under the Habits window, which grows like a frame does. */
+export function placeHabit(d: Draft, id: string, others: readonly string[]): void {
+  const win = d.windows.find((w) => w.kind === 'habit')?.box;
+  const x = win ? win.x + (win.w - CARD_W) / 2 : 0;
+  const column = others.filter((o) => o !== id && win && !d.parent.has(o) && Math.abs(d.box(o).x - x) <= 2 && d.box(o).y >= win.y + win.h).map((o) => d.box(o));
+  if (column.length) {
+    const bottom = Math.max(...column.map((b) => b.y + b.h));
+    const box = { ...d.box(id), x, y: bottom + HABIT_GAP };
+    const beside = [...d.items.values()].some((i) => i.id !== id && !d.parent.has(i.id) && d.box(i.id).y < bottom && near(d.box(i.id), box));
+    if (!beside && !d.windows.some((w) => near(w.box, box))) {
+      d.place(id, box.x, box.y);
+      makeWay(d, box, bottom, new Set([id]));
+      return;
+    }
+  }
   if (placeHabits(d, [id], new Set()).length) placeLoose(d, id);
 }
 
 /**
- * Cards into a frame: steps that follow something there stand after it, the
- * rest takes the next free place. The frame grows when it must. `named`: steps
- * already there that the same request speaks of; only these may move, to stay
- * centred on what they now wait for.
+ * Cards into a frame: steps that follow something there stand after it, steps
+ * that something there waits for stand before it, the rest takes the next free
+ * place.
  */
-export function putIn(d: Draft, frame: string, ids: readonly string[], named: ReadonlySet<string> = new Set()): void {
+export function putIn(d: Draft, frame: string, ids: readonly string[]): void {
   const fresh = ids.filter((id) => d.boxes.has(id) && d.parent.get(id) !== frame);
   if (!fresh.length) { d.touch(frame); return; }
   const waiting = new Set(fresh);
   for (const id of fresh) d.setParent(id, null);
   const there = new Set(cardsIn(d, frame));
-  if (!there.size) {
-    // Empty: the whole thing is laid out at once.
-    for (const id of fresh) d.setParent(id, frame);
-    const before = stackOf(d);
-    const plan = inside(d, frame, fresh, d.box(frame).w, 0);
-    setFrame(d, frame, fresh, Math.max(d.box(frame).w, plan.needW), plan);
-    settleFrame(d, frame, before);
+  if (!d.members(frame).length) { fill(d, frame, fresh); return; }
+  const done = (id: string): void => { waiting.delete(id); there.add(id); };
+  for (const g of groupsOf(fresh.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank)) {
+    const order = [...g.ids].sort((a, b) => g.column.get(a)! - g.column.get(b)! || g.at.get(a)!.y - g.at.get(b)!.y);
+    const follows = d.wires.some(([a, b]) => there.has(a) && g.at.has(b));
+    const leads = d.wires.some(([a, b]) => g.at.has(a) && there.has(b));
+    if (!follows && !leads) { putGroup(d, frame, g, waiting); order.forEach(done); continue; }
+    // What only leads to something there is set from that end backwards.
+    for (const id of follows ? order : order.reverse()) {
+      const after = d.wires.filter(([a, b]) => b === id && there.has(a)).map(([a]) => a);
+      if (after.length) placeAfter(d, id, after, waiting);
+      else if (!beforeWhatWaits(d, frame, id, there, waiting)) putGroup(d, frame, single(d, id), waiting);
+      done(id);
+    }
+  }
+}
+
+const single = (d: Draft, id: string): Group => ({ ids: [id], at: new Map([[id, { x: 0, y: 0 }]]), column: new Map([[id, 0]]), w: d.box(id).w, h: d.box(id).h, wired: d.wires.some((w) => w.includes(id)) });
+
+/** The first cards of an empty frame: laid out at once. */
+function fill(d: Draft, frame: string, ids: readonly string[]): void {
+  const f = d.box(frame);
+  const before = stackOf(d);
+  const plan = inside(d, frame, ids, f.w, 0);
+  const to = { ...f, w: Math.max(f.w, plan.needW), h: Math.max(f.h, plan.top + plan.cards.h + FRAME_PAD) };
+  if (d.parent.has(frame) || holdsWith(d, frame, to)) {
+    setFrame(d, frame, ids, to.w, plan);
+    const now = d.box(frame);
+    if (now.w > f.w || now.h > f.h) d.grew.add(frame);
+    if (!d.parent.has(frame)) makeWay(d, now, f.y + f.h, new Set([frame]));
     if (before?.frames.includes(frame)) shareWidth(d, before.frames);
     return;
   }
-  const groups = groupsOf(fresh.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank);
-  for (const g of groups) {
-    const order = [...g.ids].sort((a, b) => g.column.get(a)! - g.column.get(b)! || g.at.get(a)!.y - g.at.get(b)!.y);
-    const touches = d.wires.some(([a, b]) => (g.at.has(a) && there.has(b)) || (g.at.has(b) && there.has(a)));
-    if (!touches) { putGroup(d, frame, g, waiting); for (const id of order) { waiting.delete(id); there.add(id); } continue; }
-    if (d.wires.some(([a, b]) => g.at.has(a) && there.has(b))) {
-      if (beforeWhatWaits(d, frame, g, there, waiting, named)) { for (const id of order) { waiting.delete(id); there.add(id); } continue; }
-      // No room on the left of the step that waits for them: the frame's steps
-      // are laid out again.
-      for (const id of g.ids) { d.setParent(id, frame); waiting.delete(id); there.add(id); }
-      relay(d, frame, [...cardsIn(d, frame).filter((id) => !g.at.has(id)), ...order]);
-      continue;
-    }
-    for (const id of order) {
-      const after = d.wires.filter(([, b]) => b === id).map(([a]) => a).filter((a) => there.has(a));
-      if (after.length) placeAfter(d, id, after, waiting);
-      else putGroup(d, frame, { ids: [id], at: new Map([[id, { x: 0, y: 0 }]]), column: new Map([[id, 0]]), w: d.box(id).w, h: d.box(id).h, wired: false }, waiting);
-      if (d.parent.get(id) !== frame) fit(d, frame, id);
-      waiting.delete(id);
-      there.add(id);
-    }
-  }
+  standOutside(d, frame, plan.cards, new Set(ids));
+}
+
+/** No room in the frame: at the nearest free place, and still this frame's. */
+function standOutside(d: Draft, frame: string, block: { at: ReadonlyMap<string, { x: number; y: number }>; w: number; h: number }, ignore: ReadonlySet<string>): void {
+  const f = d.box(frame);
+  const y = clearBelow({ x: f.x, y: f.y, w: block.w, h: block.h }, d.obstacles(new Set([...ignore, ...block.at.keys()])));
+  for (const [id, p] of block.at) { d.place(id, f.x + p.x, y + p.y); d.setParent(id, frame); }
 }
 
 /**
- * One new step that something in the frame already waits for: it joins the
- * column of the other things that step waits for, or stands left of it.
- * False when there is no room for that (or it is more than one step).
+ * A new step that something in the frame already waits for: under the other
+ * things that step waits for, or left of it. False when there is no room for
+ * that in the frame.
  */
-function beforeWhatWaits(d: Draft, frame: string, g: Group, there: ReadonlySet<string>, waiting: ReadonlySet<string>, named: ReadonlySet<string>): boolean {
-  if (g.ids.length !== 1) return false;
-  const id = g.ids[0]!;
+function beforeWhatWaits(d: Draft, frame: string, id: string, there: ReadonlySet<string>, waiting: ReadonlySet<string>): boolean {
   const next = d.wires.filter(([a, b]) => a === id && there.has(b)).map(([, b]) => b);
-  const mine = d.wires.filter(([a, b]) => b === id && there.has(a)).map(([a]) => d.box(a));
-  const beside = d.wires.filter(([a, b]) => next.includes(b) && a !== id && there.has(a)).map(([a]) => d.box(a));
-  const limit = Math.min(...next.map((t) => d.box(t).x)) - STEP_GAP - d.box(id).w;
-  const column = beside.filter((b) => b.x <= limit);
-  const x = column.length ? Math.max(...column.map((b) => b.x)) : limit;
-  if (x < d.box(frame).x + FRAME_PAD || mine.some((b) => b.x + b.w + STEP_GAP > x)) return false;
-  const level = column.length ? Math.max(...column.filter((b) => b.x === x).map((b) => b.y)) + ROW : d.box(next[0]!).y;
-  inColumn(d, id, x, level, frame, waiting);
-  if (d.box(id).x !== x) return false;
-  for (const t of next) {
-    if (!named.has(t)) continue;
-    const from = d.wires.filter(([, b]) => b === t).map(([a]) => a).filter((a) => d.parent.get(a) === frame).map((a) => d.box(a));
-    const b = d.box(t);
-    const to = { ...b, y: Math.round(from.reduce((s, f) => s + f.y + f.h / 2, 0) / from.length - b.h / 2) };
-    const others = d.members(frame).filter((m) => m !== t && !waiting.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: CLEAR }));
-    if (isClear(to, others) && !onAWire(d, t, to)) d.place(t, to.x, to.y);
+  if (!next.length) return false;
+  const b = d.box(id);
+  const left = d.box(frame).x + FRAME_PAD;
+  const limit = Math.min(...next.map((t) => d.box(t).x)) - STEP_GAP - b.w;
+  const beside = d.wires.filter(([a, t]) => next.includes(t) && a !== id && there.has(a)).map(([a]) => d.box(a)).filter((q) => q.x <= limit);
+  const skip = new Set([...waiting, id]);
+  const others = d.members(frame).filter((m) => !skip.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: 8 }));
+  const column = beside.length ? Math.max(...beside.map((q) => q.x)) : limit;
+  const level = beside.length ? Math.max(...beside.filter((q) => q.x === column).map((q) => q.y)) + ROW : d.box(next[0]!).y;
+  for (let x = column; x >= left; x -= CARD_W + STEP_GAP) {
+    for (let k = 0; k <= 16; k++) {
+      for (const dir of k ? [1, -1] : [1]) {
+        const box = { ...b, x, y: level + dir * k * ROW };
+        if (box.y < d.box(frame).y + FRAME_HEAD || !isClear(box, others) || !holdsWith(d, frame, box)) continue;
+        if (onAWire(d, id, box) || coveredBy(d, id, box, skip)) continue;
+        d.place(id, box.x, box.y);
+        takeIn(d, frame, [id]);
+        return true;
+      }
+    }
   }
-  return true;
+  return false;
 }
 
-/** A frame's cards set again in the given order; its width only grows. */
-export function relay(d: Draft, frame: string, order: readonly string[], width = d.box(frame).w, free = 0): void {
-  const before = stackOf(d);
-  const plan = inside(d, frame, order, width, free);
-  setFrame(d, frame, order, Math.max(width, plan.needW), plan);
-  settleFrame(d, frame, before);
-  if (before?.frames.includes(frame)) shareWidth(d, before.frames);
-}
-
-/** A group nothing in the frame is wired to: at the end of a row that has room, else in a row of its own. */
+/**
+ * A group nothing in the frame is wired to. In this order: at the end of a row,
+ * with the free room at the right kept; in a new row under the others; in the
+ * free room; at the right, where the frame grows; outside, when all else is taken.
+ */
 function putGroup(d: Draft, frame: string, g: Group, waiting: ReadonlySet<string>): void {
   const f = d.box(frame);
   const members = d.members(frame).filter((m) => !waiting.has(m));
   const cards = members.filter((m) => d.items.get(m)!.kind === 'card');
   const left = f.x + FRAME_PAD;
+  const top = f.y + FRAME_HEAD;
   const right = f.x + f.w - FRAME_PAD;
   // Steps that stand under each other keep their rows to themselves.
-  const tall = groupsIn(d, cards).filter((b) => isTall(b.h));
-  const taken = members.map((m) => ({ box: d.box(m), wired: d.wires.some(([a, b]) => a === m || b === m) }));
-  const ys = [f.y + FRAME_HEAD, ...cards.map((m) => d.box(m).y), ...taken.map((t) => t.box.y + t.box.h + ROW_GAP)]
-    .filter((y) => y >= f.y + FRAME_HEAD).sort((a, b) => a - b);
-  let at: { x: number; y: number } | null = null;
-  for (const y of isTall(g.h) ? [] : new Set(ys)) {
-    const row = taken.filter((t) => near({ x: t.box.x, w: t.box.w, y, h: g.h }, t.box, 0, 1));
-    if (row.some((t) => tall.some((b) => near(t.box, b)))) continue;
-    const xs = [left, ...row.map((t) => t.box.x + t.box.w + (t.wired || g.wired ? GROUP_GAP : CARD_GAP))].sort((a, b) => a - b);
-    for (const x of xs) {
-      if (x + g.w > right) continue;
-      if (taken.some((t) => near({ x, y, w: g.w, h: g.h }, t.box, t.wired || g.wired ? GROUP_GAP : CARD_GAP, 8))) continue;
-      at = { x, y };
-      break;
+  const tall = groupBoxes(d, cards).filter((b) => isTall(b.h));
+  const taken = members.map((m) => ({ box: d.box(m), gap: g.wired || d.wires.some((w) => w.includes(m)) ? GROUP_GAP : CARD_GAP }));
+  const free = (x: number, y: number): boolean => !taken.some((t) => near({ x, y, w: g.w, h: g.h }, t.box, t.gap, 8));
+  const inRow = (edge: number): { x: number; y: number } | null => {
+    const ys = [top, ...cards.map((m) => d.box(m).y), ...taken.map((t) => t.box.y + t.box.h + ROW_GAP)].filter((y) => y >= top && y + g.h <= f.y + f.h - FRAME_PAD + 1);
+    for (const y of isTall(g.h) ? [] : [...new Set(ys)].sort((a, b) => a - b)) {
+      const row = taken.filter((t) => near({ x: t.box.x, w: t.box.w, y, h: g.h }, t.box, 0, 1));
+      if (row.some((t) => tall.some((b) => near(t.box, b)))) continue;
+      for (const x of [left, ...row.map((t) => t.box.x + t.box.w + t.gap)].sort((a, b) => a - b)) {
+        if (x + g.w <= edge && free(x, y)) return { x, y };
+      }
     }
-    if (at) break;
+    return null;
+  };
+  const newRow = { x: left, y: Math.max(top, ...taken.map((t) => t.box.y + t.box.h + ROW_GAP)) };
+  const atRight = { x: Math.max(left, ...taken.map((t) => t.box.x + t.box.w + t.gap)), y: top };
+  const holdsIt = (p: { x: number; y: number }): boolean => !!holdsWith(d, frame, { ...p, w: g.w, h: g.h });
+  const at = inRow(right - (f.w >= BAR_MIN_W ? BAR_FREE : 0)) ?? (holdsIt(newRow) ? newRow : null) ?? inRow(right) ?? (holdsIt(atRight) ? atRight : null);
+  if (at) {
+    for (const id of g.ids) { const p = g.at.get(id)!; d.place(id, at.x + p.x, at.y + p.y); }
+    takeIn(d, frame, g.ids);
+    return;
   }
-  at ??= { x: left, y: Math.max(f.y + FRAME_HEAD, ...taken.map((t) => t.box.y + t.box.h + ROW_GAP)) };
-  const before = stackOf(d);
-  for (const id of g.ids) {
-    const p = g.at.get(id)!;
-    d.place(id, at.x + p.x, at.y + p.y);
-    d.setParent(id, frame);
-  }
-  grow(d, frame, before);
+  standOutside(d, frame, g, waiting);
 }
 
 /** The boxes around each wired group, as the cards stand now. */
-function groupsIn(d: Draft, cards: readonly string[]): Box[] {
+function groupBoxes(d: Draft, cards: readonly string[]): Box[] {
   return groupsOf(cards.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank)
     .filter((g) => g.wired).map((g) => boundsOf(g.ids.map((id) => d.box(id)))!);
 }
 
 /**
  * Steps a person has just joined (`task chain`). When they do not already read
- * left to right they are laid out as steps: where the first one stands when
- * there is room, else in the next free place. In a frame, the frame's cards
- * are set again.
+ * left to right, the group they are in is laid out as steps: where its first
+ * one stands when there is room, else in the next free place. Nothing outside
+ * the group moves; in a frame that holds other cards too, or has no room, the
+ * steps stay as they are and `check` says what to do.
  */
 export function layChain(d: Draft, ids: readonly string[]): void {
   const named = new Set(ids);
@@ -269,31 +298,32 @@ export function layChain(d: Draft, ids: readonly string[]): void {
     || (d.box(b).x >= d.box(a).x + d.box(a).w + STEP_GAP / 2 && coveredBy(d, a, d.box(a), new Set()) === 0));
   if (reads) return;
   const frames = new Set(ids.map((id) => d.parent.get(id)));
+  if (frames.size !== 1) return;
   const frame = [...frames][0];
-  if (frames.size === 1 && frame) { relay(d, frame, inOrder(cardsIn(d, frame), ids)); return; }
-  const free = ids.filter((id) => !d.parent.has(id));
-  if (free.length < 2) return;
-  const g = groupsOf(free.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank);
-  for (const one of g) {
-    if (!one.wired) continue;
-    const ignore = new Set(one.ids);
-    const first = d.box(one.ids[0]!);
-    const at = one.at.get(one.ids[0]!)!;
-    const want = { x: first.x - at.x, y: first.y - at.y, w: one.w, h: one.h };
-    const obstacles = d.obstacles(ignore);
+  const cards = frame ? cardsIn(d, frame) : d.loose('card').filter((id) => d.isTask(id));
+  const groups = groupsOf(cards.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank).filter((g) => g.ids.some((id) => named.has(id)));
+  if (frame) {
+    if (groups.length !== 1 || groups[0]!.ids.length !== cards.length) return;
+    const g = groups[0]!;
+    const f = d.box(frame);
+    const to = { x: f.x + FRAME_PAD, y: f.y + FRAME_HEAD, w: g.w, h: g.h };
+    const things = d.members(frame).filter((m) => !g.at.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: 8 }));
+    if (!isClear(to, things) || !holdsWith(d, frame, to)) return;
+    for (const [id, p] of g.at) d.place(id, to.x + p.x, to.y + p.y);
+    takeIn(d, frame, g.ids);
+    return;
+  }
+  for (const g of groups) {
+    const first = d.box(ids.find((id) => g.at.has(id))!);
+    const at = g.at.get(ids.find((id) => g.at.has(id))!)!;
+    const want = { x: first.x - at.x, y: first.y - at.y, w: g.w, h: g.h };
+    const obstacles = d.obstacles(new Set(g.ids));
     let to: { x: number; y: number } = want;
     if (!isClear(want, obstacles)) {
       const stack = stackOf(d);
-      const area = areaFor(d, Math.max(BAR_MIN_W, one.w), one.h, obstacles);
-      to = stack ? { x: stack.x, y: clearBelow({ ...want, x: stack.x, y: d.box(stack.frames[0]!).y }, obstacles) } : area;
+      to = stack ? { x: stack.x, y: clearBelow({ ...want, x: stack.x, y: d.box(stack.frames[0]!).y }, obstacles) }
+        : areaFor(d, Math.max(BAR_MIN_W, g.w), g.h, obstacles);
     }
-    for (const id of one.ids) { const p = one.at.get(id)!; d.place(id, to.x + p.x, to.y + p.y); }
+    for (const [id, p] of g.at) d.place(id, to.x + p.x, to.y + p.y);
   }
-}
-
-/** The cards as they are read, with the named ones in the order they were named. */
-function inOrder(read: readonly string[], named: readonly string[]): string[] {
-  const set = new Set(named);
-  const queue = named.filter((id) => read.includes(id));
-  return read.map((id) => (set.has(id) ? queue.shift()! : id));
 }

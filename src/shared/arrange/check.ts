@@ -2,7 +2,8 @@
 // puts it right.
 
 import { holds, near, wireEnds, wireHits } from './geometry';
-import type { Draft } from './draft';
+import { activeCanvasOf } from '../canvas';
+import type { ABoard, Draft } from './draft';
 import type { Facts } from './facts';
 
 export type ProblemKind = 'overlap' | 'under-window' | 'out-of-frame' | 'frames-cross' | 'step-left' | 'wire-behind';
@@ -19,6 +20,12 @@ const WINDOW_NAMES: Readonly<Record<string, string>> = {
   pomo: 'Timer', todo: 'Todos', habit: 'Habits', calendar: 'Calendar', clock: 'Clock', analytics: 'Analytics', health: 'Health', term: 'Terminal',
 };
 export const windowName = (kind: string): string => WINDOW_NAMES[kind] ?? kind;
+
+/** ` --board "Name"` for a command about a board that is not the open one. */
+export function boardFlagOf(board: ABoard, canvasId: string): string {
+  if (canvasId === activeCanvasOf(board)) return '';
+  return ` --board "${board.canvases?.find((c) => c.id === canvasId)?.name ?? canvasId}"`;
+}
 
 /** How a frame is named in a command: its label when only it has that, else its id. */
 export function frameRef(d: Draft, frame: string): string {
