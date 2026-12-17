@@ -5116,3 +5116,13 @@ Typecheck clean; all tests pass.
 - After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
 
 Typecheck clean; all tests pass.
+
+## [2026-12-17] — v0.22.1 published
+
+**Type:** Release
+**PRs/Commits:** PR #366, PR #367, tag `v0.22.1`; krnl0-server PR 55 (0.4.5); krnl0-skill PR 3
+**Files changed:** `docs/08-history/HISTORY.md`
+
+**Summary:**
+- KRNL0 0.22.1 is published: Windows installer, Mac `.dmg`, web app. Server 0.4.5 ships its website, signature verified; `:latest` is the signed image. The skill is 1.2.0.
+- Open: sleep and all-day events on the TRMNL screens (the owner put it off), the guided tours and six voice lines.
