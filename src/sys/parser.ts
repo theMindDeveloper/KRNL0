@@ -63,6 +63,7 @@ export type SysCommand =
   | { kind: 'clock'; sub: 'now' }
   | { kind: 'clock'; sub: 'week'; arg: string | undefined }
   | { kind: 'cal'; sub: 'zoom'; zoom: number | undefined }
+  | { kind: 'cal'; sub: 'direction'; direction: string | undefined; json: boolean }
   | { kind: 'cal'; sub: 'search'; query: string; json: boolean }
   | { kind: 'cal'; sub: 'goto'; query: string }
   | { kind: 'cal'; sub: 'layers'; layer: string | undefined; on: string | undefined; json: boolean }
@@ -767,6 +768,7 @@ export class SysParser {
       if (sub === 'export') return { kind: 'cal', sub: 'export', out: flag(rest, 'out') };
       if (sub === 'import') return { kind: 'cal', sub: 'import', file: rest[0] !== undefined && !rest[0].startsWith('--') ? rest[0] : undefined, dryRun: hasFlag(rest, 'dry-run'), json: hasFlag(rest, 'json') };
       if (sub === 'lineup') return { kind: 'cal', sub: 'lineup', refs: rest.filter((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
+      if (sub === 'direction') return { kind: 'cal', sub: 'direction', direction: rest.find((r) => !r.startsWith('--')), json: hasFlag(rest, 'json') };
       if (sub === 'layers') return { kind: 'cal', sub: 'layers', layer: rest.find((r) => !r.startsWith('--')), on: rest.filter((r) => !r.startsWith('--'))[1], json: hasFlag(rest, 'json') };
       if (sub === 'search') return { kind: 'cal', sub: 'search', query: rest.filter((r) => !r.startsWith('--')).join(' '), json: hasFlag(rest, 'json') };
       if (sub === 'goto') return { kind: 'cal', sub: 'goto', query: rest.filter((r) => !r.startsWith('--')).join(' ') };

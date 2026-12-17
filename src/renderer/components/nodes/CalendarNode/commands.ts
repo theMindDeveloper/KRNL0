@@ -34,6 +34,13 @@ export const calendarSetZoom = (
   return { ...state, zoom };
 };
 
+// calendar.setDirection — how the day and week views lie (calendarAxis.ts).
+// Anything but the two words keeps it as it is.
+export const calendarSetDirection = (
+  state: CalendarState,
+  args: { direction?: unknown },
+): CalendarState => (args.direction === 'columns' || args.direction === 'rows' ? { ...state, direction: args.direction } : state);
+
 // calendar.setLayers — show or hide the recorded rail / habit pills.
 // Only booleans are taken; anything else keeps the current value.
 export const calendarSetLayers = (

@@ -329,6 +329,7 @@ krnl health now · hr [DAY] --from HH:MM --to HH:MM          # newest reading; a
 krnl board show|summary|stats|save|load
 krnl node list|read|remove|set-position|move
 krnl cal show [--from YYYY-MM-DD] [--to YYYY-MM-DD]
+krnl cal direction [columns|rows]            # day/week: days side by side, or under each other
 krnl clock day <YYYY-MM-DD|today|+1|-1>     # set selected date
 krnl clock show
 krnl info

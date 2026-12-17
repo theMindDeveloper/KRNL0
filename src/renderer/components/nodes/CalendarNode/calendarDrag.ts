@@ -88,6 +88,12 @@ export interface CalendarSurface {
    * that offset to the pointer. Null: not shown here (no lift).
    */
   liftBox?(origin: DragOrigin): LiftBox | null;
+  /**
+   * Called with the pointer on every frame of a carry: where the view shows
+   * only part of the day and the pointer is at its edge, it scrolls on a step.
+   * True: it did, or may soon, so it is asked again on the next frame (the pointer may rest).
+   */
+  glide?(x: number, y: number): boolean;
 }
 
 // ── The target rule (pure, tested) ───────────────────────────────────────────
@@ -409,6 +415,8 @@ function paint(): void {
     if (pk !== a.previewKey) { a.previewKey = pk; s.preview?.(a.item, t, s === a.home ? a.origin : null, a.mode); }
     if (lifted) moveLift(a.x, a.y, g.times); else hideLift();
     moveCarry(a.x, a.y, true);
+    // (A scroll marks the measurements as old: the next frame takes them again.)
+    if (s.glide?.(a.x, a.y)) schedulePaint();
   } else {
     if (ours()) setCalendarGhost(null);
     if (s && a.previewKey !== '') { a.previewKey = ''; s.preview?.(a.item, null, a.origin); }

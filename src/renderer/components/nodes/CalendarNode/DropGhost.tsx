@@ -16,6 +16,7 @@
 
 import { kindIconSvg } from '../../ui/kindIcons';
 import { useEffect, useRef, type CSSProperties } from 'react';
+import { COLUMNS, type CalendarAxis } from './calendarAxis';
 
 // ── The ghost on the Calendar ────────────────────────────────────────────────
 
@@ -136,12 +137,16 @@ export const ghostTimes = (startMin: number, endMin: number): string => `${hm(st
  * With it, a line across the hours to the ghost's edge and the exact time in
  * the hour column (the start, or the end while a bottom edge is pulled).
  */
-export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
+export function CalendarGhostLayer({ axis = COLUMNS, rowHeight, rowCount, planLeft, planTail }: {
+  /** Which way the hours lie. */
+  axis?: CalendarAxis;
   rowHeight: number;
   /** Hours drawn (the day columns' height / this = one hour, as CSS drew it). */
   rowCount: number;
-  /** Where the plan area starts in a day column (px from its left edge). */
+  /** Where the plan area starts in a day (px from its first side: the left of a column, the top of a row). */
   planLeft: (day: string) => number;
+  /** How far before the day's other side it ends (rows: the habits' strip). */
+  planTail?: (day: string) => number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLDivElement>(null);
@@ -149,8 +154,8 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
   const markRef = useRef<HTMLSpanElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLSpanElement>(null);
-  const geo = useRef({ rowHeight, rowCount, planLeft });
-  geo.current = { rowHeight, rowCount, planLeft };
+  const geo = useRef({ axis, rowHeight, rowCount, planLeft, planTail });
+  geo.current = { axis, rowHeight, rowCount, planLeft, planTail };
   const applyRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
@@ -163,16 +168,17 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
     let shown = false;
     // Decision 63 (performance) — the day columns' places, read once per
     // carry (reading them at every step forced a layout each time).
-    const cols = new Map<string, { x: number; w: number; h: number } | null>();
+    const cols = new Map<string, { x: number; y: number; w: number; h: number } | null>();
     let parentW = -1;
+    let parentH = -1;
     const colOf = (el: HTMLElement, day: string) => {
       if (!cols.has(day)) {
         const c = el.parentElement?.querySelector<HTMLElement>(`[data-cal-day="${day}"]`);
-        cols.set(day, c ? { x: c.offsetLeft, w: c.offsetWidth, h: c.offsetHeight } : null);
+        cols.set(day, c ? { x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight } : null);
       }
       return cols.get(day) ?? null;
     };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cols.clear(); parentW = -1; }) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cols.clear(); parentW = -1; parentH = -1; }) : null;
     let observed = false;
     const apply = () => {
       raf = 0;
@@ -186,10 +192,15 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
       // (read before anything is written, so it costs no layout).
       const pweek = g ? el.closest<HTMLElement>('[data-phone-week="true"]') : null;
       const sx = pweek ? pweek.scrollLeft : 0;
+      // Rows: the scale of hours stays at the top while the days scroll; what the line needs of the page is read here too.
+      const rowsBox = g && geo.current.axis.rows ? el.closest<HTMLElement>('[data-cal-dir]') : null;
+      const sy = rowsBox ? rowsBox.scrollTop : 0;
+      if (rowsBox && g?.ruleOnly && parentH < 0) parentH = el.parentElement?.clientHeight ?? 0;
       const col = g ? colOf(el, g.day) : null;
       if (!g || !col) {
         cols.clear();
         parentW = -1;
+        parentH = -1;
         if (shown) {
           // Hidden and out of the way: a hidden box far down still made the hours scroll.
           for (const x of [el, rule]) {
@@ -206,15 +217,23 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
         }
         return;
       }
-      const { rowHeight: jsRh, rowCount: rows, planLeft: pl } = geo.current;
-      // One hour as the browser drew it (the columns follow the window by CSS).
-      const rh = col.h > 0 && rows > 0 ? col.h / rows : jsRh;
+      const { axis: ax, rowHeight: jsRh, rowCount: rows, planLeft: pl, planTail: pt } = geo.current;
+      const dayBox = { left: col.x, top: col.y, width: col.w, height: col.h };
+      // One hour as the browser drew it (the days follow the window by CSS).
+      const rh = ax.timeSize(dayBox) > 0 && rows > 0 ? ax.timeSize(dayBox) / rows : jsRh;
       const lead = Math.max(0, pl(g.day));
-      const x = col.x + lead + 2;
-      const w = Math.max(12, col.w - lead - 4);
-      // On its start line, like the block it stands for (the gap is at the bottom).
-      const y = (g.startMin / 60) * rh;
-      const h = Math.max(18, ((Math.min(1440, g.endMin) - g.startMin) / 60) * rh - 3);
+      // On its start line, like the block it stands for (the gap is at its end).
+      const along = ax.timeStart(dayBox) + (g.startMin / 60) * rh;
+      const across = ax.laneStart(dayBox) + lead + 2;
+      const { width: w, height: h } = ax.box(
+        Math.max(18, ((Math.min(1440, g.endMin) - g.startMin) / 60) * rh - 3),
+        Math.max(12, ax.laneSize(dayBox) - lead - (pt?.(g.day) ?? 0) - 4),
+      );
+      const x = ax.rows ? along : across;
+      const y = ax.rows ? across : along;
+      // Rows: a short block has no room for its name; it stands beside it, as on the block.
+      const beside = ax.rows && w < SLIM_GHOST_PX;
+      if ((el.dataset['beside'] === '1') !== beside) { if (beside) el.dataset['beside'] = '1'; else delete el.dataset['beside']; }
       // The first frame of a drag lands in place; after that it glides.
       if (!shown) { el.style.transition = 'none'; if (rule) rule.style.transition = 'none'; }
       el.style.width = `${w}px`;
@@ -251,6 +270,14 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
       }
       if (rule) {
         const atEnd = g.edge === 'bottom';
+        rule.classList.toggle('cal-drop-rule--rows', ax.rows);
+        if (ax.rows) {
+          // Down from the scale of hours to the block; a habit's crosses every day.
+          rule.style.width = '0px';
+          rule.style.height = `${(g.ruleOnly ? Math.max(0, parentH) : y + h) - sy}px`;
+          rule.style.zIndex = '9';
+          rule.style.transform = `translate3d(${atEnd ? x + w + 3 : x}px, ${sy}px, 0)`;
+        } else {
         const ly = atEnd ? y + h : y;
         // A habit moves on every day it is on: its line crosses the whole
         // week, under the habit boxes (they ride on it).
@@ -259,6 +286,7 @@ export function CalendarGhostLayer({ rowHeight, rowCount, planLeft }: {
         rule.style.width = g.ruleOnly && parent ? `${parentW - sx + RULE_LEFT}px` : `${x + w - sx + RULE_LEFT}px`;
         rule.style.zIndex = g.ruleOnly ? '2' : '9';
         rule.style.transform = `translate3d(${sx - RULE_LEFT}px, ${ly}px, 0)`;
+        }
         rule.style.setProperty('--ghost-tone', g.tone);
         writeText(chipRef.current, hm(atEnd ? g.endMin : g.startMin));
       }
@@ -307,6 +335,9 @@ const MARK_SVG: Record<'list' | 'repeat' | 'event', string> = {
   repeat: kindIconSvg('repeat'),
   event: kindIconSvg('event'),
 };
+
+/** Rows: a ghost narrower than this has its name beside it. */
+const SLIM_GHOST_PX = 40;
 
 /** How far into the hour column (left of the days) the time line starts. */
 const RULE_LEFT = 46;

@@ -366,3 +366,42 @@ Feature: Drag to add (F93, F94)
 ## The Clock's plan rings (2026-12-17)
 
 The half you look at draws as many rings as its own plans need: one, and more only where plans run at the same time. The dial keeps room for the busier half, so it is the same size in both; fewer rings stand in the middle of that room. (The morning used to show a second, empty ring because the afternoon had parallel plans.)
+
+## Days under each other (owner, 2026-12-17)
+
+The day and week views lie one of two ways, per board: **days side by side** (hours down, the default and exactly as before) or **days under each other** (each day a row, the hours to the right, their scale at the top). It is one view, not two: `calendarAxis.ts` is the only place that knows which way time and days lie, and every drawing, hit test, drag, scroll and zoom of `WeekView.tsx` speaks of time and lane through it. Month and Year are not affected.
+
+| # | Requirement |
+|---|---|
+| F95 | **The setting.** The Calendar's menu has "Days side by side" and "Days under each other", the one shown ticked, in Easy too. Kept in the Calendar's state (`direction: 'columns' \| 'rows'`, missing = columns, no migration), one undo step. Like the zoom it belongs to the board, so it syncs: switching on one device switches the others. `krnl cal direction [columns\|rows] [--json]` does the same; alone it says which. |
+| F96 | **One engine.** Moving, pulling an edge (`ew-resize` in rows), drag to add (into the next day's row too), double-click, right-click, clicks on cards, drops from Todo and the canvas, the any-time strip, snapping, the now line's reach and touch holds work the same both ways (`WeekView.direction.test.tsx` runs them in both). In rows the line of what is carried comes down from the scale of hours with its time on it. |
+| F97 | **Rows share the window.** The seven days share the height equally; a day with more plans beside each other than fit is thicker, and only then the days scroll (opening at today). The scale of hours stays at the top, the day's name (and what was recorded) at the left, then a column for any-time plans, deadlines and all-day events (a slim drop strip when empty). The week's arrows are in the header. |
+| F98 | **The hours scroll.** An hour is at least 52 px wide (a short name fits, the 5-minute step works); a window with room for 24 of them shows the whole day, a smaller one scrolls sideways and opens near now. A plain mouse wheel moves the hours (the days, when they do not fit; Shift always the hours); Ctrl + wheel, a pinch and dragging the scale zoom around the pointer; the pager sits over the names. Something carried that rests at the edge of the hours moves them on. Zoom is one value for both directions. |
+| F99 | **Names stay readable.** Plans at the same time lie in lanes under each other. A name is never turned, never cut to a letter and no word of it is broken: it wraps inside its block where it fits, and stands beside a block that is too short (two lines at most in a usual row; only a longer name ends in dots, the rest is in its tooltip and card). The lane plan keeps that room free, so nothing covers a name, and the name is pressed and dragged like its block. At the very end of the day it stands before the block (`rowsLayout.ts`). |
+| F100 | **Habits** have a strip of their own under a day's plans, each on its time; the name shows where the next one leaves room, two at the same time stand above each other. |
+| F101 | **Recorded time** is the thin line along the top of a day, the now line's dot on it. Each day draws its own part of the now line (the days are not all as thick). |
+| F102 | **Sleep**: the night fills its row; the stages lie along its bottom, the wave up (F89's rule for when they show is the same), the words over them, and they stay in view while a night is scrolled halfway out. |
+| F103 | **Phone**: all seven days at once, the hours under a sideways finger, instead of three and a half days (the columns' strip). Names are short ("T 17"). A single day needs no name column. No hour pager on a phone. |
+| F104 | **A narrow single day** stays on its hours in rows; the list (under 360 px) is only for columns, where parallel plans do not fit. |
+
+```gherkin
+Feature: Days under each other
+  Scenario: F95 — switched and remembered
+    Given the Calendar shows the week
+    When I choose "Days under each other" in its menu
+    Then each day is a row and the hours run to the right
+    And it is still so after a restart, and Undo takes it back
+
+  Scenario: F96 — a plan moves in time and day
+    Given days under each other
+    When I drag a plan down one row and to the right by an hour
+    Then it is on the next day, an hour later
+
+  Scenario: F99 — a short plan says its name
+    Given a 15-minute plan "Groceries" beside another at the same time
+    Then both names are whole and upright, and neither covers the other
+
+  Scenario: F103 — on a phone
+    Given a phone with days under each other
+    Then all seven days are in view and a finger moves the hours sideways
+```

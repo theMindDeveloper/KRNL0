@@ -1075,6 +1075,13 @@ export class SysFacade {
           command.zoom,
         );
       }
+      if (command.sub === 'direction') {
+        return calCmd.calDirection(
+          { ...ctx, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) },
+          command.direction,
+          command.json,
+        );
+      }
       if (command.sub === 'lineup') {
         return calCmd.calLineup(
           { ...ctx, ...(this.deps.onBoardChanged ? { onBoardChanged: this.deps.onBoardChanged } : {}) },
