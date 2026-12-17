@@ -5104,3 +5104,15 @@ Typecheck clean; all tests pass.
 - **The assistant's guide** has one table for what to make of what, and "Draw the story". Tried with the real Claude in the real app on the owner's own text and on two topics that depend on each other: right frames, lines, deadlines and events in about 25 seconds.
 - **Skill button** in Settings › Updates.
 - **Sleep view** for people whose sleep moves around.
+
+## [2026-12-17] — Release v0.22.1
+
+**Type:** Release
+**PRs/Commits:** release PR on `chore/release-v0.22.1`
+**Files changed:** `package.json`, `package-lock.json`, `CHANGELOG.md`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- Version `0.22.0 → 0.22.1`. Notes: `docs/releases/v0.22.1.md`.
+- After publishing, the server's follow workflow opens the KRNL0 server release that ships this website.
+
+Typecheck clean; all tests pass.
