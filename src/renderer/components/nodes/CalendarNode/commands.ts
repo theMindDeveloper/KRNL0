@@ -55,7 +55,8 @@ export const calendarSetLayers = (
     linked: typeof args.linked === 'boolean' ? args.linked : cur.linked,
     linkedNote: typeof args.linkedNote === 'boolean' ? args.linkedNote : cur.linkedNote,
     sleep: typeof args.sleep === 'boolean' ? args.sleep : cur.sleep,
-    sleepStages: typeof args.sleepStages === 'boolean' ? args.sleepStages : cur.sleepStages,
+    // (Stages on every night are stages shown.)
+    sleepStages: typeof args.sleepStages === 'boolean' ? args.sleepStages : args.sleepStagesWeek === true || cur.sleepStages,
     sleepStagesWeek: typeof args.sleepStagesWeek === 'boolean' ? args.sleepStagesWeek : cur.sleepStagesWeek,
   };
   return { ...state, layers: next };

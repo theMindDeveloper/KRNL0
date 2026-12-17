@@ -9,12 +9,12 @@ const base = { selectedDate: null, anchorDate: '2026-11-06' };
 
 describe('calendar layers', () => {
   it('default to both on when missing (older boards)', () => {
-    expect(calendarLayersOf(base)).toEqual({ recorded: true, habits: true, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false });
+    expect(calendarLayersOf(base)).toEqual({ recorded: true, habits: true, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: false, sleepStagesWeek: false });
   });
   it('setLayers changes only the layer given, and only with a boolean', () => {
     const off = calendarSetLayers(base, { habits: false });
-    expect(off.layers).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false });
-    expect(calendarSetLayers(off, { recorded: 'no' }).layers).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false });
+    expect(off.layers).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: false, sleepStagesWeek: false });
+    expect(calendarSetLayers(off, { recorded: 'no' }).layers).toEqual({ recorded: true, habits: false, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: false, sleepStagesWeek: false });
   });
   it('the schema accepts boards with and without layers', () => {
     expect(CalendarStateSchema.safeParse(base).success).toBe(true);

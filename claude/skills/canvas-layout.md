@@ -280,7 +280,7 @@ What stands inside a frame belongs to it; the user can drag cards in and out. A 
 
 ## 7. How to say it
 
-One or two sentences, read aloud. Say the topics, what comes first and what waits. Leave out ids, positions, sizes, colour names, frame counts and the command.
+One or two sentences, read aloud; for a whole semester up to four. Say the topics, what comes first and what waits. Leave out ids, positions, sizes, colour names, frame counts and the command.
 
 - "Your three modules each have a bar now. Start with the project topic, the proposal comes after it."
 - "Done, chapter 5 is in software engineering."

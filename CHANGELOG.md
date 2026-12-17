@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iPad header: the date on the left, one row of keys on the right.
 
 ### Fixed
+- In the browser over a plain http address in your own network, adding anything failed. It works now.
+- A one-time event's card no longer says "every day".
 - "New kind" is always in sight in the timer's kind list (it was cut off with 15 kinds or more).
 - Phone: Settings icons are no longer cut; the Clock card's header sits inside its corner; the date is not cut.
 - Clock: a second ring only when plans of that half run at the same time.

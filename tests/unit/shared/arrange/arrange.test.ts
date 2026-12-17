@@ -43,6 +43,17 @@ describe('steps', () => {
     expect(s.at.get('z')!.y).toBe(s.at.get('a')!.y);
     expect(s.at.get('x')!.y).toBe(s.at.get('c')!.y);
   });
+  it('nine lectures before one summary are a block of three rows, not a tower; four stay under each other', () => {
+    const many = (n: number) => { const ids = Array.from({ length: n }, (_, i) => `l${i}`); return layoutSteps([...ids, 'sum'].map((id) => ({ id, w: 220, h: 120 })), ids.map((id) => [id, 'sum'] as const)); };
+    const nine = many(9);
+    expect(nine.h).toBe(3 * 120 + 2 * 40);
+    // In reading order, and all in the first column of the story.
+    expect([nine.at.get('l0')!, nine.at.get('l1')!, nine.at.get('l3')!].map((p) => [p.x, p.y])).toEqual([[0, 0], [260, 0], [0, 160]]);
+    expect(nine.column.get('l8')).toBe(0);
+    expect(nine.at.get('sum')!.x).toBe(3 * 220 + 2 * 40 + 80);
+    expect(nine.at.get('sum')!.y).toBe(160);
+    expect(many(4).at.get('l3')!.x).toBe(0);
+  });
   it('a wire past a column gets a lane: the card in between makes room', () => {
     const s = layoutSteps(['a', 'b', 'c'].map(card), [['a', 'b'], ['b', 'c'], ['a', 'c']]);
     const line = s.at.get('a')!.y + 60;

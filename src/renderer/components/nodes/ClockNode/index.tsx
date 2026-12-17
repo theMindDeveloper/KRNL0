@@ -50,7 +50,7 @@ import { popupColumn } from '../../ui/spacing';
 import { msAtWallHours } from './wallHours';
 import { localYMD } from '../../../../shared/ymd';
 import { CX, CY, R_FACE, pt, arcPath, sectorPath, capInset } from './dialGeometry';
-import { DragAddCard, hmOfMin } from '../CalendarNode/DragAddCard';
+import { DragAddCard, addCardSpot, hmOfMin, type Area } from '../CalendarNode/DragAddCard';
 import { holdToDraw } from '../CalendarNode/holdToDraw';
 
 /** F94 — the Clock's drag steps (minutes) and how close an end must come to now to land on it. */
@@ -801,7 +801,23 @@ export function ClockNode({
                   if (!moved) { dialStartRef.current = null; return; }
                   // A hold let go where it started: half an hour (to now from the past), in this half of the dial.
                   const held = touch && !dragged ? Math.min(m0 + 30, (Math.floor(m0 / 720) + 1) * 720, free.to) : null;
-                  setDialDraw((cur) => (cur ? { ...cur, ...(held !== null ? { m: held } : {}), card: { x: e.clientX + 14, y: e.clientY - 20 } } : cur));
+                  // Beside the whole dial; where there is no room for that, beside the drawn wedge.
+                  const dial = svg.getBoundingClientRect();
+                  const mid = { x: dial.left + dial.width / 2, y: dial.top + dial.height / 2 };
+                  const rim = (dial.width / 240) * R_FACE;
+                  setDialDraw((cur) => {
+                    if (!cur) return cur;
+                    const end = held ?? cur.m;
+                    const wedge: Area = { left: mid.x, right: mid.x, top: mid.y, bottom: mid.y };
+                    for (let k = 0; k <= 12; k++) {
+                      const a = ((cur.m0 + ((end - cur.m0) * k) / 12) / 720) * Math.PI * 2 - Math.PI / 2;
+                      const px = mid.x + Math.cos(a) * rim;
+                      const py = mid.y + Math.sin(a) * rim;
+                      wedge.left = Math.min(wedge.left, px); wedge.right = Math.max(wedge.right, px);
+                      wedge.top = Math.min(wedge.top, py); wedge.bottom = Math.max(wedge.bottom, py);
+                    }
+                    return { ...cur, m: end, card: addCardSpot([dial, wedge], Math.max(cur.m0, end) <= nowMin) };
+                  });
                 };
                 // On a touch screen the wedge shows as soon as the hold fires.
                 if (touch) setDialDraw({ day0, m0, m: Math.min(m0 + S, free.to), card: null });

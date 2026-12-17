@@ -1,6 +1,7 @@
 // What is wrong with how a board looks, in words, each with the command that
 // puts it right.
 
+import { rolesOf } from './steps';
 import { holds, near, wireEnds, wireHits } from './geometry';
 import { activeCanvasOf } from '../canvas';
 import type { ABoard, Draft } from './draft';
@@ -85,6 +86,9 @@ export function problemsOf(d: Draft, facts: Facts, boardFlag = ''): Problem[] {
   // not a fault of the layout, and the draft leaves it out. The same goes for a
   // wire from one frame to another: bars stand under each other, so it has to
   // go down and back.
+  // In a block of steps with one job (layoutSteps) the wires of the ones behind
+  // run behind their neighbours: that is how a block is drawn.
+  const role = rolesOf(cards, d.wires);
   for (const [a, b] of d.wires) {
     if (d.parent.get(a) !== d.parent.get(b)) continue;
     const from = d.box(a); const to = d.box(b);
@@ -94,7 +98,7 @@ export function problemsOf(d: Draft, facts: Facts, boardFlag = ''): Problem[] {
     }
     const { p, q } = wireEnds(from, to);
     for (const c of cards) {
-      if (c !== a && c !== b && wireHits(p, q, d.box(c))) {
+      if (c !== a && c !== b && role.get(c) !== role.get(a) && role.get(c) !== role.get(b) && wireHits(p, q, d.box(c))) {
         out.push({ kind: 'wire-behind', about: about(c, a, b), text: `The wire from ${name(a)} to ${name(b)} runs behind ${name(c)}`, fix: fixFor(a, b, c) });
       }
     }

@@ -7,7 +7,7 @@ import type { SysResult } from '../SysFacade';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
 import type { ScheduledTaskPlacement } from '../../renderer/store/scheduleSelector';
 import type { Board } from '../../shared/types';
-import { routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
+import { isOneTimeEvent, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { AnyNode as SharedAnyNode } from '../../shared/dispatch/types';
 import { isValidYMD, localYMD } from '../../shared/ymd';
@@ -298,7 +298,7 @@ function eventLines(board: Board, from: string | undefined, to: string | undefin
       const occ = routineOccurrence(h, day);
       if (!occ || occ.skipped) continue;
       const len = h.schedule?.durationMin ?? 60;
-      out.push({ key: `${day}T${hm(occ.startMin)}`, line: `${day}  ${hm(occ.startMin)}-${hm(occ.startMin + len)}  [E]  ${h.id.slice(0, 8)}  ${h.name} (repeating event${occ.moved ? ', moved this time' : ''})` });
+      out.push({ key: `${day}T${hm(occ.startMin)}`, line: `${day}  ${hm(occ.startMin)}-${hm(occ.startMin + len)}  [E]  ${h.id.slice(0, 8)}  ${h.name} (${isOneTimeEvent(h) ? 'event' : `repeating event${occ.moved ? ', moved this time' : ''}`})` });
     }
   }
   return out;

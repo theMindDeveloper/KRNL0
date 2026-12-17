@@ -42,11 +42,11 @@ export interface CalendarLayers {
   sleepStagesWeek: boolean;
 }
 
-export const DEFAULT_CAL_LAYERS: CalendarLayers = { recorded: true, habits: true, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: true, sleepStagesWeek: false };
+export const DEFAULT_CAL_LAYERS: CalendarLayers = { recorded: true, habits: true, routines: true, linked: true, linkedNote: true, sleep: true, sleepStages: false, sleepStagesWeek: false };
 
 export function calendarLayersOf(state: { layers?: Partial<CalendarLayers> | undefined } | null | undefined): CalendarLayers {
   const l = state?.layers;
-  return { recorded: l?.recorded !== false, habits: l?.habits !== false, routines: l?.routines !== false, linked: l?.linked !== false, linkedNote: l?.linkedNote !== false, sleep: l?.sleep !== false, sleepStages: l?.sleepStages !== false, sleepStagesWeek: l?.sleepStagesWeek === true };
+  return { recorded: l?.recorded !== false, habits: l?.habits !== false, routines: l?.routines !== false, linked: l?.linked !== false, linkedNote: l?.linkedNote !== false, sleep: l?.sleep !== false, sleepStages: l?.sleepStages === true, sleepStagesWeek: l?.sleepStagesWeek === true };
 }
 
 export const CAL_ZOOM_MIN = 1;

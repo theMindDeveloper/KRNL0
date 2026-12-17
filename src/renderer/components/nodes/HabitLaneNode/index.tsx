@@ -29,6 +29,7 @@ import { KindIcon } from '../../ui/kindIcons';
 import { routineStatus } from '../HabitNode/RoutineShelf';
 import { useBoardStore } from '../../../store/boardStore';
 import { useLocalDay } from '../../../hooks/useLocalDay';
+import { HabitIcon, iconOfHabit } from '../HabitNode/HabitIcon';
 import { HabitContextMenu } from '../HabitNode/HabitContextMenu';
 import { saveBoard } from '../../../store/eventLog';
 import { undoable } from '../../../store/undoNotice';
@@ -153,11 +154,19 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
   const canTick = scheduledToday || doneToday || !!weeklyTarget(habit);
 
   const editButton = (
-    <button type="button" data-testid="habit-card-menu" className={`nodrag task-card-action${event ? '' : ' tc-act'}`} aria-label={`${habit.name}: options`} title="Days, time, name, colour…"
+    <button type="button" data-testid="habit-card-menu" className="nodrag task-card-action" aria-label={`${habit.name}: options`} title="Days, time, name, colour…"
       onClick={openMenu} onMouseDown={(e) => e.stopPropagation()}
-      style={event ? { width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, cursor: 'pointer', border: 'none', padding: 0, color: 'var(--ink-3)', background: 'var(--paper-2)' } : undefined}>
-      {/* Its kind in the corner: a habit, a one-time event or a repeating one. */}
-      <KindIcon kind={!event ? 'habit' : isOneTimeEvent(habit) ? 'event' : 'repeat'} size={13} />
+      style={{ width: 24, height: 24, borderRadius: 7, display: 'grid', placeItems: 'center', flexShrink: 0, cursor: 'pointer', border: 'none', padding: 0, color: 'var(--ink-3)', background: 'var(--paper-2)' }}>
+      {/* An event's kind in the corner: one time, or repeating. */}
+      <KindIcon kind={isOneTimeEvent(habit) ? 'event' : 'repeat'} size={13} />
+    </button>
+  );
+  // Owner, 2026-12-17: the habit's own icon before its name, instead of the
+  // same small mark in every card's corner.
+  const iconButton = (
+    <button type="button" data-testid="habit-card-menu" className="nodrag task-card-action tc-icon" aria-label={`${habit.name}: options`} title="Days, time, name, icon, colour…"
+      onClick={openMenu} onMouseDown={(e) => e.stopPropagation()}>
+      <HabitIcon icon={iconOfHabit(habit, 0)} size={17} />
     </button>
   );
   const title = (
@@ -229,8 +238,8 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>{title}{editButton}</div>
             <span data-testid="event-card-time" style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{span}</span>
             <span data-testid="habit-card-left" style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-mono)', fontSize: 10.5, whiteSpace: 'nowrap', overflow: 'hidden', color: now ? 'var(--acid-ink, var(--acid))' : 'var(--ink-3)' }}>
-              {!now && <span style={{ display: 'inline-flex', flexShrink: 0 }}><MenuIcon name="repeat" size={10} /></span>}
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{now ? when : `${daysWords(habit)} · ${when}`}</span>
+              {!now && !isOneTimeEvent(habit) && <span style={{ display: 'inline-flex', flexShrink: 0 }}><MenuIcon name="repeat" size={10} /></span>}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{now || isOneTimeEvent(habit) ? when : `${daysWords(habit)} · ${when}`}</span>
             </span>
           </div>
         </div>
@@ -348,15 +357,15 @@ export function HabitLaneNode({ node, onCommand }: NodeProps<HabitLaneState, Hab
         ...cardFrameStyle(tone, color), cursor: 'grab', overflow: 'visible', ['--habit-color' as string]: color,
       } as React.CSSProperties}
     >
-      {/* Row 1: name · streak (or when it is next) · its menu */}
+      {/* Row 1: its icon (which opens its menu) · name · streak, or when it is next */}
       <CardHead>
+        {iconButton}
         {title}
         {statusText && (
           <span data-testid="habit-card-left" className="tc-side">
             {statusText}
           </span>
         )}
-        {editButton}
       </CardHead>
 
       {/* Row 2: what it is · its days (and time, or amount) */}

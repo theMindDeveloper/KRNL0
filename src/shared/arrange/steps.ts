@@ -4,12 +4,14 @@
 // - Steps of one column stand under each other, in the order that makes the
 //   wires cross least.
 // - A column is centred on what it connects to.
+// - Many steps at the same time that wait for the same and lead to the same
+//   (six lectures before one summary) stand as a block of rows, not as a tower.
 // - A wire that passes a column gets a lane there, and the cards in its way
 //   make room, so no wire runs behind a card.
 //
 // Pure, and the same input always gives the same output.
 
-import { ROW_GAP, STEP_GAP, WIRE_CLEAR } from './constants';
+import { CARD_GAP, FAN_MAX, ROW_GAP, STEP_GAP, WIRE_CLEAR } from './constants';
 import { wireYAt, type Point } from './geometry';
 
 export interface StepNode { id: string; w: number; h: number }
@@ -125,7 +127,61 @@ export function spread(want: readonly number[], apart: readonly number[]): numbe
   return out;
 }
 
+/** What a step waits for and what waits for it, as one word: steps with the same are doing the same job in the picture. */
+export function rolesOf(ids: readonly string[], wires: readonly Wire[]): Map<string, string> {
+  const before = new Map<string, string[]>(ids.map((id) => [id, []]));
+  const after = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const [a, b] of wires) { after.get(a)?.push(b); before.get(b)?.push(a); }
+  return new Map(ids.map((id) => [id, JSON.stringify([before.get(id)!.sort(), after.get(id)!.sort()])]));
+}
+
+/** Rows of a block of `n` steps at the same time: low and wide, like the bar it stands in. */
+const blockRows = (n: number): number => (n <= 9 ? 3 : n <= 16 ? 4 : 5);
+
+/** Steps in columns; more than FAN_MAX with one role are laid out as a single block, and put in its rows afterwards. */
 export function layoutSteps(nodes: readonly StepNode[], wires: readonly Wire[]): StepLayout {
+  const ids = nodes.map((d) => d.id);
+  const { kept } = withoutCircles(ids, wires);
+  const role = rolesOf(ids, kept);
+  const same = new Map<string, StepNode[]>();
+  for (const d of nodes) {
+    const r = role.get(d.id)!;
+    if (r === '[[],[]]') continue;
+    same.set(r, [...(same.get(r) ?? []), d]);
+  }
+  const blocks = [...same.values()].filter((g) => g.length > FAN_MAX);
+  if (blocks.length === 0) return layoutColumns(nodes, wires);
+
+  const blockOf = new Map<string, StepNode[]>(blocks.flatMap((g) => g.map((d) => [d.id, g] as const)));
+  const gridOf = (g: StepNode[]): { rows: number; cols: number; w: number; h: number } => {
+    const rows = blockRows(g.length);
+    return { rows, cols: Math.ceil(g.length / rows), w: Math.max(...g.map((d) => d.w)), h: Math.max(...g.map((d) => d.h)) };
+  };
+  // Each block stands in as its first step, as big as the block.
+  const first = (id: string): string => blockOf.get(id)?.[0]!.id ?? id;
+  const whole = layoutColumns(
+    nodes.filter((d) => first(d.id) === d.id).map((d) => {
+      const g = blockOf.get(d.id);
+      if (!g) return d;
+      const { rows, cols, w, h } = gridOf(g);
+      return { id: d.id, w: cols * w + (cols - 1) * CARD_GAP, h: rows * h + (rows - 1) * ROW_GAP };
+    }),
+    kept.map(([a, b]) => [first(a), first(b)] as const),
+  );
+  const at = new Map(whole.at);
+  const column = new Map(whole.column);
+  for (const g of blocks) {
+    const corner = whole.at.get(g[0]!.id)!;
+    const { cols, w, h } = gridOf(g);
+    g.forEach((d, i) => {
+      at.set(d.id, { x: corner.x + (i % cols) * (w + CARD_GAP), y: corner.y + Math.floor(i / cols) * (h + ROW_GAP) });
+      column.set(d.id, whole.column.get(g[0]!.id)!);
+    });
+  }
+  return { at, column, w: whole.w, h: whole.h };
+}
+
+function layoutColumns(nodes: readonly StepNode[], wires: readonly Wire[]): StepLayout {
   const empty: StepLayout = { at: new Map(), column: new Map(), w: 0, h: 0 };
   const n = nodes.length;
   if (n === 0) return empty;

@@ -324,7 +324,8 @@ export class SysFacade {
 
     if (command.kind === 'help') {
       if (command.group && command.sub) {
-        const text = generateSubHelp(command.group, command.sub);
+        // (`event` is the other name of `routine`.)
+        const text = generateSubHelp(command.group === 'event' ? 'routine' : command.group, command.sub);
         return text
           ? { ok: true, message: text }
           : { ok: false, message: `Unknown subcommand: ${command.group} ${command.sub}` };

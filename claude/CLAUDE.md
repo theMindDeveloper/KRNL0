@@ -198,8 +198,8 @@ Use it for "what just happened?" or to see that a change arrived. See `skills/an
 A person looks at the canvas and should see what belongs together and what comes next. **You say what things mean; KRNL0 decides where they go.** You say what is one topic, what waits for what, what is an event, what is a habit, and hand it over in one go with `krnl arrange plan`. Never think in positions, never pass one, never make cards one by one and push them around.
 
 **What a good board looks like**
-- **A topic is a bar**: a wide, low frame with its name. The bars stand under each other like a list, each with free room at the right for what comes later.
-- **Left to right is time.** What waits for something stands to its right. Steps that the same step waits for stand under each other, with that step after them. Tasks with no order at all stand side by side, without lines.
+- **A topic is a bar**: a wide, low frame with its name. The bars stand under each other like a list, and grow when something is added.
+- **Left to right is time.** What waits for something stands to its right. Steps that the same step waits for stand under each other (more than four: as a block of rows), with that step after them. Tasks with no order at all stand side by side, without lines.
 - **Events** stand in a row by date, in a frame of their own. **Habit cards** stand under the Habits window.
 - Nothing overlaps. What the user placed by hand stays where it is.
 
@@ -209,8 +209,8 @@ A person looks at the canvas and should see what belongs together and what comes
 3. **Is the topic there already?** Read `krnl arrange show` first. The same title adds to that frame; a second frame for the same topic is a mistake.
 4. **Does a step really need another one first?** Only then `after`. Chapters, exercises and errands have no order unless the user gives one. A summary or a hand-in waits for what it is made of.
 5. **Can steps run at the same time?** No `after` between them. The step that needs them all names them all.
-6. **Does it have a day and time?** Work they plan to do: `when` on the task. Something that happens to them once (an exam, a presentation, the dentist): `krnl event add "Statistics exam" --on 2027-02-12 --at 09:00 --for 120`; when there are two or more, their names in `events`. A last day to finish something: `krnl todo deadline`, not `when`.
-7. **Does it repeat?** Ticked off (gym, reading): `krnl habit add`, then `habits` in the plan. Just happens (a class, a shift): `krnl event add … --days`; the Calendar shows it, the canvas needs no card.
+6. **Does it have a day and time?** Work they plan to do: `when` on the task. Something that happens to them once (an exam, a presentation, the dentist): `krnl event add "Statistics exam" --on 2027-02-12 --at 09:00 --for 120`; when there are two or more, their names in `events`. Without `--for` it is one hour: say so when you had to guess. An event can't be a step: when a project ends in one ("then the presentation"), the steps end before it and the topic's `note` says it. A last day to finish something: `krnl todo deadline`, not `when`.
+7. **Does it repeat?** Ticked off (gym, reading): `krnl habit add`, then `habits` in the plan. With a time of day they said ("every evening"), give it one (`krnl habit schedule Reading --daily --at 21:00`) so it is on the Calendar. A vague one ("more water") is a plain daily tick. Just happens (a class, a shift): `krnl event add … --days`; the Calendar shows it, the canvas needs no card.
 8. **Does a frame say something here?** Yes for a topic with several things, or one the user says will grow: a topic without tasks is an empty bar, ready to fill. No for habits (they have their place), for a single task, or for every category just because it exists.
 9. **A note** only for a fact about the whole topic that the user told you (exam date, room, goal).
 10. **Not sure** what belongs where or what comes first? Ask one question, or leave it without an order. Never invent tasks, dates or an order.

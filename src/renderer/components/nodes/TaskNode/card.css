@@ -10,6 +10,10 @@ input.tc-title { border: 0; border-bottom: 1.5px solid var(--ink-3); outline: no
 .tc-head[data-done] .tc-title { font-weight: 450; color: var(--ink-3); }
 .tc-head .task-check:not(.task-check--done) { border: 2.5px solid var(--tc-mark) !important; background: transparent; }
 .tc-head .task-check:not(.task-check--done):hover { background: color-mix(in srgb, var(--tc-mark) 28%, transparent); }
+/* A habit's own icon before its name: in its colour, and the way to its menu. */
+.tc-icon { flex: none; width: 28px; height: 28px; margin-left: -2px; padding: 0; border: 0; border-radius: 9px; display: grid; place-items: center; color: var(--tc-mark); background: color-mix(in srgb, var(--tone) 15%, transparent); cursor: pointer; }
+.tc-icon:hover { background: color-mix(in srgb, var(--tone) 26%, transparent); }
+.tc-icon:focus-visible { outline: 2px solid var(--acid-ink, var(--acid)); outline-offset: -1px; }
 .tc-act { flex: none; width: 26px; height: 26px; margin-right: -3px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center; background: transparent; color: var(--ink-3); cursor: pointer; }
 .tc-act:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
 .tc-act[data-missed] { color: var(--rust); }

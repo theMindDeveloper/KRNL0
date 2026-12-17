@@ -483,7 +483,7 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-smalltime { display: block; margin: 0 2px; flex-shrink: 0; position: relative; z-index: 1; font: 500 10px/13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); pointer-events: none; }
 .cal-wrap > .cal-smalltime { margin: 0; }
 /* How long a plan or an event is, after its time. */
-.cal-len { color: color-mix(in srgb, var(--acid-ink, var(--acid)) 28%, var(--ink-3)); white-space: nowrap; }
+.cal-len { color: color-mix(in srgb, var(--acid-ink, var(--acid)) 28%, var(--ink-3)); font-size: 0.62em; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
 .cal-wrap--in { margin: 2px 2px 0 4px; overflow-wrap: break-word; }
 [data-cal-dir="rows"] .cal-block > .cal-wrap:not(.cal-beside) { margin: 0 2px; overflow-wrap: break-word; }
 

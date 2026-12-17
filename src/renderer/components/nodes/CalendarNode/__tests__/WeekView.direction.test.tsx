@@ -165,8 +165,8 @@ describe.each(['columns', 'rows'] as const)('the week in %s', (d) => {
     expect(screen.getByTestId('event-card').textContent).toContain('Sun 17');
   });
 
-  it('pointing at a night shows its stages', async () => {
-    await show(d);
+  it('pointing at a night shows its stages, once stages are asked for (hidden at first)', async () => {
+    await show(d, { layers: { sleepStages: true } as never });
     const p = at(d, '2026-05-13', 3 * 60, VIEW_HOUR);
     // (jsdom has no PointerEvent: the pointer's kind is put on the event.)
     const move = new MouseEvent('pointermove', { bubbles: true, clientX: p.x, clientY: p.y });

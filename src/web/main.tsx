@@ -5,6 +5,7 @@
 //   3. Nothing here yet: wait for the first sync. Still nothing: the first-run page.
 //   4. window.krnl is the web bridge, then the same App as the desktop window.
 
+import './ids';
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 // React Flow's own styles first, the app's theme after (the desktop's order:

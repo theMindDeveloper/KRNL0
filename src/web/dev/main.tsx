@@ -7,6 +7,7 @@
 // What you change is kept in this browser (localStorage); `?reset=1` starts
 // over, `?fixture=<name>` picks another sample board (previewBridge.ts).
 
+import '../ids';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xyflow/react/dist/style.css';

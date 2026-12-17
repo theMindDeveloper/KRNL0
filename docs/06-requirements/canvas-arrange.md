@@ -80,3 +80,8 @@ A finished card that has left the board (engagement.md F4) is not in the way: it
 ## Privacy
 
 `arrange` prints one card to a line. An event that came from Google Calendar is left out before an assistant or a terminal sees it (Decision 73), and nothing else goes with it.
+
+## Amended 2026-12-17
+
+- **More than four steps at the same time with one job** (they wait for the same and lead to the same: nine lectures before one summary) stand as a block of three to five rows in reading order, not as a tower (`FAN_MAX`, `layoutSteps`). Their wires run behind their neighbours; `arrange check` knows that.
+- Found by a trial: a fresh assistant with only `claude/CLAUDE.md` was told a whole semester in one spoken-style message and built it on an empty board (4 modules, 16 tasks, events, habits; nothing overlapped).

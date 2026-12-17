@@ -42,7 +42,7 @@ interface Props {
 }
 
 const MENU_WIDTH = 232;
-const PICKER_WIDTH = 324;
+const PICKER_WIDTH = 416;
 
 export function HabitContextMenu({
   habit,
@@ -101,7 +101,7 @@ export function HabitContextMenu({
   // Estimate menu height for viewport clamp; cheap upper bound.
   const estHeight =
     pickerOpen === 'icon'
-      ? 360
+      ? 356
       : pickerOpen === 'color'
         ? 200
         : pickerOpen === 'note'
@@ -142,6 +142,8 @@ export function HabitContextMenu({
         top: clampedY,
         width,
         ['--hip-tone' as string]: `var(--pick-${habit.color ?? 'acid'})`,
+        // (On a light panel a bright colour needs some ink to be read.)
+        ['--hip-ink' as string]: `color-mix(in oklab, var(--pick-${habit.color ?? 'acid'}) 78%, var(--ink))`,
         maxHeight: vh - 16,
         overflowY: 'auto',
         boxSizing: 'border-box',

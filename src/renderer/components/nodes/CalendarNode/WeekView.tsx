@@ -72,7 +72,7 @@ import { showPlanGuide } from '../../PlanGuide';
 import { hourWindow, stepHourWindow } from './hourWindow';
 import { allDayOn, linksOf, partOnDay, type CalendarLink, type LinkedEvent } from '../../../../shared/calsync/types';
 import { LinkedEmptyHint, LinkedInfoCard, linkedLook } from './OtherCalendars';
-import { DragAddCard, hmOfMin } from './DragAddCard';
+import { DragAddCard, addCardSpot, hmOfMin } from './DragAddCard';
 import { holdToDraw } from './holdToDraw';
 import { useLayoutEffect, type PointerEvent as ReactPointerEvent } from 'react';
 import { EVENT_TEXT, eventLines, eventTitleAndPlace, eventTitleAndPlaceOf } from './eventText';
@@ -1365,11 +1365,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         const cur = prev && touch && !dragged ? { ...prev, b: Math.min(endCap, a + 30) } : prev;
         if (!cur) return cur;
         const from = axis.timeStart(r) + (Math.max(0, Math.min(cur.a, cur.b)) / 60) * rowHeight * scale;
-        const to = axis.rows ? axis.timeStart(r) + (Math.min(1440, Math.max(cur.a, cur.b)) / 60) * rowHeight * scale : r.right;
-        // Beside the box: past its right side, or before its left one.
-        const left = axis.rows ? from : r.left;
-        const room = window.innerWidth - to;
-        return { ...cur, card: { x: room > 316 ? to + 8 : left - 308, y: axis.rows ? r.top : from } };
+        const to = axis.timeStart(r) + (Math.min(1440, Math.max(cur.a, cur.b)) / 60) * rowHeight * scale;
+        const box = axis.rows ? { left: from, right: to, top: r.top, bottom: r.bottom } : { left: r.left, right: r.right, top: from, bottom: to };
+        return { ...cur, card: addCardSpot([box], Math.max(cur.a, cur.b) <= nowRel) };
       });
     };
     window.addEventListener('pointermove', move);

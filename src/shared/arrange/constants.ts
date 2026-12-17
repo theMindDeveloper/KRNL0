@@ -14,6 +14,8 @@ export const STEP_GAP = 80;
 export const CARD_GAP = 40;
 /** Between steps at the same time (under each other), and between rows. */
 export const ROW_GAP = 40;
+/** This many steps at the same time stand under each other; more with the same job stand as a block of rows. */
+export const FAN_MAX = 4;
 /** Between a wired group and what stands beside it in the same row. */
 export const GROUP_GAP = 80;
 
