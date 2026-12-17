@@ -6,7 +6,7 @@ import type { Board, Node } from '../types';
 import type { TodoItem, TodoState } from '../../renderer/components/nodes/TodoNode/types';
 import type { TaskState } from '../../renderer/components/nodes/TaskNode/types';
 import type { PomoConfig, PomoState } from '../../renderer/components/nodes/PomoNode/types';
-import { countOn, isDayScheduled, isRoutine, routineSpansOn, type Habit, type HabitState } from '../../renderer/components/nodes/HabitNode/types';
+import { allDayEventOn, countOn, isDayScheduled, isRoutine, routineSpansOn, type Habit, type HabitState } from '../../renderer/components/nodes/HabitNode/types';
 import { habitStreak } from '../../renderer/components/nodes/HabitNode/commands';
 import { eventTitleAndPlaceOf } from '../../renderer/components/nodes/CalendarNode/eventText';
 import { selectSchedule } from '../../renderer/store/scheduleSelector';
@@ -241,10 +241,11 @@ function readWeek(board: Board, habits: readonly Habit[], items: readonly TodoIt
   return Array.from({ length: 7 }, (_, i) => {
     const ymd = addDays(monday, i);
     const timed = readAgenda(board, habits, items, times, ymd).map((a) => ({ title: a.title, at: a.start }));
+    const allDay = habits.filter((h) => allDayEventOn(h, ymd)).map((h) => ({ title: eventTitleAndPlaceOf(h).title || 'Event', at: null }));
     const untimed = items
       .filter((it) => !it.done && it.droppedAt === undefined && (it.onDay === ymd || it.dueOn === ymd) && !times.has(it.id))
       .map((it) => ({ title: it.text.trim() || 'Plan', at: null }));
-    return { ymd, dow: isoDow(ymd), today: ymd === now.ymd, items: [...timed, ...untimed] };
+    return { ymd, dow: isoDow(ymd), today: ymd === now.ymd, items: [...allDay, ...timed, ...untimed] };
   });
 }
 

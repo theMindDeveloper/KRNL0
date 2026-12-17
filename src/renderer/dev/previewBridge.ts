@@ -21,7 +21,7 @@ import { addDaysYMD, localYMD } from '../../shared/ymd';
 import { applyPlan, parsePlan, tidyBoard, type ABoard } from '../../shared/arrange';
 import { LiveHr, type LiveStore } from '../../main/health/liveHr';
 import { FakeRadio, FAKE_DEVICE } from '../../main/health/fakeRadio';
-import type { HealthState } from '../../shared/health/types';
+import type { DailyHealth, HealthState } from '../../shared/health/types';
 
 type Json = Record<string, unknown>;
 /** The demo minutes and nights, made once for a range and a quarter of an hour: making them takes most of a second, reading them does not. */
@@ -561,6 +561,18 @@ export function installPreviewBridge(): void {
     healthSleep: async (from: string, to: string) => {
       if (new URLSearchParams(location.search).get('health') === 'off') return { spans: [], any: false };
       const today = localYMD(new Date());
+      // `?sleep=moving`: bedtimes that move three hours a day, the last one 15:00 to 21:00 yesterday.
+      if (new URLSearchParams(location.search).get('sleep') === 'moving') {
+        const days: Record<string, DailyHealth> = {};
+        const last = new Date(`${addDaysYMD(today, -1)}T15:00:00`).getTime();
+        for (let i = 0; i < 24; i++) {
+          const start = last - i * 27 * 3_600_000; const end = start + (6 + (i % 3)) * 3_600_000;
+          const s = { start: new Date(start).toISOString(), end: new Date(end).toISOString(), minutesAsleep: (end - start) / 60_000 - 25, minutesAwake: 25, minutesInBed: (end - start) / 60_000, efficiency: 0.93 };
+          const d = localYMD(new Date(end));
+          if (days[d]) days[d] = { ...days[d], naps: [{ start: s.start, end: s.end, minutesAsleep: s.minutesAsleep }] } as DailyHealth; else days[d] = { date: d, sleep: s } as unknown as DailyHealth;
+        }
+        return answerSleep(() => days, from, to);
+      }
       return answerSleep(() => demoFrom(addDaysYMD(today, -60), today, Date.now()).daily, from, to);
     },
     healthData: async (date: string, rangeDays: number, live?: unknown) => previewHealth(date, rangeDays, new URLSearchParams(location.search).get('health') === 'off' && !(setupMock.connectedAt > 0 && Date.now() - setupMock.connectedAt > 4000), live as LiveSpanInput | null | undefined),

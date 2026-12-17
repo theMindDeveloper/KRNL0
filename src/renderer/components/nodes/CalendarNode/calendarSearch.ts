@@ -5,7 +5,7 @@
 // to jump to and what to point at there (calendarReveal.ts).
 
 import type { TaskState } from '../TaskNode/types';
-import { isRoutine, lastRoutineDate, routineOccurrence, type Habit } from '../HabitNode/types';
+import { isAllDayEvent, isOneTimeEvent, isRoutine, lastRoutineDate, nextEventDay, routineOccurrence, type Habit } from '../HabitNode/types';
 import { selectSchedule } from '../../../store/scheduleSelector';
 import { linksOf } from '../../../../shared/calsync/types';
 import type { Board } from '../../../../shared/types';
@@ -49,7 +49,7 @@ function addDays(day: string, n: number): string {
 }
 
 function repeatText(h: Habit): string | null {
-  if (h.startsOn && h.endsOn && h.startsOn === h.endsOn) return null; // once
+  if (isOneTimeEvent(h)) return null; // once
   const s = h.schedule;
   if (!s || s.kind === 'daily') return 'every day';
   if (s.kind === 'weekdays') return 'weekdays';
@@ -57,7 +57,8 @@ function repeatText(h: Habit): string | null {
 }
 
 /** The day an event next happens (skips, pauses and moved times counted), else the last day it did. */
-function eventWhen(habit: Habit, today: string): { date: string; startMin: number } | null {
+function eventWhen(habit: Habit, today: string): { date: string; startMin: number | null } | null {
+  if (isAllDayEvent(habit)) return { date: nextEventDay(habit, today) ?? habit.endsOn, startMin: null };
   // An event saved without its creation date has always been there.
   const h = habit.createdAt ? habit : { ...habit, createdAt: '1970-01-01T00:00:00' };
   let d = h.startsOn && h.startsOn > today ? h.startsOn : today;
@@ -141,7 +142,7 @@ function routineHits(board: BoardLike, q: string, today: string): Scored[] {
       const s = score(h.name, q);
       if (!s) continue;
       const w = eventWhen(h, today);
-      const time = w ? `${String(Math.floor(w.startMin / 60)).padStart(2, '0')}:${String(w.startMin % 60).padStart(2, '0')}` : null;
+      const time = w && w.startMin !== null ? `${String(Math.floor(w.startMin / 60)).padStart(2, '0')}:${String(w.startMin % 60).padStart(2, '0')}` : null;
       out.push({ id: `habit-${h.id}`, name: h.name, kind: 'event', date: w?.date ?? null, time, repeat: repeatText(h), done: false, habitId: h.id, s });
     }
   }

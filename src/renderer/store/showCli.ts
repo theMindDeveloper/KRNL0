@@ -7,7 +7,7 @@ import { clearHighlights, highlightElement, nodeElement } from './highlight';
 import { focusNode, revealElement, showTask } from './scheduleActions';
 import { resolveNodeRef, resolveTodoItemRef } from '../../shared/dispatch/resolveRef';
 import type { BoardShape } from '../../shared/dispatch/types';
-import { lastRoutineDate, routineOccurrence, toYMD, type Habit } from '../components/nodes/HabitNode/types';
+import { lastRoutineDate, nextEventDay, toYMD, type Habit } from '../components/nodes/HabitNode/types';
 
 export type ShowScope = 'auto' | 'plan' | 'node' | 'day' | 'ui';
 
@@ -131,7 +131,7 @@ export function showEventOnCalendar(habitId: string, date: string | null, note?:
     send('calendar.setAnchor', { date });
     // Wait until the Calendar draws that week (a moment; never for long).
     const t0 = Date.now();
-    const find = () => document.querySelector<HTMLElement>(`[data-testid="calendar-routine-${CSS.escape(habitId)}"][data-date="${CSS.escape(date)}"]`);
+    const find = () => document.querySelector<HTMLElement>(`[data-testid="calendar-routine-${CSS.escape(habitId)}"][data-date="${CSS.escape(date)}"], [data-testid="calendar-allday-${CSS.escape(habitId)}"][data-date="${CSS.escape(date)}"]`);
     const show = () => {
       const band = find();
       if (!band && Date.now() - t0 < 1500) { window.setTimeout(show, 80); return; }
@@ -193,14 +193,8 @@ function nextEventDate(board: BoardShape, id: string): string | null {
     if (n.kind !== 'habit' || !n.isMother) continue;
     const h = ((n.state as { habits?: Habit[] } | null)?.habits ?? []).find((x) => x.id === id);
     if (!h) continue;
-    const d = new Date();
-    for (let i = 0; i < 56; i++) {
-      const ymd = toYMD(d);
-      const occ = routineOccurrence(h, ymd);
-      if (occ && !occ.skipped) return ymd;
-      d.setDate(d.getDate() + 1);
-    }
-    return lastRoutineDate(h, toYMD(new Date()));
+    const today = toYMD(new Date());
+    return nextEventDay(h, today) ?? lastRoutineDate(h, today);
   }
   return null;
 }

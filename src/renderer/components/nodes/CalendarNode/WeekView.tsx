@@ -46,7 +46,7 @@ import type { PomoBreakdown } from '../../../store/pomoSchedule';
 import type { TaskKind, TaskState } from '../TaskNode/types';
 import type { CalendarConfig, CalendarLayers, CalendarState } from './types';
 import { CAL_ZOOM_MIN, CAL_ZOOM_MAX, CAL_ZOOM_STEP, calendarLayersOf, granularityFor } from './types';
-import { getMondayOf, toYMD, hasTimeOfDay, isRoutine, isOneTimeEvent, routineOccurrence, routineSpansOn, countOn, type RoutineOccurrence, type RoutineSpan } from '../HabitNode/types';
+import { getMondayOf, toYMD, hasTimeOfDay, isRoutine, isOneTimeEvent, isAllDayEvent, allDayEventOn, dayRangeWords, routineOccurrence, routineSpansOn, countOn, type RoutineOccurrence, type RoutineSpan } from '../HabitNode/types';
 import { routineLanes } from './routineLanes';
 import { dayOnlyPlans } from './dayOnly';
 import { DueFlag } from './DueFlag';
@@ -1003,7 +1003,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     const all: Habit[] = [];
     for (const n of nodes) if (n.kind === 'habit') for (const h of ((n.state as { habits?: Habit[] } | null)?.habits ?? [])) if (isRoutine(h) && !h.archived) all.push(h);
     const repeating = all.filter((h) => !isOneTimeEvent(h));
-    const once = all.filter((h) => isOneTimeEvent(h) && h.startsOn! >= today).sort((a, b) => `${a.startsOn}${a.schedule?.timeOfDay ?? ''}`.localeCompare(`${b.startsOn}${b.schedule?.timeOfDay ?? ''}`));
+    const once = all.filter((h) => isOneTimeEvent(h) && h.endsOn! >= today).sort((a, b) => `${a.startsOn}${a.schedule?.timeOfDay ?? ''}`.localeCompare(`${b.startsOn}${b.schedule?.timeOfDay ?? ''}`));
     return [...repeating, ...once];
   }, [boardForCal]);
   const routinesForCal = useMemo((): Habit[] => {
@@ -1014,6 +1014,21 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     }
     return out;
   }, [boardForCal]);
+  // Decision 87 — all-day events: bars in the band over the hours, each on one
+  // line across all its days (a lane), so an exam period reads as one thing.
+  const allDayLanes = useMemo(() => {
+    const first = weekDays[0] ?? '';
+    const last = weekDays[weekDays.length - 1] ?? '';
+    const shown = (layers.routines ? routinesForCal : []).filter((h) => isAllDayEvent(h) && h.startsOn! <= last && h.endsOn! >= first)
+      .sort((a, b) => a.startsOn!.localeCompare(b.startsOn!) || b.endsOn!.localeCompare(a.endsOn!));
+    const lanes: Habit[][] = [];
+    for (const h of shown) {
+      const free = lanes.find((l) => l.every((o) => o.endsOn! < h.startsOn! || o.startsOn! > h.endsOn!));
+      if (free) free.push(h); else lanes.push([h]);
+    }
+    return lanes;
+  }, [routinesForCal, weekDays, layers.routines]);
+  const ownAllDayOn = (d: string): Habit[] => allDayLanes.flatMap((l) => l.filter((h) => allDayEventOn(h, d)));
   // A day's routines with their lanes: overlapping ones sit side by side.
   const routineHitsOn = (dayYMD: string): Array<{ h: Habit; occ: RoutineSpan }> => {
     const hits: Array<{ h: Habit; occ: RoutineSpan }> = [];
@@ -1079,7 +1094,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const minHour = axis.rows ? Math.max(floorHour, ROW_MIN_HOUR) : floorHour;
   // Rows: the days' names and their any-time things stand left of the hours and stay put.
   const narrowRows = gridW > 0 && gridW < 560;
-  const anyInRows = weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0 || (linkedByDay.allDay.get(d) ?? []).length > 0);
+  const anyInRows = weekDays.some((d) => ownAllDayOn(d).length > 0 || (dueByDay.get(d) ?? []).length > 0 || (linkedByDay.allDay.get(d) ?? []).length > 0);
   // (A single day's column only holds the hour pager, which a phone has no need of.)
   const namesW = singleDay && onPhone ? 0 : ROW_NAMES_W[singleDay ? 'single' : narrowRows ? 'narrow' : 'wide'];
   const anyW = ROW_ANY_W[!anyInRows ? 'empty' : narrowRows ? 'narrow' : 'wide'];
@@ -1475,7 +1490,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const submitCalEvent = (draft: EventDraft, day: string) => {
     const name = draft.name.trim();
     if (!name) return;
-    if (draft.mode === 'once') addOneTimeEvent(name, day, draft.time, draft.lengthMin);
+    if (draft.mode === 'once' && draft.allDay) addAllDayEvent(name, day, draft.until ?? day);
+    else if (draft.mode === 'once') addOneTimeEvent(name, day, draft.time, draft.lengthMin);
     else {
       if (draft.days.length === 0) return;
       const days = [...draft.days].sort() as Array<1 | 2 | 3 | 4 | 5 | 6 | 7>;
@@ -1509,7 +1525,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   });
   useEffect(() => {
     const ev = calAdding && !calCardHidden ? calEventDraft() : null;
-    if (!ev || ev.draft.mode !== 'once' || !weekDays.includes(ev.day)) {
+    if (!ev || ev.draft.mode !== 'once' || ev.draft.allDay || !weekDays.includes(ev.day)) {
       if (calendarGhost()?.testId === 'calendar-add-ghost') setCalendarGhost(null);
       return;
     }
@@ -1532,16 +1548,23 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   const addOneTimeEvent = (name: string, day: string, time: string, lengthMin: number) => {
     void habitMotherCommand('habit.add', { name, kind: 'routine', schedule: { kind: 'weekly', days: [isoDowOfYMD(day)], timeOfDay: time, durationMin: lengthMin }, on: day });
   };
+  const addAllDayEvent = (name: string, day: string, until: string) => { void habitMotherCommand('habit.add', { name, kind: 'routine', on: day, until }); };
   /** The event card for an event: Once or Repeats, as it is now. */
   const editEventCard = (h: Habit, day: string, x: number, y: number, fallbackTime: string) => {
     const once = isOneTimeEvent(h);
     setEventCard({
       x, y, day: once ? h.startsOn! : day, allowOnce: true, editId: h.id,
-      initial: { name: h.name, mode: once ? 'once' : 'repeat', days: daysOf(h), time: h.schedule?.timeOfDay ?? fallbackTime, lengthMin: h.schedule?.durationMin ?? 60 },
+      initial: { ...(isAllDayEvent(h) ? { allDay: true, until: h.endsOn } : {}), name: h.name, mode: once ? 'once' : 'repeat', days: daysOf(h), time: h.schedule?.timeOfDay ?? fallbackTime, lengthMin: h.schedule?.durationMin ?? 60 },
     });
   };
   const submitEvent = (card: NonNullable<typeof eventCard>, d: EventDraft) => {
     setEventCard(null);
+    if (d.mode === 'once' && d.allDay) {
+      if (!card.editId) { addAllDayEvent(d.name, card.day, d.until ?? card.day); return; }
+      void habitMotherCommand('habit.rename', { id: card.editId, name: d.name });
+      void habitMotherCommand('routine.setAllDay', { id: card.editId, from: card.day, to: d.until ?? card.day });
+      return;
+    }
     if (d.mode === 'once') {
       if (!card.editId) { addOneTimeEvent(d.name, card.day, d.time, d.lengthMin); return; }
       void habitMotherCommand('habit.rename', { id: card.editId, name: d.name });
@@ -1555,9 +1578,9 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
       : { kind: 'weekly' as const, days, timeOfDay: d.time, durationMin: d.lengthMin };
     if (card.editId) {
       void habitMotherCommand('habit.rename', { id: card.editId, name: d.name });
-      void habitMotherCommand('habit.setSchedule', { habitId: card.editId, schedule });
       // A one-time event made to repeat: no first or last day any more.
       void habitMotherCommand('routine.setOn', { id: card.editId, date: null });
+      void habitMotherCommand('habit.setSchedule', { habitId: card.editId, schedule });
     } else {
       void habitMotherCommand('habit.add', { name: d.name, kind: 'routine', schedule });
     }
@@ -2989,6 +3012,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
 
     return (
       <div data-testid="calendar-agenda" style={{ flex: 1, minHeight: 0, overflow: 'hidden', padding: '8px 10px 4px', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+        {ownAllDayOn(dayYMD).length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8 }}>{renderOwnAllDay(dayYMD, true)}</div>}
         {/* Day strip: plan line + reality line across the day */}
         <div style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-3)', marginBottom: 4 }}>
@@ -3623,10 +3647,60 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
     if (min <= 0) return null;
     return <span data-testid={`week-col-tracked-${dayYMD}`} title="Tracked this day" style={{ letterSpacing: 0, textTransform: 'none', fontWeight: 500, fontSize: 10.5, color: 'var(--ink-4)', fontVariantNumeric: 'tabular-nums' }}>{fmtDur(min)}</span>;
   }
-  /** A day's things with no hour: deadlines, plans for any time, all-day events of other calendars. */
+  /** KRNL0's own all-day events on a day: in the week one bar over its days, elsewhere a chip with its name. */
+  function renderOwnAllDay(dayYMD: string, chips = axis.rows || singleDay) {
+    let top = -1;
+    allDayLanes.forEach((l, i) => { if (l.some((h) => allDayEventOn(h, dayYMD))) top = i; });
+    return allDayLanes.slice(0, top + 1).map((lane, i) => {
+      const h = lane.find((x) => allDayEventOn(x, dayYMD));
+      if (!h) return chips ? null : <div key={`ad-${i}`} aria-hidden style={{ height: 20, flexShrink: 0 }} />;
+      const from = !chips && h.startsOn! < dayYMD;
+      const to = !chips && h.endsOn! > dayYMD;
+      const named = !from || dayYMD === weekDays[0];
+      // The name runs over the bar's other days, so it is never cut at one column.
+      const span = chips ? 1 : weekDays.filter((d) => d >= dayYMD && d <= h.endsOn!).length;
+      const tone = `var(--pick-${h.color})`;
+      return (
+        <button
+          key={`ad-${i}`}
+          type="button"
+          data-testid={`calendar-allday-${h.id}`}
+          data-date={dayYMD}
+          className="nodrag"
+          title={`${h.name} · all day · ${dayRangeWords(h.startsOn!, h.endsOn!)}`}
+          onClick={(e) => { e.stopPropagation(); setCtxMenu(null); setInfoPopup({ taskId: `habit-${h.id}`, x: e.clientX, y: e.clientY, routine: { h, date: h.startsOn!, startMin: 540, endMin: 600 } }); }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setInfoPopup(null); setCtxMenu({ x: e.clientX, y: e.clientY, items: allDayMenu(h, e.clientX, e.clientY) }); }}
+          style={{
+            position: 'relative', flexShrink: 0, boxSizing: 'border-box', border: 'none', cursor: 'pointer', textAlign: 'left', color: 'var(--ink)',
+            fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 600, lineHeight: chips ? '14px' : '20px',
+            ...(chips ? { minHeight: 18, padding: '2px 6px', whiteSpace: 'normal', overflowWrap: 'anywhere' } : { height: 20, padding: '0 6px', whiteSpace: 'nowrap' }),
+            background: `color-mix(in srgb, ${tone} 30%, var(--paper-2))`,
+            borderRadius: `${from ? 0 : 5}px ${to ? 0 : 5}px ${to ? 0 : 5}px ${from ? 0 : 5}px`,
+            // Its days touch: the columns' own padding is bridged.
+            marginLeft: from ? -3 : 0, marginRight: to ? -3 : 0,
+          }}
+        >
+          {named && <span style={chips ? undefined : { position: 'relative', zIndex: 1, display: 'block', width: `calc(${span * 100}% + ${(span - 1) * 18}px)`, overflow: 'hidden', textOverflow: 'ellipsis', pointerEvents: 'none' }}>{h.name}</span>}
+        </button>
+      );
+    });
+  }
+  function allDayMenu(h: Habit, x: number, y: number): ContextMenuItem[] {
+    return [
+      { header: true, label: `${h.name} · ${dayRangeWords(h.startsOn!, h.endsOn!)}`, onSelect: () => {} },
+      { label: 'Edit event…', icon: <MenuIcon name="rename" />, onSelect: () => editEventCard(h, h.startsOn!, x, y, '09:00') },
+      colourMenuItem({
+        value: h.color ?? null, shown: `var(--pick-${h.color ?? 'acid'})`, icon: <MenuIcon name="color" />, testId: 'menu-event-colour',
+        onPick: (c) => { if (c) void habitMotherCommand('habit.setColor', { id: h.id, color: c }); },
+      }),
+      { label: 'Delete event', icon: <MenuIcon name="delete" />, danger: true, divider: true, onSelect: () => { void deleteRoutine(h.id); } },
+    ];
+  }
+  /** A day's things with no hour: all-day events, deadlines, plans for any time, all-day events of other calendars. */
   function renderAnyTime(dayYMD: string) {
     return (
       <>
+        {renderOwnAllDay(dayYMD)}
         {(dueByDay.get(dayYMD) ?? []).map((d) => d.kind === 'deadline' ? (
           <div
             key={`dl-${d.id}`}
@@ -3839,7 +3913,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
   }
 
   // Anything with no hour this week (plans for any time, deadlines): the any-time band shows it.
-  const anyItems = weekDays.some((d) => (dueByDay.get(d) ?? []).length > 0);
+  const anyItems = weekDays.some((d) => ownAllDayOn(d).length > 0 || (dueByDay.get(d) ?? []).length > 0);
   return (
     <div
       ref={rootRef}
@@ -4034,7 +4108,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           ))}
           </PhoneDayStrip>
           {/* The note about the other calendars lives in this strip when it is empty: no row of its own. */}
-          {layers.linked && layers.linkedNote && weekDays.length > 0 && weekDays.every((d) => !(dueByDay.get(d) ?? []).length && !(linkedByDay.allDay.get(d) ?? []).length) && (
+          {layers.linked && layers.linkedNote && weekDays.length > 0 && weekDays.every((d) => !ownAllDayOn(d).length && !(dueByDay.get(d) ?? []).length && !(linkedByDay.allDay.get(d) ?? []).length) && (
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: GUTTER_WIDTH, right: sbW, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 8px', pointerEvents: 'none', minWidth: 0 }}>
               <LinkedEmptyHint inline links={shownLinks} fromYMD={weekDays[0]!} toYMD={weekDays[weekDays.length - 1]!} period={singleDay ? 'this day' : 'this week'} onJump={(d) => onCommand('calendar.setAnchor', { date: d })} onHide={() => onCommand('calendar.setLayers', { linkedNote: false })} />
             </div>
@@ -4341,7 +4415,8 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 <EventCard
                   x={0}
                   y={0}
-                  dayLabel={new Date(`${ev.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
+                  day={ev.day}
+            dayLabel={new Date(`${ev.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
                   initial={ev.draft}
                   allowOnce
                   attached={{
@@ -4353,6 +4428,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                       if (next.days.join() !== words.days.join()) ov.days = next.days;
                       if (next.time !== words.time) ov.time = next.time;
                       if (next.lengthMin !== words.lengthMin) ov.lengthMin = next.lengthMin;
+                if (next.allDay) { ov.allDay = true; if (next.until) ov.until = next.until; }
                       setCalEvOv(ov);
                     },
                     anchorAbove: r ? { left: r.left + 8, top: r.top } : { left: 8, top: window.innerHeight - 60 },
@@ -4378,6 +4454,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
           <EventCard
             x={0}
             y={0}
+            day={ev.day}
             dayLabel={new Date(`${ev.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
             initial={ev.draft}
             allowOnce
@@ -4390,6 +4467,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                 if (next.days.join() !== words.days.join()) ov.days = next.days;
                 if (next.time !== words.time) ov.time = next.time;
                 if (next.lengthMin !== words.lengthMin) ov.lengthMin = next.lengthMin;
+                if (next.allDay) { ov.allDay = true; if (next.until) ov.until = next.until; }
                 setCalEvOv(ov);
               },
               anchorBelow: r ? { left: r.left, top: r.bottom } : { left: 8, top: 60 },
@@ -4512,7 +4590,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
                     <span aria-hidden style={{ width: 8, height: 8, borderRadius: 2, background: `var(--pick-${h.color})`, flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 96 }}>{h.name}</span>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
-                      {new Date(`${h.startsOn}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · {t1}–{`${String(Math.floor(e1 / 60) % 24).padStart(2, '0')}:${String(e1 % 60).padStart(2, '0')}`}
+                      {isAllDayEvent(h) ? dayRangeWords(h.startsOn, h.endsOn) : `${new Date(`${h.startsOn}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${t1}–${String(Math.floor(e1 / 60) % 24).padStart(2, '0')}:${String(e1 % 60).padStart(2, '0')}`}
                     </span>
                     <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 2 }}>
                       <button type="button" title="Edit" aria-label={`Edit ${h.name}`} onClick={(e) => { setEventsOpen(null); editEventCard(h, h.startsOn!, e.clientX - 140, e.clientY, t1 || '09:00'); }} style={iconBtn}><MenuIcon name="rename" size={13} /></button>
@@ -4606,6 +4684,7 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
         <EventCard
           x={eventCard.x}
           y={eventCard.y}
+          day={eventCard.day}
           dayLabel={new Date(`${eventCard.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
           initial={eventCard.initial}
           allowOnce={eventCard.allowOnce}

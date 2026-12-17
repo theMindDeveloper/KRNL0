@@ -103,6 +103,12 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
   });
   // task-node F21 — marked Won't do (its Todo row is dropped). The card is off
   // the board then; it only shows with "Show finished cards" on.
+  // No day on the Calendar, but a last one: the card says that.
+  const deadline = useBoardStore((s) => {
+    const todo = s.board?.nodes.find((n) => n.kind === 'todo' && n.isMother);
+    const it = ((todo?.state as { items?: Array<{ taskNodeId?: string | null; dueOn?: string }> } | undefined)?.items ?? []).find((i) => i.taskNodeId === node.id);
+    return it?.dueOn ?? null;
+  });
   const dropped = useBoardStore((s) => {
     const todo = s.board?.nodes.find((n) => n.kind === 'todo' && n.isMother);
     const items = (todo?.state as { items?: Array<{ taskNodeId: string | null; droppedAt?: string }> } | undefined)?.items;
@@ -529,7 +535,7 @@ export function TaskNode({ node, onCommand }: NodeProps<TaskState, TaskConfig>) 
         // Easy hides tags (easy-mode D8) — on the card too, like the Todo list (#228).
         tag={easy ? '' : taskKindOf(taskId)?.label ?? tag}
         icon={isActiveRunning ? 'clock' : undefined}
-        when={isActiveRunning ? 'Focusing now' : isActivePaused ? 'Paused' : when ? (isPastScheduled ? `Was ${when}` : when) : 'Not on the calendar'}
+        when={isActiveRunning ? 'Focusing now' : isActivePaused ? 'Paused' : when ? (isPastScheduled ? `Was ${when}` : when) : deadline ? `Due ${new Date(`${deadline}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Not on the calendar'}
         whenColor={isActiveRunning ? 'var(--acid-ink, var(--acid))' : isPastScheduled ? 'color-mix(in srgb, var(--rust) 72%, var(--ink))' : undefined}
       />
 

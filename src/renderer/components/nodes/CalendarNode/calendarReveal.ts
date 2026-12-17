@@ -28,14 +28,14 @@ export function findHitElement(root: ParentNode, hit: CalendarHit, view: Calenda
   if (view === 'year') return q(root, testId(`calendar-year-day-${date}`));
   if (view === 'month') {
     const cell = q(root, testId(`month-cell-${date}`));
-    const key = hit.linkedId ?? hit.taskId ?? hit.itemId;
+    const key = hit.linkedId ?? hit.taskId ?? hit.itemId ?? hit.habitId;
     return (cell && key ? q(cell, `[data-cal-item="${CSS.escape(key)}"]`) ?? (hit.itemId ? q(cell, `[data-cal-item="${CSS.escape(hit.itemId)}"]`) : null) : null) ?? cell;
   }
   const column = q(root, `[data-cal-day="${date}"]`);
   const anytime = q(root, `[data-cal-anytime="${date}"]`);
   const inColumn = (id: string) => (column ? q(column, testId(id)) : null);
   const inBand = (id: string) => (anytime ? q(anytime, testId(id)) : null);
-  if (hit.habitId) return inColumn(`calendar-routine-${hit.habitId}`);
+  if (hit.habitId) return inColumn(`calendar-routine-${hit.habitId}`) ?? inBand(`calendar-allday-${hit.habitId}`);
   if (hit.linkedId) return inColumn(`calendar-linked-${hit.linkedId}`) ?? inBand(`calendar-linked-allday-${hit.linkedId}`);
   if (hit.time && hit.taskId) return inColumn(`task-block-${hit.taskId}`) ?? inColumn(`task-block-${hit.taskId}-cont`);
   return hit.itemId ? inBand(`calendar-day-only-${hit.itemId}`) ?? inBand(`calendar-deadline-${hit.itemId}`) : null;

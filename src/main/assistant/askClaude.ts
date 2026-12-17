@@ -43,12 +43,17 @@ export function claudeArgs(resume?: string): string[] {
     //   --setting-sources project  only KRNL0's claude/.claude/settings.json, not the owner's
     //   --strict-mcp-config        no MCP servers (none are given)
     //   --disallowedTools Read(…)  no file is read by any command (`cat`, `head`…)
+    //   --append-system-prompt-file  the in-app instructions, handed over: that Read rule also
+    //                              keeps Claude Code (2.1.337) from loading CLAUDE.md by itself,
+    //                              and without it Claude doesn't know krnl. Relative to cwd, the
+    //                              claude/ folder, so no path goes through the Windows shell.
     '--tools', 'Bash',
     '--permission-mode', 'dontAsk',
     '--setting-sources', 'project',
     '--strict-mcp-config',
     '--allowedTools', 'Bash(krnl:*)',
     '--disallowedTools', 'Read(//**)', 'Read(~/**)',
+    '--append-system-prompt-file', 'CLAUDE.md',
     '--append-system-prompt', ORB_STYLE,
     ...(resume && isSessionId(resume) ? ['--resume', resume] : []),
   ];

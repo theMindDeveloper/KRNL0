@@ -5,6 +5,13 @@
 import { describeUpdateState } from '../../shared/update';
 import type { UpdateState, UpdaterPort } from '../../shared/update';
 import type { SysResult } from '../SysFacade';
+import { skillDeps, skillState, updateSkill } from '../../main/skillUpdate';
+
+/** `krnl update skill [--check]` — the KRNL0 skill of the AI tools on this computer. */
+export async function updateSkillCmd(check: boolean): Promise<SysResult> {
+  const s = check ? await skillState(skillDeps()) : await updateSkill(skillDeps());
+  return { ok: s.status !== 'error', message: `KRNL0 skill: ${s.message}`, data: s };
+}
 
 function nextStep(s: UpdateState): string | null {
   if (s.status === 'ready') return 'Run "krnl update install" to restart into it (or it installs when you quit).';

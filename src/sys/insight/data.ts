@@ -11,7 +11,7 @@ import { classifyTask, mergeTagLibrary } from '../../shared/tags/classify';
 import { linksOf } from '../../shared/calsync/types';
 import { tagExamples } from '../../renderer/components/nodes/TodoNode/commands';
 import type { TodoItem, TodoState } from '../../renderer/components/nodes/TodoNode/types';
-import { isDayScheduled, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
+import { allDayEventOn, isDayScheduled, routineOccurrence, type Habit } from '../../renderer/components/nodes/HabitNode/types';
 import { habitStreak } from '../../renderer/components/nodes/HabitNode/commands';
 import { splitMinutesByLocalDay } from '../../renderer/analytics/dateRange';
 import { hmLocal, isoLocal, type ReadRange } from '../../shared/insight/envelope';
@@ -156,6 +156,7 @@ function eventsIn(range: ReadRange, routines: readonly Habit[], linkedBoard: Loo
   for (const d of datesOf(range)) {
     const base = dayStartMs(d);
     for (const h of routines) {
+      if (allDayEventOn(h, d)) { out.push({ name: h.name, source: 'event', date: d, startMs: base, endMs: base, allDay: true }); continue; }
       const occ = routineOccurrence(h, d);
       if (!occ || occ.skipped) continue;
       const once = !!h.startsOn && h.startsOn === h.endsOn;

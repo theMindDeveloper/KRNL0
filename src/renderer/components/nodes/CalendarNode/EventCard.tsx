@@ -15,8 +15,10 @@ import { createPortal } from 'react-dom';
 import { Z } from '../../ui/layers';
 import { TimeField, parseTime } from '../../ui/TimeField';
 import { MenuIcon } from '../../ui/menuIcons';
-import { CARD_W, CardClose, CardGroup, cardBox, cardCtls, cardDayDot, cardFoot, cardHead, cardLabel, cardNote, cardPrimary, cardRow, cardSeg, cardSegBtn, cardStepBtn, cardStepValue, cardStepper, cardTime, cardTitle } from '../../ui/addCard';
+import { CARD_W, CardClose, CardGroup, cardBox, cardCtls, cardDayDot, cardFoot, cardHead, cardLabel, cardNote, cardPill, cardPrimary, cardRow, cardSeg, cardSegBtn, cardStepBtn, cardStepValue, cardStepper, cardTime, cardTitle } from '../../ui/addCard';
 import { fmtLength } from '../../ui/WhenPopover';
+import { DuePicker } from '../../ui/DuePicker';
+import { addDays } from '../../../../shared/due';
 
 export interface EventDraft {
   name: string;
@@ -25,6 +27,9 @@ export interface EventDraft {
   days: number[];
   time: string;
   lengthMin: number;
+  /** Once only (Decision 87): no clock time, from its day to `until` (the same day when unset). */
+  allDay?: boolean;
+  until?: string;
 }
 
 interface Props {
@@ -32,6 +37,8 @@ interface Props {
   y: number;
   /** "Wed 11", the day it was made on (Once). */
   dayLabel: string;
+  /** That day, YYYY-MM-DD: the first day of an all-day event. */
+  day: string;
   initial: EventDraft;
   /** Show the Once · Repeats switch. */
   allowOnce: boolean;
@@ -55,7 +62,7 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onSubmit, onClose, attached }: Props) {
+export function EventCard({ x, y, dayLabel, day, initial, allowOnce, submitLabel, onSubmit, onClose, attached }: Props) {
   // One overlay at a time (the card that follows typing is part of the add itself).
   useOneOverlay(!attached, onClose);
   const [own, setOwn] = useState<EventDraft>(initial);
@@ -87,10 +94,15 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
   // Short words where they exist, so the button always fits the card.
   const dayWords = sorted === '1,2,3,4,5,6,7' ? 'every day' : sorted === '1,2,3,4,5' ? 'weekdays' : sorted === '6,7' ? 'weekends'
     : d.days.length <= 2 ? [...d.days].sort().map((n) => SHORT[n - 1]).join(' ') : [...d.days].sort().map((n) => LETTERS[n - 1]).join(' ');
-  const valid = d.name.trim() !== '' && !!time && (d.mode === 'once' || d.days.length > 0);
-  const summary = d.mode === 'once' ? `${dayLabel} ${time ?? ''}` : d.days.length ? `${dayWords} ${time ?? ''}` : '';
+  const allDay = d.mode === 'once' && d.allDay === true;
+  const until = d.until && d.until >= day ? d.until : day;
+  const nDays = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) + 1;
+  const setUntil = (to: string): void => setD((p) => ({ ...p, until: to < day ? day : to }));
+  const [pickUntil, setPickUntil] = useState<{ x: number; y: number } | null>(null);
+  const valid = d.name.trim() !== '' && (allDay || !!time) && (d.mode === 'once' || d.days.length > 0);
+  const summary = allDay ? (nDays > 1 ? `${nDays} days` : dayLabel) : d.mode === 'once' ? `${dayLabel} ${time ?? ''}` : d.days.length ? `${dayWords} ${time ?? ''}` : '';
   const label = submitLabel ?? (d.mode === 'once' || d.days.length ? 'Add event' : 'Pick a day');
-  const submit = () => { if (valid && time) onSubmit({ ...d, name: d.name.trim(), time }); };
+  const submit = () => { if (valid) onSubmit({ ...d, name: d.name.trim(), time: time ?? d.time, ...(allDay ? { until } : {}) }); };
 
   const W = CARD_W;
   const H = 330;
@@ -168,10 +180,32 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
             ) : (
               <>
                 <span style={cardLabel}>Day</span>
-                <span data-testid="event-day-once" style={{ fontWeight: 500, paddingRight: 4 }}>{dayLabel}</span>
+                <div style={cardCtls}>
+                  <button type="button" aria-pressed={allDay} data-testid="event-all-day" title="No clock time: a holiday, an exam period" onClick={() => setD((p) => ({ ...p, allDay: !allDay }))} style={cardPill(allDay)}>All day</button>
+                  <span data-testid="event-day-once" style={{ fontWeight: 500, paddingRight: 4, paddingLeft: 4 }}>{dayLabel}</span>
+                </div>
               </>
             )}
           </div>
+          {allDay ? (
+            <>
+              <div style={cardRow}>
+                <span style={cardLabel}>Last day</span>
+                <span style={cardStepper()}>
+                  <button type="button" aria-label="A day earlier" disabled={nDays <= 1} onClick={() => setUntil(addDays(until, -1))} style={{ ...cardStepBtn, opacity: nDays <= 1 ? 0.4 : 1 }}>−</button>
+                  <button type="button" data-testid="event-until" title="Pick the last day" onClick={(e) => setPickUntil({ x: e.clientX - 126, y: e.clientY + 12 })}
+                    style={{ ...cardStepValue, minWidth: 92, height: 28, border: 'none', borderRadius: 8, cursor: 'pointer', background: 'transparent', color: 'var(--ink)' }}>
+                    {new Date(`${until}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                  </button>
+                  <button type="button" aria-label="A day later" onClick={() => setUntil(addDays(until, 1))} style={cardStepBtn}>+</button>
+                </span>
+              </div>
+              <div style={cardRow}>
+                <span style={cardLabel}>Length</span>
+                <span data-testid="event-days" style={cardNote}>{nDays === 1 ? '1 day' : `${nDays} days`}</span>
+              </div>
+            </>
+          ) : (<>
           <div style={cardRow}>
             <span style={cardLabel}>Time</span>
             <div style={cardCtls}>
@@ -187,6 +221,7 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
               <button type="button" aria-label="Longer" onClick={() => setD((p) => ({ ...p, lengthMin: Math.min(16 * 60, p.lengthMin + 15) }))} style={cardStepBtn}>+</button>
             </span>
           </div>
+          </>)}
         </CardGroup>
 
         <div style={{ ...cardFoot, marginTop: 'auto' }}>
@@ -197,6 +232,7 @@ export function EventCard({ x, y, dayLabel, initial, allowOnce, submitLabel, onS
           </button>
         </div>
       </div>
+      {pickUntil && <DuePicker x={pickUntil.x} y={pickUntil.y} today={nDays > 21 ? addDays(until, -7) : day} value={until} canClear={false} onPick={(to) => { setPickUntil(null); if (to) setUntil(to); }} onClose={() => setPickUntil(null)} />}
     </>,
     document.body,
   );

@@ -532,3 +532,8 @@ Feature: The Health window
     Then it says it is time for a real break
     And a high effort after 40 minutes of work does not call a break on its own
     And no text says "best hours", "deep work", a sleep need under 7 hours or a fixed recovery time
+
+## Sleep that moves around (2026-12-17)
+
+- **F92** The Sleep view shows the last sleep when none ended on the day; two arrows go through all of them, with their times. A sleep of three hours or more counts whatever hour it was, also when the watch calls it a nap.
+- **F93** When bedtimes lie two hours or more from the usual one on average, "Tonight" becomes "Next sleep": 24 hours less the sleep needed after the last waking, brought forward when a plan falls into it. It says it is a suggestion. Without a sleep in the last 30 hours it says nothing.

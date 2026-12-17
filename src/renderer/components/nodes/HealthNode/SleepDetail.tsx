@@ -78,6 +78,20 @@ export function bedDetail({ nights, columns, two, height }: { nights: readonly S
   };
 }
 
+const dayClock = (ms: number): string => `${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short' })} ${clock(ms)}`;
+
+/** The next sleep of someone whose sleep moves around. */
+export function nextSleepDetail(plan: TonightPlan, last: StudyNight, before: { at: number; name: string } | null): Detail {
+  return {
+    icon: 'target', title: 'Next sleep', sub: `${hm(plan.needMin)}, up ${dayClock(plan.wakeAt)}`,
+    body: <>
+      <div className="hw-big">{plan.early ? 'Asleep by' : 'Tired from about'} {dayClock(plan.asleepBy)}</div>
+      <p className="hw-say"><b>You last woke up {dayClock(last.end)}.</b> {plan.early && before ? `${before.name || 'Your next plan'} is at ${dayClock(before.at)}, so this has you up an hour before it.` : 'A body is ready to sleep again after about 16 hours awake.'}</p>
+      <p className="hw-say hw-p2">Your bedtimes move around, so this goes by your last sleep and not by a usual night. It is an estimate.</p>
+    </>,
+  };
+}
+
 export function tonightDetail(plan: TonightPlan, first: { min: number; name: string | null } | null, morning: string): Detail {
   const at = [-30, 0, 30, 60].map((d) => ({ when: plan.asleepBy + d * 60_000, min: plan.needMin - d }));
   return {

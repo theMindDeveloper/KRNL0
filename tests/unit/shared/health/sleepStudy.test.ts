@@ -1,6 +1,6 @@
 // health-biometrics F91: nights beside study and work.
 import { describe, expect, it } from 'vitest';
-import { daysAfter, sleepWeek, studyNights, tonight, type DayWork } from '../../../../src/shared/health/sleepStudy';
+import { daysAfter, nextSleep, sleepWeek, studyNights, studySleeps, tonight, type DayWork } from '../../../../src/shared/health/sleepStudy';
 import type { SleepSpan } from '../../../../src/shared/health/sleepSpans';
 
 const at = (d: number, h: number, m = 0): string => new Date(2026, 11, d, h, m).toISOString();
@@ -47,5 +47,36 @@ describe('tonight', () => {
     const p = tonight(morning, week, 11 * 60, 300)!;
     expect([hm(p.wakeAt), hm(p.asleepBy), p.early]).toEqual(['7:00', '0:00', false]);
     expect(tonight(morning, null, null, null)).toBeNull();
+  });
+});
+
+describe('sleep that moves around (owner, 2026-12-17: asleep 15:00 to 21:00)', () => {
+  const span = (d: number, h: number, hours: number, nap = false): SleepSpan => ({ start: at(d, h), end: at(d, h + hours), nap, minutesAsleep: hours * 60 - 20 });
+  it('a long sleep by day counts, also when the watch calls it a nap; a short nap does not', () => {
+    const s = studySleeps([span(16, 15, 6, true), span(15, 13, 1, true), span(15, 2, 7)]);
+    expect(s.map((x) => [x.date, x.asleep])).toEqual([['2026-12-15', 400], ['2026-12-16', 340]]);
+  });
+  it('two sleeps that end on one day: both can be looked at, the longer one is the day’s', () => {
+    const two = [span(15, 1, 7), span(15, 18, 4, true)];
+    expect(studySleeps(two)).toHaveLength(2);
+    expect(studyNights(two).map((n) => n.asleep)).toEqual([400]);
+  });
+  it('the usual bedtime is round the clock: 11:00 and 13:00 are two hours apart', () => {
+    const w = sleepWeek(studyNights([span(10, 11, 7), span(11, 13, 7), span(12, 11, 7), span(13, 13, 7)]))!;
+    expect(w.shift).toBe(60);
+    expect(w.bed % 1440).toBe(0);
+  });
+  const ms = (d: number, h: number, m = 0): number => new Date(2026, 11, d, h, m).getTime();
+  it('the next sleep goes by the last time you woke up, not by a usual night', () => {
+    expect(nextSleep(ms(17, 8), ms(16, 21), [], 480)).toEqual({ asleepBy: ms(17, 13), wakeAt: ms(17, 21), needMin: 480, early: false, next: true });
+  });
+  it('a plan in the middle of it brings it forward, up an hour before', () => {
+    expect(nextSleep(ms(16, 22), ms(16, 21), [ms(17, 9), ms(17, 15)], 480)).toMatchObject({ asleepBy: ms(17, 6), wakeAt: ms(17, 14), early: true });
+    // No time left before it: the body's own time stays.
+    expect(nextSleep(ms(17, 13), ms(16, 21), [ms(17, 15)], 480)).toMatchObject({ asleepBy: ms(17, 13), early: false });
+  });
+  it('says nothing when the last sleep is not known', () => {
+    expect(nextSleep(ms(17, 8), null, [], 480)).toBeNull();
+    expect(nextSleep(ms(19, 8), ms(16, 21), [], 480)).toBeNull();
   });
 });

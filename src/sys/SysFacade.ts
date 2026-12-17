@@ -445,6 +445,7 @@ export class SysFacade {
     }
 
     // ── App updates (Decision 36) ───────────────────────────────────────────
+    if (command.kind === 'update' && command.sub === 'skill') return updateCmd.updateSkillCmd(command.check);
     if (command.kind === 'update') {
       const updater = this.deps.updater;
       if (!updater) {
@@ -1005,7 +1006,8 @@ export class SysFacade {
         ...(this.deps.cliDispatch ? { cliDispatch: this.deps.cliDispatch } : {}),
       };
       switch (command.sub) {
-        case 'add':     return habit.cliRoutineAdd(ctx, command.name, command.days, command.at, command.forMin, command.on);
+        case 'add':     return habit.cliRoutineAdd(ctx, command.name, command.days, command.at, command.forMin, command.on, command.to);
+        case 'dates':   return habit.cliRoutineDates(ctx, command.ref, command.on, command.to);
         case 'list':    return habit.cliRoutineList(ctx, command.json);
         case 'skip':    return habit.cliRoutineSkip(ctx, command.ref, command.on);
         case 'unskip':  return habit.cliRoutineUnskip(ctx, command.ref, command.on);

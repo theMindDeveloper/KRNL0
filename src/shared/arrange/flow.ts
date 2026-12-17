@@ -4,7 +4,7 @@
 
 import { CARD_GAP, CARD_H, GROUP_GAP, ROW_GAP } from './constants';
 import type { Point } from './geometry';
-import { layoutSteps, type StepNode, type Wire } from './steps';
+import { layoutSteps, type Floors, type StepNode, type Wire } from './steps';
 
 export interface Group {
   ids: string[];
@@ -42,7 +42,7 @@ function steady(list: StepNode[], wires: readonly Wire[], rank: ReadonlyMap<stri
  * The groups the wires make, in the order of their first card, each laid out.
  * `rank`: an order of the cards that never changes (the board's own).
  */
-export function groupsOf(cards: readonly StepNode[], wires: readonly Wire[], rank: ReadonlyMap<string, number>): Group[] {
+export function groupsOf(cards: readonly StepNode[], wires: readonly Wire[], rank: ReadonlyMap<string, number>, floors?: Floors): Group[] {
   const root = new Map(cards.map((c) => [c.id, c.id]));
   const find = (id: string): string => {
     let r = id;
@@ -66,7 +66,7 @@ export function groupsOf(cards: readonly StepNode[], wires: readonly Wire[], ran
   }
   return [...members.entries()].map(([r, list]) => {
     const joined = wiresOf.get(r) ?? [];
-    const s = layoutSteps(steady(list, joined, rank), joined);
+    const s = layoutSteps(steady(list, joined, rank), joined, floors);
     return { ids: list.map((c) => c.id), at: s.at, column: s.column, w: s.w, h: s.h, wired: list.length > 1 };
   });
 }

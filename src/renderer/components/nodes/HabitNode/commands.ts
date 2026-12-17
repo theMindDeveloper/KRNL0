@@ -3,7 +3,7 @@
 // Time and id sources are injected so tests can pin them.
 
 import type { Habit, HabitColor, HabitConfig, HabitSchedule, HabitState, HabitView, IsoDow } from './types';
-import { countOn, isHabitColor, isHabitView, isValidTimeOfDay, isDayScheduled, isoDowOf, todayLocal } from './types';
+import { countOn, isHabitColor, isHabitView, isValidTimeOfDay, isDayScheduled, isOneTimeEvent, isoDowOf, todayLocal } from './types';
 import { isValidYMD } from '../../../../shared/ymd';
 
 /** The longest an event or a timed habit can be (the repeat editor's and the CLI's limit). */
@@ -28,12 +28,23 @@ function sortedLog(log: string[]): string[] {
 
 export function habitAdd(
   state: HabitState,
-  args: { name: string; color?: HabitColor; schedule?: unknown; kind?: unknown; perWeek?: unknown; on?: unknown },
+  args: { name: string; color?: HabitColor; schedule?: unknown; kind?: unknown; perWeek?: unknown; on?: unknown; until?: unknown },
   env: HabitEnv = defaultEnv,
 ): HabitState {
   const trimmed = args.name.trim();
   let schedule = parseAddSchedule(args.schedule);
   if (!trimmed) return state;
+  // Decision 87 — an event with a day and no time: all day, until `until`.
+  if (args.kind === 'routine' && schedule === undefined && isValidYMD(args.on)) {
+    const until = args.until ?? args.on;
+    if (!isValidYMD(until) || until < args.on) return state;
+    const added: Habit = {
+      id: env.uuid(), name: trimmed, createdAt: env.now(), log: [], archived: false,
+      color: args.color && isHabitColor(args.color) ? args.color : nextColor(state.habits),
+      kind: 'routine', startsOn: args.on, endsOn: until,
+    };
+    return { ...state, habits: [...state.habits, added] };
+  }
   // Decision 39 — a routine needs days and a time; without them it is a habit.
   const routine = args.kind === 'routine' && schedule !== undefined && schedule.timeOfDay !== undefined;
   // Decision 62 — an event that happens once, on `on`: its weekday, first and
@@ -639,7 +650,7 @@ export function routineSetOn(state: HabitState, args: { id: string; date: string
   return mapHabit(state, args.id, (h) => {
     if (h.kind !== 'routine') return h;
     if (args.date === null) {
-      if (!(h.startsOn && h.startsOn === h.endsOn)) return h;
+      if (!isOneTimeEvent(h)) return h;
       const { startsOn: _s, endsOn: _e, ...rest } = h;
       void _s; void _e;
       return rest as Habit;
@@ -653,6 +664,20 @@ export function routineSetOn(state: HabitState, args: { id: string; date: string
       endsOn: args.date,
       schedule: { kind: 'weekly', days: [isoDowOf(args.date)], timeOfDay, ...(durationMin !== undefined ? { durationMin } : {}) },
     };
+  });
+}
+
+/**
+ * Decision 87 — makes an event an all-day one from `from` to `to`, or moves one.
+ * Its clock time goes, with what hangs on it (skips, moves, the reminder).
+ */
+export function routineSetAllDay(state: HabitState, args: { id: string; from: string; to: string }): HabitState {
+  if (!isValidYMD(args.from) || !isValidYMD(args.to) || args.to < args.from) return state;
+  return mapHabit(state, args.id, (h) => {
+    if (h.kind !== 'routine') return h;
+    const { schedule: _s, exceptions: _x, pauses: _p, remindMin: _r, ...rest } = h;
+    void _s; void _x; void _p; void _r;
+    return { ...rest, startsOn: args.from, endsOn: args.to };
   });
 }
 

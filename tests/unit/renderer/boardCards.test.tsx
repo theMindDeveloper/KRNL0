@@ -101,15 +101,14 @@ describe('the card (F1–F3)', () => {
     expect(ex()).toBeUndefined();
   });
 
-  it('F7: habit and event cards have no wire dots (task cards keep theirs)', async () => {
+  it('F7: habit and event cards show no wire dots; theirs are there unseen, so a line to an event is drawn (0.22.1)', async () => {
     const { createNodeAdapter } = await import('../../../src/renderer/components/Canvas/rfAdapters');
     seed([{ id: 'h9', name: 'Read', color: 'acid', createdAt: '2026-11-01T00:00:00.000Z', log: [], schedule: { kind: 'daily' } }]);
     const Adapter = createNodeAdapter(HabitLaneNode as never);
     render(<Adapter {...({ id: 'lane-h9', type: 'habit.lane', selected: false, dragging: false, zIndex: 0, isConnectable: true, positionAbsoluteX: 0, positionAbsoluteY: 0,
       data: { node: card('h9'), onCommand: () => {}, onSelect: () => {} } } as never)} />);
     expect(screen.getByTestId('habit-lane-root')).toBeTruthy();
-    expect(screen.queryByTestId('rf-handle-target-left')).toBeNull();
-    expect(screen.queryByTestId('rf-handle-source-right')).toBeNull();
+    for (const id of ['rf-handle-target-left', 'rf-handle-source-right']) expect(screen.getByTestId(id).style.visibility).toBe('hidden');
   });
 });
 

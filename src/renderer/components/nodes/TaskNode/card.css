@@ -7,6 +7,9 @@
 .tc-head { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 26px; }
 .tc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 560 14px/18px var(--font-read, var(--font-sans)); color: var(--ink); }
 input.tc-title { border: 0; border-bottom: 1.5px solid var(--ink-3); outline: none; padding: 1px 0; background: transparent; caret-color: var(--acid); text-overflow: clip; }
+/* A long name gets a second line: two cards cut at "Prüfungsanmeldun…" look the same. */
+.tc-title:is(.task-text, .tc-event) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
+.tc-title.tc-event { font-weight: 560; font-size: 13px; line-height: 15px; }
 .tc-head[data-done] .tc-title { font-weight: 450; color: var(--ink-3); }
 .tc-head .task-check:not(.task-check--done) { border: 2.5px solid var(--tc-mark) !important; background: transparent; }
 .tc-head .task-check:not(.task-check--done):hover { background: color-mix(in srgb, var(--tc-mark) 28%, transparent); }

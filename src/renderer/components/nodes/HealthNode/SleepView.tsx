@@ -3,19 +3,19 @@
 // week's nights were long enough, whether you focus more after a full night,
 // and when to be asleep tonight. The cards open with the rest (SleepDetail.tsx).
 
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { addDaysYMD, localYMD } from '../../../../shared/ymd';
 import type { DaySummary } from '../../../../shared/health/engine';
-import { daysAfter, ENOUGH_MIN, MIN_DAYS, sleepWeek, studyNights, tonight, type StudyNight } from '../../../../shared/health/sleepStudy';
+import { daysAfter, ENOUGH_MIN, MIN_DAYS, MOVING_MIN, nextSleep, sleepWeek, studyNights, studySleeps, tonight, type StudyNight } from '../../../../shared/health/sleepStudy';
 import { useSleep } from '../../../hooks/useSleep';
 import { useBoardStore } from '../../../store/boardStore';
 import { againstUsual, sleepTitle } from '../../ui/SleepCard';
 import { hm, StageChart } from '../../ui/SleepGraph';
 import type { Read } from '../readout';
-import { firstPlanOn } from './firstPlan';
+import { firstPlanOn, plansOn } from './firstPlan';
 import type { CardId, Detail } from './CardDetail';
 import { HIcon, type HealthIconName } from './icons';
-import { bedDetail, clock, nightDetail, tonightDetail, weekDetail } from './SleepDetail';
+import { bedDetail, clock, nextSleepDetail, nightDetail, tonightDetail, weekDetail } from './SleepDetail';
 import { ChartPane } from './V4Charts';
 
 const NIGHTS = 14;
@@ -37,23 +37,51 @@ export function SleepView({ date, setDate, days, bodyRef, cardRow }: { date: str
   const board = useBoardStore((s) => s.board);
   const morning = new Date().getHours() < 4 ? today : addDaysYMD(today, 1);
   const first = useMemo(() => firstPlanOn(board, morning), [board, morning]);
-  const plan = tonight(new Date(`${morning}T00:00:00`).getTime(), two, first?.min ?? null, sleep.usualMin);
+  const moving = (two?.shift ?? 0) >= MOVING_MIN;
+  const usual = tonight(new Date(`${morning}T00:00:00`).getTime(), two, first?.min ?? null, sleep.usualMin);
 
-  const night = nights.find((n) => n.date === date) ?? null;
+  // Whose sleep moves around gets the next one, from the last, instead of "tonight".
+  const sleeps = useMemo(() => studySleeps(sleep.spans), [sleep.spans]);
+  const last = sleeps[sleeps.length - 1] ?? null;
+  const now = Date.now();
+  const coming = useMemo(() => (moving ? [0, 1, 2].flatMap((d) => { const day = addDaysYMD(today, d); const t0 = new Date(`${day}T00:00:00`); return plansOn(board, day).map((p) => ({ at: new Date(t0.getFullYear(), t0.getMonth(), t0.getDate(), 0, p.min).getTime(), name: p.name })); }) : []), [moving, board, today]);
+  const plan = moving ? nextSleep(now, last?.end ?? null, coming.map((p) => p.at).filter((t) => t > now), sleep.usualMin) : usual;
+  // Awake for longer than a day's worth already.
+  const due = plan?.next === true && plan.asleepBy <= now + 60_000;
+  const planBefore = plan?.next && plan.early ? coming.find((p) => p.at === plan.wakeAt + 3_600_000) ?? null : null;
+
+  // The sleep shown above: the picked day's, else the last one before it (a
+  // day can have none, when you slept from 15:00 the day before).
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = (() => {
+    const own = sleeps.findIndex((s) => s.start === picked && s.date === date);
+    if (own >= 0) return own;
+    const dayStart = nights.find((n) => n.date === date)?.start;
+    const same = dayStart === undefined ? -1 : sleeps.findIndex((s) => s.start === dayStart);
+    if (same >= 0) return same;
+    for (let i = sleeps.length - 1; i >= 0; i--) if (sleeps[i]!.date <= date) return i;
+    return sleeps.length ? 0 : -1;
+  })();
+  const night = at >= 0 ? sleeps[at]! : null;
+  const go = (i: number): void => { const s = sleeps[i]; if (s) { setPicked(s.start); setDate(s.date); } };
   const latest = nights[nights.length - 1] ?? null;
 
+  // An older sleep than the last seven days: the days around it.
+  const shown = night?.date ?? date;
+  const weekEnd = shown <= addDaysYMD(today, -7) ? addDaysYMD(shown, 3) : today;
+  const weekOf = Array.from({ length: 7 }, (_, i) => addDaysYMD(weekEnd, i - 6));
   const naps = sleep.spans.filter((x) => x.nap && localYMD(new Date(x.start)) > addDaysYMD(today, -7));
   const morningName = morning === today ? 'Today' : 'Tomorrow';
   const none = (icon: HealthIconName, title: string, say: string): Detail => ({ icon, title, sub: 'Not known yet', body: <p className="hw-say">{say}</p> });
   const cards: SleepCardSpec[] = [
-    { id: 'slnight', color: '', pic: null, icon: 'moon', label: latest?.date === today ? 'Last night' : 'Latest night', value: latest ? plain(hm(latest.asleep)) : '–',
+    { id: 'slnight', color: '', pic: null, icon: 'moon', label: moving ? 'Last sleep' : latest?.date === today ? 'Last night' : 'Latest night', value: latest ? plain(hm(latest.asleep)) : '–',
       detail: () => (latest ? nightDetail(latest, nights, sleep.usualMin) : none('moon', 'Last night', 'Your last night shows here after a sync.')) },
     { id: 'slweek', color: '', pic: null, icon: 'layers', label: 'A night this week', value: week ? plain(hm(week.average)) : '–',
       detail: (height) => weekDetail({ nights, naps, columns, week, after, height }) },
     { id: 'slbed', color: '', pic: null, icon: 'clock', label: 'Bedtime moves by', value: two?.shift != null ? plain(hm(two.shift)) : '–',
       detail: (height) => bedDetail({ nights, columns, two, height }) },
-    { id: 'sltonight', color: '', pic: null, icon: 'target', label: 'Tonight, asleep by', value: plan ? clock(plan.asleepBy) : '–',
-      detail: () => (plan ? tonightDetail(plan, first, morningName) : none('target', 'Tonight', 'After a few nights this says when to be asleep for what you have planned.')) },
+    { id: 'sltonight', color: '', pic: null, icon: 'target', label: moving ? 'Next sleep, about' : 'Tonight, asleep by', value: !plan ? '–' : due ? 'now' : clock(plan.asleepBy),
+      detail: () => (plan?.next && last ? nextSleepDetail(plan, last, planBefore) : plan ? tonightDetail(plan, first, morningName) : none('target', 'Tonight', 'After a few nights this says when to be asleep for what you have planned.')) },
   ];
 
   if (!sleep.ready) return <div className="hw-body" ref={bodyRef} data-testid="health-sleep" aria-busy />;
@@ -65,13 +93,20 @@ export function SleepView({ date, setDate, days, bodyRef, cardRow }: { date: str
       {cardRow(cards)}
 
       <div className="hw-pan hw-chartpan hw-p-night">
-        <div className="hw-ph"><b>{night ? sleepTitle(night.span) : 'No sleep recorded'}</b>{night && <span>{hm(night.asleep)}{againstUsual(night.asleep, sleep.usualMin) ? `, ${againstUsual(night.asleep, sleep.usualMin)}` : ''}</span>}</div>
+        <div className="hw-ph">
+          <span className="hw-sl-turn">
+            <button type="button" className="nodrag" data-testid="health-sleep-prev" aria-label="The sleep before" title="The sleep before" disabled={at <= 0} onClick={(e) => { stop(e); go(at - 1); }} onMouseDown={stop}><Turn back /></button>
+            <button type="button" className="nodrag" data-testid="health-sleep-next" aria-label="The sleep after" title="The sleep after" disabled={at < 0 || at >= sleeps.length - 1} onClick={(e) => { stop(e); go(at + 1); }} onMouseDown={stop}><Turn /></button>
+            <b data-testid="health-sleep-title">{!night ? 'No sleep recorded' : at === sleeps.length - 1 && moving ? `Last sleep, ${new Date(night.start).toLocaleDateString('en-GB', { weekday: 'long' })}` : sleepTitle(night.span)}</b>
+          </span>
+          {night && <span>{clock(night.start)} to {clock(night.end)}, {hm(night.asleep)}{againstUsual(night.asleep, sleep.usualMin) ? `, ${againstUsual(night.asleep, sleep.usualMin)}` : ''}</span>}
+        </div>
         {night?.span.stages ? <StageChart seq={night.span.stages} start={night.start} />
           : <p className="hw-empty">{night ? `${clock(night.start)} to ${clock(night.end)}. Your watch has no stages for this night.` : 'Pick another night below.'}</p>}
       </div>
 
       <ChartPane className="hw-p-nights" title={<b>{week ? `${week.enough} of ${week.nights} night${week.nights === 1 ? '' : 's'} reached 7 hours` : 'No nights this week'}</b>} aside={<span className="hw-sl-hint">Pick a night to see it above</span>}>
-        {(read) => <WeekChart columns={columns.slice(-7)} nights={nights} picked={date} onPick={setDate} onRead={read} />}
+        {(read) => <WeekChart columns={weekOf} nights={nights} picked={night?.date ?? date} onPick={(d) => { setPicked(null); setDate(d); }} onRead={read} />}
       </ChartPane>
 
       <div className="hw-pan hw-p-after" data-testid="health-sleep-after">
@@ -80,20 +115,23 @@ export function SleepView({ date, setDate, days, bodyRef, cardRow }: { date: str
       </div>
 
       <div className="hw-pan hw-p-tonight" data-testid="health-sleep-tonight">
-        <div className="hw-ph"><b>Tonight</b></div>
+        <div className="hw-ph"><b>{moving ? 'Next sleep' : 'Tonight'}</b><span className="hw-sl-hint">A suggestion</span></div>
         {plan ? <>
           <div className="hw-sl-tonight">
             <BedDial from={plan.asleepBy} min={plan.needMin} />
             <dl>
-              <div><dt><HIcon name="moon" size={15} />Asleep by</dt><dd>{clock(plan.asleepBy)}</dd></div>
-              <div><dt><HIcon name="sun" size={15} />{plan.early ? 'Up, before your first plan' : 'Up, as usual'}</dt><dd>{clock(plan.wakeAt)}</dd></div>
+              <div><dt><HIcon name="moon" size={15} />{!plan.next ? 'Asleep by' : due ? 'Ready for sleep' : plan.early ? `Asleep by, ${dayName(plan.asleepBy)}` : `Tired from, ${dayName(plan.asleepBy)}`}</dt><dd>{due ? 'now' : clock(plan.asleepBy)}</dd></div>
+              <div><dt><HIcon name="sun" size={15} />{plan.next ? `Up, ${plan.early ? `before ${planBefore?.name || 'your plan'}` : dayName(plan.wakeAt)}` : plan.early ? 'Up, before your first plan' : 'Up, as usual'}</dt><dd>{clock(plan.wakeAt)}</dd></div>
             </dl>
           </div>
-        </> : <p className="hw-empty">After a few nights this says when to be asleep for what you have planned.</p>}
+        </> : <p className="hw-empty">{moving ? 'Your sleep moves around, so this goes by your last one. It shows again once your watch has synced it.' : 'After a few nights this says when to be asleep for what you have planned.'}</p>}
       </div>
     </div>
   );
 }
+
+const dayName = (ms: number): string => { const d = localYMD(new Date(ms)); const t = localYMD(new Date()); return d === t ? 'today' : d === addDaysYMD(t, 1) ? 'tomorrow' : new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' }); };
+const Turn = ({ back = false }: { back?: boolean }): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>;
 
 /** The week as hours asleep: one column a night with its time in it, against seven hours. */
 function WeekChart({ columns, nights, picked, onPick, onRead }: { columns: string[]; nights: readonly StudyNight[]; picked: string; onPick: (d: string) => void; onRead: Read }): JSX.Element {

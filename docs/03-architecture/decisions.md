@@ -3432,3 +3432,11 @@ Requirements: health-biometrics F63-F69.
 5. **Boards stay plain data.** Frames, cards and wires as before, no schema change. A frame's `childIds` are right as soon as the CLI has written.
 
 **Consequences.** New cards land elsewhere than before (a step is 300 to the right; a parallel one 160 below). `task parallel` in the CLI now draws the source's direct wires only, as the app always did (it wired the twin to every later step, and those wires ran behind cards). In a tangle the lanes are a best effort: a wire may still pass a card, and `check` says so. A step added to the app's canvas by hand (drop, right-click) keeps the place it was given.
+
+## Decision 87 — All-day events are events without a schedule (2026-12-17)
+
+**Context:** KRNL0's events needed a clock time, so a holiday or an exam period became a made-up hour at 08:00, with its dates written into the name.
+
+**Decision:** An all-day event is a `kind: 'routine'` habit record with `startsOn` and `endsOn` (inclusive) and **no `schedule`**. No new field and no board version. `isAllDayEvent`, `allDayEventOn` and `nextEventDay` (HabitNode/types.ts) are the only readers. `routineOccurrence` stays null for it, so everything that counts hours (Clock, timer, focus, coach, lanes) never sees one, and an older KRNL0 simply does not draw it.
+
+**Consequences:** They are drawn in the Calendar's any-time band (week: one bar over its days), in the month and on cards. They are not sent to a two-way Google calendar yet. A line to an event's card is an edge `link → link`: drawn only, it starts nothing.

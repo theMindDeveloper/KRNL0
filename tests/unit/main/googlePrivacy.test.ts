@@ -141,6 +141,8 @@ describe('Decision 73 — krnl leaves Google Calendar data out', () => {
     expect(args).not.toContain('--mcp-config');
     expect(after('--allowedTools')).toEqual(['Bash(krnl:*)']);
     expect(after('--disallowedTools', 2)).toEqual(['Read(//**)', 'Read(~/**)']);
+    // That rule also hides CLAUDE.md from Claude Code (2.1.337), so it is handed over (0.22.1).
+    expect(after('--append-system-prompt-file', 1)).toEqual(['CLAUDE.md']);
   });
 });
 

@@ -10,7 +10,7 @@ import { CloseButton } from '../ui/CloseButton';
 import { Z } from '../ui/layers';
 import { useEasyMode } from '../../store/uiMode';
 import { useBoardStore } from '../../store/boardStore';
-import { UpdatesSection } from './UpdatesSection';
+import { SkillSection, UpdatesSection } from './UpdatesSection';
 import { ServerUpdateCard } from '../Sync/ServerUpdate';
 import { useSyncStore } from '../../store/syncStore';
 import { PocketSection } from './PocketSection';
@@ -136,6 +136,7 @@ export function SettingsModal({ onClose, theme, onTheme, initial = 'general' }: 
             {section === 'updates' && (
               <>
                 {!IS_WEB && <Card><UpdatesSection /></Card>}
+                {!IS_WEB && <Card><SkillSection /></Card>}
                 {serverConnected && <Card><ServerUpdateCard /></Card>}
                 {!IS_WEB && <Card><RecentVersions /></Card>}
               </>

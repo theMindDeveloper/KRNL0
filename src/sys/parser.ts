@@ -113,6 +113,7 @@ export type SysCommand =
   | { kind: 'info'; json: boolean }
   | { kind: 'update'; sub: 'status' | 'check'; json: boolean }
   | { kind: 'update'; sub: 'install' | 'open' }
+  | { kind: 'update'; sub: 'skill'; check: boolean }
   | { kind: 'backup'; sub: 'list'; json: boolean }
   | { kind: 'backup'; sub: 'now' }
   | { kind: 'backup'; sub: 'restore'; id: string | undefined }
@@ -224,7 +225,8 @@ export type SysCommand =
   | { kind: 'habit'; sub: 'pin'; ref: string | undefined }
   | { kind: 'habit'; sub: 'unpin'; ref: string | undefined }
   | { kind: 'habit'; sub: 'kind'; ref: string | undefined; habitKind: string | undefined }
-  | { kind: 'routine'; sub: 'add'; name: string | undefined; days: string | undefined; at: string | undefined; forMin: number | undefined; on?: string | undefined }
+  | { kind: 'routine'; sub: 'add'; name: string | undefined; days: string | undefined; at: string | undefined; forMin: number | undefined; on?: string | undefined; to?: string | undefined }
+  | { kind: 'routine'; sub: 'dates'; ref: string | undefined; on: string | undefined; to: string | undefined }
   | { kind: 'routine'; sub: 'list'; json: boolean }
   | { kind: 'routine'; sub: 'skip' | 'unskip' | 'end'; ref: string | undefined; on: string | undefined }
   | { kind: 'routine'; sub: 'move'; ref: string | undefined; on: string | undefined; at: string | undefined }
@@ -462,7 +464,8 @@ export class SysParser {
       }
       if (sub === 'status' || sub === 'check') return { kind: 'update', sub, json: hasFlag(rest, 'json') };
       if (sub === 'install' || sub === 'open') return { kind: 'update', sub };
-      return { kind: 'invalid', message: `Unknown subcommand: update ${sub}. Try: update status | check | install | open` };
+      if (sub === 'skill') return { kind: 'update', sub, check: hasFlag(rest, 'check') };
+      return { kind: 'invalid', message: `Unknown subcommand: update ${sub}. Try: update status | check | install | open | skill` };
     }
 
     // Decision 51 — sync with the owner's KRNL0 server. Bare `sync` = status.
@@ -933,8 +936,9 @@ export class SysParser {
         // "90", "90m", "2h", "1.5h", "1h30"; anything else is NaN, which the
         // command refuses (it used to become 60 minutes without a word).
         // Decision 62 — `--on YYYY-MM-DD`: an event that happens once.
-        return { kind: 'routine', sub: 'add', name: rest[0], days: flag(rest, 'days'), at: padHM(flag(rest, 'at')), forMin: forRaw === undefined ? undefined : parseLengthMin(forRaw), on: flag(rest, 'on') };
+        return { kind: 'routine', sub: 'add', name: rest[0], days: flag(rest, 'days'), at: padHM(flag(rest, 'at')), forMin: forRaw === undefined ? undefined : parseLengthMin(forRaw), on: flag(rest, 'on'), to: flag(rest, 'to') };
       }
+      if (sub === 'dates') return { kind: 'routine', sub: 'dates', ref: rest[0], on: flag(rest, 'on'), to: flag(rest, 'to') };
       if (sub === 'list' || sub === undefined) return { kind: 'routine', sub: 'list', json: hasFlag(rest, 'json') };
       if (sub === 'skip' || sub === 'unskip' || sub === 'end') return { kind: 'routine', sub, ref: rest[0], on: flag(rest, 'on') };
       if (sub === 'move') return { kind: 'routine', sub: 'move', ref: rest[0], on: flag(rest, 'on'), at: padHM(flag(rest, 'at')) };

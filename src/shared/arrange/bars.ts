@@ -107,11 +107,42 @@ export function byDate(ids: readonly string[], dateOf?: (id: string) => string |
   return [...ids].sort((a, b) => (dates.get(a)! < dates.get(b)! ? -1 : dates.get(a)! > dates.get(b)! ? 1 : 0));
 }
 
+/** Past this many columns a step is not sent after another topic's: the bar would be mostly empty. */
+const FLOOR_MOST = 6;
+
+/**
+ * Steps of a frame that wait for a step of another one stand to the right of
+ * it, so the line between the two topics runs on and not back across both
+ * (left to right is time, also from one bar to the next).
+ */
+function floorsOf(d: Draft, order: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const own = new Set(order);
+  const across = d.wires.filter(([a, b]) => own.has(b) && !own.has(a) && d.parent.has(a));
+  if (!across.length) return out;
+  const before = new Map<string, string[]>();
+  for (const [a, b] of d.wires) before.set(b, [...(before.get(b) ?? []), a]);
+  const seen = new Map<string, number>();
+  // The wires have no circles (Draft), so this ends.
+  const column = (id: string): number => {
+    const hit = seen.get(id);
+    if (hit !== undefined) return hit;
+    const c = Math.max(-1, ...(before.get(id) ?? []).map(column)) + 1;
+    seen.set(id, c);
+    return c;
+  };
+  for (const [a, b] of across) {
+    const c = column(a) + 1;
+    if (c <= FLOOR_MOST) out.set(b, Math.max(out.get(b) ?? 0, c));
+  }
+  return out;
+}
+
 /** How the cards would stand in a frame `width` wide, with `free` left at its right end. */
 export function inside(d: Draft, frame: string, order: readonly string[], width: number, free: number): Inside {
   const f = d.box(frame);
   const top = headingBottom(d, frame, f);
-  const groups = groupsOf(order.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank);
+  const groups = groupsOf(order.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank, floorsOf(d, order));
   const cards = flow(groups, Math.max(CARD_W, width - 2 * FRAME_PAD - free));
   return { cards, top, needW: cards.w + 2 * FRAME_PAD };
 }

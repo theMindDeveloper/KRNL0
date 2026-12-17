@@ -7,6 +7,7 @@
 
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { UpdateService } from './UpdateService';
+import { skillDeps, skillState, updateSkill } from '../skillUpdate';
 import type { UpdateBackend } from './UpdateService';
 import { createGithubNotifyBackend, createNsisBackend } from './backends';
 import type { FetchLike } from './backends';
@@ -89,6 +90,7 @@ export function initUpdater(getDispatch: () => CliDispatchFn | null): UpdateServ
   ipcMain.handle('update:check', () => service!.check());
   ipcMain.handle('update:install', () => service!.install());
   ipcMain.handle('update:open', () => service!.openRelease());
+  ipcMain.handle('update:skill', (_e, update: unknown) => (update === true ? updateSkill(skillDeps()) : skillState(skillDeps())));
 
   app.on('before-quit', () => service?.stop());
 

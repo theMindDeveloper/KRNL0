@@ -91,7 +91,8 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     group: 'routine',
     summary: 'Repeating events (a class, a shift): set days, a set time, never ticked. `krnl event …` is the same command',
     subcommands: [
-      { name: 'add', usage: 'routine add "<name>" (--days mon,wed | --on YYYY-MM-DD) --at HH:MM --for <minutes>', summary: 'Add an event: repeating (--days: mon..sun, 1..7, daily, weekdays) or once (--on a date)' },
+      { name: 'add', usage: 'routine add "<name>" (--days mon,wed | --on YYYY-MM-DD) --at HH:MM --for <minutes>  |  routine add "<name>" --on YYYY-MM-DD [--to YYYY-MM-DD]', summary: 'Add an event: repeating (--days: mon..sun, 1..7, daily, weekdays), once (--on a date), or all day (--on without --at; --to for its last day: holidays, an exam period). A one-time event gets its card on the canvas' },
+      { name: 'dates', usage: 'routine dates <id|name> --on YYYY-MM-DD [--to YYYY-MM-DD]', summary: 'Make an event all day on these days (its clock time goes), or change its days' },
       { name: 'list', usage: 'routine list [--json]', summary: 'List routines with their next date' },
       { name: 'skip', usage: 'routine skip <id|name> [--on YYYY-MM-DD]', summary: 'Skip one occurrence (default: the next one)' },
       { name: 'unskip', usage: 'routine unskip <id|name> --on YYYY-MM-DD', summary: 'Undo a skip or a move' },
@@ -464,6 +465,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
       { name: 'check', usage: 'update check [--json]', summary: 'Check GitHub now; on Windows a newer version starts downloading' },
       { name: 'install', usage: 'update install', summary: 'Restart into the downloaded update (Windows) or open the download page (macOS/Linux)' },
       { name: 'open', usage: 'update open', summary: 'Open the release page (what\'s new) in the browser' },
+      { name: 'skill', usage: 'update skill [--check]', summary: 'Install or update the KRNL0 skill for Claude Code, Codex and other AI tools on this computer (Settings › Updates); --check only says whether there is a newer one' },
     ],
   },
   {

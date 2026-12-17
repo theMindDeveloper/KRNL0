@@ -1193,3 +1193,11 @@
   .hw-toolbar .kw-tabs button:not([aria-selected='true']) .hw-tab-ic { display: inline-flex; }
   .hw-toolbar .kw-tabs button:not([aria-selected='true']) .hw-tab-w { display: none; }
 }
+
+/* The sleep shown: one back, one on (F91). */
+.hw-ph > .hw-sl-turn { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: -8px; }
+.hw-sl-turn > b { margin-left: 6px; white-space: nowrap; }
+.hw-ph > .hw-sl-turn { flex: none; max-width: 62%; }
+.hw-sl-turn > button { width: 28px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.hw-sl-turn > button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.hw-sl-turn > button:disabled { opacity: 0.3; cursor: default; }

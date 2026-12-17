@@ -6,8 +6,9 @@ import { linksOf, partOnDay } from '../../../../shared/calsync/types';
 import { selectScheduledTasksForRange } from '../../../store/scheduleSelector';
 import { isRoutine, routineSpansOn, type HabitState } from '../HabitNode/types';
 
-export function firstPlanOn(board: Board | null, day: string): { min: number; name: string } | null {
-  if (!board) return null;
+/** Everything with a time that begins on a day. */
+export function plansOn(board: Board | null, day: string): Array<{ min: number; name: string }> {
+  if (!board) return [];
   const all: Array<{ min: number; name: string }> = [];
   const names = new Map(board.nodes.map((n) => [n.id, (n.state as { text?: string } | null)?.text ?? '']));
   for (const p of selectScheduledTasksForRange(board, `${day}T00:00`, `${day}T23:59`)) {
@@ -24,6 +25,10 @@ export function firstPlanOn(board: Board | null, day: string): { min: number; na
     const part = partOnDay(ev, day);
     if (part) all.push({ min: part.startMin, name: ev.title });
   }
+  return all.sort((a, b) => a.min - b.min);
+}
+
+export function firstPlanOn(board: Board | null, day: string): { min: number; name: string } | null {
   // Something before 04:00 belongs to the evening before.
-  return all.filter((x) => x.min >= 240).sort((a, b) => a.min - b.min)[0] ?? null;
+  return plansOn(board, day).find((x) => x.min >= 240) ?? null;
 }

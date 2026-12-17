@@ -37,7 +37,8 @@ krnl arrange check           # exit 0 = nothing wrong; else each problem with th
 | Can they run at the same time, in any order? | No `after` between them. |
 | Does one step need them all? | Its `after` names all of them. |
 | Work with a day and time? | `when` on the task. |
-| Happens to them once (exam, presentation, dentist)? | `krnl event add … --on`. Two or more: their names in `events`. |
+| Happens to them once (exam, presentation, dentist)? | `krnl event add … --on … --at …`. Part of a topic: a step of it, by `ref`. Two or more of no topic: their names in `events`. |
+| A day or days without a clock time (holiday, exam period)? | `krnl event add … --on <first day> --to <last day>`, without `--at`. |
 | A last day to finish? | `krnl todo deadline`. It is not a `when`. |
 | Repeats and gets ticked? | `krnl habit add`, then `habits`. |
 | Repeats and just happens (class, shift)? | `krnl event add … --days`. The Calendar shows it; no card needed. |
@@ -67,7 +68,7 @@ krnl arrange plan '{
 | `topics[].title` | The topic's name, as the user says it. The title of a frame that exists adds to it | yes |
 | `topics[].color` | acid, moss, teal, cyan, lilac, plum, rose, rust, amber or spine; another one for each topic | no |
 | `topics[].note` | One fact about the topic the user told you | no |
-| `tasks[].text` / `ref` | `text` makes a task; `ref` uses one that exists (id prefix or whole name) | one of them |
+| `tasks[].text` / `ref` | `text` makes a task; `ref` uses a task or an event that exists (id prefix or whole name) | one of them |
 | `tasks[].min` | Length in minutes, if said or clear | no |
 | `tasks[].kind` | Its tag, which gives its colour: a label from `krnl todo tags`, or a new name, which makes a new tag | no |
 | `tasks[].after` | What it waits for: names from this plan, or references | no |
@@ -119,19 +120,20 @@ The dry run reads right, so the same command without `--dry`, then `krnl arrange
 
 **User:** "For the software engineering exam I need to read chapters 1 to 4, then write a summary, then do the old exam. The exam is on February 12 at 9, two hours."
 
-**Think:** Nobody said the chapters have an order, so none waits for another. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: an event, which the Calendar shows. It is the only one, so no events row; the topic's note says when it is.
+**Think:** Nobody said the chapters have an order, so none waits for another. The summary needs all four: four names in its `after`. The old exam needs the summary. The exam itself happens to the user: an event, which the Calendar shows. It belongs to this topic, so it is its last step.
 
 ```bash
 krnl arrange show
 krnl event add "Software engineering exam" --on 2027-02-12 --at 09:00 --for 120
-krnl arrange plan '{"topics":[{"title":"Software engineering","note":"Exam on 12 February, 9:00","tasks":[
+krnl arrange plan '{"topics":[{"title":"Software engineering","note":"Open book","tasks":[
   {"text":"Read SE chapter 1"},{"text":"Read SE chapter 2"},{"text":"Read SE chapter 3"},{"text":"Read SE chapter 4"},
   {"text":"Write the SE summary","after":["Read SE chapter 1","Read SE chapter 2","Read SE chapter 3","Read SE chapter 4"]},
-  {"text":"Do the old SE exam","after":["Write the SE summary"]}]}]}'
+  {"text":"Do the old SE exam","after":["Write the SE summary"]},
+  {"ref":"Software engineering exam","after":["Do the old SE exam"]}]}]}'
 krnl arrange check
 ```
 
-**Reply:** "Your exam plan is in software engineering: four chapters in any order, then the summary, then the old exam. Want me to spread them over the days before February 12?"
+**Reply:** "Your exam plan is in software engineering: four chapters in any order, then the summary, then the old exam, up to the exam itself. Want me to spread them over the days before February 12?"
 
 ### C. One more task in a module that is there
 
@@ -251,6 +253,39 @@ The frame is there already: `krnl arrange put a1b2 c3d4 --frame "Thesis"`.
 
 ---
 
+### I. Dates from the university (a list with everything in it)
+
+**User:** "Registration 14 to 21 December and again 4 to 8 January, no lectures 23 December to 2 January, pay the semester fee 1 January to 5 February, exam period 25 January to 13 February, end of lectures 13 February, grades 25 January to 8 March."
+
+**Think:** Sort first. Register, register again, pay: things to do, with a last day. The break, the exam period, the end of lectures, the grades: they come anyway, without a clock time. Then the story: registering leads to the exams, the exams to the grades, so that is one topic with lines. Paying waits for nothing and nothing here waits for it. The break and the end of lectures only share the semester: a row, no lines.
+
+```bash
+krnl arrange show
+krnl event add "Exam period" --on 2027-01-25 --to 2027-02-13
+krnl event add "Grades" --on 2027-01-25 --to 2027-03-08
+krnl event add "No lectures" --on 2026-12-23 --to 2027-01-02
+krnl event add "End of lectures" --on 2027-02-13
+krnl arrange plan '{"topics":[
+  {"title":"Exams","color":"rose","tasks":[
+    {"text":"Register for exams"},
+    {"text":"Register, second chance"},
+    {"ref":"Exam period","after":["Register for exams","Register, second chance"]},
+    {"ref":"Grades","after":["Exam period"]}]},
+  {"title":"Semester","color":"amber","tasks":[
+    {"text":"Pay the semester fee"},{"ref":"No lectures"},{"ref":"End of lectures"}]}]}'
+krnl todo deadline "Register for exams" 2026-12-21
+krnl todo when "Register, second chance" 2027-01-04
+krnl todo deadline "Register, second chance" 2027-01-08
+krnl todo deadline "Pay the semester fee" 2027-02-05
+krnl arrange check
+```
+
+The repeating classes run on in the break: offer to skip them there and to end them with the lectures.
+
+**Reply:** "Your semester is on the board. Register by Monday, that leads to the exams from January 25. The fee is due February 5. Shall I skip your classes over the break?"
+
+---
+
 ## 5. What not to do
 
 | The user says | Wrong | Right |
@@ -260,6 +295,8 @@ The frame is there already: `krnl arrange put a1b2 c3d4 --frame "Thesis"`.
 | "I have five sheets to do" | A chain, sheet 1 → 2 → 3 → 4 → 5 | Five tasks without `after`. A chain says "wait", and nobody has to wait |
 | "Exam in March, essay by Friday" | The essay waits for the exam because it is later, or the other way round | No `after`. Dates and deadlines are not dependencies |
 | "Add a task to programming" | A second frame "Programming" | `krnl arrange show`, then `--frame "Programming"` |
+| "Holidays on the 25th and 26th" | Two to-dos, or events at 08:00 | `krnl event add "Christmas" --on 2026-12-25 --to 2026-12-26` |
+| "Register, then the exam" | Two cards with no line, or the exam only as a note | The exam is a step: `{ "ref": "Exam", "after": ["Register"] }` |
 | "Gym every Monday" | Ten gym tasks in a frame | A habit |
 | "Plan my project" (nothing else) | Eight invented tasks | One question: "What are the first steps you know of?" |
 | "Add chapter 6" | Tidying the whole board afterwards | Only the new task. What the user placed stays |
