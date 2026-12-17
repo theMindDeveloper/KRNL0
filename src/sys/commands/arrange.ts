@@ -1,6 +1,7 @@
 // krnl arrange — the board in words, and cards put where they belong
 // (docs/06-requirements/canvas-arrange.md, Decision 86).
-//   arrange show                     the board as an assistant can understand it
+//   arrange show [--positions]       the board as an assistant can understand it
+//   arrange picture [--frame <f>]    the same as a picture to look at
 //   arrange plan <json>|-|--file     makes and places a whole structure
 //   arrange put <ref>... --frame     existing cards into a frame
 //   arrange tidy [<frame>...]        lays out again what is there
@@ -8,11 +9,13 @@
 // Headless: board.json is read and written once per command, which makes it one
 // undo step in an open window.
 
-import { readFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { homedir } from 'os';
+import { join } from 'path';
 import { loadBoardFrom, saveBoardTo } from '../../main/persistence/board';
 import type { SysResult } from '../SysFacade';
 import {
-  applyPlan, boardWords, checkBoard, findFrame, frameLines, parsePlan, problemLines, putInFrame, readBoard, roomWords, tidyBoard,
+  applyPlan, boardWords, boxesOf, checkBoard, drawBoard, findFrame, frameLines, parsePlan, problemLines, putInFrame, readBoard, roomWords, takeOut, tidyBoard,
   type ABoard, type ANode, type ArrangeOpts, type PlanReport, type Problem, type ReadFrame,
 } from '../../shared/arrange';
 import { activeCanvasOf, isOnCanvas, normalizeCanvases, resolveCanvas } from '../../shared/canvas';
@@ -56,11 +59,41 @@ function shortIds(board: ABoard, imagined: ReadonlySet<string> = new Set()): (id
 
 const leftOver = (problems: readonly Problem[]): string[] => (problems.length ? ['', 'Still wrong with the layout:', ...problemLines(problems)] : []);
 
-export function arrangeShow(ctx: ArrangeCtx, boardRef: string | undefined, json: boolean): SysResult {
+export function arrangeShow(ctx: ArrangeCtx, boardRef: string | undefined, positions: boolean, json: boolean): SysResult {
   const o = open(ctx, boardRef);
   if (typeof o === 'string') return fail(o);
   const read = readBoard(o.board, o.opts);
-  return out(json, read, boardWords(read, shortIds(o.board)));
+  const boxes = boxesOf(o.board, o.opts);
+  const short = shortIds(o.board);
+  const at = (b: { x: number; y: number; w: number; h: number }): string => `${b.x},${b.y}  ${b.w} x ${b.h}`;
+  // One thing to a line, like the rest (a line that names another calendar's event is left out whole).
+  const where = positions ? ['', 'Positions (x,y  width x height, in px; y grows downwards):',
+    ...boxes.windows.map((w) => `  ${at(w)}  ${w.name} window`), ...boxes.items.map((i) => `  ${at(i)}  ${i.what} "${i.name}"  [${short(i.id)}]`)] : [];
+  return out(json, { ...read, positions: boxes }, [boardWords(read, short), ...where].join('\n'));
+}
+
+/** Draws an SVG as a PNG (the app does; without it the SVG itself is written). */
+export type ToPng = (svg: string, w: number, h: number) => Promise<Buffer>;
+
+export async function arrangePicture(ctx: ArrangeCtx & { toPng?: ToPng; pictureDir?: string }, frameRef: string | undefined, boardRef: string | undefined, json: boolean): Promise<SysResult> {
+  const o = open(ctx, boardRef);
+  if (typeof o === 'string') return fail(o);
+  let frame: string | undefined;
+  if (frameRef !== undefined) {
+    const f = findFrame(o.board, frameRef, o.canvasId);
+    if ('error' in f) return fail(f.error);
+    frame = f.id;
+  }
+  const pic = drawBoard(o.board, o.opts, frame);
+  const dir = ctx.pictureDir ?? join(homedir(), '.krnl0');
+  const file = join(dir, `canvas.${ctx.toPng ? 'png' : 'svg'}`);
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, ctx.toPng ? await ctx.toPng(pic.svg, pic.w, pic.h) : pic.svg);
+  } catch (e) {
+    return fail(`could not draw the picture: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return out(json, { file, width: pic.w, height: pic.h }, `${file}\nOpen this file to look at the ${frame ? 'frame' : `board "${o.name}"`}. It is a plain drawing of what stands where, and is drawn again by the next picture.`);
 }
 
 export function arrangeCheck(ctx: ArrangeCtx, boardRef: string | undefined, json: boolean): SysResult {
@@ -176,17 +209,23 @@ function findCard(o: Open, ref: string): { id: string } | string {
   return { id };
 }
 
-export function arrangePut(ctx: ArrangeCtx, refs: readonly string[], frameRef: string | undefined, boardRef: string | undefined, json: boolean): SysResult {
-  if (!refs.length || !frameRef) return fail('arrange put requires <ref>... and --frame <frame>');
+export function arrangePut(ctx: ArrangeCtx, refs: readonly string[], frameRef: string | undefined, outOf: boolean, boardRef: string | undefined, json: boolean): SysResult {
+  if (!refs.length || (!frameRef && !outOf)) return fail('arrange put requires <ref>... and --frame <frame>, or --out to take them out of their frame');
+  if (frameRef && outOf) return fail('arrange put: --frame or --out, not both');
   const o = open(ctx, boardRef);
   if (typeof o === 'string') return fail(o);
-  const f = findFrame(o.board, frameRef, o.canvasId);
-  if ('error' in f) return fail(f.error);
+  const f = frameRef ? findFrame(o.board, frameRef, o.canvasId) : null;
+  if (f && 'error' in f) return fail(f.error);
   const ids: string[] = [];
   for (const ref of refs) {
     const c = findCard(o, ref);
     if (typeof c === 'string') return fail(c);
     if (!ids.includes(c.id)) ids.push(c.id);
+  }
+  if (!f) {
+    const free = takeOut(o.board, ids, o.opts);
+    save(ctx, o.board, free.board);
+    return out(json, { frame: null, put: ids, changed: free.board !== o.board }, free.board === o.board ? 'They are in no frame. Nothing changed.' : `Took ${count(ids.length, 'card')} out, to the loose ones.`);
   }
   const r = putInFrame(o.board, f.id, ids, o.opts);
   save(ctx, o.board, r.board);

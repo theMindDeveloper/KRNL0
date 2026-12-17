@@ -241,10 +241,12 @@ export type SysCommand =
       tint: string | undefined;
       near: string | undefined;
     }
-  | { kind: 'arrange'; sub: 'show' | 'check'; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'check'; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'show'; positions: boolean; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'picture'; frame: string | undefined; board: string | undefined; json: boolean }
   | { kind: 'arrange'; sub: 'plan'; plan: string | undefined; file: string | undefined; dry: boolean; board: string | undefined; json: boolean }
   | { kind: 'arrange'; sub: 'tidy'; frames: string[]; all: boolean; topics: boolean; dry: boolean; board: string | undefined; json: boolean }
-  | { kind: 'arrange'; sub: 'put'; refs: string[]; frame: string | undefined; board: string | undefined; json: boolean }
+  | { kind: 'arrange'; sub: 'put'; refs: string[]; frame: string | undefined; out: boolean; board: string | undefined; json: boolean }
   | { kind: 'frame'; sub: 'label'; ref: string | undefined; label: string | undefined }
   | { kind: 'frame'; sub: 'resize'; ref: string | undefined; w: number | undefined; h: number | undefined }
   | { kind: 'frame'; sub: 'tint'; ref: string | undefined; tint: string | undefined }
@@ -1162,12 +1164,13 @@ export class SysParser {
       const json = hasFlag(rest, 'json');
       const board = flag(rest, 'board');
       const words = rest.slice(0, rest.findIndex((w) => w.startsWith('--') && w.length > 2) < 0 ? rest.length : rest.findIndex((w) => w.startsWith('--') && w.length > 2));
-      if (sub === undefined || sub === 'show') return { kind: 'arrange', sub: 'show', board, json };
+      if (sub === undefined || sub === 'show') return { kind: 'arrange', sub: 'show', positions: hasFlag(rest, 'positions'), board, json };
+      if (sub === 'picture') return { kind: 'arrange', sub: 'picture', frame: flag(rest, 'frame'), board, json };
       if (sub === 'check') return { kind: 'arrange', sub: 'check', board, json };
       if (sub === 'plan') return { kind: 'arrange', sub: 'plan', plan: words.length ? words.join(' ') : undefined, file: flag(rest, 'file'), dry: hasFlag(rest, 'dry'), board, json };
       if (sub === 'tidy') return { kind: 'arrange', sub: 'tidy', frames: words, all: hasFlag(rest, 'all'), topics: hasFlag(rest, 'topics'), dry: hasFlag(rest, 'dry'), board, json };
-      if (sub === 'put') return { kind: 'arrange', sub: 'put', refs: words, frame: flag(rest, 'frame'), board, json };
-      return { kind: 'invalid', message: `Unknown subcommand: arrange ${sub}. Try: arrange show | plan | tidy | check | put` };
+      if (sub === 'put') return { kind: 'arrange', sub: 'put', refs: words, frame: flag(rest, 'frame'), out: hasFlag(rest, 'out'), board, json };
+      return { kind: 'invalid', message: `Unknown subcommand: arrange ${sub}. Try: arrange show | picture | plan | tidy | check | put` };
     }
 
     // Decision 29 — frame CRUD

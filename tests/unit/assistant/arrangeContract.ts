@@ -6,11 +6,12 @@ import { applyPlan, parsePlan, type ABoard } from '../../../src/shared/arrange';
 
 /** Used until the `arrange` group is in the command registry; then the registry is asked, and must say the same. (`--board <ref>`, which every one takes, is not taught.) */
 export const ARRANGE_COMMANDS: Readonly<Record<string, readonly string[]>> = {
-  show: ['json'],
+  show: ['positions', 'json'],
+  picture: ['frame', 'json'],
   plan: ['file', 'dry', 'json'],
   tidy: ['all', 'topics', 'dry', 'json'],
   check: ['json'],
-  put: ['frame', 'json'],
+  put: ['frame', 'out', 'json'],
 };
 /** Flags the contract adds to commands that are there already. */
 export const ADDED_FLAGS: Readonly<Record<string, readonly string[]>> = { 'task add': ['frame'] };

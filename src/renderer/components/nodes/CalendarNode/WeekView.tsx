@@ -2791,10 +2791,10 @@ export function WeekView({ state, config, onCommand, singleDay = false, menuRef,
             // loses those pieces at its bottom edge, never half the time.
             // Decision 60 — the time small (10 px), wrapping at the dash in a narrow block.
             <span style={{ display: 'flex', flexWrap: 'wrap', columnGap: 8, fontFamily: 'var(--font-mono)', fontSize: 10, lineHeight: '13px', color: 'var(--ink-3)', overflow: 'hidden', minHeight: 13, maxHeight: Math.max(timeRowLines, widthPx < 110 ? 2 : 1) * 13, flexShrink: 0, pointerEvents: 'none', position: 'relative', zIndex: 1, marginTop: 1 }}>
-              <span>
-                {task.timeOpen ? `${fmtMinOfDay(blockStartMin)} · no set time` : <>{fmtMinOfDay(blockStartMin)}–<wbr />{fmtMinOfDay(blockEndMin)}</>}
+              <span className="cal-times">
+                <span>{task.timeOpen ? `${fmtMinOfDay(blockStartMin)} · no set time` : <>{fmtMinOfDay(blockStartMin)}–<wbr />{fmtMinOfDay(blockEndMin)}</>}</span>
+                {!task.timeOpen && saysLength(widthPx, blockH) && <Length min={blockEndMin - blockStartMin} />}
               </span>
-              {!task.timeOpen && saysLength(widthPx, blockH) && <Length min={blockEndMin - blockStartMin} />}
               {startNote && <span data-testid={`task-start-delta-${task.id}`} style={{ whiteSpace: 'nowrap' }}>{startNote.replace(/^ · /, '')}</span>}
               {isMissed && !isContinuation && <span style={{ whiteSpace: 'nowrap', color: 'var(--ink-2)', fontWeight: 600 }}>Missed</span>}
               {overrunMin > 0

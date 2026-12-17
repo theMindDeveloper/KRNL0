@@ -5,19 +5,23 @@
 // same board always gives the same result. The app and `krnl` both call it.
 
 import { activeCanvasOf, normalizeCanvases } from '../canvas';
+import { BUILTIN_TAGS } from '../tags/taxonomy';
 import { BAR_MIN_W, BAR_ROW_H, FAR } from './constants';
-import { boardFlagOf, problemsOf, type Problem } from './check';
+import { boardFlagOf, problemsOf, windowName, type Problem } from './check';
 import { Draft, labelOfFrame, type ABoard, type ANode, type SceneOpts } from './draft';
 import { Facts } from './facts';
 import { groupsOf } from './flow';
 import { layChain, placeAfter, placeBeside, placeHabit, placeLoose, putIn } from './place';
 import { readDraft, type BoardRead } from './read';
+import { pictureOf, type BoardPicture } from './picture';
 import { NO_ROOM, roomOf, type Room } from './roomWords';
+import type { Box } from './geometry';
 import { tidyAll, tidyFrames, type TidyWords } from './tidy';
 
 export { applyPlan, type PlanOpts, type PlanReport, type PlanResult } from './apply';
 export { frameRef, type Problem, type ProblemKind } from './check';
 export { labelOfFrame, type ABoard, type ANode, type AEdge, type AStroke, type SceneOpts } from './draft';
+export type { BoardPicture } from './picture';
 export { parsePlan, type Plan, type PlanTask, type PlanTopic } from './planFormat';
 export { boardWords, frameLines, problemLines, whenWords, type BoardRead, type ReadCard, type ReadFrame } from './read';
 export { roomWords, type Room } from './roomWords';
@@ -44,6 +48,24 @@ export function checkBoard(board: ABoard, opts: ArrangeOpts = {}): Problem[] {
 export function readBoard(board: ABoard, opts: ArrangeOpts = {}): BoardRead {
   const { d, facts, board: b } = open(board, opts);
   return readDraft(d, facts, boardName(b, d.canvasId), boardFlagOf(b, d.canvasId));
+}
+
+/** Where everything is, in board px (y grows downwards): windows by name, the rest by id. */
+export function boxesOf(board: ABoard, opts: ArrangeOpts = {}): { windows: Array<{ name: string } & Box>; items: Array<{ id: string; name: string; what: string } & Box> } {
+  const { d, facts } = open(board, opts);
+  const round = (b: Box): Box => ({ x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) });
+  return {
+    windows: d.windows.map((w) => ({ name: windowName(w.kind), ...round(w.box) })),
+    items: [...d.items.values()].filter((i) => i.kind !== 'stroke')
+      .map((i) => ({ id: i.id, name: facts.nameOf(i.id), what: i.kind === 'frame' ? 'frame' : i.kind === 'card' ? 'card' : 'note', ...round(d.box(i.id)) }))
+      .sort((a, b) => a.y - b.y || a.x - b.x),
+  };
+}
+
+/** The board, or one frame of it, as a drawing to look at (F11). */
+export function drawBoard(board: ABoard, opts: ArrangeOpts = {}, frame?: string): BoardPicture {
+  const { d, facts } = open(board, opts);
+  return pictureOf(d, facts, frame);
 }
 
 export interface TidyOpts extends ArrangeOpts {
@@ -133,6 +155,16 @@ export function putInFrame(board: ABoard, frame: string, ids: readonly string[],
   return { board: out === b ? board : out, moved: d.moved(), room: roomOf(d, facts, ids) };
 }
 
+/** Cards out of the frame they are in, to the next free place of loose cards. Their wires stay. */
+export function takeOut(board: ABoard, ids: readonly string[], opts: ArrangeOpts = {}): { board: ABoard; moved: string[] } {
+  const { d, board: b } = open(board, opts);
+  const own = ids.filter((id) => d.parent.has(id));
+  for (const id of own) d.setParent(id, null);
+  own.forEach((id, i) => placeLoose(d, id, new Set(own.slice(i + 1))));
+  const out = d.commit();
+  return { board: out === b ? board : out, moved: d.moved() };
+}
+
 /** Steps that have just been wired together (`task chain`). */
 export function arrangeChain(board: ABoard, ids: readonly string[], opts: ArrangeOpts = {}): { board: ABoard; moved: string[] } {
   const { d, board: b } = open(board, opts);
@@ -183,7 +215,9 @@ export function placeNew(board: ABoard, node: ANode, place: Place, opts: Arrange
 /**
  * The one frame that is clearly the place of a new card, if there is one: a
  * frame called like its kind, or the frame where all the other tasks of that
- * kind already are (two or more). An event goes to the frame that holds
+ * kind already are (two or more), when that kind is one of the user's own (a
+ * module, a client). A kind everybody has ("Admin") says nothing about a topic:
+ * a mail to the professor once landed in the tax return that way. An event goes to the frame that holds
  * nothing but events. When in doubt, none.
  */
 function frameFor(d: Draft, facts: Facts, id: string): string | null {
@@ -199,7 +233,7 @@ function frameFor(d: Draft, facts: Facts, id: string): string | null {
   if (!kind) return null;
   const called = frames.filter((f) => [kind.id, kind.label.toLowerCase()].includes(d.label(f).toLowerCase()));
   if (called.length === 1) return called[0]!;
-  if (called.length) return null;
+  if (called.length || BUILTIN_TAGS.some((t) => t.id === kind.id)) return null;
   const alike = [...d.items.keys()].filter((t) => t !== id && d.isTask(t) && facts.kindOf(t)?.id === kind.id);
   const homes = new Set(alike.map((t) => d.parent.get(t)));
   const home = [...homes][0];

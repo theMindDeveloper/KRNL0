@@ -4,6 +4,7 @@
 //   Request:  { v: 1, token: string, id: string, argv: string[] }
 //   Response: { v: 1, id: string, kind: 'stdout'|'stderr'|'exit', data?: string, code?: number }
 
+import { svgToPng } from '../svgPicture';
 import * as net from 'net';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -119,6 +120,7 @@ export function createRpcServer(boardPath: string, getDispatch?: () => CliDispat
             hasOpenRenderer: () => getMainWindow() !== null,
             onBoardChanged: notifyBoardChanged,
             viewSize: windowViewSize,
+            toPng: svgToPng,
             ...(dispatch ? { cliDispatch: dispatch } : {}),
             ...(updater ? { updater } : {}),
             ...(sync ? { sync } : {}),

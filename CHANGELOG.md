@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Your assistant can look at the canvas: `krnl arrange picture` draws it as an image it opens, `krnl arrange show --positions` gives the place of everything.
 - Habits: 383 icons with a search ("teeth", "piano", "dog"), in the first right-click menu. A habit without one gets the icon its name suggests. `krnl habit icons`.
 - Time asleep is not time to add: nothing can be drawn or logged on it, on the Calendar and on the Clock, and the recorded line starts where you woke up.
 - Calendar: show the days under each other with the hours running left to right (Calendar menu, "Days under each other"; day and week, every device), or `krnl cal direction rows`.

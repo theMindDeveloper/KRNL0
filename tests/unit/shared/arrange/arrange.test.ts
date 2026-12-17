@@ -1,6 +1,6 @@
 /** The arrange engine (docs/06-requirements/canvas-arrange.md). */
 import { describe, expect, it } from 'vitest';
-import { applyPlan, BAR_GAP, BAR_MIN_W, checkBoard, parsePlan, placeNew, readBoard, roomWords, tidyBoard, type ABoard, type ANode } from '../../../../src/shared/arrange';
+import { applyPlan, BAR_GAP, BAR_MIN_W, checkBoard, parsePlan, placeNew, readBoard, roomWords, takeOut, tidyBoard, type ABoard, type ANode } from '../../../../src/shared/arrange';
 import { layoutSteps, withoutCircles, type Wire } from '../../../../src/shared/arrange/steps';
 import { boxOf, drawnMotherBoxes } from '../../../../src/shared/spawnPlace';
 import { emptyBoard, event, frame, habit, lane, messyBoard, note, rng, task, wire } from './boards';
@@ -323,6 +323,39 @@ describe('one new card at a time', () => {
     b = placeNew(b, fresh('x', 'Study algebra'), { loose: true }, opts).board;
     b = placeNew(b, fresh('y', 'Zzz'), { loose: true }, opts).board;
     expect((b.nodes.find((x) => x.id === 'f')!.state as { childIds: string[] }).childIds).toEqual(['x']);
+  });
+});
+
+describe('found by the benchmark (2026-12-17)', () => {
+  const fresh = (id: string, text = id): ANode => task(id, 0, 0, text);
+  const inside = (b: ABoard, label: string): string[] => (b.nodes.find((n) => n.kind === 'frame' && (n.state as { label: string }).label === label)!.state as { childIds: string[] }).childIds;
+  const named = (b: ABoard, t: string): string => b.nodes.find((n) => (n.state as { text?: string }).text === t)!.id;
+  it('a general kind is no reason to join a frame: the mail to the professor is not part of the tax return', () => {
+    const b = run(emptyBoard(), { topics: [{ title: 'Tax return', tasks: [{ text: 'Collect receipts', kind: 'Admin' }, { text: 'Fill the form', kind: 'Admin' }] }] });
+    const c = placeNew(b, fresh('mail', 'Reply to the professor'), { loose: true }, opts).board;
+    expect(inside(c, 'Tax return')).not.toContain('mail');
+  });
+  it('a card can be taken out of its frame again, and stays out', () => {
+    const b = run(emptyBoard(), { topics: [{ title: 'A', tasks: ['x', 'y'] }] });
+    const c = takeOut(b, [named(b, 'x')], opts).board;
+    expect(inside(c, 'A')).toEqual([named(b, 'y')]);
+    expect(checkBoard(c, opts)).toEqual([]);
+    expect(takeOut(c, [named(b, 'x')], opts).board).toBe(c);
+  });
+  it('an empty frame that gets tasks and a note has the note in its corner, as a new one', () => {
+    let b = run(emptyBoard(), { topics: [{ title: 'Statistics' }] });
+    b = run(b, { topics: [{ title: 'Statistics', note: 'Test on 12 January', tasks: ['c1', 'c2', 'c3'] }] });
+    const at = (t: string) => b.nodes.find((n) => n.id === named(b, t))!.position;
+    expect(new Set(['c1', 'c2', 'c3'].map((t) => at(t).y)).size).toBe(1);
+    expect(at('Test on 12 January').x).toBeGreaterThan(at('c3').x);
+  });
+  it('one more in a block of many starts its next row', () => {
+    const tasks = Array.from({ length: 9 }, (_, i) => `l${i}`);
+    let b = run(emptyBoard(), { topics: [{ title: 'ML', tasks: [...tasks, { text: 'sum', after: tasks }] }] });
+    b = run(b, { topics: [{ title: 'ML', tasks: ['l9', { ref: 'sum', after: ['l9'] }] }] });
+    const at = (t: string) => b.nodes.find((n) => n.id === named(b, t))!.position;
+    expect(at('l9')).toEqual({ x: at('l0').x, y: at('l6').y + 160 });
+    expect(checkBoard(b, opts)).toEqual([]);
   });
 });
 

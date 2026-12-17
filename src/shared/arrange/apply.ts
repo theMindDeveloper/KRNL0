@@ -13,9 +13,10 @@ import { createTodoTaskPair } from '../dispatch/todo';
 import type { BoardShape } from '../dispatch/types';
 import { droppedTaskIds } from '../droppedPlans';
 import { areaFor, byDate, placeBars, shareWidth, stackOf } from './bars';
-import { BAR_GAP, BAR_MIN_W, BAR_ROW_H, FAR, FRAME_HEAD, FRAME_PAD, NOTE_W } from './constants';
+import { BAR_GAP, BAR_MIN_W, BAR_ROW_H, CLEAR, FAR, FRAME_HEAD, FRAME_PAD, NOTE_W } from './constants';
 import { Draft, labelOfFrame, type ABoard, type AEdge, type ANode, type SceneOpts } from './draft';
 import { Facts } from './facts';
+import { near } from './geometry';
 import { placeHabit, putIn } from './place';
 import type { Plan, PlanTask } from './planFormat';
 import { roomOf, type Room } from './roomWords';
@@ -278,8 +279,13 @@ export function applyPlan(input: ABoard, plan: Plan, opts: PlanOpts = {}): PlanR
   // moves the end of the list the new ones are put under.
   for (const j of jobs) {
     if (j.isNew) continue;
-    if (j.note) putIn(d, j.frame, [j.note]);
-    putIn(d, j.frame, j.events ? byDate(j.ids, facts.dateOf) : j.ids);
+    // Its note in the corner, as in a new frame, where nothing is there yet; else the next free place.
+    if (j.note) {
+      const f = d.box(j.frame);
+      const spot = { ...d.box(j.note), x: f.x + f.w - FRAME_PAD - NOTE_W, y: f.y + FRAME_HEAD };
+      if (spot.y + spot.h <= f.y + f.h && d.members(j.frame).every((m) => !near(d.box(m), spot, CLEAR))) noteAt(j); else putIn(d, j.frame, [j.note]);
+    }
+    putIn(d, j.frame, j.events ? byDate(j.ids, facts.dateOf) : j.ids, j.note);
   }
   const fresh = jobs.filter((j) => j.isNew);
   if (fresh.length) {

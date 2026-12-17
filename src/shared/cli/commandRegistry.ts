@@ -151,7 +151,8 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
     group: 'arrange',
     summary: 'Cards, frames and steps in their places: you say what belongs together and what comes after what, KRNL0 decides where it goes',
     subcommands: [
-      { name: 'show', usage: 'arrange show [--board <ref>] [--json]', summary: 'The board in words: frames and what is in them, steps by column, loose cards, habit cards, free room, problems' },
+      { name: 'show', usage: 'arrange show [--positions] [--board <ref>] [--json]', summary: 'The board in words: frames and what is in them, steps by column, loose cards, habit cards, free room, problems. --positions adds where each thing is, in px' },
+      { name: 'picture', usage: 'arrange picture [--frame <frame>] [--board <ref>] [--json]', summary: 'Draws the board (or one frame) as an image and says where the file is: open it to look at the layout as a person does' },
       { name: 'plan', usage: "arrange plan '<json>' | --file <path> | - [--dry] [--board <ref>] [--json]", summary: `Make a whole structure at once; what already exists (same name) is used, not made twice. "-" reads the JSON from stdin. --dry only says what would happen. Example:
       krnl arrange plan - <<'END'
       { "topics": [ { "title": "Math", "color": "cyan", "note": "Exam on 12 February", "tasks": [
@@ -160,7 +161,7 @@ export const CLI_REGISTRY: CliCommandSpec[] = [
           { "text": "Summarise both", "min": 30, "after": ["Read chapter 1", "Read chapter 2"], "when": "2026-12-19T14:00" } ] } ],
         "events": { "title": "Events", "refs": ["Project talk"] }, "habits": ["Reading"] }
       END` },
-      { name: 'put', usage: 'arrange put <ref>... --frame <frame> [--board <ref>] [--json]', summary: 'Put cards that exist into the next free places of a frame, which grows when it must' },
+      { name: 'put', usage: 'arrange put <ref>... --frame <frame> | --out [--board <ref>] [--json]', summary: 'Put cards that exist into the next free places of a frame, which grows when it must; --out takes them out of the frame they are in' },
       { name: 'tidy', usage: 'arrange tidy [<frame>...] [--all] [--topics] [--dry] [--board <ref>] [--json]', summary: 'Lay out again what is there: the named frames, or the whole board. --topics also makes a frame for each kind of task with two or more loose ones. One undo brings it back' },
       { name: 'check', usage: 'arrange check [--board <ref>] [--json]', summary: 'Only what is wrong with the layout, each with the command that fixes it. Exit 0 when nothing is' },
     ],

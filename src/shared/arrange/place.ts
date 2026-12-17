@@ -7,12 +7,13 @@
 // in the way does the card stand outside, at the nearest free place; it still
 // belongs to the frame, `check` says so, and a tidy of that frame brings it in.
 
-import { BAR_FREE, BAR_MIN_W, CARD_GAP, CARD_H, CARD_W, CLEAR, FRAME_HEAD, FRAME_PAD, GROUP_GAP, HABIT_GAP, ROW_GAP, STEP_GAP } from './constants';
+import { BAR_FREE, BAR_MIN_W, CARD_GAP, CARD_H, CARD_W, CLEAR, FAN_MAX, FRAME_HEAD, FRAME_PAD, GROUP_GAP, HABIT_GAP, ROW_GAP, STEP_GAP } from './constants';
 import { boundsOf, near, wireEnds, wireHits, type Box } from './geometry';
 import { clearBelow, isClear, type Draft } from './draft';
 import { groupsOf, isTall, type Group } from './flow';
 import { areaFor, cardsIn, inside, placeHabits, setFrame, shareWidth, stackOf } from './bars';
 import { grownBy, makeWay } from './room';
+import { rolesOf } from './steps';
 
 /** A step down or up in a column. */
 const ROW = CARD_H + ROW_GAP;
@@ -164,13 +165,14 @@ export function placeHabit(d: Draft, id: string, others: readonly string[]): voi
  * that something there waits for stand before it, the rest takes the next free
  * place.
  */
-export function putIn(d: Draft, frame: string, ids: readonly string[]): void {
+export function putIn(d: Draft, frame: string, ids: readonly string[], corner?: string | null): void {
   const fresh = ids.filter((id) => d.boxes.has(id) && d.parent.get(id) !== frame);
   if (!fresh.length) { d.touch(frame); return; }
   const waiting = new Set(fresh);
   for (const id of fresh) d.setParent(id, null);
   const there = new Set(cardsIn(d, frame));
-  if (!d.members(frame).length) { fill(d, frame, fresh); return; }
+  // (`corner`: the note a plan has just put in the corner of an empty frame.)
+  if (d.members(frame).every((m) => m === corner)) { fill(d, frame, fresh); return; }
   const done = (id: string): void => { waiting.delete(id); there.add(id); };
   for (const g of groupsOf(fresh.map((id) => ({ id, w: d.box(id).w, h: d.box(id).h })), d.wires, d.rank)) {
     const order = [...g.ids].sort((a, b) => g.column.get(a)! - g.column.get(b)! || g.at.get(a)!.y - g.at.get(b)!.y);
@@ -223,6 +225,7 @@ function beforeWhatWaits(d: Draft, frame: string, id: string, there: ReadonlySet
   if (!next.length) return false;
   const b = d.box(id);
   const left = d.box(frame).x + FRAME_PAD;
+  if (nextInBlock(d, frame, id, next, there, waiting)) return true;
   const limit = Math.min(...next.map((t) => d.box(t).x)) - STEP_GAP - b.w;
   const beside = d.wires.filter(([a, t]) => next.includes(t) && a !== id && there.has(a)).map(([a]) => d.box(a)).filter((q) => q.x <= limit);
   const skip = new Set([...waiting, id]);
@@ -242,6 +245,24 @@ function beforeWhatWaits(d: Draft, frame: string, id: string, there: ReadonlySet
     }
   }
   return false;
+}
+
+/** One more of many steps with the same job, which stand as a block of rows: the next place in reading order. */
+function nextInBlock(d: Draft, frame: string, id: string, next: readonly string[], there: ReadonlySet<string>, waiting: ReadonlySet<string>): boolean {
+  if (d.wires.some(([, b]) => b === id)) return false;
+  const role = rolesOf([...there, id], d.wires.filter(([a, b]) => (there.has(a) || a === id) && (there.has(b) || b === id)));
+  const twins = [...there].filter((t) => role.get(t) === role.get(id)).map((t) => d.box(t));
+  const xs = [...new Set(twins.map((t) => t.x))].sort((a, b) => a - b);
+  if (twins.length < FAN_MAX || xs.length < 2) return false;
+  const last = Math.max(...twins.map((t) => t.y));
+  const inLast = new Set(twins.filter((t) => t.y === last).map((t) => t.x));
+  const gap = xs.find((x) => !inLast.has(x) && x > Math.max(...inLast));
+  const box = { ...d.box(id), x: gap ?? xs[0]!, y: gap === undefined ? last + ROW : last };
+  const others = d.members(frame).filter((m) => m !== id && !waiting.has(m)).map((m) => ({ box: d.box(m), gapX: CLEAR, gapY: 8 }));
+  if (box.x + box.w >= Math.min(...next.map((t) => d.box(t).x)) || !isClear(box, others) || !holdsWith(d, frame, box)) return false;
+  d.place(id, box.x, box.y);
+  takeIn(d, frame, [id]);
+  return true;
 }
 
 /**

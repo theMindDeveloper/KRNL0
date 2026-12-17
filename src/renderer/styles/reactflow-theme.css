@@ -484,6 +484,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 .cal-wrap > .cal-smalltime { margin: 0; }
 /* How long a plan or an event is, after its time. */
 .cal-len { color: color-mix(in srgb, var(--acid-ink, var(--acid)) 28%, var(--ink-3)); font-size: 0.62em; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
+/* In the time row it stands on the numbers' own line, close behind them. */
+.cal-times { display: inline-flex; align-items: baseline; column-gap: 4px; }
 .cal-wrap--in { margin: 2px 2px 0 4px; overflow-wrap: break-word; }
 [data-cal-dir="rows"] .cal-block > .cal-wrap:not(.cal-beside) { margin: 0 2px; overflow-wrap: break-word; }
 
