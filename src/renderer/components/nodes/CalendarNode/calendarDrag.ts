@@ -85,9 +85,9 @@ export interface CalendarSurface {
   /**
    * Where the ghost of a block at `origin` is drawn on screen (from the
    * measurements, no layout read): the lifted block starts there and keeps
-   * that offset to the pointer. Null: not shown here (no lift).
+   * that offset to the pointer (`at`: where it was picked up). Null: not shown here (no lift).
    */
-  liftBox?(origin: DragOrigin): LiftBox | null;
+  liftBox?(origin: DragOrigin, at?: { x: number; y: number }): LiftBox | null;
   /**
    * Called with the pointer on every frame of a carry: where the view shows
    * only part of the day and the pointer is at its edge, it scrolls on a step.
@@ -445,7 +445,7 @@ function begin(a: Active): void {
     }
   }
   // The lifted block: where its ghost is drawn now, read from the measurements just taken.
-  const box = a.mode === 'move' && a.origin && a.item.kind !== 'habit' ? a.home?.liftBox?.(a.origin) ?? null : null;
+  const box = a.mode === 'move' && a.origin && a.item.kind !== 'habit' ? a.home?.liftBox?.(a.origin, { x: a.x0, y: a.y0 }) ?? null : null;
   a.lift = !!box && startLift(box, a.x0, a.y0, a.item.tone, a.item.name, ghostFor(a.item, a.origin!, 'move').mark);
   a.home?.setCarried?.(a.item.id, a.mode);
   startCarry(a.item.tone, a.show);

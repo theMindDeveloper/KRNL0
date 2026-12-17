@@ -480,6 +480,8 @@ body.cal-resizing .cal-block:hover::after, body.cal-resizing .cal-event.is-hot::
 /* A name beside its short block (rows): whole and upright, part of the block. */
 .cal-wrap.cal-beside { position: absolute; top: 0; pointer-events: auto; overflow-wrap: break-word; }
 .cal-event > .cal-beside { pointer-events: none; }
+.cal-smalltime { display: block; margin: 0 2px; flex-shrink: 0; position: relative; z-index: 1; font: 500 10px/13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); pointer-events: none; }
+.cal-wrap > .cal-smalltime { margin: 0; }
 .cal-wrap--in { margin: 2px 2px 0 4px; overflow-wrap: break-word; }
 [data-cal-dir="rows"] .cal-block > .cal-wrap:not(.cal-beside) { margin: 0 2px; overflow-wrap: break-word; }
 
@@ -670,8 +672,8 @@ html[data-theme="dark"] { --stage-awake: #ffb070; --stage-rem: #bd8cff; --stage-
 .cal-sleep[data-peek] .cal-sleep__peek { display: contents; }
 .cal-sleep[data-cut="start"] { border-top-left-radius: 0; border-top-right-radius: 0; }
 .cal-sleep[data-cut="end"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-/* Days under each other: the night fills its row from top to bottom; its words clear the recorded line at the top. */
-[data-cal-dir="rows"] .cal-sleep { right: auto; top: 1px; bottom: 2px; padding-top: calc(var(--sleep-left, 3px) - 2px); }
+/* Days under each other: the night fills the height its day uses (WeekView sets it); its words clear the recorded line at the top. */
+[data-cal-dir="rows"] .cal-sleep { right: auto; padding-top: calc(var(--sleep-left, 3px) - 2px); }
 [data-cal-dir="rows"] .cal-sleep[data-cut="start"] { border-radius: 0 8px 8px 0; }
 [data-cal-dir="rows"] .cal-sleep[data-cut="end"] { border-radius: 8px 0 0 8px; }
 [data-cal-dir="rows"] .cal-sleep :is(.cal-sleep__words, .cal-sleep__len--under, .cal-sleep__side) { padding-left: 7px; }

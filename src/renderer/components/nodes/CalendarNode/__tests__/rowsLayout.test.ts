@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besideNamePx, placeHabits, rowReach, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
+import { besideNamePx, laneThick, placeHabits, rowReach, rowRoom, wrappedLines, ROW_MIN_HOUR, HABIT_PX } from '../rowsLayout';
 import { dragStepFor } from '../calendarDrag';
 import { sleepFitRows } from '../sleepFit';
 
@@ -26,6 +26,23 @@ describe('rows: names', () => {
   });
   it('an hour is wide enough for the 5-minute step', () => {
     expect(dragStepFor(ROW_MIN_HOUR)).toBe(5);
+  });
+});
+
+describe('rows: the height of a day', () => {
+  it('a tall day uses what its lanes need, from the top; the rest is calm ground', () => {
+    expect(rowRoom(600, 8, 24, 1, 76)).toEqual({ rail: 8, lanes: 76, strip: 24, free: 492 });
+    expect(rowRoom(600, 8, 24, 5, 76)).toMatchObject({ lanes: 380, free: 188 });
+    // Nothing planned: the room of one lane, so a night still has its place.
+    expect(rowRoom(600, 8, 24, 0, 76).lanes).toBe(76);
+  });
+  it('a usual row is used whole', () => {
+    expect(rowRoom(84, 8, 24, 2, 76)).toEqual({ rail: 8, lanes: 52, strip: 24, free: 0 });
+  });
+  it('lanes share the room, none past the thickest', () => {
+    expect(laneThick(52, 2, 76)).toBe(26);
+    // Beside a crowd elsewhere that day, a lone plan is still one lane.
+    expect(laneThick(380, 1, 76)).toBe(76);
   });
 });
 

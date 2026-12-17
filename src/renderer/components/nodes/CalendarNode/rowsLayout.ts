@@ -56,6 +56,13 @@ export function besideNamePx(name: string): number {
   return BESIDE_MAX;
 }
 
+/** Whether the time fits under a small name in a block: on one line, or broken at its dash. */
+export function smallTimeFits(name: string, widthPx: number, heightPx: number): boolean {
+  const inner = widthPx - NAME_SIDE;
+  const lines = wrappedLines(name, inner);
+  return inner >= 34 && heightPx >= lines * NAME_LINE + (inner >= 68 ? 13 : 26) + NAME_ENDS;
+}
+
 export type NamePlace = 'inside' | 'after' | 'before';
 /** What a block takes up with its name. The lane plan keeps it free, so nothing is drawn over a name. */
 export interface Reach {
@@ -82,6 +89,31 @@ export function rowReach(startMin: number, endMin: number, hourPx: number, name:
   if (endMin + extra <= 1440) return { from: startMin, to: endMin + extra, name: 'after', thick };
   return { from: Math.max(0, startMin - extra), to: endMin, name: 'before', thick };
 }
+
+// ── Lanes ────────────────────────────────────────────────────────────────────
+
+/** px: the thickest a lane gets, however tall the window: room for a name, its time and its mark. A lone plan is a block, never a slab. */
+export const ROW_MAX_LANE = { wide: 76, phone: 64 } as const;
+
+/** How a day's height is used, from the top: the recorded line (`rail`), the lanes, the habits' strip, then calm ground. All px. */
+export interface RowRoom {
+  rail: number;
+  /** What all lanes take together. */
+  lanes: number;
+  /** The habits' strip, right under them. */
+  strip: number;
+  /** Nothing is drawn here. */
+  free: number;
+}
+
+export function rowRoom(dayPx: number, rail: number, strip: number, lanes: number, maxLane: number): RowRoom {
+  const room = Math.max(0, dayPx - rail - strip);
+  const used = Math.min(room, Math.max(1, lanes) * maxLane);
+  return { rail, lanes: used, strip, free: room - used };
+}
+
+/** One lane of `lanes` beside each other: they share the room, none past the thickest. */
+export const laneThick = (roomPx: number, lanes: number, maxLane: number): number => Math.min(roomPx / Math.max(1, lanes), maxLane);
 
 // ── Habits ───────────────────────────────────────────────────────────────────
 
