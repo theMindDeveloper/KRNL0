@@ -1,374 +1,184 @@
 <div align="center">
 
-<img src="docs/assets/krnl0-banner.png" alt="KRNL0 — terminal-wired Life OS" width="100%" />
-<img src="docs/assets/v0.10-station.webp" alt="KRNL0 v0.10 Station mode — Pomo, Todos, Habits, Calendar, the Analytics window and the Clock around a canvas with a website, a YouTube embed, a sticky note and pen drawings"/>
-<img src="docs/assets/v0.10-canvas.webp" alt="KRNL0 v0.10 Canvas mode — the window row above task chains, shapes, YouTube and Wikipedia embeds, sticky notes, the ambient radio and the pen wheel"/>
+<img src="docs/assets/krnl0-banner.png" alt="KRNL0. Your day. One canvas. Plan your week, focus on a task and see where your time goes." width="100%" />
 
 <br /><br />
 
-<img src="docs/assets/krnl0-logo.png" alt="KRNL0 logo: a lime green cube of eight rounded tiles" width="128" />
+**A free desktop planner that puts your calendar, to-dos, focus timer, habits and time analytics on one canvas.**<br />
+Your data stays on your computer. No account needed.
 
-# KRNL0
-
-#### One canvas. Every productivity app. Single source of truth.
-Pomodoro, Todos, Tasks, Habits, Calendar, Clock, and a real Terminal anchored as connectable nodes on one infinite whiteboard.
-
-**[Website](https://krnl0.com/)** · **[Download the latest version](https://github.com/theMindDeveloper/KRNL0/releases/latest)**
-
-<br />
-
-[![License: PolyForm Shield](https://img.shields.io/badge/License-PolyForm%20Shield-c9f158?style=flat-square&labelColor=0e0d0b)](LICENSE.md)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-c9f158?style=flat-square&labelColor=0e0d0b)](#quickstart)
-[![Website](https://img.shields.io/badge/Website-krnl0.com-c9f158?style=flat-square&labelColor=0e0d0b)](https://krnl0.com/)
-[![Latest](https://img.shields.io/badge/v0.11.3-latest-c9f158?style=flat-square&labelColor=0e0d0b)](https://github.com/theMindDeveloper/KRNL0/releases/latest)
-[![Local-first](https://img.shields.io/badge/100%25-local%20first-c9f158?style=flat-square&labelColor=0e0d0b)](#architecture)
+[![Latest release](https://img.shields.io/github/v/release/theMindDeveloper/KRNL0?style=flat-square&label=release&color=c9f158&labelColor=0e0d0b)](https://github.com/theMindDeveloper/KRNL0/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%28source%29-c9f158?style=flat-square&labelColor=0e0d0b)](#install)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&labelColor=0e0d0b)](tsconfig.json)
-[![ADRs](https://img.shields.io/badge/Architecture-5%20ADRs%20locked-c9f158?style=flat-square&labelColor=0e0d0b)](docs/03-adr/)
+[![License](https://img.shields.io/badge/license-PolyForm%20Shield-c9f158?style=flat-square&labelColor=0e0d0b)](LICENSE.md)
 
-<br />
-
-<p align="center">
-<img alt="Electron"   src="https://img.shields.io/badge/Electron-47848F?style=flat-square&logo=electron&logoColor=white" />
-<img alt="TypeScript" src="https://img.shields.io/badge/TypeScript%20strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
-<img alt="React"      src="https://img.shields.io/badge/React%2018-20232A?style=flat-square&logo=react&logoColor=61DAFB" />
-<img alt="electron-vite" src="https://img.shields.io/badge/electron--vite-646CFF?style=flat-square&logo=vite&logoColor=white" />
-<img alt="Zustand"    src="https://img.shields.io/badge/Zustand-0e0d0b?style=flat-square&logo=react&logoColor=c9f158" />
-<img alt="Zod"        src="https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white" />
-<img alt="React Flow" src="https://img.shields.io/badge/%40xyflow%2Freact-FF0072?style=flat-square&logo=react&logoColor=white" />
-<img alt="xterm.js"   src="https://img.shields.io/badge/xterm.js%20%2B%20WebGL-0e0d0b?style=flat-square&logo=gnubash&logoColor=c9f158" />
-<img alt="node-pty"   src="https://img.shields.io/badge/node--pty-339933?style=flat-square&logo=nodedotjs&logoColor=white" />
-<img alt="Vitest"     src="https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white" />
-</p>
-
----
-[Documentation](docs/) · [Architecture](docs/03-architecture/) · [ADRs](docs/03-adr/) · [Visual System](docs/04-visual-system/)  · [Challenges Journal](docs/Challenges.md)
+[Website](https://krnl0.com/) · [Download](https://github.com/theMindDeveloper/KRNL0/releases/latest) · [Changelog](CHANGELOG.md) · [Documentation](#documentation)
 
 </div>
 
----
+<br />
 
-## Overview
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/app-calendar-light.webp" />
+  <img src="docs/assets/app-calendar-dark.webp" alt="The Calendar's week view with tasks, events and a line at the current time" width="100%" />
+</picture>
 
-Most productivity stacks are several apps that don't share state. A focus session relates to a task; a habit feeds a goal; a calendar blocks both. The separation is an artifact of how the apps were built, not how the work flows.
+## Why KRNL0
 
-KRNL0 puts every primitive on one canvas as a node, and lets them communicate. Drop a task on the calendar — the entire chain auto-positions back-to-back. Wire a Pomodoro to a habit — finishing the timer ticks the streak. Type `claude` in the embedded terminal — the AI operates the same `krnl` CLI you do.
+Planning a day usually takes several apps that know nothing about each other: a calendar, a to-do list, a timer, a habit tracker. KRNL0 keeps them in one place, working on the same data:
 
-**One file (`board.json`) is the only persisted state. Every view derives from it.**
+- Put a task on the calendar and it appears on the clock.
+- Start the timer on a task and the time is saved to that task.
+- Open Analytics and see where those hours went.
 
+## Features
 
+| Tool | What it does |
+|---|---|
+| **Calendar** | Day, week, month and year views. Drag to plan, add one-time, repeating and all-day events, and see Google, iCloud and `.ics` calendars beside your plans. |
+| **To-dos** | Tasks with a day, a time, a length, a deadline and a kind. Finished tasks move to an archive, grouped by day. |
+| **Timer** | Pomodoro sessions or a stopwatch, for a task or anything you name. |
+| **Habits** | Week, month and year views, streaks, targets and rest days. |
+| **Clock** | Your day drawn on a clock face, so you can see when each plan starts and how long it lasts. |
+| **Analytics** | Focus time, rhythm, plans against reality, and habits. |
+| **Health** | Optional. Sleep and heart rate from a Fitbit, next to your focus sessions. |
+| **Canvas** | Task cards, frames, notes, images, drawings, web pages and videos on an infinite canvas, with as many boards as you need. |
+| **Terminal** | A real shell inside the app, with the `krnl` command to control KRNL0. |
 
----
+Arrange the windows freely on the canvas or tile them in a fixed layout. Choose a theme, light or dark, your own accent colour and any font installed on your computer.
 
-## What it replaces
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/app-clock-light.webp" />
+        <img src="docs/assets/app-clock-dark.webp" alt="The Clock with the day's plans drawn as arcs around the dial" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/assets/app-pomo-light.webp" />
+        <img src="docs/assets/app-pomo-dark.webp" alt="The Timer with the time recorded today" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
-| Category | Tools you use today | KRNL0 node |
-|---|---|---|
-| Infinite canvas | Miro, FigJam, tldraw | The canvas itself |
-| Pomodoro timers | Pomofocus, Forest, Be Focused | `pomo` mother |
-| Todo lists | Things, Todoist, Apple Reminders | `todo` mother |
-| Tasks & projects | Notion, Linear (light) | `todo.task` DAG |
-| Habit trackers | Streaks, Habitica, Loop | `habit` mother |
-| Calendars | Notion Calendar, Cron, Fantastical | `calendar` mother |
-| Time analytics | RescueTime, Toggl, Clockify | Heatmaps + corner timers |
-| Terminal | Warp, iTerm, Hyper | `term` mother (real PTY) |
-| AI assistant | ChatGPT tab, Claude.ai | `claude` natively in `term` |
+<img src="docs/assets/app-canvas.webp" alt="The canvas with task cards in two frames, an event, a habit and a sticky note" width="100%" />
 
----
+## Install
 
-## The node system
+| System | How |
+|---|---|
+| **Windows** (x64) | Download `KRNL0-Setup-<version>.exe` from the [latest release](https://github.com/theMindDeveloper/KRNL0/releases/latest). KRNL0 updates itself from then on. |
+| **macOS** (Apple silicon) | Download `KRNL0-<version>-arm64.dmg` from the [latest release](https://github.com/theMindDeveloper/KRNL0/releases/latest). KRNL0 tells you when a new version is out. |
+| **Linux** | [Run it from source](#build-from-source). |
 
-Every productivity primitive is a node with typed events and typed commands. They share one source of truth and communicate through edges stored as data in `board.json`.
+The installers are not code-signed yet, so Windows and macOS ask you to confirm the first time you open the app. The [install guide](https://krnl0.com/download.html) shows each step.
 
-### Mother nodes (anchored)
+## Your data
 
-| Node | Kind | What it does |
-|---|---|---|
-| **Pomodoro** | `pomo` | Vapor-pill timer with draining liquid, session pips, configurable session/break, blinking colon. Linkable to an active task — the task accumulates seconds in the corner. |
-| **Todos** | `todo` | Tagged task list. Items spawn `todo.task` children, which form chains via `task.next` edges. Filterable by calendar day selection. |
-| **Habits** | `habit` | Week / Month / Year (GitHub-style 53×7 heatmap) views. Color-coded streaks. Schedulable daily / weekly / weekdays. |
-| **Calendar** | `calendar` | Week / Month / Year views. Hour grid with now-line. Drop-to-schedule for tasks and habits. Habit dots and Pomodoro completion heatmap layer on top. |
-| **Terminal** | `term` | Real PTY (`node-pty` + WebGL `xterm.js`). Hosts `claude`, `git`, `npm`, the `krnl` CLI — anything. |
+- **Local first.** Your board is a file on your computer, `Documents/krnl0/board.json`, and the time you record is stored next to it. KRNL0 works offline.
+- **Backed up.** KRNL0 keeps daily copies of your board, and a damaged file is restored from the newest good one.
+- **Synced only if you want.** Run [KRNL0 Server](https://github.com/theMindDeveloper/krnl0-server) on your own hardware to sync several computers and open your plan in a browser or on your phone. With it, [KRNL0 for TRMNL](https://github.com/theMindDeveloper/krnl0-trmnl) shows your day on an e-ink screen.
 
-### Viewers and children
+## Command line
 
-| Node | Kind | What it does |
-|---|---|---|
-| **Clock** | `clock` | Day-anchored 12-hour wall-clock dial. Concentric rings for parallel branches. Independent day cursor. |
-| **Tasks** | `todo.task` | Free-floating cards. Form a DAG: `Add subtask`, `Add next task`, `Add parallel task`. Click body → load into Pomo. |
-| **Sessions, days** | `pomo.session`, `habit.day` | History records spawned by mothers when sessions complete or days are toggled. |
-| **Notes, images** | `text`, `image` | Free child nodes for context, reference material, screenshots. |
-
----
-
-## Three workflows that show the system wiring itself together
-
-### 1. Cascade scheduling
-
-Drop one task on the calendar — the entire `task.next` chain auto-positions back-to-back. Only the dropped task stores `scheduledFor`; every successor's position is derived at read time by the `selectSchedule` selector.
-
-| Time | Task | Source |
-|---|---|---|
-| 14:00 | Outline chapter 3 (50 min) | **Anchor** — you dropped this here |
-| 14:50 | Draft section 3.1 (25 min) | Derived |
-| 15:15 | Draft section 3.2 (25 min) | Derived |
-| 15:40 | Review notes (parallel A, 30 min) | Derived |
-| 15:40 | Cite-check (parallel B, 45 min) | Derived (shared start) |
-| 16:25 | Stretch + tea (15 min) | Derived |
-
-Edit any duration upstream — every downstream block re-positions instantly. Pin a second anchor mid-chain and both fixpoints coexist. No write fan-out, no de-normalisation.
-
-> Specs: [ADR 0003 — Cascade scheduling](docs/03-adr/0003-cascade-scheduling.md) · [ADR 0005 — Multi-anchor cascade](docs/03-adr/0005-multi-anchor-cascade.md)
-
-### 2. Habit drag-to-schedule
-
-Drag a habit from the Habit mother onto a calendar cell. A chooser appears at the drop point with 2 options — **Daily**, **Weekly**. Click a wedge to confirm; click the dead zone or press <kbd>Escape</kbd> to cancel.
-
-The chooser is a reusable primitive (`useRadialChooser`), portaled to `document.body` with `z-index: 2147483000`. Future drag interactions — edge-type pickers, Pomo preset assignment — will reuse the same hook.
-
-> Spec: [ADR 0002 — Radial chooser & habit scheduling](docs/03-adr/0002-radial-chooser-and-habit-scheduling.md)
-
-### 3. Native Claude Code in the terminal
-
-The Terminal mother is a real PTY. Type `claude` and the full Claude Code agent runs on the canvas, reading `claude/CLAUDE.md` and `claude/skills/*.md` for context.
+The app comes with `krnl`, so you can script your planning. Run it in KRNL0's Terminal while the app is open:
 
 ```bash
-$ claude "plan a thesis afternoon — three deep blocks plus one break"
+krnl todo add "Write the project report"
+krnl todo when "Write the project report" tomorrow 14:00
+krnl task pomo "Write the project report"          # start the timer on it
 
-► Reading claude/CLAUDE.md and skills/plan-session.md
-► krnl task add "Outline chapter 3"   --duration 50
-► krnl task add "Draft section 3.1"   --duration 25 --next-of <id1>
-► krnl task add "Draft section 3.2"   --duration 25 --next-of <id2>
-► krnl task add "Stretch + tea"       --duration 15 --next-of <id3>
-► krnl task schedule <id1> 2026-05-20T14:00
-✓ Cascade scheduled. Pomo armed.
+krnl event add "Dentist" --on 2027-01-15 --at 15:00
+krnl habit done "Read 20 pages"
+
+krnl todo list --json                              # machine-readable output
 ```
 
-There is no backdoor. Claude uses the same `krnl` CLI a power user types. It reads `board.json` for context, dispatches commands, the file watcher fires, the canvas re-renders.
-
-> Spec: [Decision 3 — How Claude drives the app](docs/03-architecture/decisions.md) · [TerminalNode requirements](docs/06-requirements/terminal-node.md)
-
----
-
-## Single source of truth
-
-```mermaid
-flowchart TB
-    subgraph SSOT["board.json — the only persisted state"]
-        N["Nodes<br/>pomo · todo · task · habit · calendar · clock · term"]
-        E["Edges<br/>typed event → command mappings"]
-        A["Anchors<br/>scheduledFor on dropped tasks only"]
-    end
-
-    subgraph Selectors["Pure derived selectors (memoised, no state)"]
-        SS["selectSchedule"]
-        ST["selectTimeline"]
-        CW["chainWalker"]
-    end
-
-    subgraph Views["Views — re-render automatically"]
-        CAL["Calendar Week / Month / Year"]
-        CLK["Clock day-anchored dial"]
-        TODO["TodoNode filtered by day"]
-        TASK["TaskNodes with corner timers"]
-    end
-
-    SSOT --> Selectors --> Views
-
-    SYS["krnl CLI"] -.writes.-> SSOT
-    AI["Claude Code"] -.runs.-> SYS
-    UI["Canvas UI"] -.dispatches.-> SYS
-
-    style SSOT fill:#0e0d0b,stroke:#c9f158,color:#c9f158
-    style Selectors fill:#0e0d0b,stroke:#4ea8b0,color:#4ea8b0
-    style Views fill:#0e0d0b,stroke:#c8553d,color:#c8553d
-    style SYS fill:#0e0d0b,stroke:#fff,color:#fff
-    style AI fill:#0e0d0b,stroke:#6b4ea8,color:#6b4ea8
-    style UI fill:#0e0d0b,stroke:#fff,color:#fff
-```
-
-**Persist intent, derive presentation.** A running Pomodoro stores `startedAt` — the countdown is computed every render. A scheduled task stores `scheduledFor` once — every successor in its chain is derived. Close the app, reopen — every view shows the right state.
-
-`board.json` has a strict round-trip contract: `load → save → byte-identical` (modulo `savedAt`), tested on every CI run.
-
-> Specs: [Node specification](docs/05-node-system/node-spec.md) · [Design patterns map](docs/03-architecture/design-patterns.md)
-
----
+`krnl help` lists every command.
 
 ## Architecture
 
+KRNL0 is an Electron app written in strict TypeScript.
+
 ```mermaid
 flowchart LR
-    subgraph L1["Input surfaces"]
-        UI["Canvas UI"]
-        CLI["Terminal + krnl CLI"]
-        AI["Claude Code subprocess"]
-        VOICE["Voice (Whisper → Brain → Piper)"]
-    end
-
-    subgraph L2["Action surface"]
-        SYS["krnl CLI / SysFacade"]
-        DISP["commandDispatch<br/>typed commands"]
-        EDGE["Edge dispatcher<br/>event → command"]
-    end
-
-    subgraph L3["State"]
-        BOARD["board.json<br/>singleton"]
-        ASSETS["assets/<br/>image bytes"]
-        NOTES["notes/<br/>markdown sidecars"]
-    end
-
-    subgraph L4["Render"]
-        STORE["Zustand store"]
-        SEL["Pure selectors"]
-        RF["React Flow canvas"]
-    end
-
-    UI --> SYS
-    CLI --> SYS
-    AI --> SYS
-    VOICE --> SYS
-
-    SYS --> DISP --> BOARD
-    BOARD --> EDGE --> DISP
-    BOARD -.file watcher.-> STORE --> SEL --> RF
-
-    style L1 fill:#181612,stroke:#3d362b,color:#f0ebdd
-    style L2 fill:#181612,stroke:#c9f158,color:#c9f158
-    style L3 fill:#181612,stroke:#c8553d,color:#c8553d
-    style L4 fill:#181612,stroke:#4ea8b0,color:#4ea8b0
+    UI["React UI<br/>canvas and windows"] --> STORE["Board store<br/>Zustand"]
+    CLI["krnl CLI"] -->|local socket| MAIN["Electron main process"]
+    STORE <-->|IPC| MAIN
+    MAIN <--> DISK[("board.json<br/>time log")]
+    SERVER["KRNL0 Server"] <-.->|optional sync| MAIN
 ```
 
-**One mutation path.** `krnl` is the only writer of `board.json`. The UI dispatches through it; the AI runs it; the edge dispatcher fires it. No component bypasses the facade.
+- **One source of truth.** The calendar, clock, to-do list and cards are views of the same board. What they show is worked out from that board, so they always agree.
+- **Safe storage.** Saves are flushed to disk before they replace the old file, and older boards are migrated when they open.
+- **One code base.** The web app that KRNL0 Server hosts is built from the same interface as the desktop app.
 
-**Six unbreakable rules** for every node — state is JSON-serializable, render is pure, commands mutate state, events are typed strings, no cross-node imports, no privileged access. Mothers play by the same rules as children — *anchored* and *cannot delete* are kernel properties, not node-level overrides.
+| Area | Technology |
+|---|---|
+| Desktop | Electron, electron-vite, electron-builder |
+| Interface | React 18, React Flow (`@xyflow/react`), Zustand |
+| Validation | Zod |
+| Terminal | xterm.js, node-pty |
+| Tests | Vitest, React Testing Library |
 
-> Specs: [Three-layer overview](docs/03-architecture/three-layer-overview.md) · [Decisions log (250+ lines, 25+ decisions)](docs/03-architecture/decisions.md)
+```
+src/
+  main/       Electron main process: storage, sync, calendars, updates
+  renderer/   React interface: canvas, windows, themes, analytics
+  shared/     Types, schemas and logic used on both sides
+  sys/        The krnl command line
+  web/        The web app for KRNL0 Server
+tests/        Unit and integration tests
+docs/         Requirements, decisions and design
+```
 
----
+## Build from source
 
-## The `krnl` CLI
-
-Every GUI action has a CLI equivalent. Every read command supports `--json`. Every ID argument accepts an 8-character prefix or a unique name.
+You need [Git](https://git-scm.com/) and [Node.js 24](https://nodejs.org/).
 
 ```bash
-krnl info --json                                # mother ids + node counts
-krnl board show --json                          # full board state
-
-krnl task add "Outline chapter 3" --duration 50 --tag deep
-krnl task add "Draft section 3.1" --duration 25 --next-of <id>
-krnl task schedule <id> 2026-05-20T14:00        # cascade fires
-krnl task pomo <id>                             # load into Pomo, start
-
-krnl habit add  "Morning meditation"
-krnl habit done "Morning meditation"
-krnl habit color "Morning meditation" cyan
-
-krnl edge add  --from "<pomoId>:onComplete" --to "<habitId>:markDone"
-krnl edge list
-
-krnl calendar setView month
-krnl pomo start --label "deep work" --minutes 50
+git clone https://github.com/theMindDeveloper/KRNL0.git
+cd KRNL0
+npm install
+npm run dev
 ```
 
-Internally, `krnl` is the user binary; `sys` is the corresponding facade module. The two are interchangeable in command shape — `sys` is what older docs reference.
+The development app keeps its own board inside the checkout, separate from an installed KRNL0.
 
-> Spec: [AI Full-Visibility CLI requirements](docs/06-requirements/ai-full-visibility-cli.md)
-
----
-
-## Visual system
-
-Aesthetic direction: **Anthropic warmth × cyberpunk ASCII** — the native theme is called *cyber*. Warm paper tones at rest; acid green, rust, and cyan as high-signal accents.
-
-### Color families
-
-| Token | Hex | Meaning | Used for |
-|---|---|---|---|
-| `--acid` | `#c9f158` | Active focus | Running Pomo ring, listening orb, terminal cursor |
-| `--cyan` | `#4ea8b0` | Todo kinship | Todo + Task selection rings, animated task-flow edges |
-| `--rust` | `#c8553d` | Danger / stop | Pomodoro timer, RESET, delete, error states |
-| `--spine` | `#5e7d1d` | Mother identity | Anchored mother slot tags, fixed-corner brackets |
-| `--plum` | `#6b4ea8` | Reserved accent | Radial-chooser stroke, "thinking" orb state |
-
-`--acid` is invariant across light and dark — it's a signal, not a shade. The Terminal node is always dark regardless of host theme.
-
-### Themes
-
-|  | **cyber** *(default)* | **noir** *(`data-vibe="noir"`)* |
-|---|---|---|
-| Vibe | Warm paper × acid neon | High-contrast monochrome |
-| Accent | `#c9f158` lime | `#fafaf6` near-white |
-| Node radius | 10px | 0px sharp corners |
-| Letter-spacing | 0.04em | 0.18em uppercase |
-| Effects | Acid glow, edge pulses | None — geometry only |
-
-> Specs: [Design tokens](docs/04-visual-system/design-tokens.md) · [Styling philosophy & color contract](docs/03-architecture/styling-philosophy.md)
-
----
+```bash
+npm test             # unit and integration tests
+npm run typecheck    # strict TypeScript check
+npm run build        # production build
+```
 
 ## Documentation
 
-The `docs/` folder is held to professional spec standards. Every architectural decision is recorded as an ADR with binding contract code. Every node has Functional Requirements + Use Cases + Gherkin scenarios. Every hard bug solved is journaled in plain language. Treat this repo as a reference for how to document a serious solo build.
-
-| Folder | Contents |
+| | |
 |---|---|
-| [`docs/01-concept/`](docs/01-concept/) | Vision, framing, motivation |
-| [`docs/02-prd/`](docs/02-prd/) | PRD v0.6.0 — locked specification |
-| [`docs/03-architecture/`](docs/03-architecture/) | Three-layer overview, design patterns map, 25+ decisions log, styling philosophy |
-| [`docs/03-adr/`](docs/03-adr/) | Five binding ADRs: Calendar, Radial Chooser, Cascade, Clock day-anchor, Multi-anchor |
-| [`docs/04-visual-system/`](docs/04-visual-system/) | Design tokens, color contract, typography, density modes |
-| [`docs/05-node-system/`](docs/05-node-system/) | Node contract — state, config, events, commands, six rules |
-| [`docs/06-requirements/`](docs/06-requirements/) | Per-node specs with Functional Requirements, Use Cases, Gherkin scenarios |
-| [`docs/07-roadmap/`](docs/07-roadmap/) | 10-week build roadmap, references |
-| [`docs/08-history/HISTORY.md`](docs/08-history/HISTORY.md) | Every merge logged with PRs, files changed, summary |
-| [`docs/Challenges.md`](docs/Challenges.md) | Plain-language journal — Symptom → Wrong Guesses → Real Cause → Fix → Lesson |
+| [Requirements](docs/06-requirements/) | What each part of the app has to do, with acceptance scenarios |
+| [Decision log](docs/03-architecture/decisions.md) | Why the app is built the way it is |
+| [Architecture decision records](docs/03-adr/) | Longer records for scheduling, the clock, layouts and themes |
+| [Visual system](docs/04-visual-system/) | Design tokens, windows and menus |
+| [Challenges](docs/Challenges.md) | Hard bugs: the symptom, the real cause and the fix |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
-Every ADR follows the same structure: Context, Decision, Contract (with file paths and binding code shapes), Consequences, Alternatives Rejected, recommended slice ordering. Open [ADR 0003](docs/03-adr/0003-cascade-scheduling.md) for a representative example.
+## Contributing
 
----
-
-## Quickstart
-
-Requires **Node 20+** and **npm 10+**.
-
-```bash
-git clone https://github.com/theMindDeveloper/krnl0
-cd krnl0
-npm install         # runs electron-rebuild for node-pty automatically
-npm run dev         # opens the canvas
-npm test            # vitest — Gherkin-shaped scenarios per node
-npm run typecheck   # strict TypeScript, zero `any`
-```
-
-### Optional providers
-
-| | Provider | Install | Purpose |
-|---|---|---|---|
-| Brain (default) | Claude Code | `npm i -g @anthropic-ai/claude-code` | Uses your subscription via `claude -p` subprocess |
-| Brain (fallback) | Anthropic API | Bring your own key | Pay-per-token via HTTPS |
-| Brain (offline) | Ollama | [`ollama.com`](https://ollama.com) | Fully local LLM |
-| STT | Whisper.cpp | [`ggerganov/whisper.cpp`](https://github.com/ggerganov/whisper.cpp) | Local speech-to-text |
-| TTS | Piper | [`rhasspy/piper`](https://github.com/rhasspy/piper) | Local text-to-speech |
+Bug reports and ideas are welcome in [Issues](https://github.com/theMindDeveloper/KRNL0/issues). Before you open a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[**PolyForm Shield License 1.0.0**](LICENSE.md): the code is open to read, use and change, but not to build a competing product. It does not expire and never changes to another license.
-
-| | |
-|:---:|---|
-| ✅ | Use, fork, modify, self-host, contribute |
-| ✅ | Build plugins and themes |
-| ❌ | Sell as a competing commercial product, or offer KRNL0 as a competing service |
-| ℹ️ | Versions up to 0.16.0 were published under the Functional Source License 1.1 and stay under it ([text](LICENSES/FSL-1.1-ALv2.md)) |
-
----
-
-<div align="center">
-
-<img src="docs/assets/krnl0-logo.png" alt="KRNL0 logo" width="120" />
+KRNL0 is source-available under the [PolyForm Shield License 1.0.0](LICENSE.md). You may use, change and share it, but not to build a competing product. Versions up to 0.16.0 remain under the [Functional Source License 1.1](LICENSES/FSL-1.1-ALv2.md).
 
 <br />
 
-Built solo · Made in Berlin · [theminddev](https://github.com/theMindDeveloper) · 2026
+<div align="center">
+
+<img src="docs/assets/krnl0-logo.png" alt="KRNL0 logo" width="72" />
+
+Built by [theMindDeveloper](https://github.com/theMindDeveloper)
 
 </div>

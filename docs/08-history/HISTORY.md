@@ -5126,3 +5126,12 @@ Typecheck clean; all tests pass.
 **Summary:**
 - KRNL0 0.22.1 is published: Windows installer, Mac `.dmg`, web app. Server 0.4.5 ships its website, signature verified; `:latest` is the signed image. The skill is 1.2.0.
 - Open: sleep and all-day events on the TRMNL screens (the owner put it off), the guided tours and six voice lines.
+
+## [2026-12-26] — README and docs brought up to date
+
+**Type:** Documentation
+**Files changed:** `README.md`, `AGENTS.md`, `docs/assets/`, `docs/02-prd/`, `docs/06-requirements/functional-requirements.md`, `docs/07-roadmap/`, `docs/08-history/HISTORY.md`
+
+**Summary:**
+- The README describes the current app (0.22): features, install, data, command line and architecture, with the current logo, banner and screenshots.
+- `AGENTS.md` and the project docs match the project as it is today.

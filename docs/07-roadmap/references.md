@@ -1,7 +1,6 @@
 # krnl0 — Research & References
 
 *Extracted from PRD v0.6.0 §16*
-*For the Aug 3 documentation submission*
 
 ---
 
@@ -60,9 +59,9 @@ Android app for minimalist habit tracking.
 
 ---
 
-## Academic references
+## Further reading
 
-### Primary NUI course readings
+### Natural user interfaces
 
 - **Wigdor, D. & Wixon, D.** (2011). *Brave NUI World: Designing Natural User Interfaces for Touch and Gesture*. Morgan Kaufmann.
   - Influence: embodied input principles, the distinction between natural and gestural interfaces

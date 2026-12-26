@@ -46,11 +46,11 @@ The toggle is reversible, lossless, persisted per board, and accessible via a to
 
 | User type | Today's pain | Station Mode value |
 |---|---|---|
-| First-time user (HTW reviewer, demo audience) | "What is this floaty thing?" | Sees a structured dashboard. Knows where Pomo / Tasks / Habits / Calendar / Clock are. Can start a session without learning the canvas first. |
+| First-time user | "What is this floaty thing?" | Sees a structured dashboard. Knows where Pomo / Tasks / Habits / Calendar / Clock are. Can start a session without learning the canvas first. |
 | Daily driver | Pans away, can't find Pomo, hits FIT, pans back | Pomo is always in the top-left. Canvas window is for the wires/tasks; mothers are always where they were. |
 | Power user / long-form planner | "I want everything as nodes on one surface so I can wire them together." | Toggle to Canvas Mode. Unchanged from today. |
 | Customiser | "I want to make the right column wider — Calendar is cramped." | Drag the splitter between Habit and Calendar columns. State persists. |
-| Demo audience (live demo 2026-07-20) | The reviewer sees a sparse, unanchored canvas and misses the structure | Defaults to Station Mode on a fresh board; structure is immediately visible. |
+| Someone shown the app for the first time | They see a sparse, unanchored canvas and miss the structure | Defaults to Station Mode on a fresh board; structure is immediately visible. |
 
 ## 6. User stories
 
@@ -239,7 +239,7 @@ Feature: Station Mode
 | 8 | Update [`docs/06-requirements/app-chrome.md`](../06-requirements/app-chrome.md) with F10/F11/F12/NF5–NF9. Update PRD v0.6.0 index to note station-mode availability. | None — docs. |
 | 9 | Playwright smoke covering UC-1, UC-2, UC-3, UC-6, UC-7. | Low. |
 
-Demo target: **Station Mode ready by 2026-07-13** — a week of soak before the 2026-07-20 live demo.
+Target: **Station Mode ready by 2026-07-13**.
 
 ## 12. Open questions (resolved by architect before step 4)
 
@@ -255,7 +255,7 @@ Demo target: **Station Mode ready by 2026-07-13** — a week of soak before the 
 - After Station Mode ships, ≥ 80% of new boards stay in Station Mode (no toggle to canvas) for their first session.
 - First-time testers can name three mother nodes within 10 seconds of opening the app, without help.
 - Zero data-loss reports on mode toggle in the first month after launch.
-- Live demo on 2026-07-20 opens in Station Mode without commentary needed about "this is an infinite canvas, ignore the empty space."
+- A new board opens in Station Mode without commentary needed about "this is an infinite canvas, ignore the empty space."
 - ≥ 50% of testers using Station Mode customise at least one splitter within the first session — signal that resize is discoverable.
 
 ## 14. References

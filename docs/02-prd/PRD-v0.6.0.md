@@ -45,11 +45,7 @@ The assistant transcribes your speech, runs commands against the same `sys` CLI 
 
 ---
 
-## Academic context
-
-HTW Berlin · *Natural User Interfaces* · Inclusive Design
-
-### Inclusive design framing
+## Inclusive design
 
 Three modalities, one model:
 
@@ -136,8 +132,6 @@ R10 is the inclusive-design requirement.
 ## 10-week roadmap
 
 See [`docs/07-roadmap/build-roadmap.md`](../07-roadmap/build-roadmap.md).
-
-Live demo: **July 20, 2026**.
 
 ---
 

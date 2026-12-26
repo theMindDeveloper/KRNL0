@@ -5,19 +5,6 @@
 
 ---
 
-## Deadlines
-
-| Date | Deliverable |
-|---|---|
-| 06 Jun 2026 | 5-min progress presentation |
-| 02 Jul 2026 | 5-min progress presentation |
-| **20 Jul 2026** | **15-min final presentation + live demo** |
-| 03 Aug 2026 | Written documentation submission |
-
-≈10 weeks to the live demo from May 9.
-
----
-
 ## Week 1 (May 9–15) · Setup + kernel
 
 - Electron + React + TypeScript scaffold
@@ -60,7 +47,7 @@
 - IPC plumbing (main ↔ renderer)
 - Parser unit tests
 
-**Demo at Jun 6:** every GUI action also doable from terminal.
+**Demo:** every GUI action also doable from terminal.
 
 ---
 
@@ -89,7 +76,7 @@
 - Multi-step assistant turns: *"plan a 2-hour deep-work session"* → multiple child nodes + edges
 - Visual feedback as nodes appear sequentially
 
-**Demo at Jul 2:** the Iron Man moment.
+**Demo:** the Iron Man moment.
 
 ---
 
@@ -98,7 +85,7 @@
 - Reduced-motion setting
 - High-contrast variant
 - Keyboard navigation throughout (Tab order, all actions keymapped)
-- Lo-fi heuristic evaluation with 3 testers (course requirement)
+- Lo-fi heuristic evaluation with 3 testers
 
 ---
 
@@ -111,18 +98,14 @@
 
 ---
 
-## Week 10 (Jul 11–17) · Demo prep
+## Week 10 (Jul 11–17) · Wrap-up
 
-- Slides for Jul 20
-- Live demo script, rehearsed end-to-end
 - README + inline TSDoc on public APIs
-- Backup video in case live demo fails
 
 ---
 
 ## Buffer (Jul 18 – Aug 3) · Documentation
 
-- Written submission
 - Clean system diagram (export of Mermaid)
 - Research & references doc
 - User journey map

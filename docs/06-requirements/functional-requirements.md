@@ -1,9 +1,8 @@
 # krnl0 — Functional Requirements
 
 *Extracted from PRD v0.6.0 §13*
-*Course: HTW Berlin · Natural User Interfaces · Inclusive Design*
 
-Ten testable requirements with acceptance criteria. These are the ones demonstrated at the Jul 20 live demo.
+Ten testable requirements with acceptance criteria.
 
 ---
 
@@ -26,7 +25,7 @@ Ten testable requirements with acceptance criteria. These are the ones demonstra
 
 ## R10 — Inclusive design requirement (expanded)
 
-R10 is the strongest answer to the course theme of Inclusive Design. Three modalities, one model:
+R10 covers inclusive design. Three modalities, one model:
 
 ### Modality 1 — Voice / low-vision / motor-limited
 Full app control without keyboard or mouse. User presses orb (or Space), speaks intent, hears reply, sees canvas update. No pointing required.
@@ -41,7 +40,7 @@ Every action mapped to a shortcut. Tab order across all nodes. No mouse required
 ### Modality 3 — Power / CLI
 Every GUI action reachable from the Terminal node via `sys`. If voice can do it, the CLI can do it. Same surface.
 
-**Test flow:** replicate the full demo from R8 using only `sys` commands in the terminal.
+**Test flow:** replicate the full flow from R8 using only `sys` commands in the terminal.
 
 ---
 
@@ -55,18 +54,3 @@ Every GUI action reachable from the Terminal node via `sys`. If voice can do it,
 | Reduced motion | Setting disables orb breathing, edge pulses, spawn animation |
 | High contrast | `--high-contrast` CSS variant — boosts ink/paper delta |
 | Font scaling | All sizes via CSS variables |
-
----
-
-## Evaluation mapping
-
-| Course criterion | Points | Requirements |
-|---|---|---|
-| Interaction Design & Heuristic Evaluation | 20 | R1–R5, R10 surfaces |
-| Fulfilled Requirements | 20 | R1–R10 all demonstrated |
-| Concept & Design Process | 15 | This doc + `docs/01-concept/`, `docs/02-prd/` |
-| Presentation & Delivery | 15 | Live demo Jul 20 |
-| Documentation | 10 | This doc + README + TSDoc |
-| Development Process | 10 | Git history + weekly self-review |
-| System Diagram | 5 | `docs/03-architecture/diagrams/system-flowchart.md` |
-| Research & References | 5 | `docs/07-roadmap/references.md` |
